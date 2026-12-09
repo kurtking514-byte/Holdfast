@@ -1,0 +1,232 @@
+// The simulation: everything that happens as game time passes.
+
+import {
+  BUILDINGS, BuildingDef, CLEAR_HOURS, CLEAR_REWARD, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
+  HUNGRY_MULT, MAP_SIZE, RADIO_HOURS, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED,
+} from './data';
+import {
+  Building, GameState, Rect, Survivor, hq, makeSurvivor, rectOf, totalBeds, touches,
+} from './state';
+
+export type Log = (msg: string) => void;
+
+export function isHungry(s: GameState): boolean {
+  return s.res.food <= 0.001;
+}
+
+export function workerPower(v: Survivor, d: BuildingDef): number {
+  return 1 + (d.skill === v.skill ? SKILL_BONUS : 0);
+}
+
+export function hasBonus(s: GameState, b: Building): boolean {
+  const bonus = BUILDINGS[b.type].bonus;
+  if (!bonus) return false;
+  const r = rectOf(b);
+  return s.buildings.some((o) => o.built && o.type === bonus.near && touches(r, rectOf(o)));
+}
+
+export interface Rates { out: number; inp: number; bonus: boolean }
+
+/** How much a building makes (and uses) per game hour right now. */
+export function buildingRates(s: GameState, b: Building): Rates {
+  const d = BUILDINGS[b.type];
+  const bonus = hasBonus(s, b);
+  if (!b.built || !d.produces) return { out: 0, inp: 0, bonus };
+  let power = 0;
+  for (const id of b.workers) {
+    const v = s.survivors.find((x) => x.id === id);
+    if (v) power += workerPower(v, d);
+  }
+  const mult = (bonus ? d.bonus!.mult : 1) * (isHungry(s) ? HUNGRY_MULT : 1);
+  return {
+    out: power * d.produces.perWorker * mult,
+    inp: d.consumes ? power * d.consumes.perWorker * mult : 0,
+    bonus,
+  };
+}
+
+/** Net change per game hour for each resource, for the top bar. */
+export function netRates(s: GameState): Record<ResourceId, number> {
+  const net: Record<ResourceId, number> = { food: 0, materials: 0, ammo: 0 };
+  for (const b of s.buildings) {
+    const d = BUILDINGS[b.type];
+    if (!d.produces) continue;
+    const r = buildingRates(s, b);
+    net[d.produces.res] += r.out;
+    if (d.consumes) net[d.consumes.res] -= r.inp;
+  }
+  net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR;
+  return net;
+}
+
+export function siteKeyBuilding(b: Building): string {
+  return `b${b.id}`;
+}
+export function siteKeyDebris(x: number, y: number): string {
+  return `d${x},${y}`;
+}
+
+/** Advance the game by dt game hours. */
+export function tick(s: GameState, dt: number, log: Log): void {
+  if (dt <= 0) return;
+  s.time += dt;
+  const hungerMult = isHungry(s) ? HUNGRY_MULT : 1;
+
+  // 1. Production
+  for (const b of s.buildings) {
+    const d = BUILDINGS[b.type];
+    if (!d.produces) continue;
+    const r = buildingRates(s, b);
+    if (r.out <= 0) continue;
+    let frac = 1;
+    if (d.consumes && r.inp > 0) {
+      const need = r.inp * dt;
+      frac = Math.min(1, s.res[d.consumes.res] / need);
+      s.res[d.consumes.res] -= need * frac;
+    }
+    s.res[d.produces.res] += r.out * dt * frac;
+  }
+
+  // 2. Eating
+  const eat = s.survivors.length * FOOD_PER_SURVIVOR_HOUR * dt;
+  if (s.res.food >= eat) {
+    s.res.food -= eat;
+    s.hungerHours = Math.max(0, s.hungerHours - dt);
+    if (s.res.food > 1) s.hungryWarned = false;
+  } else {
+    s.res.food = 0;
+    s.hungerHours += dt;
+    if (!s.hungryWarned) {
+      s.hungryWarned = true;
+      log('Food has run out! Everyone works at half speed. Build or staff a Farm.');
+    }
+    if (s.hungerHours >= HUNGER_LEAVE_HOURS && s.survivors.length > 0) {
+      s.hungerHours = HUNGER_LEAVE_HOURS / 2;
+      const leaver = s.survivors.find((v) => v.job === null) ?? s.survivors[s.survivors.length - 1];
+      removeSurvivor(s, leaver);
+      log(`${leaver.name} left to find food somewhere else.`);
+    }
+  }
+
+  // 3. Construction and rubble clearing, done by idle survivors
+  const anchors = new Map<number, Rect>();
+  // Builders go first: they work twice as fast.
+  const idle = s.survivors
+    .filter((v) => v.job === null)
+    .sort((a, b) => (b.skill === 'builder' ? 1 : 0) - (a.skill === 'builder' ? 1 : 0));
+  for (const v of s.survivors) v.site = null;
+  let next = 0;
+  const sites: { key: string; rect: Rect; work: (amount: number) => void }[] = [];
+  for (const b of s.buildings) {
+    if (b.built) continue;
+    sites.push({
+      key: siteKeyBuilding(b),
+      rect: rectOf(b),
+      work: (amount) => {
+        b.progress += amount;
+        const d = BUILDINGS[b.type];
+        if (b.progress >= d.buildHours) {
+          b.built = true;
+          b.progress = d.buildHours;
+          log(`${d.name} finished!`);
+        }
+      },
+    });
+  }
+  for (const deb of s.debris) {
+    if (!deb.marked) continue;
+    sites.push({
+      key: siteKeyDebris(deb.x, deb.y),
+      rect: { x: deb.x, y: deb.y, w: 1, h: 1 },
+      work: (amount) => {
+        deb.progress += amount;
+        if (deb.progress >= CLEAR_HOURS) {
+          s.debris = s.debris.filter((o) => o !== deb);
+          s.res.materials += CLEAR_REWARD;
+        }
+      },
+    });
+  }
+  for (const site of sites) {
+    let power = 0;
+    for (let i = 0; i < SITE_BUILDERS && next < idle.length; i++) {
+      const v = idle[next++];
+      v.site = site.key;
+      anchors.set(v.id, site.rect);
+      power += v.skill === 'builder' ? 2 : 1;
+    }
+    if (power > 0) site.work(power * hungerMult * dt);
+  }
+
+  // 4. Radio tower brings new survivors
+  const radio = s.buildings.find((b) => b.built && BUILDINGS[b.type].recruit && b.workers.length > 0);
+  if (radio) {
+    const d = BUILDINGS[radio.type];
+    const power = radio.workers.reduce((n, id) => {
+      const v = s.survivors.find((x) => x.id === id);
+      return n + (v ? workerPower(v, d) : 0);
+    }, 0);
+    if (totalBeds(s) > s.survivors.length) {
+      s.bedWarned = false;
+      s.radioTimer += power * hungerMult * dt;
+      if (s.radioTimer >= RADIO_HOURS) {
+        s.radioTimer = 0;
+        const v = makeSurvivor(s);
+        s.survivors.push(v);
+        log(`${v.name} (${SKILLS[v.skill].name}) heard your radio and joined!`);
+      }
+    } else if (!s.bedWarned) {
+      s.bedWarned = true;
+      log('Someone answered the radio, but there are no free beds. Build a Shelter.');
+    }
+  }
+
+  // 5. Walking: everyone drifts around the place they belong
+  const h = hq(s);
+  const home: Rect = {
+    x: Math.max(1, h.x - 1), y: Math.max(1, h.y - 1),
+    w: Math.min(MAP_SIZE - 2, h.x + 2) - Math.max(1, h.x - 1) + 1,
+    h: Math.min(MAP_SIZE - 2, h.y + 2) - Math.max(1, h.y - 1) + 1,
+  };
+  for (const v of s.survivors) {
+    let anchor = anchors.get(v.id);
+    if (!anchor && v.job !== null) {
+      const b = s.buildings.find((x) => x.id === v.job);
+      if (b) anchor = rectOf(b);
+    }
+    walk(v, anchor ?? home, dt);
+  }
+}
+
+function inside(r: Rect, x: number, y: number): boolean {
+  return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+}
+
+function walk(v: Survivor, r: Rect, dt: number): void {
+  const pick = () => {
+    v.tx = r.x + 0.2 + Math.random() * (r.w - 0.4);
+    v.ty = r.y + 0.2 + Math.random() * (r.h - 0.4);
+  };
+  if (!inside(r, v.tx, v.ty)) pick();
+  const dx = v.tx - v.x;
+  const dy = v.ty - v.y;
+  const dist = Math.hypot(dx, dy);
+  const step = WALK_SPEED * dt;
+  if (dist > step) {
+    v.x += (dx / dist) * step;
+    v.y += (dy / dist) * step;
+  } else {
+    v.x = v.tx;
+    v.y = v.ty;
+    v.wait -= dt;
+    if (v.wait <= 0) {
+      v.wait = 1 + Math.random() * 2;
+      pick();
+    }
+  }
+}
+
+export function removeSurvivor(s: GameState, v: Survivor): void {
+  for (const b of s.buildings) b.workers = b.workers.filter((id) => id !== v.id);
+  s.survivors = s.survivors.filter((x) => x !== v);
+}

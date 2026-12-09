@@ -1,0 +1,297 @@
+// Starts the game, runs the main loop, and handles taps on the map and buttons.
+
+import './style.css';
+import { BUILDINGS, BuildingId, HOUR_SECONDS } from './data';
+import {
+  GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, newGame,
+  newId, pay, refund, saveGame,
+} from './state';
+import { tick } from './sim';
+import { Camera, TILE, View, WORLD, draw, screenToWorld } from './render';
+import { setupInput } from './input';
+import { buildMenuHtml, buildingHtml, debrisHtml, menuHtml, placeHtml, topBarHtml } from './ui';
+
+type Mode =
+  | { kind: 'none' }
+  | { kind: 'build' }
+  | { kind: 'place'; type: BuildingId; x: number | null; y: number | null }
+  | { kind: 'building'; id: number }
+  | { kind: 'debris'; x: number; y: number }
+  | { kind: 'menu' };
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const canvas = $<HTMLCanvasElement>('game');
+const ctx = canvas.getContext('2d')!;
+const statusEl = $('status');
+const sheetEl = $('sheet');
+const bottomEl = $('bottombar');
+const toastsEl = $('toasts');
+const pausedEl = $('paused');
+const pauseBtn = $('pauseBtn');
+const speedBtn = $('speedBtn');
+
+let s: GameState = loadGame() ?? newGame();
+let mode: Mode = { kind: 'none' };
+let paused = false;
+let speed = 1;
+let W = 0;
+let H = 0;
+const cam: Camera = { x: 0, y: 0, zoom: 1 };
+
+// ---------- Screen size and camera ----------
+
+function resize(): void {
+  const dpr = window.devicePixelRatio || 1;
+  const r = canvas.getBoundingClientRect();
+  W = r.width;
+  H = r.height;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  clampCamera();
+}
+
+function clampCamera(): void {
+  cam.x = Math.max(0, Math.min(WORLD, cam.x));
+  cam.y = Math.max(0, Math.min(WORLD, cam.y));
+}
+
+function centerOnHq(): void {
+  const h = hq(s);
+  cam.x = (h.x + 1) * TILE;
+  cam.y = (h.y + 1) * TILE;
+  cam.zoom = Math.max(0.6, Math.min(1.6, Math.min(W, H) / (11 * TILE)));
+  clampCamera();
+}
+
+// ---------- Messages ----------
+
+function toast(msg: string): void {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  toastsEl.appendChild(el);
+  while (toastsEl.children.length > 3) toastsEl.firstElementChild!.remove();
+  setTimeout(() => el.classList.add('fade'), 3800);
+  setTimeout(() => el.remove(), 4300);
+}
+
+// ---------- Taps on the map ----------
+
+function onTap(sx: number, sy: number): void {
+  const w = screenToWorld(cam, W, H, sx, sy);
+  if (mode.kind === 'place') {
+    const d = BUILDINGS[mode.type];
+    mode.x = Math.round(w.x / TILE - d.w / 2);
+    mode.y = Math.round(w.y / TILE - d.h / 2);
+    renderUI();
+    return;
+  }
+  const tx = Math.floor(w.x / TILE);
+  const ty = Math.floor(w.y / TILE);
+  const b = buildingAt(s, tx, ty);
+  if (b) mode = { kind: 'building', id: b.id };
+  else if (debrisAt(s, tx, ty)) mode = { kind: 'debris', x: tx, y: ty };
+  else mode = { kind: 'none' };
+  renderUI();
+}
+
+// ---------- Buttons ----------
+
+const actions: Record<string, (el: HTMLElement) => void> = {
+  close: () => { mode = { kind: 'none' }; },
+  'open-build': () => { mode = { kind: 'build' }; },
+  menu: () => { mode = mode.kind === 'menu' ? { kind: 'none' } : { kind: 'menu' }; },
+  pause: () => { paused = !paused; },
+  speed: () => { speed = speed >= 3 ? 1 : speed + 1; },
+
+  pick: (el) => {
+    mode = { kind: 'place', type: el.dataset.type as BuildingId, x: null, y: null };
+  },
+
+  'place-ok': () => {
+    if (mode.kind !== 'place' || mode.x === null || mode.y === null) return;
+    const d = BUILDINGS[mode.type];
+    if (!canPlace(s, mode.type, mode.x, mode.y)) return;
+    if (!canAfford(s, d.cost)) {
+      toast(`Not enough materials for a ${d.name} (${costText(d.cost)}).`);
+      return;
+    }
+    pay(s, d.cost);
+    const b = { id: newId(s), type: mode.type, x: mode.x, y: mode.y, built: false, progress: 0, workers: [] };
+    s.buildings.push(b);
+    mode = { kind: 'none' };
+    if (!s.survivors.some((v) => v.job === null)) {
+      toast(`${d.name} placed, but nobody is idle to build it. Remove a worker somewhere.`);
+    }
+  },
+
+  'add-worker': () => {
+    const b = selectedBuilding();
+    if (!b || !b.built) return;
+    const d = BUILDINGS[b.type];
+    if (b.workers.length >= d.workers) return;
+    const idle = s.survivors.filter((v) => v.job === null);
+    if (!idle.length) return;
+    // Prefer someone with the right skill, and not a builder (they're best kept building).
+    const score = (skill: string) => (skill === d.skill ? 2 : 0) + (skill === 'builder' ? -1 : 0);
+    idle.sort((a, c) => score(c.skill) - score(a.skill));
+    const v = idle[0];
+    v.job = b.id;
+    v.site = null;
+    b.workers.push(v.id);
+  },
+
+  'remove-worker': () => {
+    const b = selectedBuilding();
+    if (!b || !b.workers.length) return;
+    const id = b.workers.pop()!;
+    const v = s.survivors.find((x) => x.id === id);
+    if (v) v.job = null;
+  },
+
+  demolish: () => {
+    const b = selectedBuilding();
+    if (!b || b.type === 'hq') return;
+    const d = BUILDINGS[b.type];
+    const frac = b.built ? 0.5 : 1;
+    const question = b.built
+      ? `Tear down the ${d.name}? You get back ${costText(d.cost, frac)}.`
+      : `Cancel the ${d.name}? You get back ${costText(d.cost, frac)}.`;
+    if (!confirm(question)) return;
+    for (const id of b.workers) {
+      const v = s.survivors.find((x) => x.id === id);
+      if (v) v.job = null;
+    }
+    refund(s, d.cost, frac);
+    s.buildings = s.buildings.filter((x) => x !== b);
+    mode = { kind: 'none' };
+  },
+
+  clear: () => {
+    if (mode.kind !== 'debris') return;
+    const deb = debrisAt(s, mode.x, mode.y);
+    if (deb) deb.marked = true;
+    if (!s.survivors.some((v) => v.job === null)) toast('Nobody is idle to clear it. Remove a worker somewhere.');
+  },
+
+  unclear: () => {
+    if (mode.kind !== 'debris') return;
+    const deb = debrisAt(s, mode.x, mode.y);
+    if (deb) {
+      deb.marked = false;
+      deb.progress = 0;
+    }
+  },
+
+  'new-game': () => {
+    if (!confirm('Start over? Your current base will be lost.')) return;
+    clearSave();
+    s = newGame();
+    mode = { kind: 'none' };
+    paused = false;
+    centerOnHq();
+  },
+};
+
+document.addEventListener('click', (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
+  if (!el || (el as HTMLButtonElement).disabled) return;
+  const fn = actions[el.dataset.action!];
+  if (!fn) return;
+  fn(el);
+  renderUI();
+});
+
+function selectedBuilding() {
+  if (mode.kind !== 'building') return undefined;
+  const id = mode.id;
+  return s.buildings.find((b) => b.id === id);
+}
+
+// ---------- Panels ----------
+
+let lastStatus = '';
+let lastSheet = '';
+
+function renderUI(): void {
+  // Drop a selection whose thing no longer exists (built over, cleared, torn down).
+  if (mode.kind === 'building' && !selectedBuilding()) mode = { kind: 'none' };
+  if (mode.kind === 'debris' && !debrisAt(s, mode.x, mode.y)) mode = { kind: 'none' };
+
+  const status = topBarHtml(s);
+  if (status !== lastStatus) statusEl.innerHTML = lastStatus = status;
+
+  let sheet = '';
+  if (mode.kind === 'build') sheet = buildMenuHtml(s);
+  else if (mode.kind === 'place') {
+    const chosen = mode.x !== null && mode.y !== null;
+    sheet = placeHtml(mode.type, chosen, chosen && canPlace(s, mode.type, mode.x!, mode.y!));
+  } else if (mode.kind === 'building') sheet = buildingHtml(s, selectedBuilding()!);
+  else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
+  else if (mode.kind === 'menu') sheet = menuHtml();
+  if (sheet !== lastSheet) {
+    sheetEl.innerHTML = lastSheet = sheet;
+    sheetEl.hidden = !sheet;
+    bottomEl.hidden = !!sheet;
+  }
+
+  pausedEl.classList.toggle('show', paused);
+  pauseBtn.textContent = paused ? '▶' : '⏸';
+  pauseBtn.classList.toggle('on', paused);
+  speedBtn.textContent = `${speed}×`;
+}
+
+function viewState(): View {
+  return {
+    selectedBuilding: mode.kind === 'building' ? mode.id : null,
+    selectedDebris: mode.kind === 'debris' ? { x: mode.x, y: mode.y } : null,
+    ghost:
+      mode.kind === 'place' && mode.x !== null && mode.y !== null
+        ? { type: mode.type, x: mode.x, y: mode.y, ok: canPlace(s, mode.type, mode.x, mode.y) }
+        : null,
+  };
+}
+
+// ---------- Main loop ----------
+
+let last = performance.now();
+let uiTimer = 0;
+let saveTimer = 0;
+
+function frame(now: number): void {
+  // Real seconds since the last frame. Capped at 1s so a long freeze doesn't
+  // jump the game ahead, and simulated in small steps so slow phones keep correct time.
+  const dt = Math.min(1, (now - last) / 1000);
+  last = now;
+  if (!paused) {
+    for (let left = dt; left > 0; left -= 0.1) tick(s, (Math.min(0.1, left) * speed) / HOUR_SECONDS, toast);
+  }
+  draw(ctx, W, H, s, cam, viewState());
+  uiTimer += dt;
+  if (uiTimer > 0.2) {
+    uiTimer = 0;
+    renderUI();
+  }
+  saveTimer += dt;
+  if (saveTimer > 10) {
+    saveTimer = 0;
+    saveGame(s);
+  }
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveGame(s);
+});
+window.addEventListener('pagehide', () => saveGame(s));
+
+resize();
+centerOnHq();
+setupInput(canvas, cam, onTap, clampCamera);
+renderUI();
+requestAnimationFrame(frame);
+
+// Handy for testing from the browser console.
+(window as unknown as { game: () => GameState }).game = () => s;
