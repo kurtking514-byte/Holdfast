@@ -201,6 +201,14 @@ export function siteHtml(thumbs: Partial<Record<SiteId, string>>, canClose: bool
     <div class="sites">${cards}</div>`;
 }
 
+/** Shown when nobody is left at the base: the game is lost. */
+export function fallenHtml(s: GameState): string {
+  const days = Math.floor(s.time / 24) + 1;
+  return `<div class="sheet-head"><b>Your base has fallen</b></div>
+    <p class="hint">Nobody is left. Your survivors held out for ${days} day${days === 1 ? '' : 's'} before the last of them was gone.</p>
+    <div class="row"><button class="btn primary" data-action="start-over">Start again</button></div>`;
+}
+
 export function menuHtml(): string {
   return `${head('Menu')}
     <div class="help">

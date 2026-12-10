@@ -14,7 +14,7 @@ import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
 import {
   bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml,
-  resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml,
+  fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml,
 } from './ui';
 import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zone';
 import { Z } from './zones';
@@ -33,6 +33,7 @@ type Mode =
   | { kind: 'zone'; id: string } // a zone's panel on the city map
   | { kind: 'squad'; zone: string; picked: number[] } // choosing who goes out
   | { kind: 'journal' }
+  | { kind: 'fallen' } // nobody is left: the game is lost
   | { kind: 'site'; first: boolean }; // choosing where to start: first = no game yet, can't back out
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -344,6 +345,12 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     mode = { kind: 'site', first: false };
   },
 
+  'start-over': () => {
+    fight = null;
+    if (onMap) leaveMap();
+    mode = { kind: 'site', first: true };
+  },
+
   'pick-site': (el) => {
     const id = el.dataset.site as SiteId;
     if (!SITES[id]) return;
@@ -459,9 +466,9 @@ function selectedBuilding() {
 
 // ---------- Panels ----------
 
-let lastStatus = '';
-let lastSheet = '';
-let lastBottom = '';
+let lastStatus: string | null = null; // null: not drawn yet, so the first draw always replaces the page's starting HTML
+let lastSheet: string | null = null;
+let lastBottom: string | null = null;
 
 function renderUI(): void {
   // Drop a selection whose thing no longer exists (built over, cleared, torn down).
@@ -469,6 +476,8 @@ function renderUI(): void {
   if (mode.kind === 'debris' && !debrisAt(s, mode.x, mode.y)) mode = { kind: 'none' };
 
   if (mode.kind === 'squad' && s.trip) mode = { kind: 'none' };
+  // Nobody left (at home or out on a trip): the base has fallen
+  if (!fight && s.survivors.length === 0 && mode.kind !== 'site') mode = { kind: 'fallen' };
   const status = fight ? fightTopHtml(fight.z) : topBarHtml(s);
   if (status !== lastStatus) statusEl.innerHTML = lastStatus = status;
 
@@ -489,6 +498,7 @@ function renderUI(): void {
   else if (mode.kind === 'zone') sheet = zoneHtml(s, cityZone(mode.id)!);
   else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked);
   else if (mode.kind === 'journal') sheet = journalHtml(s);
+  else if (mode.kind === 'fallen') sheet = fallenHtml(s);
   if (sheet !== lastSheet) {
     sheetEl.innerHTML = lastSheet = sheet;
     sheetEl.hidden = !sheet;
@@ -548,7 +558,7 @@ function frame(now: number): void {
     drawZone(ctx, W, H, z, cam, art, dt, { barricadeMode: fight.barricade });
   } else {
     // Time stands still while the player is choosing a starting site.
-    if (!paused && mode.kind !== 'site') {
+    if (!paused && mode.kind !== 'site' && mode.kind !== 'fallen') {
       for (let left = dt; left > 0; left -= 0.1) tick(s, (Math.min(0.1, left) * speed) / HOUR_SECONDS, toast);
     }
     if (onMap) {
