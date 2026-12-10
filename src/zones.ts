@@ -173,6 +173,8 @@ export const Z = {
   BARRICADE_COST: 5,
   BARRICADE_TIME: 4,
   LOOT_TIME: 3,
+  HEAL_EVERY: 3, // seconds between a medic's patch-ups
+  HEAL_REACH: 2.5, // tiles
 
   // Hordes and screamers
   FLOCK_RADIUS: 4, // idle undead drift toward others this close

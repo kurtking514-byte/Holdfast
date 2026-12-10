@@ -8,6 +8,7 @@ import { ZoneRecord, newRecord, zonesFor } from './city';
 import { seeded } from './art';
 import { FactionEvent, FactionId, FactionRecord, Rumour, newFactions } from './factions';
 import { Director, newDirector } from './director';
+import { TraitId, randomTrait } from './traits';
 
 export interface Building {
   id: number;
@@ -33,6 +34,8 @@ export interface Survivor {
   ty: number;
   wait: number; // hours to linger before picking a new spot
   look: Look;
+  trait: TraitId;
+  xp: number; // experience: see RANKS
   away?: boolean; // out on a trip: not at the base, can't work
 }
 
@@ -93,7 +96,7 @@ const NAMES = [
   'Xan', 'Yara', 'Zed', 'Abel', 'Bea', 'Cal', 'Dina', 'Ezra', 'Gwen', 'Hugo', 'Iris',
 ];
 
-const ALL_SKILLS: SkillId[] = ['farmer', 'mechanic', 'scout', 'builder'];
+const ALL_SKILLS: SkillId[] = ['farmer', 'mechanic', 'scout', 'builder', 'medic', 'shooter'];
 
 export function newId(s: GameState): number {
   return s.nextId++;
@@ -148,6 +151,8 @@ export function makeSurvivor(s: GameState, skill?: SkillId): Survivor {
     x, y, tx: x, ty: y,
     wait: 0,
     look: randomLook(),
+    trait: randomTrait(),
+    xp: 0,
   };
 }
 
@@ -297,7 +302,11 @@ export function loadGame(): GameState | null {
       game.event ??= null;
       game.rumours ??= [];
       game.director ??= newDirector();
-      for (const v of game.survivors) v.look ??= randomLook(seeded(game.seed + v.id * 7919));
+      for (const v of game.survivors) {
+        v.look ??= randomLook(seeded(game.seed + v.id * 7919));
+        v.trait ??= randomTrait(seeded(game.seed + v.id * 104729));
+        v.xp ??= 0;
+      }
       if (!game.trip) for (const v of game.survivors) v.away = false;
       fillCity(game);
     }

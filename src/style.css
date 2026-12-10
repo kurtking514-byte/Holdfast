@@ -312,3 +312,14 @@ body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 140px); }
 .ficon { width: 24px; text-align: center; font-size: 18px; margin-right: 6px; }
 .row.trades { flex-wrap: wrap; }
 .row.trades .btn { flex: 1 1 140px; }
+
+/* Survivors: traits, ranks and their card */
+.slots li.tap { cursor: pointer; }
+.slots li.tap:active { background: #3a3626; }
+.rank { color: #e0b04a; font-size: 12px; }
+.trait { font-size: 13px; }
+.who { display: flex; gap: 12px; align-items: flex-start; }
+.who p { margin: 0 0 6px; }
+.portrait { width: 64px; height: auto; image-rendering: pixelated; background: #24231d; border-radius: 6px; flex: none; }
+.xpbar { height: 6px; background: #2a2923; border-radius: 3px; overflow: hidden; margin: 4px 0; }
+.xpbar i { display: block; height: 100%; background: #e0b04a; }

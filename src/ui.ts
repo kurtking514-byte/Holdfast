@@ -8,6 +8,7 @@ import {
 import { buildingRates, isHungry, netRates, siteKeyBuilding, siteKeyDebris } from './sim';
 import { Z, isNight, newKindsText } from './zones';
 import { expectText } from './director';
+import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
 import { ZoneState, canLeave } from './zone';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
@@ -107,7 +108,7 @@ export function buildingHtml(s: GameState, b: Building): string {
       const v = s.survivors.find((x) => x.id === b.workers[i]);
       if (v) {
         const match = d.skill === v.skill ? ' <span class="good">★ +50%</span>' : '';
-        slots.push(`<li>${dot(SKILLS[v.skill].color)}${v.name} <small>${SKILLS[v.skill].name}</small>${match}</li>`);
+        slots.push(`<li class="tap" data-action="survivor" data-id="${v.id}">${dot(SKILLS[v.skill].color)}${v.name}${tags(v)} <small>${SKILLS[v.skill].name}</small>${match}</li>`);
       } else {
         slots.push('<li class="empty">Empty job</li>');
       }
@@ -157,10 +158,11 @@ export function buildingHtml(s: GameState, b: Building): string {
     const list = s.survivors
       .map((v) => {
         const job = v.job !== null ? BUILDINGS[s.buildings.find((x) => x.id === v.job)!.type].name : v.site ? 'Building' : 'Idle';
-        return `<li>${dot(SKILLS[v.skill].color)}${v.name} <small>${SKILLS[v.skill].name}</small><span class="job">${job}</span></li>`;
+        const where = v.away ? 'Out on a trip' : job;
+        return `<li class="tap" data-action="survivor" data-id="${v.id}">${dot(SKILLS[v.skill].color)}${v.name}${tags(v)} <small>${SKILLS[v.skill].name}</small><span class="job">${where}</span></li>`;
       })
       .join('');
-    html += `<p><b>Survivors</b></p><ul class="slots">${list}</ul>`;
+    html += `<p><b>Survivors</b> <small class="hint">(tap someone to see who they are)</small></p><ul class="slots">${list}</ul>`;
   } else {
     html += `<div class="row"><button class="btn danger" data-action="demolish">Tear down (get back 50%)</button></div>`;
   }
@@ -242,6 +244,34 @@ export function menuHtml(): string {
 
 const face = (v: { look: Survivor['look']; skill: Survivor['skill'] }) => `<img class="face" src="${portraitUrl(v.look, v.skill)}" alt="">`;
 
+/** A survivor's rank mark and trait icon, to put after their name. */
+function tags(v: Survivor): string {
+  const r = RANKS[rankOf(v.xp)];
+  return `${r.icon ? ` <span class="rank" title="${r.name}">${r.icon}</span>` : ''} <span class="trait" title="${TRAITS[v.trait].name}">${TRAITS[v.trait].icon}</span>`;
+}
+
+/** One survivor's card: who they are, what they're good at, and how far along they are. */
+export function survivorHtml(s: GameState, v: Survivor): string {
+  const sk = SKILLS[v.skill];
+  const tr = TRAITS[v.trait];
+  const r = rankOf(v.xp);
+  const next = RANKS[r + 1];
+  const bar = next
+    ? `<div class="xpbar"><i style="width:${Math.round(((v.xp - RANKS[r].at) / (next.at - RANKS[r].at)) * 100)}%"></i></div>
+       <p class="hint">${Math.floor(v.xp)} / ${next.at} experience to ${next.icon} ${next.name}. They learn from working a job that suits them (about ${Math.round(XP.JOB_MATCHED * 24 * 10) / 10} a day), from other work more slowly, and most from fights: ${XP.FIGHT} for coming home, plus ${XP.KILL} for each kill.</p>`
+    : '<p class="hint">As good as they get.</p>';
+  const job = v.away ? 'Out on a trip' : v.job !== null ? `Works at the ${buildingName(s, s.buildings.find((b) => b.id === v.job)!)}` : v.site ? 'Building' : 'Idle';
+  const st = fightStats(v.skill, v.trait, v.xp);
+  const rankLine = r ? `<p>${RANKS[r].icon} <b>${RANKS[r].name}</b>: works ${r === 2 ? '25' : '10'}% faster, +${r} health in fights, and shoots ${r * 4}% straighter.</p>` : '<p><b>Rookie</b></p>';
+  return `${head(v.name)}
+    <div class="who"><img class="portrait" src="${portraitUrl(v.look, v.skill)}" alt="">
+      <div><p>${dot(sk.color)}<b>${sk.name}</b><br><small class="hint">${sk.desc}</small></p>
+      <p>${tr.icon} <b>${tr.name}</b>${tr.flaw ? ' <small class="bad">(a flaw)</small>' : ''}<br><small class="hint">${tr.desc}</small></p></div></div>
+    ${rankLine}${bar}
+    <p class="hint">${job} · ${st.maxHp} health in a fight</p>
+    <div class="row"><button class="btn" data-action="survivor-back">Back</button></div>`;
+}
+
 /** Where the trip is, in a few words, or '' when nobody is out. */
 export function tripText(s: GameState): string {
   const t = s.trip;
@@ -317,7 +347,7 @@ export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
       const doing = job ? `works at the ${buildingName(s, job)}` : 'idle';
       const full = !on && picked.length >= Z.MAX_SQUAD;
       return `<li><button class="pick-row${on ? ' on' : ''}" data-action="squad-toggle" data-id="${v.id}" ${full ? 'disabled' : ''}>
-        <span class="check">${on ? '✓' : ''}</span>${face(v)}<b>${v.name}</b><small>${SKILLS[v.skill].name}</small>
+        <span class="check">${on ? '✓' : ''}</span>${face(v)}<b>${v.name}${tags(v)}</b><small>${SKILLS[v.skill].name}</small>
         <span class="job">${doing}</span></button></li>`;
     })
     .join('');
@@ -391,7 +421,7 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
   const cards = z.squad
     .map((f) => {
       const on = z.selected.has(f.id);
-      const hp = Math.max(0, f.hp / Z.SURVIVOR_HP);
+      const hp = Math.max(0, f.hp / f.maxHp);
       const doing = f.order ? ORDER_WORD[f.order.kind] : '';
       return `<button class="unit${on ? ' on' : ''}" data-action="sel" data-id="${f.id}">
         <span class="unit-name">${face(f)}${f.name}</span>

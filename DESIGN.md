@@ -668,6 +668,49 @@ The undead also lurch: their body dips and rises as they shuffle, so they don't 
   factions (the Tollmen sell guns).
 - Gear that's lost with a fallen survivor stays in the zone. Go back for it if you dare.
 
+### 8.3 Survivors in the game so far (build step 7)
+
+**7a: skills, traits and experience.**
+- **Six skills** (new survivors get any of them; your starting crew is set by the site):
+
+| Skill | At the base | In fights |
+|---|---|---|
+| Farmer | +50% in Farms and Kitchens | |
+| Mechanic | +50% in Workshops and Armories | |
+| Scout | +50% at the Radio Tower | 15% faster, a quarter quieter in melee |
+| Builder | Builds and clears rubble twice as fast | Barricades twice as fast |
+| **Medic** (new) | (the Clinic comes in 7b) | Patches up the most hurt squad mate within 2.5 tiles: 1 health every 3 seconds, when nothing is close. A small green cross rises. |
+| **Shooter** (new) | | +10% to hit, 1.5 tiles more range |
+
+- **One trait each**, shown as an icon after their name. About one in four is a flaw:
+
+| Trait | What it does |
+|---|---|
+| 🪨 Tough | +3 health in fights |
+| 👟 Quick | Moves 15% faster |
+| 🤫 Quiet | Half the noise in melee |
+| 🦁 Brave | Hits 25% harder up close |
+| 🦉 Night owl | Works 30% faster from 20:00 to 06:00, and a brighter light in night fights |
+| 💪 Hard worker | +20% at any job, building included |
+| 🍀 Lucky | Finds about a third more in crates and shelves |
+| 🫨 Clumsy (flaw) | 50% more noise in melee, searches 40% slower |
+| 🍖 Big eater (flaw) | Eats 50% more food |
+
+- **Experience and ranks:**
+  - **How they earn it:**
+    - 0.1 an hour at a job that suits their skill (about 2.4 a day).
+    - 0.04 an hour at other work, including building.
+    - 3 for coming home from a fight, plus 1 for each kill.
+  - **Ranks:** Rookie, then ◆ Seasoned at 15, then ★ Veteran at 45.
+  - **Each rank:** +1 health in fights and +4% to hit.
+  - **Work speed:** Seasoned work 10% faster, Veterans 25% faster.
+  - **Losing one:** a fallen veteran is named as one ("one of your veterans has fallen").
+- **The survivor card:** tap anyone in the Barn's survivor list (or in a building's job list)
+  to see:
+  - their portrait, skill and trait, with what each does
+  - their rank and progress to the next one
+  - where they are and their health in a fight
+
 ---
 
 ## 9. Winning and losing
@@ -748,6 +791,8 @@ We build in small slices so there's always something you can play and test.
      messages and Journal section that let you read it (section 5.8).*
 7. **Survivor depth:** skills, traits, morale, injuries and infection, plus gear slots and
    what outfits do (section 8.2).
+   - *7a done: Medic and Shooter skills, nine traits, experience and ranks, and the survivor
+     card (section 8.3).*
 8. **More content:** more buildings, zones and undead types, and more faction events.
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
 

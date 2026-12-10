@@ -270,9 +270,9 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
 
   // Bars over heads
   for (const f of z.squad) {
-    bar(f.x * TILE - 7, f.y * TILE - 21, 14, f.hp / Z.SURVIVOR_HP, f.hp > 4 ? '#8fd16a' : '#e6463c');
+    bar(f.x * TILE - 7, f.y * TILE - 21, 14, f.hp / f.maxHp, f.hp > 4 ? '#8fd16a' : '#e6463c');
     if (f.work > 0 && f.order && (f.order.kind === 'search' || f.order.kind === 'barricade')) {
-      const need = f.order.kind === 'search' ? Z.LOOT_TIME : Z.BARRICADE_TIME / (f.skill === 'builder' ? 2 : 1);
+      const need = f.order.kind === 'search' ? Z.LOOT_TIME * f.st.searchTime : Z.BARRICADE_TIME / (f.skill === 'builder' ? 2 : 1);
       bar(f.x * TILE - 7, f.y * TILE - 25, 14, (f.work * (f.order.kind === 'barricade' && f.skill === 'builder' ? 0.5 : 1)) / need, '#e8c24a');
     }
   }
@@ -551,7 +551,7 @@ function drawNight(z: ZoneState): void {
     d.fillRect(sx(x) - r * S, sy(y) - r * S, r * 2 * S, r * 2 * S);
   };
   const flick = 0.95 + 0.05 * Math.sin(clockT * 9);
-  for (const f of z.squad) hole(f.x * TILE, f.y * TILE - 6, Z.LIGHT_RADIUS * TILE * flick, 1);
+  for (const f of z.squad) hole(f.x * TILE, f.y * TILE - 6, Z.LIGHT_RADIUS * f.st.light * TILE * flick, 1);
   for (const e of z.fx) if (e.kind === 'shot') hole(e.x * TILE, e.y * TILE - 8, 3 * TILE * (1 - e.t / e.life), 0.9);
   // The way out, so you can always find it
   hole(TILE, (z.h / 2) * TILE, 1.5 * TILE, 0.5);
@@ -635,6 +635,12 @@ function drawFx(z: ZoneState): void {
       ctx.lineTo(sx(e.x2 * TILE), sy(e.y2 * TILE - 8));
       ctx.stroke();
       rect(e.x * TILE - 2, e.y * TILE - 10, 4, 4, `rgba(255,240,180,${1 - k})`);
+    } else if (e.kind === 'heal') {
+      // A medic's patch-up: a small green cross rising
+      const a = 1 - k;
+      const y = e.y * TILE - 22 - k * 6;
+      rect(e.x * TILE - 1, y - 2, 2, 6, `rgba(120,230,120,${a})`);
+      rect(e.x * TILE - 3, y, 6, 2, `rgba(120,230,120,${a})`);
     } else if (e.kind === 'scream') {
       // The shriek: a fast purple ring out to everyone who heard it
       for (let n = 0; n < 2; n++) {

@@ -13,6 +13,8 @@ import {
 import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './story';
 import { factionsDay, factionsTrip } from './factions';
 import { directorDay } from './director';
+import { isNight } from './zones';
+import { RANKS, TRAITS, XP, eatMult, rankOf, workMult } from './traits';
 
 export type Log = (msg: string) => void;
 
@@ -20,8 +22,16 @@ export function isHungry(s: GameState): boolean {
   return s.res.food <= 0.001;
 }
 
-export function workerPower(v: Survivor, d: BuildingDef): number {
-  return 1 + (d.skill === v.skill ? SKILL_BONUS : 0);
+export function workerPower(v: Survivor, d: BuildingDef, night = false): number {
+  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night);
+}
+
+/** Experience: log it when someone moves up a rank. */
+export function gainXp(v: Survivor, amount: number, log: Log): void {
+  const was = rankOf(v.xp);
+  v.xp += amount;
+  const now = rankOf(v.xp);
+  if (now > was) log(`${RANKS[now].icon} ${v.name} is now ${RANKS[now].name.toLowerCase()}: better at their work, and tougher in a fight.`);
 }
 
 export function hasBonus(s: GameState, b: Building): boolean {
@@ -47,7 +57,7 @@ export function buildingRates(s: GameState, b: Building): Rates {
   let power = 0;
   for (const id of b.workers) {
     const v = s.survivors.find((x) => x.id === id);
-    if (v) power += workerPower(v, d);
+    if (v) power += workerPower(v, d, isNight(s.time));
   }
   const mult = (bonus ? d.bonus!.mult : 1) * (isHungry(s) ? HUNGRY_MULT : 1) * groundMult(s, b);
   return {
@@ -116,8 +126,18 @@ export function tick(s: GameState, dt: number, log: Log): void {
     s.res[d.produces.res] += r.out * dt * frac;
   }
 
+  // 1b. Experience from work
+  for (const b of s.buildings) {
+    if (!b.built || !b.workers.length) continue;
+    const d = BUILDINGS[b.type];
+    for (const id of b.workers) {
+      const v = s.survivors.find((x) => x.id === id);
+      if (v) gainXp(v, dt * (d.skill === v.skill ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
+    }
+  }
+
   // 2. Eating
-  const eat = s.survivors.length * FOOD_PER_SURVIVOR_HOUR * dt;
+  const eat = s.survivors.reduce((n, v) => n + eatMult(v), 0) * FOOD_PER_SURVIVOR_HOUR * dt;
   if (s.res.food >= eat) {
     s.res.food -= eat;
     s.hungerHours = Math.max(0, s.hungerHours - dt);
@@ -182,7 +202,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
       const v = idle[next++];
       v.site = site.key;
       anchors.set(v.id, site.rect);
-      power += v.skill === 'builder' ? 2 : 1;
+      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time));
+      gainXp(v, dt * (v.skill === 'builder' ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
     }
     if (power > 0) site.work(power * hungerMult * dt);
   }
@@ -193,7 +214,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     const d = BUILDINGS[radio.type];
     const power = radio.workers.reduce((n, id) => {
       const v = s.survivors.find((x) => x.id === id);
-      return n + (v ? workerPower(v, d) : 0);
+      return n + (v ? workerPower(v, d, isNight(s.time)) : 0);
     }, 0);
     if (totalBeds(s) > s.survivors.length) {
       s.bedWarned = false;
@@ -202,7 +223,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
         s.radioTimer = 0;
         const v = makeSurvivor(s);
         s.survivors.push(v);
-        log(`${v.name} (${SKILLS[v.skill].name}) heard your radio and joined!`);
+        log(`${v.name} (${SKILLS[v.skill].name}, ${TRAITS[v.trait].name.toLowerCase()}) heard your radio and joined!`);
       }
     } else if (!s.bedWarned) {
       s.bedWarned = true;

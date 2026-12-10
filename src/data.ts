@@ -2,7 +2,7 @@
 // so balancing the game means editing this one file.
 
 export type ResourceId = 'food' | 'materials' | 'ammo';
-export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder';
+export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder' | 'medic' | 'shooter';
 export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio';
 export type Cost = Partial<Record<ResourceId, number>>;
 
@@ -15,8 +15,10 @@ export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
 export const SKILLS: Record<SkillId, { name: string; color: string; desc: string }> = {
   farmer: { name: 'Farmer', color: '#9be36a', desc: '+50% in Farms and Kitchens' },
   mechanic: { name: 'Mechanic', color: '#f0b54a', desc: '+50% in Workshops and Armories' },
-  scout: { name: 'Scout', color: '#6ad1e3', desc: '+50% at the Radio Tower' },
-  builder: { name: 'Builder', color: '#e3836a', desc: 'Builds and clears rubble twice as fast' },
+  scout: { name: 'Scout', color: '#6ad1e3', desc: '+50% at the Radio Tower. In fights: 15% faster, and quieter in melee' },
+  builder: { name: 'Builder', color: '#e3836a', desc: 'Builds and clears rubble twice as fast. In fights: barricades twice as fast' },
+  medic: { name: 'Medic', color: '#eeeeee', desc: 'In fights: patches up hurt squad mates close by' },
+  shooter: { name: 'Shooter', color: '#b07ae0', desc: 'In fights: hits more often, from further away' },
 };
 
 export interface BuildingDef {

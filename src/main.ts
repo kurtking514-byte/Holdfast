@@ -6,14 +6,15 @@ import {
   GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, mostlyConcrete, newGame,
   newId, pay, rectOf, refund, saveGame,
 } from './state';
-import { tick } from './sim';
+import { gainXp, tick } from './sim';
+import { XP } from './traits';
 import { drawSimple } from './render';
 import { drawPixel } from './render-pixel';
 import { Art, loadArt } from './art';
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
 import {
-  bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml,
+  bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml, survivorHtml,
   fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml,
 } from './ui';
 import { FactionId, FACTIONS, afterAttack, answerEvent, completeRequest, factionAt, factionsAfterFight, guardsFor, trade } from './factions';
@@ -35,6 +36,7 @@ type Mode =
   | { kind: 'zone'; id: string } // a zone's panel on the city map
   | { kind: 'squad'; zone: string; picked: number[] } // choosing who goes out
   | { kind: 'journal' }
+  | { kind: 'survivor'; id: number; back: Mode } // one person's card; closing goes back to where you were
   | { kind: 'fallen' } // nobody is left: the game is lost
   | { kind: 'faction'; id: FactionId }
   | { kind: 'contacts' }
@@ -171,6 +173,13 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'open-base': () => leaveMap(),
   journal: () => { mode = { kind: 'journal' }; },
+  survivor: (el) => {
+    const id = Number(el.dataset.id);
+    if (s.survivors.some((v) => v.id === id)) mode = { kind: 'survivor', id, back: mode.kind === 'survivor' ? mode.back : mode };
+  },
+  'survivor-back': () => {
+    if (mode.kind === 'survivor') mode = mode.back;
+  },
   contacts: () => { mode = { kind: 'contacts' }; },
   'open-faction': (el) => {
     const id = el.dataset.faction as FactionId;
@@ -435,7 +444,7 @@ function startFight(): void {
     return;
   }
   const notes = NOTES.filter((n) => n.zone === cz.id && !r.found.includes(n.id) && !s.notes.includes(n.id)).map((n) => n.id);
-  const members = team.map((v) => ({ sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: t.ammoEach }));
+  const members = team.map((v) => ({ sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: t.ammoEach, trait: v.trait, xp: v.xp }));
   const holder = (r.holder ?? null) as FactionId | null;
   const people = holder ? guardsFor(s, holder, cz.danger) : undefined;
   const night = isNight(s.time);
@@ -473,6 +482,11 @@ function endFight(): void {
     if (z.result === 'left') r.found.push(...z.notesFound);
     if (z.faction) afterAttack(s, z.faction as FactionId, fight.zone, z.peopleAlerted || z.peopleKilled > 0, z.peopleKilled, z.peopleGone, toast);
     factionsAfterFight(s, fight.zone, z.shots, z.kills, r.undead === 0 && !r.holder, toast);
+  }
+  // Those who made it learn from it
+  for (const f of z.squad) {
+    const v = s.survivors.find((x) => x.id === f.sid);
+    if (v) gainXp(v, f.kills * XP.KILL + XP.FIGHT, toast);
   }
   const lost = new Set(z.fallen.map((f) => f.sid));
   s.survivors = s.survivors.filter((v) => !lost.has(v.id));
@@ -549,6 +563,11 @@ function renderUI(): void {
   else if (mode.kind === 'event') sheet = eventHtml(s);
   else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked);
   else if (mode.kind === 'journal') sheet = journalHtml(s);
+  else if (mode.kind === 'survivor') {
+    const id = mode.id;
+    const v = s.survivors.find((x) => x.id === id);
+    sheet = v ? survivorHtml(s, v) : '';
+  }
   else if (mode.kind === 'fallen') sheet = fallenHtml(s);
   if (sheet !== lastSheet) {
     sheetEl.innerHTML = lastSheet = sheet;

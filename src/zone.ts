@@ -3,6 +3,7 @@
 
 import { ResourceId, SkillId } from './data';
 import { UNDEAD, UndeadKind, Z, ZoneDef, rollKind, rollLoot } from './zones';
+import { FightStats, TraitId, fightStats, rankOf } from './traits';
 import { Look } from './people';
 import { noteById } from './story';
 
@@ -36,6 +37,12 @@ export interface Fighter extends Unit {
   name: string;
   skill: SkillId;
   look: Look;
+  trait: TraitId;
+  xp: number;
+  st: FightStats; // what their skill, trait and rank do here
+  maxHp: number;
+  kills: number;
+  healT: number; // medics: seconds until they can patch someone up again
   ammo: number;
   act: number; // seconds since the last swing or shot (for drawing)
   actKind: 'melee' | 'shot' | null;
@@ -81,7 +88,7 @@ export const isRaider = (u: object): u is Raider => 'faction' in u;
 const isFighter = (u: object): u is Fighter => 'sid' in u;
 
 export interface Fx {
-  kind: 'slash' | 'shot' | 'noise' | 'blood' | 'scream';
+  kind: 'slash' | 'shot' | 'noise' | 'blood' | 'scream' | 'heal';
   x: number;
   y: number;
   x2: number;
@@ -230,7 +237,7 @@ function occupied(z: ZoneState, x: number, y: number): boolean {
 
 // ---------- Setting up ----------
 
-export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number }
+export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number }
 
 /** What the zone remembers from earlier trips. */
 export interface ZoneMemory {
@@ -285,9 +292,11 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
   entry.sort((a, b) => b.x - a.x || Math.abs(a.y - h / 2) - Math.abs(b.y - h / 2));
   members.forEach((m, k) => {
     const p = entry[k % entry.length];
+    const st = fightStats(m.skill, m.trait, m.xp);
     z.squad.push({
       id: z.nextId++, sid: m.sid, name: m.name, skill: m.skill, look: m.look, ammo: m.ammo,
-      x: p.x + 0.5, y: p.y + 0.5, hp: Z.SURVIVOR_HP, path: [], cool: 0, hit: 0, moving: false, fx: 1, fy: 0,
+      trait: m.trait, xp: m.xp, st, maxHp: st.maxHp, kills: 0, healT: 2,
+      x: p.x + 0.5, y: p.y + 0.5, hp: st.maxHp, path: [], cool: 0, hit: 0, moving: false, fx: 1, fy: 0,
       order: null, work: 0, repath: 0, act: 9, actKind: null,
     });
   });
@@ -515,7 +524,7 @@ function canMelee(z: ZoneState, f: Fighter, zb: Foe): boolean {
 }
 
 function canShoot(z: ZoneState, f: Fighter, zb: Foe): boolean {
-  return z.stance === 'loud' && f.ammo > 0 && dist(f.x, f.y, zb.x, zb.y) <= Z.SHOT_RANGE && canSee(z, f.x, f.y, zb.x, zb.y);
+  return z.stance === 'loud' && f.ammo > 0 && dist(f.x, f.y, zb.x, zb.y) <= Z.SHOT_RANGE + f.st.range && canSee(z, f.x, f.y, zb.x, zb.y);
 }
 
 function strike(z: ZoneState, f: Fighter, zb: Foe): void {
@@ -525,12 +534,12 @@ function strike(z: ZoneState, f: Fighter, zb: Foe): void {
   f.fx = zb.x - f.x;
   f.fy = zb.y - f.y;
   z.fx.push({ kind: 'slash', x: zb.x, y: zb.y, x2: f.x, y2: f.y, r: 0, t: 0, life: 0.25 });
-  noise(z, f.x, f.y, Z.NOISE_MELEE);
+  noise(z, f.x, f.y, Z.NOISE_MELEE * f.st.meleeNoise);
   // A blow they didn't see coming hits twice as hard
   const sneak = isRaider(zb) ? zb.state === 'guard' : zb.state !== 'chase';
   z.melees++;
   if (sneak) z.sneaks++;
-  hurt(z, zb, Z.MELEE_DMG * (sneak ? Z.SNEAK_MULT : 1), f);
+  hurt(z, zb, Z.MELEE_DMG * f.st.meleeDmg * (sneak ? Z.SNEAK_MULT : 1), f);
 }
 
 function shoot(z: ZoneState, f: Fighter, zb: Foe): void {
@@ -541,7 +550,7 @@ function shoot(z: ZoneState, f: Fighter, zb: Foe): void {
   f.ammo--;
   f.fx = zb.x - f.x;
   f.fy = zb.y - f.y;
-  const hit = Math.random() < (!isRaider(zb) ? 0.85 : inCover(z, zb, f) ? Z.SURVIVOR_COVER_HIT : Z.SURVIVOR_HIT_PERSON);
+  const hit = Math.random() < Math.min(0.97, f.st.aim + (!isRaider(zb) ? 0.85 : inCover(z, zb, f) ? Z.SURVIVOR_COVER_HIT : Z.SURVIVOR_HIT_PERSON));
   const miss = hit ? 0 : 0.6;
   z.fx.push({ kind: 'shot', x: f.x, y: f.y, x2: zb.x + miss, y2: zb.y - miss, r: 0, t: 0, life: 0.12 });
   noise(z, f.x, f.y, Z.NOISE_SHOT);
@@ -553,6 +562,7 @@ function shoot(z: ZoneState, f: Fighter, zb: Foe): void {
 function hurt(z: ZoneState, foe: Foe, dmg: number, by: Unit): void {
   if (isRaider(foe)) {
     hurtRaider(z, foe, dmg);
+    if (foe.hp <= 0 && isFighter(by)) by.kills++;
     return;
   }
   const zb = foe;
@@ -566,6 +576,7 @@ function hurt(z: ZoneState, foe: Foe, dmg: number, by: Unit): void {
   z.fx.push({ kind: 'blood', x: zb.x, y: zb.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.5 });
   if (isFighter(by)) {
     z.kills++;
+    by.kills++;
     if (zb.bash >= 0) z.chokeKills++;
   }
 }
@@ -588,7 +599,7 @@ function damageFighter(z: ZoneState, f: Fighter, dmg: number): void {
   z.selected.delete(f.id);
   z.fallen.push({ name: f.name, skill: f.skill, sid: f.sid });
   z.corpses.push({ x: f.x, y: f.y, zombie: false, skill: f.skill, look: f.look, flip: f.fx < 0 });
-  z.log.push(`${f.name} has fallen.`);
+  z.log.push(rankOf(f.xp) === 2 ? `${f.name}, one of your veterans, has fallen.` : `${f.name} has fallen.`);
   if (!z.squad.length) z.result = 'wiped';
 }
 
@@ -817,6 +828,7 @@ function updateFighter(z: ZoneState, f: Fighter, dt: number): void {
   f.cool -= dt;
   f.hit -= dt;
   f.repath -= dt;
+  if (f.st.heals) patchUp(z, f, dt);
   const o = f.order;
 
   // A move order is a run: no stopping to fight (that's how you fall back), but they still
@@ -826,7 +838,7 @@ function updateFighter(z: ZoneState, f: Fighter, dt: number): void {
       const zb = nearest(z, f, (q) => canMelee(z, f, q));
       if (zb) strike(z, f, zb);
     }
-    follow(z, f, Z.SURVIVOR_SPEED, dt, 'survivor');
+    follow(z, f, Z.SURVIVOR_SPEED * f.st.speed, dt, 'survivor');
     if (!f.path.length) f.order = null;
     return;
   }
@@ -851,7 +863,7 @@ function updateFighter(z: ZoneState, f: Fighter, dt: number): void {
   if (f.order.kind === 'attack' && target) {
     if (dist(f.x, f.y, target.x, target.y) < 1.8 && canSee(z, f.x, f.y, target.x, target.y)) {
       f.path = [];
-      stepToward(z, f, target.x, target.y, Z.SURVIVOR_SPEED, dt, Z.MELEE_REACH * 0.8);
+      stepToward(z, f, target.x, target.y, Z.SURVIVOR_SPEED * f.st.speed, dt, Z.MELEE_REACH * 0.8);
       return;
     }
     if (f.repath <= 0 || !f.path.length) {
@@ -859,7 +871,7 @@ function updateFighter(z: ZoneState, f: Fighter, dt: number): void {
       const goal = tileOf(target);
       f.path = findPath(z, tileOf(f), (x, y) => adjacent({ x, y }, goal) || (x === goal.x && y === goal.y), goal, 'survivor') ?? [];
     }
-    follow(z, f, Z.SURVIVOR_SPEED, dt, 'survivor');
+    follow(z, f, Z.SURVIVOR_SPEED * f.st.speed, dt, 'survivor');
     return;
   }
 
@@ -877,12 +889,35 @@ function updateFighter(z: ZoneState, f: Fighter, dt: number): void {
       f.path = p;
       if (!p.length) return;
     }
-    follow(z, f, Z.SURVIVOR_SPEED, dt, 'survivor');
+    follow(z, f, Z.SURVIVOR_SPEED * f.st.speed, dt, 'survivor');
     return;
   }
   f.fx = spot.x + 0.5 - f.x;
   f.fy = spot.y + 0.5 - f.y;
   useThing(z, f, f.order, dt);
+}
+
+/**
+ * A medic patches up the most hurt squad mate within reach (or themselves), a point of
+ * health every few seconds, as long as nothing is in their face.
+ */
+function patchUp(z: ZoneState, f: Fighter, dt: number): void {
+  f.healT -= dt;
+  if (f.healT > 0) return;
+  if (nearest(z, f, (q) => dist(f.x, f.y, q.x, q.y) < 2.2)) {
+    f.healT = 0.5;
+    return;
+  }
+  const hurt = z.squad
+    .filter((m) => m.hp < m.maxHp && dist(f.x, f.y, m.x, m.y) <= Z.HEAL_REACH)
+    .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+  if (!hurt) {
+    f.healT = 0.5;
+    return;
+  }
+  f.healT = Z.HEAL_EVERY;
+  hurt.hp = Math.min(hurt.maxHp, hurt.hp + 1);
+  z.fx.push({ kind: 'heal', x: hurt.x, y: hurt.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.8 });
 }
 
 function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
@@ -907,8 +942,8 @@ function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
       return;
     }
     f.work += dt;
-    if (f.work < Z.LOOT_TIME) return;
-    const got = Object.entries(loot).filter(([, n]) => n);
+    if (f.work < Z.LOOT_TIME * f.st.searchTime) return;
+    const got = Object.entries(loot).filter(([, n]) => n).map(([r, n]) => [r, Math.round(n! * f.st.loot)] as const);
     for (const [r, n] of got) z.found[r as ResourceId] += n!;
     z.loot.set(i, null);
     z.log.push(got.length ? `${f.name} found ${got.map(([r, n]) => `${n} ${r}`).join(' and ')}.` : `${f.name} found nothing. Picked clean.`);
