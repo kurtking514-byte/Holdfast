@@ -314,6 +314,50 @@ These are the fight rules in zones today. The base's own night raids are unchang
 **First test:** in 100 test fights, a squad of four going in loud lost 0.15 survivors per
 fight on day 1, 0.20 by day 8, and 0.30 on day 14 at night.
 
+### 5.8 The director in the game so far (build step 6)
+The base itself isn't attacked by the undead yet, so for now the director watches your
+fights in zones and pushes back there and on the city map. "Turtling" (section 5.4) waits
+until the base can be attacked. Staying home stands in for it.
+
+**What it watches.** After every fight it updates four habits. Each is a running average
+from 0 to 1, and one fight moves it about a third of the way toward what you just did:
+
+| Habit | Measured as | Its answer |
+|---|---|---|
+| **Loud** | shots ÷ (shots + knife blows) | Up to +12% screamers. Gunfire also pulls Hollows in from the street: every 9 shots at first, down to 1 group of 3 every 5 shots. Zones held by factions already do this; loud play makes it worse there too. |
+| **Holding doorways** | kills of undead bashing a door or barricade ÷ all kills | Up to +12% brutes. |
+| **Night fighting** | share of fights that start at night | Up to +18% runners, in night fights only. |
+| **Sneaking** | sneak attacks ÷ kills | The undead see up to 1.5 tiles further, and up to +8% runners. |
+
+- **When it answers:** a habit draws no answer below 0.5 and the full answer at 0.85.
+- **It warms up slowly:** nothing on days 1 and 2, then it grows to full strength by day 6.
+- **Change your habits and it lets go:** once a habit drops back below 0.42, the answer
+  fades and you're told so.
+
+**Tough but fair: heat.** A hidden number from -1 to 1.
+- Losing survivors in a fight cools it a lot (more if most of the squad fell).
+- A clean win (3+ kills, nobody lost) warms it a little.
+- It drifts back toward 0 every night.
+- **Easing off:** below 0 (or with only 2-3 survivors left), it eases off: up to half the
+  runners, brutes and screamers, and up to a quarter fewer undead in the zone (they wandered
+  off), and its own answers above fade too.
+- **Pushing:** well above 0, up to 30% more of the special kinds and 20% more undead.
+
+**Staying home.** From day 6, if no squad has gone into a zone for 3 days, two random open
+zones gain one undead every night, on top of the usual slow refill.
+
+**Reading it.** The director stays hidden, but the player can learn it:
+- When it starts answering a habit (or stops), you get a 🧠 message. The message goes into
+  the Journal under "What the Hollows have learned".
+- The zone panel adds a line, for example "They've learned how you fight. Expect more
+  screamers and Hollows following your gunfire."
+- Night-only answers show only if the squad would arrive in the dark.
+
+**First test:** six loud fights pushed Loud from 0.3 to 0.71. Screamers went from 6% to
+13%, and gunfire started pulling in Hollows two at a time. Six quiet fights brought it back
+down to 0.08, and you're told "Fewer screamers lately." Losing a whole squad of four
+triggered the easing off.
+
 ---
 
 ## 6. The story: "The Hum"
@@ -700,6 +744,8 @@ We build in small slices so there's always something you can play and test.
    - *Done: runners, brutes, screamers, flocking, horde push, sneak attacks and night in fights
      (section 5.7).*
 6. **The director:** adapting spawns to the player's habits.
+   - *Done: four habits it answers, heat that eases off or pushes, staying home, and the
+     messages and Journal section that let you read it (section 5.8).*
 7. **Survivor depth:** skills, traits, morale, injuries and infection, plus gear slots and
    what outfits do (section 8.2).
 8. **More content:** more buildings, zones and undead types, and more faction events.

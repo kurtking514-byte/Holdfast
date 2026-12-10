@@ -12,6 +12,7 @@ import {
 } from './city';
 import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './story';
 import { factionsDay, factionsTrip } from './factions';
+import { directorDay } from './director';
 
 export type Log = (msg: string) => void;
 
@@ -89,6 +90,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   if (Math.floor(s.time / 24) !== dayBefore) {
     newDay(s, Math.floor(s.time / 24));
     factionsDay(s, Math.floor(s.time / 24), log);
+    directorDay(s, log);
   }
   travel(s, dt, log);
 

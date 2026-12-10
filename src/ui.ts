@@ -7,6 +7,7 @@ import {
 } from './state';
 import { buildingRates, isHungry, netRates, siteKeyBuilding, siteKeyDebris } from './sim';
 import { Z, isNight, newKindsText } from './zones';
+import { expectText } from './director';
 import { ZoneState, canLeave } from './zone';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
@@ -283,7 +284,8 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   else state = `<p>⚠ Danger: ? <small class="hint">(not scouted)</small><br>🎒 Might hold: ${z.guess}</p>`;
   const searched = r.searched.length ? `<p class="hint">${r.searched.length} crates and shelves already searched.</p>` : '';
   const kinds = r.undead > 0 ? newKindsText(Math.floor(s.time / 24) + 1, z.danger) : '';
-  const watch = kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '';
+  const learned = r.undead > 0 && !holder ? expectText(s, isNight(s.time + hours)) : '';
+  const watch = (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '');
   const claimRow = !r.claimed && !holder && r.undead === 0
     ? `<p class="hint">Claim it to get ${incomeText(z.income)}. Unclaimed zones fill up with undead again.</p>
        <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🪵)</button></div>`
@@ -360,10 +362,15 @@ export function journalHtml(s: GameState): string {
   const signs = rumoursOf(s)
     .map((r) => `<div class="note sign"><b>${r.faction ? `${FACTIONS[r.faction].icon} ` : '👁 '}Day ${r.day}</b><p>${r.text}</p></div>`)
     .join('');
-  const empty = !notes && !radio && !signs
+  const hollows = s.director.log
+    .slice()
+    .reverse()
+    .map((e) => `<div class="note hollow"><b>🧠 Day ${e.day}</b><p>${e.text}</p></div>`)
+    .join('');
+  const empty = !notes && !radio && !signs && !hollows
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}${empty}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
+  return `${head('Journal')}${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 

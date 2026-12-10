@@ -19,6 +19,7 @@ import {
 import { FactionId, FACTIONS, afterAttack, answerEvent, completeRequest, factionAt, factionsAfterFight, guardsFor, trade } from './factions';
 import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zone';
 import { Z, isNight, undeadMix } from './zones';
+import { afterFightDirector, planFight } from './director';
 import { drawZone, resetZoneArt } from './render-zone';
 import { CLAIM_COST, cityZone, the, travelHours, zoneDef } from './city';
 import { NOTES } from './story';
@@ -438,8 +439,10 @@ function startFight(): void {
   const holder = (r.holder ?? null) as FactionId | null;
   const people = holder ? guardsFor(s, holder, cz.danger) : undefined;
   const night = isNight(s.time);
-  const mix = undeadMix(Math.floor(s.time / 24) + 1, cz.danger);
-  const z = makeZone(zoneDef(s.seed, cz), members, t.materials, { undead: r.undead, searched: r.searched, notes, people, night, mix });
+  const plan = planFight(s, r.undead, undeadMix(Math.floor(s.time / 24) + 1, cz.danger), !!holder);
+  const z = makeZone(zoneDef(s.seed, cz), members, t.materials, {
+    undead: plan.undead, searched: r.searched, notes, people, night, mix: plan.mix, sightBonus: plan.sightBonus, horde: plan.horde,
+  });
   if (onMap) leaveMap();
   fight = { z, zone: cz.id, barricade: false, baseCam: { ...cam } };
   mode = { kind: 'none' };
@@ -474,6 +477,7 @@ function endFight(): void {
   const lost = new Set(z.fallen.map((f) => f.sid));
   s.survivors = s.survivors.filter((v) => !lost.has(v.id));
   for (const b of s.buildings) b.workers = b.workers.filter((w) => !lost.has(w));
+  afterFightDirector(s, z, toast);
   if (z.result === 'left' && t) {
     t.ids = t.ids.filter((id) => !lost.has(id));
     t.phase = 'back';

@@ -7,6 +7,7 @@ import { Look, randomLook } from './people';
 import { ZoneRecord, newRecord, zonesFor } from './city';
 import { seeded } from './art';
 import { FactionEvent, FactionId, FactionRecord, Rumour, newFactions } from './factions';
+import { Director, newDirector } from './director';
 
 export interface Building {
   id: number;
@@ -79,6 +80,7 @@ export interface GameState {
   factions: Record<FactionId, FactionRecord>;
   event: FactionEvent | null; // a meeting or a demand waiting for your answer
   rumours: Rumour[]; // signs of others and city news, for the Journal
+  director: Director; // what the Hollows have learned about how you fight
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -174,6 +176,7 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     factions: newFactions(),
     event: null,
     rumours: [],
+    director: newDirector(),
   };
   fillCity(s);
   const { w, h } = site.hq;
@@ -293,6 +296,7 @@ export function loadGame(): GameState | null {
       game.factions ??= newFactions();
       game.event ??= null;
       game.rumours ??= [];
+      game.director ??= newDirector();
       for (const v of game.survivors) v.look ??= randomLook(seeded(game.seed + v.id * 7919));
       if (!game.trip) for (const v of game.survivors) v.away = false;
       fillCity(game);
