@@ -54,7 +54,7 @@ build.
   makes patients unhappy. A workshop next to the walls repairs them faster.
 - **Noise and light.** Busy, loud, bright bases attract more undead. You trade speed for stealth.
 - **Workers are people.** Every building needs survivors assigned to it, and each survivor has
-  skills (see section 6).
+  skills (see section 8).
 - **Damage is real.** Breaches damage buildings, and fires can spread between neighbors.
 
 ### Choosing your holdout (where you start)
@@ -225,14 +225,128 @@ A hidden "director" watches your habits and pushes back, so no single trick work
 - **Evolution:** every few days, new types appear and old ones grow stronger. You have to keep
   getting better too.
 
-### 5.6 Other survivors (later)
-Not every enemy is undead. Human groups like raiders or traders have real plans: they trade,
-demand payment, steal from your zones, or lead a horde into you on purpose. They make the map
-feel alive.
+### 5.6 Other survivors
+Not every enemy is undead. See section 7 for the factions.
 
 ---
 
-## 6. Survivors
+## 6. The story: "The Hum"
+
+Our own story, told in small pieces while you play. It explains the rules the game already
+has, so the story and the play make sense together.
+
+### What happened
+- The game takes place in **Kestrel Falls**, a river town with farms on one side, warehouses
+  and a highway on the other, and a hospital and a power plant in between.
+- Weeks before the outbreak, people started hearing a **low hum at night**. Nobody could find
+  where it came from. Some heard it, some didn't.
+- The ones who heard it stopped sleeping. Then they stopped talking. Then they stopped being
+  people.
+- The dead are called **Hollows**. They still chase the Hum, and any loud sound is close
+  enough: a gunshot, an alarm, a generator. **That is why noise is so dangerous** (section
+  5.1). In the game's own text the undead are called Hollows; this plan keeps saying "undead".
+
+### The mystery
+- A radio station keeps broadcasting a calm voice: *"North Light is open. Come north. Bring
+  who you can."*
+- Nobody knows whether North Light is real, a trap, or something stranger, or whether the
+  voice has something to do with the Hum.
+- Reaching and securing that radio station is the **story goal** (section 9).
+
+### How you learn it
+No long cutscenes. Short pieces of story turn up while you play:
+- **Notes** found when searching crates and shelves in zones: diaries, hospital memos, work
+  orders from the power plant. They are kept in a **journal** you can reread.
+- **Radio messages** picked up by the Radio Tower: the North Light voice, faction news, and
+  warnings about hordes.
+- **Faction leaders** (section 7). Each group knows a different part of the truth, and they
+  only tell you when they trust you.
+
+### The story in three parts
+1. **Hold on:** survive at your holdout, clear nearby zones, find the first notes about the
+   Hum.
+2. **Meet the others:** run into the factions, pick friends and enemies, and learn what each
+   one knows.
+3. **Go north:** push across the city to the radio station and find out what North Light is.
+
+---
+
+## 7. Factions (other survivors)
+
+Not every survivor is on your side. Four groups have their own home zones on the city map,
+their own plans, and their own opinion of you. They also **hate each other**, so the city keeps
+changing even when you aren't doing anything.
+
+| Faction | Who they are | Home zone | They like | They hate |
+|---|---|---|---|---|
+| **The Tollmen** | Raiders who hold the highway bridges and charge anyone who crosses. | The bridge | Strength, paying up, winning fights | Weakness, refusing their tolls |
+| **The Lantern Choir** | A quiet cult. They believe the Hollows are lost souls to be guided, not killed. | The old church | Quiet, sneaking, sparing Hollows | Gunfire near their zones, killing many Hollows |
+| **Mercy Ward** | Nurses and doctors holding the hospital. They want a cure. | The hospital | Medicine and supplies, bringing them Hollows to study | Raiders, people who turn their wounded away |
+| **The Grid** | Utility workers trying to restart the power plant. | The power plant | Fuel, materials, clearing zones along the power lines | Sabotage, anyone who blocks the lines |
+
+**What each faction gives a friend, and does to an enemy:**
+
+| Faction | As friends | As enemies |
+|---|---|---|
+| **The Tollmen** | Safe roads (faster supply lines), cheap guns and ammo | They demand tolls, raid your outposts and claimed zones |
+| **The Lantern Choir** | They teach noise tricks: bells and lures that pull hordes away | They ring bells outside your walls and bring the horde to you |
+| **Mercy Ward** | Medicine, healing for your wounded, and the truth about the Hum | No medicine, and your wounded are turned away |
+| **The Grid** | Power: generators, floodlights, powered alarms | They cut the power to your zones |
+
+### 7.1 Mood
+- Each faction has a **mood** toward you: **Hostile, Wary, Neutral, Friendly, Allied**.
+  Behind it is a hidden score.
+- Everyone starts at **Wary**, except a faction your starting site annoys (for example, the
+  Gas Station sits on the Tollmen's road).
+- The mood goes up when you finish their requests, trade with them, do what they like, or
+  fight their enemies. It goes down when you do what they hate, refuse them, attack them, or
+  help their rivals.
+- **Hostile** factions raid you. **Allied** factions send help, share their home zone's
+  benefits, and tell you their part of the story.
+
+### 7.2 What they do with you
+- **Requests:** "Bring us 20 food." "Clear the school." "Kill the Screamer near our church."
+  Finishing one raises their mood and gives a reward.
+- **Trade:** swap resources at their home zone, at prices that depend on their mood.
+- **Demands:** a strong faction may demand payment. Paying keeps the peace for a while;
+  refusing makes them angry.
+- **Competing for zones:** factions claim zones on the city map too. A zone they hold can't
+  be claimed by you unless you take it from them.
+- **People switch sides:** an unhappy survivor might leave to join a faction, and a
+  faction's survivor might join you if you treat them better.
+
+### 7.3 They hate each other too
+| Pair | How they feel | Why |
+|---|---|---|
+| **Tollmen and Mercy Ward** | Bitter enemies | The Tollmen raid the hospital's supply runs. Mercy Ward refuses to treat their wounded. |
+| **Tollmen and Lantern Choir** | Enemies | The Tollmen shoot Hollows for fun. To the Choir, that's murdering souls. |
+| **Tollmen and The Grid** | Uneasy deal | The Grid pays the Tollmen fuel to keep the roads to the power plant open. Both sides hate it. |
+| **Lantern Choir and Mercy Ward** | Enemies | Mercy Ward wants Hollows to study and cure. The Choir calls that torture and sometimes "frees" the ones the hospital keeps. |
+| **Lantern Choir and The Grid** | Worst enemies | The Grid wants the Choir's zone, and its generators and floodlights are loud and draw Hollows. The Choir cuts the power lines. |
+| **Mercy Ward and The Grid** | Friends | The hospital needs power, so the Grid looks after them. The only pair that gets along. |
+
+**How it plays out:**
+- **They fight without you.** Now and then a faction attacks a rival's zone on the city map.
+  Zones change hands, and you hear about it on the radio ("The Tollmen hit the Grid's
+  substation last night...").
+- **Helping one angers its rivals.** Bring medicine to Mercy Ward and the Tollmen like you
+  less. You can't be friends with everyone.
+- **Playing them against each other:** tip off the Tollmen about a Choir supply run and pick
+  up what's left, or keep peace between two groups for a reward from both.
+- **Deals change:** if one faction (or you) gets too strong, the others can team up against
+  it.
+- **A faction can be wiped out.** Its home zone becomes a zone anyone can take, and its loss
+  is felt: if the Grid falls, Mercy Ward goes dark without power.
+
+### 7.4 Fighting people
+- In a zone, faction members are dots too. Unlike the Hollows, they **take cover, shoot back
+  and retreat** when losing.
+- Their gunfire makes noise like yours does, so a fight between people can bring a horde
+  down on both sides. You can use that.
+
+---
+
+## 8. Survivors
 
 Every dot is a person with:
 - A **name**, a **skill** (builder, farmer, medic, shooter, scout, mechanic) and a **trait**
@@ -245,17 +359,18 @@ Losing a veteran should hurt. That's what makes risky orders feel tense.
 
 ---
 
-## 7. Winning and losing
+## 9. Winning and losing
 
 - **Lose:** your base falls (no survivors left, or the main building is destroyed).
-- **Win (story mode):** reach and secure a final goal, for example claim the radio station and
-  call for rescue, or reach a safe zone with enough survivors.
+- **Win (story mode):** reach and secure the radio station that broadcasts "North Light"
+  (section 6) with enough survivors, and find out what North Light really is. Factions can
+  help or block the way there.
 - **Endless mode (later):** survive as many days as you can while the director keeps
   escalating.
 
 ---
 
-## 8. Phone controls
+## 10. Phone controls
 
 - **Tap** to select a dot or building, **drag** to box-select a squad.
 - **Tap the ground** to move, **tap an object** to use it.
@@ -268,7 +383,7 @@ Losing a veteran should hurt. That's what makes risky orders feel tense.
 
 ---
 
-## 9. How we'll build it (tech)
+## 11. How we'll build it (tech)
 
 - A **web game** that runs in a phone's browser. Easy to test, with no app store needed. It can
   be wrapped as a real phone app later.
@@ -278,7 +393,7 @@ Losing a veteran should hurt. That's what makes risky orders feel tense.
 
 ---
 
-## 10. Build order (small steps, each one playable)
+## 12. Build order (small steps, each one playable)
 
 We build in small slices so there's always something you can play and test.
 
@@ -286,20 +401,24 @@ We build in small slices so there's always something you can play and test.
    to jobs, and pause. *(Done, plus pixel art and the three starting sites.)*
 2. **Combat prototype:** one zone map, dots that move on command, shamblers that hear and chase
    noise, doors and barricades. *(Done: the Corner Store zone, reached with the Scavenge button.)*
-3. **Connect them:** a simple city map where clearing a zone gives resources back home.
-4. **Smarter undead:** flocking, horde push, runners, brutes and screamers, and day/night.
-5. **The director:** adapting spawns to the player's habits.
-6. **Survivor depth:** skills, traits, morale, injuries and infection.
-7. **More content:** more buildings, zones and undead types, plus raiders.
-8. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
+3. **Connect them:** a simple city map where clearing a zone gives resources back home. The
+   first story notes turn up in crates, and the Radio Tower picks up the North Light voice.
+4. **Factions:** the four groups and their home zones, mood, requests and trade, their
+   rivalries and fights on the city map, and human dots that take cover and shoot back.
+5. **Smarter undead:** flocking, horde push, runners, brutes and screamers, and day/night.
+6. **The director:** adapting spawns to the player's habits.
+7. **Survivor depth:** skills, traits, morale, injuries and infection.
+8. **More content:** more buildings, zones and undead types, and more faction events.
+9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
 
 ---
 
-## 11. Open questions (to decide later)
+## 13. Open questions (to decide later)
 
 - Setting and tone: realistic and grim, or a bit lighter?
 - Portrait or landscape?
 - Does one fight happen while time keeps running at the base, or does the base pause during
   fights?
 - How long is one full game: a few hours, or many days of short sessions?
+- What is North Light really? (A real safe zone, a trap, or tied to the Hum.)
 - Final name.
