@@ -11,6 +11,7 @@ import {
   REGROW_CAP, REGROW_CLEARED_DAYS, REGROW_UNCLEARED_DAYS, cityZone, the, zonesFor,
 } from './city';
 import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './story';
+import { factionsDay, factionsTrip } from './factions';
 
 export type Log = (msg: string) => void;
 
@@ -85,7 +86,10 @@ export function tick(s: GameState, dt: number, log: Log): void {
   if (dt <= 0) return;
   const dayBefore = Math.floor(s.time / 24);
   s.time += dt;
-  if (Math.floor(s.time / 24) !== dayBefore) newDay(s, Math.floor(s.time / 24));
+  if (Math.floor(s.time / 24) !== dayBefore) {
+    newDay(s, Math.floor(s.time / 24));
+    factionsDay(s, Math.floor(s.time / 24), log);
+  }
   travel(s, dt, log);
 
   // Claimed zones send their share home, a little every hour
@@ -289,7 +293,8 @@ function travel(s: GameState, dt: number, log: Log): void {
     if (r) r.scouted = true;
     for (const v of people) v.away = false;
     s.trip = null;
-    log(`${people[0]?.name ?? 'The scout'} is back from ${the(name)}: ${r ? `${r.undead} undead inside` : 'nothing to report'}. Tap it on the map.`);
+    log(`${people[0]?.name ?? 'The scout'} is back from ${the(name)}${r ? `: ${r.undead} undead inside. Tap it on the map.` : '.'}`);
+    factionsTrip(s, t.zone, log);
   } else if (t.phase === 'back') {
     for (const v of people) v.away = false;
     for (const k of Object.keys(t.carry) as ResourceId[]) s.res[k] += t.carry[k];
@@ -298,6 +303,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     const got = (Object.keys(t.carry) as ResourceId[]).filter((k) => t.carry[k] > 0).map((k) => `${Math.floor(t.carry[k])} ${k}`).join(', ');
     log(`The squad is home from ${the(name)}${got ? ` with ${got}` : ''}.`);
     if (t.notes.length) log(`New in the Journal: ${t.notes.map((id) => `"${noteById(id)?.title}"`).join(', ')}.`);
+    factionsTrip(s, t.zone, log);
   }
 }
 

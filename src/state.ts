@@ -6,6 +6,7 @@ import {
 import { Look, randomLook } from './people';
 import { ZoneRecord, newRecord, zonesFor } from './city';
 import { seeded } from './art';
+import { FactionEvent, FactionId, FactionRecord, Rumour, newFactions } from './factions';
 
 export interface Building {
   id: number;
@@ -75,6 +76,9 @@ export interface GameState {
   notes: string[]; // ids of story notes found, oldest first
   broadcasts: number; // radio messages heard so far
   broadcastTimer: number; // radio work-hours toward the next one
+  factions: Record<FactionId, FactionRecord>;
+  event: FactionEvent | null; // a meeting or a demand waiting for your answer
+  rumours: Rumour[]; // signs of others and city news, for the Journal
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -167,6 +171,9 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     notes: [],
     broadcasts: 0,
     broadcastTimer: 0,
+    factions: newFactions(),
+    event: null,
+    rumours: [],
   };
   fillCity(s);
   const { w, h } = site.hq;
@@ -283,6 +290,9 @@ export function loadGame(): GameState | null {
       game.notes ??= [];
       game.broadcasts ??= 0;
       game.broadcastTimer ??= 0;
+      game.factions ??= newFactions();
+      game.event ??= null;
+      game.rumours ??= [];
       for (const v of game.survivors) v.look ??= randomLook(seeded(game.seed + v.id * 7919));
       if (!game.trip) for (const v of game.survivors) v.away = false;
       fillCity(game);

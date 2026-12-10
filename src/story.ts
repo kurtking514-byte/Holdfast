@@ -63,6 +63,30 @@ export const NOTES: Note[] = [
   },
 ];
 
+/** What the factions tell you once they trust you (never found in crates). */
+export const FACTION_NOTES: Note[] = [
+  {
+    id: 'tollmen-truth', zone: '', title: "What the Tollmen saw",
+    text: "The first week of the hum, the boss drove a truck of earplugs north to sell. Past the river the hum gets louder, not quieter. He came back on foot, without the truck, and didn't talk for a week. We shoot the Hollows because the ones we don't shoot walk north.",
+  },
+  {
+    id: 'choir-truth', zone: '', title: "A page from the Choir's hymn book",
+    text: "They are not dead. Ring a bell and they turn toward it, the way a sleeper turns toward a voice. Something is calling them. We only want to call them somewhere gentler.",
+  },
+  {
+    id: 'mercy-truth-1', zone: '', title: "Ward 3 case notes",
+    text: "Every patient who heard the hum shows the same thing: the hearing part of the brain is lit up like a switchboard, even in a silent room. They are listening to something we can't hear.",
+  },
+  {
+    id: 'mercy-truth-2', zone: '', title: "A letter from the head nurse",
+    text: "The sleep clinic referrals were ours. Months before the hum, a company paid the hospital for names: everyone who complained of ringing ears. We sent the list north. We never asked why.",
+  },
+  {
+    id: 'grid-truth', zone: '', title: "A Grid work order",
+    text: "Line check, north feeder. Something past the river is drawing power on a dead line, steady, day and night, like a transmitter. The plant has been off since spring. Who is paying for that electricity?",
+  },
+];
+
 /** What the Radio Tower picks up, in order. The last one keeps repeating. */
 export const BROADCASTS: string[] = [
   '"...this is North Light. If you can hear this, you are not alone. Come north. Bring who you can. Travel by day, and travel quiet."',
@@ -75,4 +99,4 @@ export const BROADCASTS: string[] = [
 export const FIRST_BROADCAST_HOURS = 4; // radio work-hours before the first message
 export const BROADCAST_EVERY = 48; // game hours between messages after that
 
-export const noteById = (id: string) => NOTES.find((n) => n.id === id);
+export const noteById = (id: string) => NOTES.find((n) => n.id === id) ?? FACTION_NOTES.find((n) => n.id === id);

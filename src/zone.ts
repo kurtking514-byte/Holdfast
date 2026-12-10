@@ -86,6 +86,7 @@ export interface ZoneState {
   found: Record<ResourceId, number>;
   materials: number; // carried, for barricades
   kills: number;
+  shots: number; // guns fired (the factions hear about it)
   stance: Stance;
   selected: Set<number>;
   alarm: { x: number; y: number; t: number; pulse: number } | null;
@@ -206,7 +207,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     hp: new Map(), loot: new Map(),
     squad: [], fallen: [], zombies: [], corpses: [], fx: [],
     found: { food: 0, materials: 0, ammo: 0 },
-    materials, kills: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
+    materials, kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
     notesLeft: [...(mem.notes ?? [])], notesFound: [],
   };
   const raw = def.map.join('');
@@ -432,6 +433,7 @@ function shoot(z: ZoneState, f: Fighter, zb: Shambler): void {
   f.cool = Z.SHOT_COOLDOWN;
   f.act = 0;
   f.actKind = 'shot';
+  z.shots++;
   f.ammo--;
   f.fx = zb.x - f.x;
   f.fy = zb.y - f.y;

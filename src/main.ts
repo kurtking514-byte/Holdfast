@@ -14,8 +14,9 @@ import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
 import {
   bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml,
-  fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml,
+  fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml,
 } from './ui';
+import { FactionId, FACTIONS, answerEvent, completeRequest, factionAt, factionsAfterFight, trade } from './factions';
 import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zone';
 import { Z } from './zones';
 import { drawZone, resetZoneArt } from './render-zone';
@@ -34,6 +35,9 @@ type Mode =
   | { kind: 'squad'; zone: string; picked: number[] } // choosing who goes out
   | { kind: 'journal' }
   | { kind: 'fallen' } // nobody is left: the game is lost
+  | { kind: 'faction'; id: FactionId }
+  | { kind: 'contacts' }
+  | { kind: 'event' } // a meeting or demand that must be answered (s.event)
   | { kind: 'site'; first: boolean }; // choosing where to start: first = no game yet, can't back out
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -117,8 +121,10 @@ function toast(msg: string): void {
 
 function onTap(sx: number, sy: number): void {
   if (onMap && !fight) {
+    if (mode.kind === 'event') return;
     const id = cityZoneAt(s, fit, sx, sy);
-    mode = id ? { kind: 'zone', id } : { kind: 'none' };
+    const who = id ? factionAt(id) : null;
+    mode = who && s.factions[who].met ? { kind: 'faction', id: who } : id ? { kind: 'zone', id } : { kind: 'none' };
     renderUI();
     return;
   }
@@ -152,6 +158,7 @@ function onTap(sx: number, sy: number): void {
 const actions: Record<string, (el: HTMLElement) => void> = {
   close: () => {
     if (mode.kind === 'site' && mode.first) return; // a site must be picked to start
+    if (mode.kind === 'event') return; // it must be answered
     mode = { kind: 'none' };
   },
 
@@ -163,6 +170,30 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'open-base': () => leaveMap(),
   journal: () => { mode = { kind: 'journal' }; },
+  contacts: () => { mode = { kind: 'contacts' }; },
+  'open-faction': (el) => {
+    const id = el.dataset.faction as FactionId;
+    if (FACTIONS[id] && s.factions[id].met) mode = { kind: 'faction', id };
+  },
+  answer: (el) => {
+    if (!s.event) return;
+    const who = s.event.faction;
+    const meeting = s.event.kind === 'meet';
+    answerEvent(s, el.dataset.choice === '1' ? 1 : 0, toast);
+    // After a first meeting, show who they are
+    mode = meeting && s.factions[who].met ? { kind: 'faction', id: who } : { kind: 'none' };
+    saveNow();
+  },
+  trade: (el) => {
+    const id = el.dataset.faction as FactionId;
+    if (FACTIONS[id]) trade(s, id, Number(el.dataset.i), toast);
+    saveNow();
+  },
+  'hand-in': (el) => {
+    const id = el.dataset.faction as FactionId;
+    if (FACTIONS[id]) completeRequest(s, id, toast);
+    saveNow();
+  },
   scout: (el) => {
     const z = cityZone(el.dataset.zone ?? '');
     if (!z || s.trip) return;
@@ -431,6 +462,7 @@ function endFight(): void {
     r.scouted = true;
     r.searched = [...z.loot.entries()].filter(([, v]) => v === null).map(([i]) => i);
     if (z.result === 'left') r.found.push(...z.notesFound);
+    factionsAfterFight(s, fight.zone, z.shots, z.kills, r.undead === 0, toast);
   }
   const lost = new Set(z.fallen.map((f) => f.sid));
   s.survivors = s.survivors.filter((v) => !lost.has(v.id));
@@ -478,6 +510,9 @@ function renderUI(): void {
   if (mode.kind === 'squad' && s.trip) mode = { kind: 'none' };
   // Nobody left (at home or out on a trip): the base has fallen
   if (!fight && s.survivors.length === 0 && mode.kind !== 'site') mode = { kind: 'fallen' };
+  // A meeting or a demand waits for an answer
+  else if (!fight && s.event && mode.kind !== 'site' && mode.kind !== 'fallen') mode = { kind: 'event' };
+  else if (mode.kind === 'event' && !s.event) mode = { kind: 'none' };
   const status = fight ? fightTopHtml(fight.z) : topBarHtml(s);
   if (status !== lastStatus) statusEl.innerHTML = lastStatus = status;
 
@@ -495,7 +530,12 @@ function renderUI(): void {
   else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
   else if (mode.kind === 'menu') sheet = menuHtml();
   else if (mode.kind === 'site') sheet = siteHtml(siteThumbs, !mode.first);
-  else if (mode.kind === 'zone') sheet = zoneHtml(s, cityZone(mode.id)!);
+  else if (mode.kind === 'zone') {
+    const cz = cityZone(mode.id)!;
+    sheet = cz.home ? homeHtml(s, cz) : zoneHtml(s, cz);
+  } else if (mode.kind === 'faction') sheet = factionHtml(s, mode.id);
+  else if (mode.kind === 'contacts') sheet = contactsHtml(s);
+  else if (mode.kind === 'event') sheet = eventHtml(s);
   else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked);
   else if (mode.kind === 'journal') sheet = journalHtml(s);
   else if (mode.kind === 'fallen') sheet = fallenHtml(s);
@@ -558,14 +598,14 @@ function frame(now: number): void {
     drawZone(ctx, W, H, z, cam, art, dt, { barricadeMode: fight.barricade });
   } else {
     // Time stands still while the player is choosing a starting site.
-    if (!paused && mode.kind !== 'site' && mode.kind !== 'fallen') {
+    if (!paused && mode.kind !== 'site' && mode.kind !== 'fallen' && mode.kind !== 'event') {
       for (let left = dt; left > 0; left -= 0.1) tick(s, (Math.min(0.1, left) * speed) / HOUR_SECONDS, toast);
     }
     if (onMap) {
       // Room for the bars; a panel that opens covers the bottom of the map instead of shrinking it
       if (!bottomEl.hidden) mapBottom = H - bottomEl.getBoundingClientRect().top + 6;
       fit = cityFit(W, H, statusEl.getBoundingClientRect().bottom + 6, mapBottom);
-      drawCity(ctx, W, H, s, fit, clock, mode.kind === 'zone' ? mode.id : mode.kind === 'squad' ? mode.zone : null);
+      drawCity(ctx, W, H, s, fit, clock, mode.kind === 'zone' ? mode.id : mode.kind === 'squad' ? mode.zone : mode.kind === 'faction' ? FACTIONS[mode.id].home : null);
     } else if (art) drawPixel(ctx, W, H, s, cam, viewState(), art, dt);
     else drawSimple(ctx, W, H, s, cam, viewState());
   }

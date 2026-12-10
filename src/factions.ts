@@ -1,0 +1,549 @@
+// The four factions of Kestrel Falls: who they are, how they feel about you and each other,
+// and everything they do: clues before you meet them, the first meeting, requests, trade,
+// demands, raids and gifts. All of it works on the saved GameState.
+
+import { ResourceId } from './data';
+import { CITY, cityZone, the } from './city';
+import type { GameState } from './state';
+
+export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
+export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid'];
+
+type Res = Partial<Record<ResourceId, number>>;
+
+export interface FactionDef {
+  id: FactionId;
+  name: string;
+  icon: string;
+  color: string;
+  home: string; // city zone id of their home
+  who: string; // shown once met
+  likes: string;
+  hates: string;
+  friendGift: Res; // sent every day when Friendly (twice as much when Allied)
+  trades: { give: Res; get: Res; note?: string }[];
+  clues: string[]; // signs of them before you meet, in order
+  meet: string; // the first meeting; {where} is filled in
+  meetChoices: [string, string]; // [the kind answer, the hard answer]
+}
+
+export const FACTIONS: Record<FactionId, FactionDef> = {
+  tollmen: {
+    id: 'tollmen', name: 'The Tollmen', icon: '⛓', color: '#d0703a', home: 'bridge',
+    who: 'Raiders who hold the highway bridge and charge anyone who crosses. Their armour is cut from road signs and tyres.',
+    likes: 'Strength, paying up, winning fights.',
+    hates: 'Weakness, and anyone who refuses their tolls.',
+    friendGift: { ammo: 2 },
+    trades: [
+      { give: { food: 15 }, get: { ammo: 8 } },
+      { give: { materials: 15 }, get: { ammo: 6 } },
+    ],
+    clues: [
+      'A zone your people passed through had been picked clean. Every Hollow inside had a neat hole in its head.',
+      'Someone has painted on a road sign near the highway: "BRIDGE TOLL: 5 CANS A HEAD".',
+      'Engines on the highway last night. Several of them, heading for the bridge.',
+    ],
+    meet: 'A pickup with road-sign armour bolted to its doors blocks the way {where}. The men call themselves the Tollmen. They hold the highway bridge, and they say the roads are theirs. "Toll is 15 food. Pay, and we\'ll remember your face."',
+    meetChoices: ['Pay 15 food', 'Refuse'],
+  },
+  choir: {
+    id: 'choir', name: 'The Lantern Choir', icon: '🔔', color: '#b0a8d8', home: 'church',
+    who: 'A quiet cult in grey robes, with lanterns and bells. They believe the Hollows are lost souls to be guided, not killed.',
+    likes: 'Quiet, sneaking past, sparing Hollows.',
+    hates: 'Gunfire near their home, and killing many Hollows.',
+    friendGift: { food: 3 },
+    trades: [
+      { give: { materials: 10 }, get: { food: 12 } },
+      { give: { ammo: 10 }, get: { food: 10 }, note: 'They bury the bullets.' },
+    ],
+    clues: [
+      'A small brass bell ringing far off in the night. It goes on for an hour, then stops.',
+      'Your people found Hollows tied to a fence with soft rope, calm and swaying. Someone had wrapped their bites in clean cloth.',
+      'Lights moving in a line through the fields at night, like a slow procession.',
+    ],
+    meet: 'A woman in a grey robe steps out {where}, a lantern in one hand and a bell in the other. A Hollow follows her on a soft rope, calm as a sleepwalker. "We are the Lantern Choir. Please. Don\'t hurt this one. It\'s only lost."',
+    meetChoices: ['Let them pass', 'Put the Hollow down'],
+  },
+  mercy: {
+    id: 'mercy', name: 'Mercy Ward', icon: '✚', color: '#7ac8c0', home: 'hospital',
+    who: 'Nurses and doctors holding Kestrel Mercy Hospital, in scrubs and face masks. They want a cure.',
+    likes: 'Food and supplies for the sick, and people who help the wounded.',
+    hates: 'Raiders, and anyone who turns the wounded away.',
+    friendGift: { food: 2, materials: 2 },
+    trades: [
+      { give: { food: 15 }, get: { materials: 10 } },
+      { give: { materials: 15 }, get: { ammo: 5 }, note: 'From the police lockers they emptied for safety.' },
+    ],
+    clues: [
+      'A poster taped to a lamp post, still fresh: "KESTREL MERCY NEEDS BLOOD DONORS. COME TO THE SIDE DOOR. KNOCK THREE TIMES."',
+      'A voice on the radio, not North Light: "...Mercy to runner two, we need saline, any saline. Over."',
+      'A Hollow in a hospital gown with a numbered tag on its wrist, and stitches no Hollow could have done itself.',
+    ],
+    meet: 'Your people find a nurse hiding {where}, still in her scrubs and mask, with a bag of bandages. She is from Mercy Ward, the people holding the hospital. "We\'re trying to stop this. We need food. Anything you can spare."',
+    meetChoices: ['Share 10 food', 'Send her away'],
+  },
+  grid: {
+    id: 'grid', name: 'The Grid', icon: '⚡', color: '#e0c040', home: 'plant',
+    who: 'Utility workers in orange vests and hard hats, trying to restart the power plant.',
+    likes: 'Fuel and materials, and zones cleared along the power lines.',
+    hates: 'Sabotage, and anyone who blocks the lines.',
+    friendGift: { materials: 3 },
+    trades: [
+      { give: { food: 15 }, get: { materials: 12 } },
+      { give: { ammo: 10 }, get: { materials: 15 } },
+    ],
+    clues: [
+      'Fresh copper wire strung between two poles where the old line was cut. Someone is fixing the power lines.',
+      'A diesel generator coughing somewhere to the south, then a floodlight snapping on for a minute.',
+      'A note pinned to a substation door: "CREW 3: line to the hardware store is clear. Don\'t touch the north feeder."',
+    ],
+    meet: 'Your people catch a crew in orange vests up a power pole {where}. They call themselves the Grid: workers trying to restart the power plant. "Stay off our lines and we\'ll get along. Got any materials to spare for the repairs?"',
+    meetChoices: ['Give 10 materials', 'Leave them to it'],
+  },
+};
+
+/** A faction's name in the middle of a sentence: "the Tollmen", "Mercy Ward". */
+export const nameIn = (id: FactionId) => FACTIONS[id].name.replace(/^The /, 'the ');
+
+/** How each pair gets along: -2 bitter enemies, -1 enemies, 0 an uneasy deal, 1 friends. */
+const RELATION: Record<string, number> = {
+  'tollmen:mercy': -2,
+  'tollmen:choir': -1,
+  'tollmen:grid': 0,
+  'choir:mercy': -1,
+  'choir:grid': -2,
+  'mercy:grid': 1,
+};
+export function relation(a: FactionId, b: FactionId): number {
+  return RELATION[`${a}:${b}`] ?? RELATION[`${b}:${a}`] ?? 0;
+}
+export const RELATION_TEXT: Record<number, string> = { [-2]: 'Bitter enemies', [-1]: 'Enemies', 0: 'An uneasy deal', 1: 'Friends' };
+
+// ---------- Mood ----------
+
+export type Mood = 'Hostile' | 'Wary' | 'Neutral' | 'Friendly' | 'Allied';
+export const MOOD_COLOR: Record<Mood, string> = {
+  Hostile: '#e0503a', Wary: '#e0903a', Neutral: '#c8c0a0', Friendly: '#a8d890', Allied: '#7ac25a',
+};
+const START_SCORE = -20; // Wary
+
+export function moodOf(score: number): Mood {
+  if (score <= -50) return 'Hostile';
+  if (score < 0) return 'Wary';
+  if (score < 25) return 'Neutral';
+  if (score < 60) return 'Friendly';
+  return 'Allied';
+}
+
+/** What a faction has asked of you. */
+export interface Request {
+  kind: 'bring' | 'clear' | 'quiet';
+  res?: ResourceId;
+  amount?: number;
+  zone?: string;
+  since: number; // game hour it was asked
+  until?: number; // quiet: the game hour it's done
+  reward: Res;
+}
+
+export interface FactionRecord {
+  met: boolean;
+  score: number; // behind the mood, -100..100. Moves even before you meet them.
+  clues: number; // clues seen before meeting
+  knowLikes: boolean; // learned what they like and hate
+  knowRivals: boolean; // learned who they're at odds with
+  request: Request | null;
+  nextRequest: number; // game hour a new request comes
+  nextDemand: number; // game hour of the Tollmen's next toll
+  tradesToday: number;
+  truth: number; // story notes they've told you
+}
+
+export interface FactionEvent {
+  faction: FactionId;
+  kind: 'meet' | 'demand';
+  where: string;
+  res?: ResourceId;
+  amount?: number;
+}
+
+export interface Rumour { day: number; text: string; faction?: FactionId }
+
+export function newFactions(): Record<FactionId, FactionRecord> {
+  const out = {} as Record<FactionId, FactionRecord>;
+  for (const id of FACTION_IDS) {
+    out[id] = {
+      met: false, score: START_SCORE, clues: 0, knowLikes: false, knowRivals: false,
+      request: null, nextRequest: 0, nextDemand: 0, tradesToday: 0, truth: 0,
+    };
+  }
+  return out;
+}
+
+export type Log = (msg: string) => void;
+
+/** What each faction knows about the Hum, told once they trust you. */
+export const TRUTH_NOTES: Record<FactionId, string[]> = {
+  tollmen: ['tollmen-truth'],
+  choir: ['choir-truth'],
+  mercy: ['mercy-truth-1', 'mercy-truth-2'],
+  grid: ['grid-truth'],
+};
+
+const clamp = (n: number) => Math.max(-100, Math.min(100, n));
+
+/**
+ * Changes how a faction feels about you. Its rivals feel the opposite (helping the Choir
+ * angers the Grid), its friends feel the same, a little. This happens whether or not you've
+ * met them: you find out later.
+ */
+export function moodChange(s: GameState, id: FactionId, delta: number, log: Log | null, spread = true): void {
+  const f = s.factions[id];
+  const before = moodOf(f.score);
+  f.score = clamp(f.score + delta);
+  if (spread) {
+    for (const o of FACTION_IDS) {
+      if (o === id) continue;
+      const rel = relation(id, o);
+      const k = rel === -2 ? -0.4 : rel === -1 ? -0.25 : rel === 1 ? 0.25 : 0;
+      if (k) s.factions[o].score = clamp(s.factions[o].score + delta * k);
+    }
+  }
+  const after = moodOf(f.score);
+  if (log && f.met && before !== after) log(`${FACTIONS[id].icon} ${FACTIONS[id].name} ${rank(after) > rank(before) ? 'warm to you' : 'turn against you'}: now ${after}.`);
+  if (f.met) tellTruth(s, id, log);
+}
+
+const rank = (m: Mood) => ['Hostile', 'Wary', 'Neutral', 'Friendly', 'Allied'].indexOf(m);
+
+/** Friendly factions tell you what they know about the Hum (Mercy Ward has a second part for allies). */
+function tellTruth(s: GameState, id: FactionId, log: Log | null): void {
+  const f = s.factions[id];
+  const m = rank(moodOf(f.score));
+  const owed = m >= rank('Allied') ? 2 : m >= rank('Friendly') ? 1 : 0;
+  const notes = TRUTH_NOTES[id];
+  while (f.truth < Math.min(owed, notes.length)) {
+    const note = notes[f.truth++];
+    if (!s.notes.includes(note)) s.notes.push(note);
+    f.knowLikes = true;
+    f.knowRivals = true;
+    log?.(`${FACTIONS[id].icon} ${FACTIONS[id].name} trust you enough to tell you what they know. It's in the Journal.`);
+  }
+}
+
+// ---------- Clues and meetings ----------
+
+/** Where a faction's home is, as a city zone. */
+export const homeZone = (id: FactionId) => cityZone(FACTIONS[id].home)!;
+
+/** The faction whose home this zone is, if any. */
+export function factionAt(zone: string): FactionId | null {
+  return FACTION_IDS.find((id) => FACTIONS[id].home === zone) ?? null;
+}
+
+const SITE_XY = (s: GameState) => {
+  const z = CITY.find((c) => c.site === s.site)!;
+  return { x: z.x, y: z.y };
+};
+
+/** Chance per day of a sign of this faction: the closer their home is to you, the likelier. */
+function clueChance(s: GameState, id: FactionId): number {
+  const b = SITE_XY(s);
+  const h = homeZone(id);
+  const p = Math.max(0.1, Math.min(0.5, 0.58 - Math.hypot(h.x - b.x, h.y - b.y) * 0.06));
+  return id === 'mercy' ? p * 0.6 : p; // the hospital is in the middle of town: everyone meets them later
+}
+
+function addRumour(s: GameState, text: string, faction?: FactionId): void {
+  s.rumours.push({ day: Math.floor(s.time / 24) + 1, text, faction });
+  if (s.rumours.length > 40) s.rumours.shift();
+}
+
+/** A clue about a faction you haven't met. Two clues, and the next sign is a meeting. */
+function clueOrMeet(s: GameState, id: FactionId, where: string, log: Log): void {
+  const f = s.factions[id];
+  if (f.met || s.event?.faction === id) return;
+  if (f.clues >= 2) {
+    s.event = { faction: id, kind: 'meet', where };
+    return;
+  }
+  const text = FACTIONS[id].clues[f.clues++];
+  addRumour(s, text);
+  log(`👁 ${text} (In the Journal.)`);
+}
+
+/** Once a day: clues, requests, gifts, demands and raids. Called by sim.ts at midnight. */
+export function factionsDay(s: GameState, day: number, log: Log): void {
+  for (const id of FACTION_IDS) {
+    const f = s.factions[id];
+    f.tradesToday = 0;
+    if (!f.met) {
+      // Nobody shows up in the first two days: it's just you and the Hollows at first
+      if (day >= 2 && !s.event && Math.random() < clueChance(s, id)) clueOrMeet(s, id, 'at your gate', log);
+      continue;
+    }
+    const mood = moodOf(f.score);
+    // Gifts from friends
+    if (mood === 'Friendly' || mood === 'Allied') {
+      const k = mood === 'Allied' ? 2 : 1;
+      const gift = FACTIONS[id].friendGift;
+      for (const [r, n] of Object.entries(gift)) s.res[r as ResourceId] += (n ?? 0) * k;
+      log(`${FACTIONS[id].icon} ${FACTIONS[id].name} sent ${resText(gift, k)}.`);
+    }
+    // Raids by enemies, every other day
+    if (mood === 'Hostile' && day % 2 === 0) raid(s, id, log);
+    // The Tollmen want their toll every few days, unless you're friends
+    if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event) {
+      const res: ResourceId = s.res.food >= s.res.ammo * 2 ? 'food' : 'ammo';
+      const amount = res === 'food' ? Math.max(10, Math.min(25, Math.round(s.res.food * 0.2))) : Math.max(5, Math.min(12, Math.round(s.res.ammo * 0.2)));
+      s.event = { faction: id, kind: 'demand', where: 'at your gate', res, amount };
+      f.nextDemand = s.time + 72;
+    }
+    // A new request, a day after the last one
+    if (!f.request && s.time >= f.nextRequest && mood !== 'Hostile') f.request = newRequest(s, id);
+  }
+}
+
+/** A trip came home from a zone: a sign of a faction that lives near it, or a meeting. */
+export function factionsTrip(s: GameState, zone: string, log: Log): void {
+  const z = cityZone(zone);
+  if (!z) return;
+  const at = factionAt(zone);
+  if (at && !s.factions[at].met) {
+    // Scouting their home finds them, clues or not
+    s.event = { faction: at, kind: 'meet', where: `at ${the(z.name)}` };
+    return;
+  }
+  // The nearest unmet faction within reach
+  let best: FactionId | null = null;
+  let bestD = 3.4;
+  for (const id of FACTION_IDS) {
+    if (s.factions[id].met) continue;
+    const h = homeZone(id);
+    const d = Math.hypot(h.x - z.x, h.y - z.y);
+    if (d < bestD) {
+      bestD = d;
+      best = id;
+    }
+  }
+  if (best && !s.event && Math.random() < 0.6) clueOrMeet(s, best, `near ${the(z.name)}`, log);
+}
+
+/** The text of an event panel. */
+export function eventText(e: FactionEvent): string {
+  const d = FACTIONS[e.faction];
+  if (e.kind === 'meet') return d.meet.replace('{where}', e.where);
+  return `A Tollmen truck pulls up ${e.where}. "Toll's due. ${e.amount} ${e.res}, and the roads stay friendly."`;
+}
+
+export function eventChoices(s: GameState, e: FactionEvent): { label: string; ok: boolean }[] {
+  if (e.kind === 'demand') return [
+    { label: `Pay ${e.amount} ${e.res}`, ok: s.res[e.res!] >= e.amount! },
+    { label: 'Refuse', ok: true },
+  ];
+  const [kind, hard] = FACTIONS[e.faction].meetChoices;
+  const cost = MEET_COST[e.faction];
+  return [
+    { label: kind, ok: !cost || s.res[cost.res] >= cost.amount },
+    { label: hard, ok: true },
+  ];
+}
+
+const MEET_COST: Partial<Record<FactionId, { res: ResourceId; amount: number }>> = {
+  tollmen: { res: 'food', amount: 15 },
+  mercy: { res: 'food', amount: 10 },
+  grid: { res: 'materials', amount: 10 },
+};
+
+/** The player answered an event: 0 is the kind answer, 1 the hard one. */
+export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
+  const e = s.event;
+  if (!e) return;
+  s.event = null;
+  const d = FACTIONS[e.faction];
+  const f = s.factions[e.faction];
+  if (e.kind === 'demand') {
+    if (choice === 0 && s.res[e.res!] >= e.amount!) {
+      s.res[e.res!] -= e.amount!;
+      moodChange(s, 'tollmen', 6, log);
+      log('⛓ The Tollmen take their toll and drive off. "Pleasure doing business."');
+    } else {
+      moodChange(s, 'tollmen', -15, log);
+      log('⛓ The Tollmen drive off without their toll. They won\'t forget it.');
+    }
+    return;
+  }
+  // The first meeting
+  const knew = moodOf(f.score); // what you did before already counts
+  f.met = true;
+  const cost = MEET_COST[e.faction];
+  if (choice === 0 && (!cost || s.res[cost.res] >= cost.amount)) {
+    if (cost) s.res[cost.res] -= cost.amount;
+    moodChange(s, e.faction, 22, null); // a kind first meeting: Neutral
+  } else {
+    moodChange(s, e.faction, e.faction === 'choir' ? -22 : e.faction === 'grid' ? -3 : -12, null);
+  }
+  f.nextRequest = s.time + 12;
+  f.nextDemand = s.time + 72;
+  addRumour(s, `You met ${nameIn(e.faction)}. ${d.who}`, e.faction);
+  const mood = moodOf(f.score);
+  const before = knew === 'Hostile' || (e.faction === 'choir' && f.score < -30)
+    ? ' They had already heard about you, and not good things.'
+    : '';
+  log(`${d.icon} You met ${nameIn(e.faction)}. Their home, ${the(homeZone(e.faction).name)}, is on the map now. They are ${mood}.${before}`);
+  tellTruth(s, e.faction, log);
+}
+
+// ---------- Requests ----------
+
+/** Zones along the Grid's power lines: clearing them pleases the Grid. */
+export const GRID_LINES = ['hardware', 'school', 'corner-store', 'warehouse', 'diner'];
+
+function newRequest(s: GameState, id: FactionId): Request {
+  const now = s.time;
+  const open = Object.entries(s.city).filter(([, r]) => r.undead > 0 && !r.claimed).map(([z]) => z);
+  const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+  const bring = (res: ResourceId, amount: number, reward: Res): Request => ({ kind: 'bring', res, amount, reward, since: now });
+  const clear = (zones: string[], reward: Res): Request | null => (zones.length ? { kind: 'clear', zone: pick(zones), reward, since: now } : null);
+  const roll = Math.random() < 0.5;
+  switch (id) {
+    case 'tollmen':
+      return (roll && clear(open, { ammo: 10 })) || bring('food', 20, { ammo: 10 });
+    case 'choir':
+      return roll ? { kind: 'quiet', since: now, until: now + 48, reward: { food: 20 } } : bring('food', 15, { materials: 15 });
+    case 'mercy':
+      return roll ? bring('food', 20, { materials: 15 }) : bring('materials', 20, { ammo: 8 });
+    case 'grid':
+      return (roll && clear(open.filter((z) => GRID_LINES.includes(z)), { materials: 20 })) || bring('food', 15, { materials: 20 });
+  }
+}
+
+export function requestText(r: Request): string {
+  if (r.kind === 'bring') return `Bring them ${r.amount} ${r.res}.`;
+  if (r.kind === 'clear') return `Clear ${the(cityZone(r.zone!)?.name ?? 'a zone')} of Hollows.`;
+  return 'Don\'t fire a single gun for two days. Let the Hollows rest.';
+}
+
+/** Is the request ready to hand in? */
+export function requestReady(s: GameState, r: Request): boolean {
+  if (r.kind === 'bring') return s.res[r.res!] >= r.amount!;
+  if (r.kind === 'clear') return (s.city[r.zone!]?.undead ?? 1) === 0;
+  return s.time >= r.until!;
+}
+
+/** How far along a quiet request is, in hours left. */
+export const quietLeft = (s: GameState, r: Request) => Math.max(0, Math.ceil((r.until ?? 0) - s.time));
+
+export function completeRequest(s: GameState, id: FactionId, log: Log): void {
+  const f = s.factions[id];
+  const r = f.request;
+  if (!r || !requestReady(s, r)) return;
+  if (r.kind === 'bring') s.res[r.res!] -= r.amount!;
+  for (const [k, v] of Object.entries(r.reward)) s.res[k as ResourceId] += v ?? 0;
+  f.request = null;
+  f.nextRequest = s.time + 24;
+  f.knowLikes = true;
+  log(`${FACTIONS[id].icon} ${FACTIONS[id].name}: "We won't forget this." You got ${resText(r.reward)}.`);
+  moodChange(s, id, 15, log);
+}
+
+/** Guns were fired: the Choir's quiet request fails. */
+export function gunsFired(s: GameState, shots: number, log: Log): void {
+  const f = s.factions.choir;
+  if (shots > 0 && f.request?.kind === 'quiet') {
+    f.request = null;
+    f.nextRequest = s.time + 24;
+    if (f.met) log('🔔 The Lantern Choir heard your guns. They ask nothing more of you, for now.');
+    moodChange(s, 'choir', -5, log, false);
+  }
+}
+
+// ---------- Trade ----------
+
+/** How good their prices are, by mood. Hostile factions won't trade. */
+export function tradeMult(m: Mood): number {
+  return m === 'Hostile' ? 0 : m === 'Wary' ? 0.7 : m === 'Neutral' ? 1 : m === 'Friendly' ? 1.2 : 1.4;
+}
+export const TRADES_PER_DAY = 2;
+
+export function tradeGet(s: GameState, id: FactionId, i: number): Res {
+  const t = FACTIONS[id].trades[i];
+  const k = tradeMult(moodOf(s.factions[id].score));
+  const out: Res = {};
+  for (const [r, n] of Object.entries(t.get)) out[r as ResourceId] = Math.floor((n ?? 0) * k);
+  return out;
+}
+
+export function canTrade(s: GameState, id: FactionId, i: number): boolean {
+  const f = s.factions[id];
+  const t = FACTIONS[id].trades[i];
+  if (!f.met || moodOf(f.score) === 'Hostile' || f.tradesToday >= TRADES_PER_DAY) return false;
+  return Object.entries(t.give).every(([r, n]) => s.res[r as ResourceId] >= (n ?? 0));
+}
+
+export function trade(s: GameState, id: FactionId, i: number, log: Log): void {
+  if (!canTrade(s, id, i)) return;
+  const t = FACTIONS[id].trades[i];
+  const get = tradeGet(s, id, i);
+  for (const [r, n] of Object.entries(t.give)) s.res[r as ResourceId] -= n ?? 0;
+  for (const [r, n] of Object.entries(get)) s.res[r as ResourceId] += n ?? 0;
+  const f = s.factions[id];
+  f.tradesToday++;
+  f.knowLikes = true;
+  log(`${FACTIONS[id].icon} Traded ${resText(t.give)} for ${resText(get)}.`);
+  moodChange(s, id, 2, log, false);
+}
+
+// ---------- Enemies ----------
+
+function raid(s: GameState, id: FactionId, log: Log): void {
+  const d = FACTIONS[id];
+  if (id === 'tollmen') {
+    const food = Math.min(30, Math.floor(s.res.food * 0.25));
+    const ammo = Math.min(10, Math.floor(s.res.ammo * 0.25));
+    s.res.food -= food;
+    s.res.ammo -= ammo;
+    log(`${d.icon} The Tollmen raided you in the night and took ${food} food and ${ammo} ammo.`);
+  } else if (id === 'choir') {
+    const mine = Object.entries(s.city).filter(([, r]) => r.claimed);
+    if (mine.length) {
+      const [zone, r] = mine[Math.floor(Math.random() * mine.length)];
+      r.claimed = false;
+      r.undead += 4;
+      log(`${d.icon} Bells rang all night around ${the(cityZone(zone)?.name ?? 'your zone')}. By morning it was full of Hollows. It's no longer yours.`);
+    } else log(`${d.icon} Bells rang outside your walls all night. Nobody slept.`);
+  } else if (id === 'grid') {
+    const m = Math.min(25, Math.floor(s.res.materials * 0.25));
+    s.res.materials -= m;
+    log(`${d.icon} The Grid cut through your fence and took ${m} materials. "For the lines."`);
+  }
+  // Mercy Ward doesn't raid. They just won't help you.
+}
+
+// ---------- After a fight ----------
+
+/** What the factions think of how a fight went (they hear about it, met or not). */
+export function factionsAfterFight(s: GameState, zone: string, shots: number, kills: number, cleared: boolean, log: Log): void {
+  if (shots > 0) {
+    // Gunfire carries. The Choir hates it, more so near their church.
+    const near = Math.hypot(homeZone('choir').x - (cityZone(zone)?.x ?? 99), homeZone('choir').y - (cityZone(zone)?.y ?? 99)) < 4;
+    moodChange(s, 'choir', -Math.min(10, Math.ceil(shots / 2) * (near ? 2 : 1)), log, false);
+    gunsFired(s, shots, log);
+  }
+  if (kills >= 6) moodChange(s, 'choir', -3, log, false);
+  if (kills > 0) moodChange(s, 'tollmen', Math.min(6, Math.floor(kills / 3)), log, false); // they respect strength
+  if (cleared) {
+    if (GRID_LINES.includes(zone)) moodChange(s, 'grid', 5, log, false);
+    moodChange(s, 'tollmen', 2, log, false);
+  }
+}
+
+// ---------- Text ----------
+
+const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯' };
+export function resText(r: Res, k = 1): string {
+  return (Object.keys(r) as ResourceId[]).map((x) => `${(r[x] ?? 0) * k} ${ICON[x]}`).join(' + ');
+}
+
+/** For the Journal: rumours newest first. */
+export const rumoursOf = (s: GameState) => [...s.rumours].reverse();

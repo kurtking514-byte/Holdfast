@@ -2,7 +2,8 @@
 // trip on the road. Drawn small in pixels, then scaled up whole, with the labels on top.
 
 import { canvasOf, seeded } from './art';
-import { CITY_H, CITY_W, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
+import { CITY_H, CITY_W, HOMES, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
+import { FACTIONS, MOOD_COLOR, factionAt, moodOf } from './factions';
 import { SITES } from './data';
 import { GameState } from './state';
 
@@ -159,6 +160,43 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     label(status, x, y + size / 2 + 4 + fontBig, fontSmall, color);
   }
 
+  // The factions' homes: an unscouted place until you meet who lives there
+  for (const z of HOMES) {
+    const id = factionAt(z.id);
+    if (!id) continue;
+    const f = s.factions[id];
+    const d = FACTIONS[id];
+    const x = sx(z.x);
+    const y = sy(z.y);
+    const size = 9 * k;
+    if (selected === z.id) {
+      ctx.strokeStyle = '#ffe08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, size * 0.95, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(x - size / 2 - k, y - size / 2 - k, size + 2 * k, size + 2 * k);
+    ctx.fillStyle = f.met ? '#24221e' : '#2a2824';
+    ctx.fillRect(x - size / 2, y - size / 2, size, size);
+    ctx.fillStyle = f.met ? d.color : '#9a988c';
+    ctx.fillRect(x - size / 2, y - size / 2, size, k);
+    if (f.met) {
+      // A light in their window, so the place looks lived in
+      ctx.fillStyle = Math.floor(time * 0.7 + z.x) % 3 ? d.color : '#fff2b0';
+      ctx.fillRect(x + size / 2 - 2 * k, y - size / 2 + 2 * k, k, k);
+    }
+    ctx.font = `${Math.round(size * 0.62)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = f.met ? d.color : '#9a988c';
+    ctx.fillText(f.met ? d.icon : '?', x, y + k * 0.5);
+    label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
+    const mood = moodOf(f.score);
+    label(f.met ? `${d.name} · ${mood}` : 'Not scouted', x, y + size / 2 + 4 + fontBig, fontSmall, f.met ? MOOD_COLOR[mood] : '#9a988c');
+  }
+
   // Your base
   const b = SITE_POS[s.site];
   const bx = sx(b.x);
@@ -212,7 +250,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
 export function cityZoneAt(s: GameState, fit: CityFit, x: number, y: number): string | null {
   let best: string | null = null;
   let bestD = 14 * fit.k;
-  for (const z of zonesFor(s.site)) {
+  for (const z of [...zonesFor(s.site), ...HOMES]) {
     const d = Math.hypot(x - (fit.x + z.x * CELL * fit.k), y - (fit.y + z.y * CELL * fit.k));
     if (d < bestD) {
       bestD = d;

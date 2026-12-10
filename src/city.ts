@@ -8,7 +8,7 @@ import { CORNER_STORE, LootBias, ZoneDef } from './zones';
 export interface CityZone {
   id: string;
   name: string;
-  kind: ZoneKind | 'corner';
+  kind: ZoneKind | 'corner' | 'home'; // home: a faction lives here (no fights there yet)
   x: number; // position on the city map, in map cells (the map is CITY_W x CITY_H)
   y: number;
   danger: 1 | 2 | 3;
@@ -17,6 +17,7 @@ export interface CityZone {
   loot: LootBias;
   income: Cost; // per day, once claimed
   site?: SiteId; // a starting site: not on the map when it's your base
+  home?: boolean; // a faction's home (see factions.ts)
 }
 
 export const CITY_W = 12;
@@ -72,6 +73,27 @@ export const CITY: CityZone[] = [
     desc: 'A cheap motel on the highway, across the river.', guess: 'Rooms and an office: a bit of everything.',
     loot: 'mixed', income: { materials: 4, food: 3 },
   },
+  // The factions' homes. They look like any unscouted place until you meet who lives there.
+  {
+    id: 'bridge', name: 'Highway Bridge', kind: 'home', home: true, x: 11.1, y: 3.6, danger: 3,
+    desc: 'The highway bridge over the river.', guess: 'A bridge. Cars parked across it, like a wall.',
+    loot: 'mixed', income: {},
+  },
+  {
+    id: 'church', name: 'Old Church', kind: 'home', home: true, x: 1.0, y: 5.5, danger: 2,
+    desc: 'A stone church at the edge of the fields.', guess: 'A church. Somebody keeps the candles lit.',
+    loot: 'mixed', income: {},
+  },
+  {
+    id: 'hospital', name: 'Hospital', kind: 'home', home: true, x: 5.8, y: 5.9, danger: 3,
+    desc: 'Kestrel Mercy Hospital, in the middle of town.', guess: 'The hospital. A few windows are boarded from the inside.',
+    loot: 'mixed', income: {},
+  },
+  {
+    id: 'plant', name: 'Power Plant', kind: 'home', home: true, x: 8.6, y: 11.2, danger: 3,
+    desc: 'The town power plant, with its cooling tower and substation.', guess: 'The power plant. Off since spring, they said.',
+    loot: 'mixed', income: {},
+  },
   {
     id: 'farmstead', name: 'Farmstead', kind: 'farmstead', site: 'farmstead', ...SITE_POS.farmstead, danger: 1,
     desc: 'An old farm past the edge of town, with a barn and fields.', guess: 'A barn and a farmhouse: food.',
@@ -108,8 +130,11 @@ export const cityZone = (id: string) => CITY.find((z) => z.id === id);
 
 /** The zones on this game's map: every zone except the site you started at. */
 export function zonesFor(site: SiteId): CityZone[] {
-  return CITY.filter((z) => z.site !== site);
+  return CITY.filter((z) => z.site !== site && !z.home);
 }
+
+/** The factions' home zones. */
+export const HOMES = CITY.filter((z) => z.home);
 
 /** Travel hours from the base to a zone, one way. */
 export function travelHours(site: SiteId, z: CityZone): number {
@@ -142,6 +167,7 @@ export function zoneDef(seed: number, z: CityZone): ZoneDef {
   const key = `${seed}:${z.id}`;
   const hit = defs.get(key);
   if (hit) return hit;
+  if (z.kind === 'home') throw new Error(`No fight map for ${z.id}`);
   const def: ZoneDef =
     z.kind === 'corner'
       ? { ...CORNER_STORE, loot: z.loot }

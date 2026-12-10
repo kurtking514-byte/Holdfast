@@ -10,6 +10,10 @@ import { Z } from './zones';
 import { ZoneState, canLeave } from './zone';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
+import {
+  FACTIONS, FACTION_IDS, FactionId, MOOD_COLOR, RELATION_TEXT, TRADES_PER_DAY, canTrade, eventChoices, eventText,
+  homeZone, moodOf, nameIn, quietLeft, relation, requestReady, requestText, resText, rumoursOf, tradeGet,
+} from './factions';
 import { portraitUrl } from './people';
 import { Survivor } from './state';
 
@@ -252,8 +256,9 @@ export function tripText(s: GameState): string {
 export function bottomBarHtml(s: GameState, onMap: boolean): string {
   const trip = tripText(s);
   const status = trip ? `<div class="trip">${trip}</div>` : '';
+  const met = FACTION_IDS.some((id) => s.factions[id].met);
   return onMap
-    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button><button class="btn big" data-action="journal">📓 Journal</button>`
+    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button>${met ? '<button class="btn big" data-action="contacts">👥 Contacts</button>' : ''}<button class="btn big" data-action="journal">📓 Journal</button>`
     : `${status}<button class="btn primary big" data-action="open-build">🔨 Build</button><button class="btn big" data-action="open-map">🗺 Map</button>`;
 }
 
@@ -331,10 +336,13 @@ export function journalHtml(s: GameState): string {
     .map((m, i) => `<div class="note radio"><b>📻 Radio, message ${i + 1}${i === BROADCASTS.length - 1 && s.broadcasts > heard ? ' (still repeating)' : ''}</b><p>${m}</p></div>`)
     .reverse()
     .join('');
-  const empty = !notes && !radio
+  const signs = rumoursOf(s)
+    .map((r) => `<div class="note sign"><b>${r.faction ? `${FACTIONS[r.faction].icon} ` : '👁 '}Day ${r.day}</b><p>${r.text}</p></div>`)
+    .join('');
+  const empty = !notes && !radio && !signs
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}${empty}${radio}${notes}
+  return `${head('Journal')}${empty}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
@@ -398,3 +406,99 @@ export function resultHtml(z: ZoneState): string {
     ${z.zombies.length === 0 ? `<p class="good">✓ ${the(z.def.name, true)} is cleared. Claim it from the map.</p>` : `<p class="hint">${z.zombies.length} undead are still in there. They'll still be there next time.</p>`}
     <div class="row"><button class="btn primary" data-action="fight-done">Continue</button></div>`;
 }
+
+// ---------- Factions ----------
+
+const moodBadge = (score: number) => {
+  const m = moodOf(score);
+  return `<b class="mood" style="color:${MOOD_COLOR[m]}">${m}</b>`;
+};
+
+/** A bar from Hostile to Allied, with a marker at the faction's score. */
+const moodBar = (score: number) =>
+  `<span class="moodbar"><i style="left:${Math.round(((score + 100) / 200) * 100)}%"></i></span>`;
+
+/** A faction's home before you've met them: just a place on the map. */
+export function homeHtml(s: GameState, z: CityZone): string {
+  const hours = travelHours(s.site, z);
+  const busy = !!s.trip;
+  const there = s.trip && s.trip.zone === z.id;
+  const someone = s.survivors.some((v) => !v.away);
+  const why = busy ? `<p class="hint">${there ? 'Your scout is on the way.' : 'Someone is already out. One trip at a time for now.'}</p>` : '';
+  return `${head(z.name)}
+    <p class="hint">${z.desc}</p>
+    <p>❔ ${z.guess}</p>
+    <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.</p>
+    ${why}
+    <div class="row">
+      <button class="btn primary" data-action="scout" data-zone="${z.id}" ${!busy && someone ? '' : 'disabled'}>🔭 Scout</button>
+      <button class="btn" data-action="close">Close</button>
+    </div>`;
+}
+
+/** Everything about a faction you've met. */
+export function factionHtml(s: GameState, id: FactionId): string {
+  const d = FACTIONS[id];
+  const f = s.factions[id];
+  const m = moodOf(f.score);
+  const home = homeZone(id);
+  const hours = travelHours(s.site, home);
+  const likes = f.knowLikes
+    ? `<p>👍 <b>Likes:</b> ${d.likes}<br>👎 <b>Hates:</b> ${d.hates}</p>`
+    : '<p class="hint">👍 What they like and hate: ? Trade with them or help them to find out.</p>';
+  const rivals = f.knowRivals
+    ? `<p>🤝 ${FACTION_IDS.filter((o) => o !== id)
+        .map((o) => `${RELATION_TEXT[relation(id, o)]} with ${s.factions[o].met ? nameIn(o) : 'a group you haven\'t met'}`)
+        .join('<br>🤝 ')}</p>`
+    : '<p class="hint">🤝 Who they get along with: ? They\'ll tell you when they trust you.</p>';
+  let standing = '';
+  if (m === 'Friendly' || m === 'Allied') standing = `<p class="good">🎁 They send you ${resText(d.friendGift, m === 'Allied' ? 2 : 1)} every day.</p>`;
+  if (m === 'Hostile') standing = `<p class="bad">${id === 'mercy' ? '🚫 They won\'t trade or help you.' : '⚠ They raid you every other day, and won\'t trade.'}</p>`;
+  if (id === 'tollmen' && (m === 'Wary' || m === 'Neutral')) standing += '<p class="hint">⛓ They come for a toll every few days. Friends ride free.</p>';
+
+  let req = '<p class="hint">📜 No requests right now.</p>';
+  if (f.request) {
+    const r = f.request;
+    const ready = requestReady(s, r);
+    const progress = r.kind === 'quiet' ? (ready ? 'Two quiet days are over.' : `${quietLeft(s, r)} hours of quiet to go.`)
+      : r.kind === 'clear' ? (ready ? 'Cleared.' : `${s.city[r.zone!]?.undead ?? '?'} undead left there.`)
+      : `You have ${Math.floor(s.res[r.res!])}.`;
+    req = `<p>📜 <b>They ask:</b> ${requestText(r)}<br><small class="hint">${progress} Reward: ${resText(r.reward)}.</small></p>
+      <div class="row"><button class="btn primary" data-action="hand-in" data-faction="${id}" ${ready ? '' : 'disabled'}>${r.kind === 'bring' ? 'Hand it over' : 'Tell them it\'s done'}</button></div>`;
+  }
+  const left = TRADES_PER_DAY - f.tradesToday;
+  const trades = m === 'Hostile' ? '' : `<p><b>Trade</b> <small class="hint">(${left > 0 ? `${left} more today` : 'come back tomorrow'}; better prices when they like you)</small></p>
+    <div class="row trades">${d.trades.map((t, i) => `<button class="btn" data-action="trade" data-faction="${id}" data-i="${i}" ${canTrade(s, id, i) ? '' : 'disabled'}>${resText(t.give)} → ${resText(tradeGet(s, id, i))}</button>`).join('')}</div>
+    ${d.trades.map((t) => (t.note ? `<p class="hint">${t.note}</p>` : '')).join('')}`;
+  return `${head(`${d.icon} ${d.name}`)}
+    <p>Mood: ${moodBadge(f.score)} ${moodBar(f.score)}</p>
+    <p class="hint">${d.who}</p>
+    <p>🏠 Home: ${the(home.name)} · 🚶 ${hours} hour${hours > 1 ? 's' : ''} away</p>
+    ${likes}${rivals}${standing}${req}${trades}
+    <div class="row"><button class="btn" data-action="close">Close</button></div>`;
+}
+
+/** Everyone you've met, and a hint about the ones you haven't. */
+export function contactsHtml(s: GameState): string {
+  const met = FACTION_IDS.filter((id) => s.factions[id].met);
+  const rows = met.map((id) => `<li><button class="pick-row" data-action="open-faction" data-faction="${id}">
+      <span class="ficon" style="color:${FACTIONS[id].color}">${FACTIONS[id].icon}</span><b>${FACTIONS[id].name}</b>
+      <span class="job">${moodBadge(s.factions[id].score)}${s.factions[id].request ? ' · 📜' : ''}</span></button></li>`).join('');
+  const unmet = FACTION_IDS.length - met.length;
+  return `${head('Contacts')}
+    <ul class="slots picks">${rows}</ul>
+    ${unmet ? '<p class="hint">You have a feeling you haven\'t met everyone yet.</p>' : ''}
+    <div class="row"><button class="btn" data-action="close">Close</button></div>`;
+}
+
+/** A meeting or a demand: you have to answer before time goes on. */
+export function eventHtml(s: GameState): string {
+  const e = s.event!;
+  const title = e.kind === 'meet' ? 'You\'re not alone' : `${FACTIONS[e.faction].icon} Toll's due`;
+  const choices = eventChoices(s, e);
+  return `<div class="sheet-head"><b>${title}</b></div>
+    <p>${eventText(e)}</p>
+    <div class="row">${choices.map((c, i) => `<button class="btn${i === 0 ? ' primary' : ''}" data-action="answer" data-choice="${i}" ${c.ok ? '' : 'disabled'}>${c.label}</button>`).join('')}</div>
+    ${choices[0].ok ? '' : '<p class="hint">You don\'t have enough for that.</p>'}`;
+}
+

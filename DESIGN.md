@@ -431,6 +431,45 @@ designer's view, not what the player sees.
 - Their gunfire makes noise like yours does, so a fight between people can bring a horde
   down on both sides. You can use that.
 
+### 7.6 Factions in the game so far (build step 4)
+**4a: meeting them, mood, requests and trade.**
+- **Homes on the map:** the Highway Bridge (Tollmen), the Old Church (Choir), the Hospital
+  (Mercy Ward) and the Power Plant (Grid). Until you meet who lives there, each one looks like
+  any unscouted place.
+- **Signs first:** from day 2, each unmet faction may leave a sign once a day. The closer
+  their home is to your base, the likelier. Mercy Ward's chance is lower, so everyone meets
+  them later. A trip to a zone near their home can also turn up a sign. Signs go into the
+  Journal under "Signs of others".
+- **Meeting:** after two signs, the next one is a meeting (a panel you must answer). Scouting
+  a faction's home meets them right away. The kind answer costs something (food or
+  materials) and makes them Neutral. The hard answer makes them colder, and the Choir takes
+  it worst.
+- **Mood:** a hidden score from -100 to 100, starting at Wary (-20) for everyone. It moves
+  before you meet them too. Helping one faction moves its rivals the other way (bitter
+  enemies 40%, enemies 25%) and its friends the same way (25%).
+- **What moves it:** finishing requests (+15), trading (+2), the first meeting, paying or
+  refusing tolls, and fights:
+  - Gunfire angers the Choir, twice as much near their church.
+  - Killing many Hollows angers the Choir and impresses the Tollmen.
+  - Clearing zones pleases the Tollmen, and the Grid if the zone is on the power lines.
+- **Requests:** one at a time from each faction, a day after the last one. They ask you to
+  bring resources, clear a zone, or (the Choir) not fire a gun for two days. You hand them
+  in from the faction's panel for a reward.
+- **Trade:** two offers per faction, at most two trades a day. Prices depend on mood (Wary
+  70%, Neutral 100%, Friendly 120%, Allied 140%). Hostile factions won't trade.
+- **Tolls:** the Tollmen demand a toll every 3 days unless they're Friendly.
+- **Friends send gifts:** Friendly factions send a small daily gift, and Allied ones send
+  twice as much.
+- **Trust:** once Friendly, a faction tells you its part of the story (a Journal note). Mercy
+  Ward tells a second part when Allied. Once Friendly, you also learn what they like and hate
+  and who their rivals are (trading or helping them teaches you their likes sooner).
+- **Raids:** Hostile factions raid every other day:
+  - Tollmen take food and ammo.
+  - The Grid takes materials.
+  - The Choir lures Hollows into one of your claimed zones, and it's lost.
+  - Mercy Ward never raids. They just stop helping.
+- **Contacts:** a list on the city map of everyone you've met, with their mood.
+
 ---
 
 ## 8. Survivors
@@ -564,6 +603,8 @@ We build in small slices so there's always something you can play and test.
 4. **Factions:** the four groups and their home zones, clues and first meetings, mood,
    requests and trade, their rivalries and fights on the city map, and human dots that take
    cover and shoot back.
+   - *4a done: homes, signs, meetings, mood, requests, trade, tolls, raids, gifts and the
+     Contacts list (section 7.6).*
 5. **Smarter undead:** flocking, horde push, runners, brutes and screamers, and day/night.
 6. **The director:** adapting spawns to the player's habits.
 7. **Survivor depth:** skills, traits, morale, injuries and infection, plus gear slots and
