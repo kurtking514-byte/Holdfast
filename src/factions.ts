@@ -3,7 +3,7 @@
 // demands, raids and gifts. All of it works on the saved GameState.
 
 import { ResourceId } from './data';
-import { CITY, cityZone, the } from './city';
+import { CITY, cityZone, the, zonesFor } from './city';
 import type { GameState } from './state';
 
 export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
@@ -302,6 +302,121 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
     // A new request, a day after the last one
     if (!f.request && s.time >= f.nextRequest && mood !== 'Hostile') f.request = newRequest(s, id);
   }
+  if (day >= 4 && Math.random() < CITY_WAR_CHANCE) cityWar(s, log);
+}
+
+// ---------- The city war: factions take zones and fight each other ----------
+
+const CITY_WAR_CHANCE = 0.4; // per day, that some faction makes a move
+const MAX_HELD = 2; // zones each faction holds outside its home
+const EXPAND_RANGE = 4.5; // map cells from their home
+const ATTACK_RANGE = 5.5;
+const ATTACK_WINS = 0.55;
+/** How keen each faction is to attack: the Tollmen live for it, Mercy Ward only in need. */
+const AGGRESSION: Record<FactionId, number> = { tollmen: 1, grid: 0.6, choir: 0.35, mercy: 0.15 };
+
+/** The zones a faction holds. */
+export const heldBy = (s: GameState, id: FactionId) => Object.keys(s.city).filter((z) => s.city[z].holder === id);
+
+const homeDist = (id: FactionId, zone: string) => {
+  const h = homeZone(id);
+  const z = cityZone(zone)!;
+  return Math.hypot(h.x - z.x, h.y - z.y);
+};
+
+/** "the Grid" if you know them, "someone" if you don't. */
+const who = (s: GameState, id: FactionId, capital = false) =>
+  s.factions[id].met ? (capital ? FACTIONS[id].name : nameIn(id)) : capital ? 'Someone' : 'someone';
+
+/** News of the city war: a rumour in the Journal, and on the radio if yours is staffed. */
+function news(s: GameState, text: string, log: Log, faction?: FactionId): void {
+  addRumour(s, text, faction);
+  const radio = s.buildings.some((b) => b.built && b.type === 'radio' && b.workers.length > 0);
+  log(`${radio ? '📻' : '👁'} ${text}`);
+}
+
+/** One move in the city war: a faction moves into a free zone, or takes one from an enemy. */
+function cityWar(s: GameState, log: Log): void {
+  const busy = s.trip?.zone;
+  const free = (z: string) => {
+    const r = s.city[z];
+    return r && !r.claimed && !r.holder && z !== busy;
+  };
+  const moves: { w: number; go: () => void }[] = [];
+  for (const id of FACTION_IDS) {
+    // Move into a free zone near home
+    if (heldBy(s, id).length < MAX_HELD) {
+      const near = zonesFor(s.site).map((z) => z.id).filter((z) => free(z) && homeDist(id, z) < EXPAND_RANGE)
+        .sort((a, b) => homeDist(id, a) - homeDist(id, b));
+      if (near.length) {
+        const zone = near[0];
+        moves.push({ w: 1, go: () => {
+          const r = s.city[zone];
+          r.holder = id;
+          r.undead = 0;
+          cancelClears(s, zone);
+          news(s, `${who(s, id, true)} cleared the Hollows out of ${the(cityZone(zone)!.name)} and moved in.`, log, s.factions[id].met ? id : undefined);
+        } });
+      }
+    }
+    // Attack a zone an enemy holds
+    for (const enemy of FACTION_IDS) {
+      if (enemy === id || relation(id, enemy) >= 0) continue;
+      for (const zone of heldBy(s, enemy)) {
+        if (zone === busy || homeDist(id, zone) > ATTACK_RANGE || heldBy(s, id).length >= MAX_HELD + 1) continue;
+        moves.push({ w: AGGRESSION[id], go: () => fightOver(s, id, enemy, zone, log) });
+      }
+    }
+  }
+  // Pick one move, the keener factions more often
+  let roll = Math.random() * moves.reduce((n, m) => n + m.w, 0);
+  for (const m of moves) {
+    roll -= m.w;
+    if (roll <= 0) {
+      m.go();
+      return;
+    }
+  }
+}
+
+/** A faction attacks a zone its enemy holds. The noise brings Hollows to the zones around it. */
+function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone: string, log: Log): void {
+  const r = s.city[zone];
+  const z = cityZone(zone)!;
+  const won = Math.random() < ATTACK_WINS;
+  if (won) {
+    r.holder = attacker;
+    cancelClears(s, zone);
+  }
+  // Gunfire carries: the zones nearby fill up a little
+  for (const o of zonesFor(s.site)) {
+    const or = s.city[o.id];
+    if (o.id === zone || !or || or.claimed || or.holder || Math.hypot(o.x - z.x, o.y - z.y) > 2.2) continue;
+    or.undead += 1;
+  }
+  const a = who(s, attacker, true);
+  const d = who(s, defender);
+  const known = s.factions[attacker].met || s.factions[defender].met;
+  const text = won
+    ? `Gunfire at ${the(z.name)} last night. ${a} took it from ${d}.`
+    : `Gunfire at ${the(z.name)} last night. ${a} attacked ${d} there and ${s.factions[attacker].met && attacker !== 'mercy' ? 'were' : 'was'} driven off.`;
+  news(s, known ? text : `Gunfire at ${the(z.name)} all night. Somebody is fighting somebody.`, log);
+  // What you know grows: now you know these two don't get along
+  if (s.factions[attacker].met && s.factions[defender].met) {
+    s.factions[attacker].knowRivals = true;
+    s.factions[defender].knowRivals = true;
+  }
+}
+
+/** Nobody can be asked to clear a zone that a faction has moved into. */
+function cancelClears(s: GameState, zone: string): void {
+  for (const id of FACTION_IDS) {
+    const f = s.factions[id];
+    if (f.request?.kind === 'clear' && f.request.zone === zone) {
+      f.request = null;
+      f.nextRequest = s.time + 12;
+    }
+  }
 }
 
 /** A trip came home from a zone: a sign of a faction that lives near it, or a meeting. */
@@ -312,6 +427,12 @@ export function factionsTrip(s: GameState, zone: string, log: Log): void {
   if (at && !s.factions[at].met) {
     // Scouting their home finds them, clues or not
     s.event = { faction: at, kind: 'meet', where: `at ${the(z.name)}` };
+    return;
+  }
+  // Someone holds this zone: your people saw them
+  const holder = s.city[zone]?.holder as FactionId | null | undefined;
+  if (holder && !s.factions[holder].met) {
+    if (!s.event) clueOrMeet(s, holder, `at ${the(z.name)}`, log);
     return;
   }
   // The nearest unmet faction within reach
@@ -401,7 +522,7 @@ export const GRID_LINES = ['hardware', 'school', 'corner-store', 'warehouse', 'd
 
 function newRequest(s: GameState, id: FactionId): Request {
   const now = s.time;
-  const open = Object.entries(s.city).filter(([, r]) => r.undead > 0 && !r.claimed).map(([z]) => z);
+  const open = Object.entries(s.city).filter(([, r]) => r.undead > 0 && !r.claimed && !r.holder).map(([z]) => z);
   const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
   const bring = (res: ResourceId, amount: number, reward: Res): Request => ({ kind: 'bring', res, amount, reward, since: now });
   const clear = (zones: string[], reward: Res): Request | null => (zones.length ? { kind: 'clear', zone: pick(zones), reward, since: now } : null);
@@ -427,7 +548,7 @@ export function requestText(r: Request): string {
 /** Is the request ready to hand in? */
 export function requestReady(s: GameState, r: Request): boolean {
   if (r.kind === 'bring') return s.res[r.res!] >= r.amount!;
-  if (r.kind === 'clear') return (s.city[r.zone!]?.undead ?? 1) === 0;
+  if (r.kind === 'clear') return (s.city[r.zone!]?.undead ?? 1) === 0 && !s.city[r.zone!]?.holder;
   return s.time >= r.until!;
 }
 

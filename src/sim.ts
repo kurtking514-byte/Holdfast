@@ -272,7 +272,7 @@ function walk(v: Survivor, r: Rect, dt: number): void {
 function newDay(s: GameState, day: number): void {
   for (const z of zonesFor(s.site)) {
     const r = s.city[z.id];
-    if (!r || r.claimed) continue;
+    if (!r || r.claimed || r.holder) continue; // people keep the Hollows out of what they hold
     if (s.trip?.kind === 'squad' && s.trip.zone === z.id && s.trip.phase === 'out' && s.trip.hours <= 0) continue; // a fight is on there
     const every = r.undead === 0 ? REGROW_CLEARED_DAYS : REGROW_UNCLEARED_DAYS;
     if (day % every === 0 && r.undead < Math.ceil(r.start * REGROW_CAP)) r.undead++;

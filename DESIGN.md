@@ -470,6 +470,26 @@ designer's view, not what the player sees.
   - Mercy Ward never raids. They just stop helping.
 - **Contacts:** a list on the city map of everyone you've met, with their mood.
 
+**4b: the city war.**
+- **When:** from day 4, there is a 40% chance each day that one faction makes a move.
+- **Moving in:** a faction clears the Hollows out of a free zone near its home (within 4.5
+  map cells) and holds it. Each holds at most 2 zones outside its home. A held zone grows no
+  new Hollows, and you can't claim it.
+- **Attacking:** a faction attacks a zone held by an enemy within reach and wins 55% of the
+  time. How keen they are to attack: Tollmen most, then the Grid, the Choir, and Mercy Ward
+  least.
+- **Fights draw Hollows:** the gunfire adds a Hollow to each free zone nearby.
+- **News:** every move goes into the Journal and pops up as a message (📻 when your Radio
+  Tower is staffed).
+  - Groups you've met are named.
+  - Ones you haven't are "someone".
+  - A fight between two unknown groups is just "somebody is fighting somebody".
+  - Seeing two groups you know fight teaches you that they are rivals.
+- **On the map:** a held zone shows its holder's sign and "Held by ...", or "Someone is here"
+  if you haven't met them. Scouting it meets them.
+- **Requests:** a request to clear a zone is cancelled if a faction moves into it.
+- **Not yet:** for now your squads won't enter a held zone. Fighting people comes in 4c.
+
 ---
 
 ## 8. Survivors
@@ -605,6 +625,7 @@ We build in small slices so there's always something you can play and test.
    cover and shoot back.
    - *4a done: homes, signs, meetings, mood, requests, trade, tolls, raids, gifts and the
      Contacts list (section 7.6).*
+   - *4b done: factions move into zones and fight each other on the city map, with news.*
 5. **Smarter undead:** flocking, horde push, runners, brutes and screamers, and day/night.
 6. **The director:** adapting spawns to the player's habits.
 7. **Survivor depth:** skills, traits, morale, injuries and infection, plus gear slots and

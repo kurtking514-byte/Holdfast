@@ -3,7 +3,7 @@
 
 import { canvasOf, seeded } from './art';
 import { CITY_H, CITY_W, HOMES, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
-import { FACTIONS, MOOD_COLOR, factionAt, moodOf } from './factions';
+import { FACTIONS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
 import { SITES } from './data';
 import { GameState } from './state';
 
@@ -144,7 +144,9 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
       ctx.arc(x, y, size * 0.95, 0, Math.PI * 2);
       ctx.stroke();
     }
-    const color = r.claimed ? '#7ac25a' : r.undead === 0 ? '#a8d890' : r.scouted ? DANGER_COL[z.danger] : '#9a988c';
+    const holder = r.holder ? FACTIONS[r.holder as keyof typeof FACTIONS] : null;
+    const known = holder ? s.factions[holder.id].met : false;
+    const color = holder ? (known ? holder.color : '#c8c4b4') : r.claimed ? '#7ac25a' : r.undead === 0 ? '#a8d890' : r.scouted ? DANGER_COL[z.danger] : '#9a988c';
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(x - size / 2 - k, y - size / 2 - k, size + 2 * k, size + 2 * k);
     ctx.fillStyle = r.claimed ? '#2e4a26' : '#2a2824';
@@ -154,9 +156,11 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.font = `${Math.round(size * 0.62)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(r.claimed ? '⚑' : r.undead === 0 ? '✓' : r.scouted ? '☠' : '?', x, y + k * 0.5);
+    if (holder) ctx.fillStyle = color;
+    ctx.fillText(holder ? (known ? holder.icon : '⚑') : r.claimed ? '⚑' : r.undead === 0 ? '✓' : r.scouted ? '☠' : '?', x, y + k * 0.5);
     label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
-    const status = r.claimed ? 'Claimed' : r.undead === 0 ? 'Cleared' : r.scouted ? `${r.undead} undead` : 'Not scouted';
+    const status = holder ? (known ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
+      : r.claimed ? 'Claimed' : r.undead === 0 ? 'Cleared' : r.scouted ? `${r.undead} undead` : 'Not scouted';
     label(status, x, y + size / 2 + 4 + fontBig, fontSmall, color);
   }
 

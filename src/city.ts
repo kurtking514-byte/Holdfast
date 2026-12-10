@@ -124,6 +124,7 @@ export interface ZoneRecord {
   searched: number[]; // tile indexes of crates and shelves already searched
   claimed: boolean;
   found: string[]; // ids of notes already taken from here
+  holder?: string | null; // a faction that has moved in (a FactionId)
 }
 
 export const cityZone = (id: string) => CITY.find((z) => z.id === id);

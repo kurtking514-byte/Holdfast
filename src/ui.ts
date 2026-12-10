@@ -272,25 +272,32 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const homeIdle = s.survivors.filter((v) => !v.away);
   const there = s.trip && s.trip.zone === z.id;
   let state: string;
-  if (r.claimed) state = `<p class="good">⚑ Claimed. Sends home ${incomeText(z.income)}.</p>`;
+  const holder = r.holder as FactionId | null | undefined;
+  const knownHolder = holder && s.factions[holder].met;
+  if (holder) state = knownHolder
+    ? `<p>${FACTIONS[holder].icon} <b>Held by ${nameIn(holder)}</b> (${moodBadge(s.factions[holder].score)}). They cleared out the Hollows and moved in. You can't claim it while they hold it.</p>`
+    : '<p>⚑ <b>Someone is here.</b> The Hollows are gone, and somebody has barricaded the doors. Scout it to see who.</p>';
+  else if (r.claimed) state = `<p class="good">⚑ Claimed. Sends home ${incomeText(z.income)}.</p>`;
   else if (r.undead === 0) state = `<p class="good">✓ Cleared. No undead left, for now.</p>`;
   else if (r.scouted) state = `<p>⚠ Danger ${skulls(z.danger)} · <b>${r.undead}</b> undead inside<br>🎒 ${LOOT_TEXT[z.loot]}</p>`;
   else state = `<p>⚠ Danger: ? <small class="hint">(not scouted)</small><br>🎒 Might hold: ${z.guess}</p>`;
   const searched = r.searched.length ? `<p class="hint">${r.searched.length} crates and shelves already searched.</p>` : '';
-  const claimRow = !r.claimed && r.undead === 0
+  const claimRow = !r.claimed && !holder && r.undead === 0
     ? `<p class="hint">Claim it to get ${incomeText(z.income)}. Unclaimed zones fill up with undead again.</p>
        <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🪵)</button></div>`
     : '';
-  const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>` : '';
-  const scoutOk = !busy && !r.scouted && r.undead > 0 && homeIdle.length > 0;
-  const squadOk = !busy && homeIdle.length > 0 && (!r.claimed || r.undead > 0);
+  const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>`
+    : holder ? '<p class="hint">Your people will not go in while armed people hold it.</p>' : '';
+  const canScout = holder ? !knownHolder : !r.scouted && r.undead > 0;
+  const scoutOk = !busy && canScout && homeIdle.length > 0;
+  const squadOk = !busy && homeIdle.length > 0 && !holder && (!r.claimed || r.undead > 0);
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
     ${state}${searched}
     <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.</p>
     ${claimRow}${why}
     <div class="row">
-      ${r.scouted || r.undead === 0 ? '' : `<button class="btn" data-action="scout" data-zone="${z.id}" ${scoutOk ? '' : 'disabled'}>🔭 Scout</button>`}
+      ${!canScout ? '' : `<button class="btn" data-action="scout" data-zone="${z.id}" ${scoutOk ? '' : 'disabled'}>🔭 Scout</button>`}
       ${r.claimed ? '' : `<button class="btn${r.undead > 0 ? ' primary' : ''}" data-action="send-squad" data-zone="${z.id}" ${squadOk ? '' : 'disabled'}>⚔ Send a squad</button>`}
       <button class="btn" data-action="close">Close</button>
     </div>`;
