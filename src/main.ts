@@ -498,9 +498,9 @@ function startFight(): void {
   const holder = (r.holder ?? null) as FactionId | null;
   const people = holder ? guardsFor(s, holder, cz.danger) : undefined;
   const night = isNight(s.time);
-  const plan = planFight(s, r.undead, undeadMix(Math.floor(s.time / 24) + 1, cz.danger), !!holder);
+  const plan = planFight(s, r.undead, undeadMix(Math.floor(s.time / 24) + 1, cz.danger), !!holder, cz.danger);
   const z = makeZone(zoneDef(s.seed, cz), members, t.materials, {
-    undead: plan.undead, searched: r.searched, notes, people, night, mix: plan.mix, sightBonus: plan.sightBonus, horde: plan.horde,
+    undead: plan.undead, searched: r.searched, notes, people, night, mix: plan.mix, sightBonus: plan.sightBonus, horde: plan.horde, alpha: plan.alpha,
     gearKind: cz.kind, dropped: (r.dropped ?? []) as GearId[],
   });
   if (onMap) leaveMap();

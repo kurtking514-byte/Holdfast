@@ -58,7 +58,13 @@ function white(im: Img): HTMLCanvasElement {
 const TINT: Partial<Record<UndeadKind, string>> = {
   runner: 'saturate(0.25) brightness(1.45) contrast(1.15)',
   screamer: 'hue-rotate(215deg) saturate(1.5) brightness(1.1)',
+  crawler: 'saturate(0.5) brightness(0.62) contrast(1.2)',
+  bloater: 'hue-rotate(35deg) saturate(2.2) brightness(1.2)',
+  climber: 'hue-rotate(150deg) saturate(0.7) brightness(0.95) contrast(1.2)',
+  alpha: 'sepia(0.8) hue-rotate(-40deg) saturate(3) brightness(0.62) contrast(1.3)',
 };
+/** How big each kind is drawn. */
+const SIZE: Partial<Record<UndeadKind, number>> = { brute: 1.3, bloater: 1.2, alpha: 1.25 };
 const tints = new Map<string, WeakMap<Img, HTMLCanvasElement>>();
 function tinted(im: Img, kind: UndeadKind): Img {
   const f = TINT[kind];
@@ -278,8 +284,10 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
   }
   for (const zb of z.zombies) {
     const max = UNDEAD[zb.kind].hp;
-    const w = zb.kind === 'brute' ? 18 : 12;
-    if (zb.hp < max) bar(zb.x * TILE - w / 2, zb.y * TILE - (zb.kind === 'brute' ? 25 : 19), w, zb.hp / max, '#c0392b');
+    const big = (SIZE[zb.kind] ?? 1) > 1;
+    const w = big ? 18 : 12;
+    const top = zb.kind === 'crawler' ? 10 : big ? 25 : 19;
+    if (zb.hp < max && !zb.hidden) bar(zb.x * TILE - w / 2, zb.y * TILE - top, w, zb.hp / max, '#c0392b');
   }
   for (const p of z.people) {
     const col = FACTIONS[p.faction as FactionId]?.color ?? '#c0392b';
@@ -292,6 +300,7 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
     rect(mx - 1, my + 1, 2, 1, p.state === 'guard' ? 'rgba(200,196,180,0.8)' : col);
   }
 
+  drawGas(z);
   if (z.night) drawNight(z);
   drawFx(z);
   if (z.night) drawEyes(z);
@@ -492,16 +501,43 @@ function drawShambler(zb: Shambler, dt: number): void {
   let im = frameOf(undeadFrames(zb.kind, zb.hit > 0), a);
   if (brute && zb.hit > 0) im = white(im);
   else if (zb.hit <= 0 || !art.A.zhit) im = tinted(im, zb.kind);
-  rect(x - (brute ? 8 : 5), y - 1, brute ? 16 : 10, 2, 'rgba(0,0,0,0.35)');
+  if (zb.kind !== 'crawler') rect(x - (brute ? 8 : 5), y - 1, brute ? 16 : 10, 2, 'rgba(0,0,0,0.35)');
   // A lurch: the body dips and rises with each dragging step, so they don't glide.
   // Runners bound along, brutes stomp.
-  const lurch = a.moving > 0 ? (zb.kind === 'runner' ? [0, -2, 0, -1] : [0, -1, 0, -1])[Math.floor(a.step) % 4] : 0;
+  const lurch = a.moving > 0 ? (zb.kind === 'runner' || zb.kind === 'climber' ? [0, -2, 0, -1] : [0, -1, 0, -1])[Math.floor(a.step) % 4] : 0;
+  // A crawler drags itself along the ground, and is hard to make out until it's spotted
+  if (zb.kind === 'crawler') {
+    const right = zb.fx >= 0;
+    const wriggle = a.moving > 0 ? Math.round(Math.sin(clockT * 10)) : 0;
+    ctx.save();
+    ctx.globalAlpha = zb.hidden ? 0.22 : 1;
+    ctx.translate(sx(x + wriggle), sy(y - 3));
+    ctx.rotate(right ? Math.PI / 2 : -Math.PI / 2);
+    ctx.drawImage(im, (-im.width / 2) * S, (-im.height / 2) * S, im.width * S, im.height * S);
+    ctx.restore();
+    return;
+  }
+  // An alpha: a faint red ring shows how far its lead reaches
+  if (zb.kind === 'alpha') {
+    ctx.strokeStyle = 'rgba(210,60,45,0.4)';
+    ctx.lineWidth = Math.max(1, S);
+    ctx.setLineDash([3 * S, 4 * S]);
+    ctx.beginPath();
+    ctx.arc(sx(x), sy(y), Z.ALPHA_RADIUS * TILE * S, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   // A screamer drawing breath shakes on the spot
   const shake = zb.windup >= 0 ? Math.round(Math.sin(clockT * 60)) : 0;
-  const sc = brute ? 1.3 : 1;
+  const sc = SIZE[zb.kind] ?? 1;
   const w = Math.round(im.width * sc);
   const h = Math.round(im.height * sc);
   sprite(im, x - w / 2 + shake, y - h + lurch, a.dir === 'side' && a.flip, 1, sc);
+  // Lost without their alpha: a grey swirl over the head
+  if (zb.falter > 0) for (let n = 0; n < 3; n++) {
+    const ang = clockT * 4 + (n * Math.PI * 2) / 3;
+    rect(x + Math.cos(ang) * 4, y - h - 2 + Math.sin(ang) * 1.5, 1, 1, 'rgba(200,200,190,0.9)');
+  }
   // Red eyes on the ones that have seen you
   if (zb.state === 'chase' && a.dir !== 'up') {
     const ex = Math.round(x - im.width / 2 + (a.dir === 'side' ? (a.flip ? im.width - 4 : 2) : 3));
@@ -585,10 +621,29 @@ function drawWindups(z: ZoneState): void {
   }
 }
 
+/** A bloater's gas: sickly green puffs that drift and thin out. */
+function drawGas(z: ZoneState): void {
+  for (const g of z.gas) {
+    const fade = Math.min(1, g.t / 1.5) * Math.min(1, (Z.GAS_TIME - g.t) / 0.4 + 0.3);
+    for (let n = 0; n < 7; n++) {
+      const ang = n * 0.9 + clockT * 0.35 * (n % 2 ? 1 : -1);
+      const rr = n ? Z.GAS_RADIUS * 0.55 : 0;
+      const cx = g.x * TILE + Math.cos(ang) * rr * TILE;
+      const cy = g.y * TILE - 4 + Math.sin(ang) * rr * TILE * 0.7;
+      const r = (n ? 0.7 : 1) * Z.GAS_RADIUS * TILE * 0.75;
+      const grad = ctx.createRadialGradient(sx(cx), sy(cy), 0, sx(cx), sy(cy), r * S);
+      grad.addColorStop(0, `rgba(150,190,60,${0.32 * fade})`);
+      grad.addColorStop(1, 'rgba(150,190,60,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(sx(cx) - r * S, sy(cy) - r * S, r * 2 * S, r * 2 * S);
+    }
+  }
+}
+
 /** In the dark, the ones hunting you still show their eyes. */
 function drawEyes(z: ZoneState): void {
   for (const zb of z.zombies) {
-    if (zb.state !== 'chase') continue;
+    if (zb.state !== 'chase' || zb.hidden || zb.kind === 'crawler') continue;
     if (z.squad.some((f) => Math.hypot(f.x - zb.x, f.y - zb.y) < Z.LIGHT_RADIUS * 0.8)) continue; // already lit
     const h = zb.kind === 'brute' ? 14 : 15;
     const x = zb.x * TILE;

@@ -82,7 +82,9 @@ export function rollLoot(kind: 'L' | 'S', rnd: () => number, bias: LootBias = 'm
 
 /** Fight numbers. Distances are in tiles, times in seconds. */
 /** The kinds of undead, and how they differ. Speeds are tiles per second. */
-export type UndeadKind = 'shambler' | 'runner' | 'brute' | 'screamer';
+export type UndeadKind = 'shambler' | 'runner' | 'brute' | 'screamer' | 'crawler' | 'bloater' | 'climber' | 'alpha';
+/** The kinds that turn up as a share of a zone's undead (the alpha is one of a kind, rolled apart). */
+export const MIX_KINDS: UndeadKind[] = ['runner', 'brute', 'screamer', 'crawler', 'bloater', 'climber'];
 export interface UndeadStats {
   name: string;
   hp: number;
@@ -99,24 +101,49 @@ export const UNDEAD: Record<UndeadKind, UndeadStats> = {
   runner: { name: 'runner', hp: 4, speed: 2.1, search: 1.3, idle: 0.5, bite: 1, bash: 0.5, sight: 6, infect: 0.07 },
   brute: { name: 'brute', hp: 26, speed: 0.75, search: 0.5, idle: 0.3, bite: 4, bash: 4, sight: 4, infect: 0.04 },
   screamer: { name: 'screamer', hp: 6, speed: 1.0, search: 0.6, idle: 0.35, bite: 1, bash: 0.5, sight: 6, infect: 0.06 },
+  // Lies low and still; you only see it up close. Lunges when you come near.
+  crawler: { name: 'crawler', hp: 5, speed: 1.6, search: 0.4, idle: 0.08, bite: 2, bash: 0.5, sight: 4, infect: 0.08 },
+  // Swollen and slow. Bursts into a cloud of gas when it dies.
+  bloater: { name: 'bloater', hp: 10, speed: 0.7, search: 0.5, idle: 0.3, bite: 1, bash: 1, sight: 4, infect: 0.05 },
+  // Goes over fences, cars and barricades instead of through them.
+  climber: { name: 'climber', hp: 6, speed: 1.2, search: 0.8, idle: 0.4, bite: 2, bash: 0.5, sight: 6, infect: 0.06 },
+  // Rare. The undead near it are faster, see further and hunt together.
+  alpha: { name: 'alpha', hp: 30, speed: 1.15, search: 0.8, idle: 0.4, bite: 3, bash: 3, sight: 7, infect: 0.06 },
 };
 
 /**
  * What share of a zone's undead are each new kind. They appear as the days go by:
- * runners from day 3, screamers from day 5, brutes from day 7. Dangerous zones get them
- * a day or two sooner.
+ * runners from day 3, crawlers from day 4, screamers from day 5, climbers from day 6,
+ * brutes from day 7 and bloaters from day 8. Dangerous zones get them a day or two sooner.
  */
 export function undeadMix(day: number, danger: number): Record<UndeadKind, number> {
   const d = day + (danger - 1);
+  const from = (start: number, first: number, max: number) => (d >= start ? Math.min(max, first + 0.01 * (d - start)) : 0);
   const runner = d >= 3 ? Math.min(0.3, 0.06 + 0.02 * (d - 3)) : 0;
-  const screamer = d >= 5 ? Math.min(0.12, 0.05 + 0.01 * (d - 5)) : 0;
-  const brute = d >= 7 ? Math.min(0.14, 0.04 + 0.01 * (d - 7)) : 0;
-  return { shambler: 1 - runner - screamer - brute, runner, brute, screamer };
+  const m = {
+    runner,
+    crawler: from(4, 0.04, 0.12),
+    screamer: from(5, 0.05, 0.12),
+    climber: from(6, 0.04, 0.12),
+    brute: from(7, 0.04, 0.14),
+    bloater: from(8, 0.03, 0.1),
+    alpha: 0,
+  };
+  // At most 70% special kinds: there are always plenty of plain shamblers
+  const special = MIX_KINDS.reduce((a, k) => a + m[k as keyof typeof m], 0);
+  if (special > 0.7) for (const k of MIX_KINDS) m[k as keyof typeof m] *= 0.7 / special;
+  return { shambler: 1 - Math.min(0.7, special), ...m };
+}
+
+/** The chance that a zone has an alpha leading its undead: from day 10 (sooner in dangerous zones). */
+export function alphaChance(day: number, danger: number): number {
+  const d = day + (danger - 1);
+  return d >= 10 ? Math.min(0.5, 0.15 + 0.04 * (d - 10)) : 0;
 }
 
 export function rollKind(mix: Record<UndeadKind, number>, rnd: () => number = Math.random): UndeadKind {
   let r = rnd();
-  for (const k of ['runner', 'brute', 'screamer'] as UndeadKind[]) {
+  for (const k of MIX_KINDS) {
     if (r < mix[k]) return k;
     r -= mix[k];
   }
@@ -132,7 +159,8 @@ export function isNight(time: number): boolean {
 /** "runners and screamers": the new kinds that can turn up on this day in a zone this dangerous. */
 export function newKindsText(day: number, danger: number): string {
   const m = undeadMix(day, danger);
-  const kinds = (['runner', 'screamer', 'brute'] as UndeadKind[]).filter((k) => m[k] > 0).map((k) => `${k}s`);
+  const kinds = (['runner', 'crawler', 'screamer', 'climber', 'brute', 'bloater'] as UndeadKind[]).filter((k) => m[k] > 0).map((k) => `${k}s`);
+  if (alphaChance(day, danger) > 0) kinds.push('maybe an alpha');
   return kinds.length <= 1 ? kinds.join('') : `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`;
 }
 
@@ -188,6 +216,17 @@ export const Z = {
   PUSH_BONUS: 0.3, // each extra undead bashing the same door adds this much to every one's damage
   SCREAM_RADIUS: 14, // every undead this close comes running
   SCREAM_COOLDOWN: 10,
+  // The newer kinds
+  CRAWLER_SPOT: 2.5, // tiles: a crawler stays hidden until someone gets this close (scouts see 1.5 further)
+  AMBUSH_MULT: 2, // a hidden crawler's first bite does this much more
+  CLIMB_SPEED: 0.45, // share of its speed a climber keeps while going over something
+  GAS_RADIUS: 1.6, // a bloater's cloud
+  GAS_TIME: 6, // seconds it hangs there
+  GAS_DPS: 0.8, // health lost per second inside it
+  ALPHA_RADIUS: 6, // the undead this close to an alpha follow its lead
+  ALPHA_SPEED: 1.2,
+  ALPHA_SIGHT: 2,
+  FALTER_TIME: 6, // seconds the ones it led stand lost after it dies
   SCREAM_WINDUP: 1.2, // seconds a screamer stands drawing breath: kill it now and it never screams
   SNEAK_MULT: 2, // melee on undead that aren't chasing you, or people still on guard
 

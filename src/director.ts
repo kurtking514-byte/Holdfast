@@ -4,7 +4,7 @@
 
 import type { GameState } from './state';
 import type { ZoneState } from './zone';
-import { UndeadKind, isNight } from './zones';
+import { MIX_KINDS, UndeadKind, alphaChance, isNight } from './zones';
 import { zonesFor } from './city';
 
 type Log = (msg: string) => void;
@@ -70,6 +70,7 @@ export interface FightPlan {
   mix: Record<UndeadKind, number>;
   sightBonus: number; // tiles added to every undead's sight
   horde: { every: number; size: number }; // gunfire brings this many in from the street every N shots (every 0: never)
+  alpha: boolean; // an alpha leads the undead here
 }
 
 /**
@@ -77,7 +78,7 @@ export interface FightPlan {
  * follow gunfire; holding doorways brings brutes; night fights bring runners; sneaking makes
  * them watchful. Easing off cuts the worst kinds and thins the zone out a little.
  */
-export function planFight(s: GameState, undead: number, mix: Record<UndeadKind, number>, faction: boolean): FightPlan {
+export function planFight(s: GameState, undead: number, mix: Record<UndeadKind, number>, faction: boolean, danger = 1): FightPlan {
   const d = s.director;
   const day = dayOf(s);
   const ease = relief(s);
@@ -87,17 +88,22 @@ export function planFight(s: GameState, undead: number, mix: Record<UndeadKind, 
   const m = { ...mix };
   m.screamer += 0.12 * P('loud');
   m.brute += 0.12 * P('hold');
-  if (night) m.runner += 0.18 * P('night');
-  m.runner += 0.08 * P('sneak');
+  m.climber += 0.1 * P('hold');
+  if (night) {
+    m.runner += 0.18 * P('night');
+    m.crawler += 0.06 * P('night');
+  }
+  m.crawler += 0.1 * P('sneak');
+  m.runner += 0.04 * P('sneak');
   // Winning easily: more of the special kinds. Losing: fewer.
   const scale = (1 + 0.3 * push(s) * ramp(day)) * (1 - 0.5 * ease);
   let special = 0;
-  for (const kind of ['runner', 'brute', 'screamer'] as UndeadKind[]) {
+  for (const kind of MIX_KINDS) {
     m[kind] *= scale;
     special += m[kind];
   }
-  if (special > 0.7) for (const kind of ['runner', 'brute', 'screamer'] as UndeadKind[]) m[kind] *= 0.7 / special;
-  m.shambler = 1 - m.runner - m.brute - m.screamer;
+  if (special > 0.7) for (const kind of MIX_KINDS) m[kind] *= 0.7 / special;
+  m.shambler = 1 - MIX_KINDS.reduce((a, kind) => a + m[kind], 0);
 
   let n = undead;
   if (n > 0) n = Math.max(1, Math.round(n * (1 + 0.2 * push(s) * ramp(day)) * (1 - 0.25 * ease)));
@@ -106,20 +112,21 @@ export function planFight(s: GameState, undead: number, mix: Record<UndeadKind, 
   const horde = faction
     ? { every: 5 - Math.round(2 * loud), size: 1 + Math.round(loud) }
     : loud > 0 ? { every: Math.round(9 - 4 * loud), size: 1 + Math.round(2 * loud) } : { every: 0, size: 0 };
-  return { undead: n, mix: m, sightBonus: 1.5 * P('sneak'), horde };
+  const alpha = n >= 6 && Math.random() < alphaChance(day, danger) * (1 + 0.5 * push(s)) * (1 - ease);
+  return { undead: n, mix: m, sightBonus: 1.5 * P('sneak'), horde, alpha };
 }
 
 // ---------- Learning from a fight ----------
 
 const UP: Record<Habit, string> = {
   loud: 'The Hollows are learning your guns. More screamers turn up where you fight loud, and gunfire pulls more of them in from the streets.',
-  hold: "Brutes are turning up at your barricades. Holding one doorway won't work forever.",
+  hold: "Brutes are turning up at your barricades, and climbers that go right over them. Holding one doorway won't work forever.",
   night: "More runners hunt at night now. They've noticed you like the dark.",
-  sneak: 'The Hollows are restless and harder to creep up on. They spot you from further off, and more runners are about.',
+  sneak: 'The Hollows are restless and harder to creep up on. They spot you from further off, and crawlers lie in wait.',
 };
 const DOWN: Record<Habit, string> = {
   loud: 'Fewer screamers lately. Fighting quietly is paying off.',
-  hold: "Fewer brutes lately, now that you're not holding doorways.",
+  hold: "Fewer brutes and climbers lately, now that you're not holding doorways.",
   night: 'The night hunters have thinned out.',
   sneak: 'The Hollows seem to have settled down again.',
 };
@@ -209,8 +216,8 @@ export function expectText(s: GameState, night: boolean): string {
   const P = (h: Habit) => pressure(d.habits[h]) * k > 0.25 && d.told[h];
   const bits: string[] = [];
   if (P('loud')) bits.push('more screamers', 'Hollows following your gunfire');
-  if (P('hold')) bits.push('brutes at your barricades');
+  if (P('hold')) bits.push('brutes and climbers at your barricades');
   if (P('night') && night) bits.push('runners in the dark');
-  if (P('sneak')) bits.push('sharper eyes');
+  if (P('sneak')) bits.push('sharper eyes', 'crawlers lying in wait');
   return bits.length ? `Expect ${bits.length === 1 ? bits[0] : `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}`}.` : '';
 }

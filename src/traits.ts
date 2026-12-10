@@ -84,7 +84,7 @@ export function fightStats(skill: SkillId, trait: TraitId, xp: number, look?: Lo
   const clothes = worn.filter((g) => g.slot !== 'melee' && g.slot !== 'gun');
   const melee = look ? GEAR[look.weapon] : GEAR.pipe;
   const gun = GEAR[look?.gun ?? 'pistol'];
-  const prod = (list: typeof worn, k: 'speed' | 'noise' | 'search' | 'loot' | 'infect' | 'heal') => list.reduce((n, g) => n * (g[k] ?? 1), 1);
+  const prod = (list: typeof worn, k: 'speed' | 'noise' | 'search' | 'loot' | 'infect' | 'heal' | 'gas') => list.reduce((n, g) => n * (g[k] ?? 1), 1);
   const sum = (k: 'hp' | 'armour' | 'bulletArmour') => worn.reduce((n, g) => n + (g[k] ?? 0), 0);
   return {
     maxHp: 10 + (trait === 'tough' ? 3 : 0) + rank + sum('hp'),
@@ -105,6 +105,7 @@ export function fightStats(skill: SkillId, trait: TraitId, xp: number, look?: Lo
     light: trait === 'nightowl' ? 1.35 : 1,
     heals: skill === 'medic',
     healRate: prod(worn, 'heal'),
+    gas: prod(worn, 'gas'),
   };
 }
 export type FightStats = ReturnType<typeof fightStats>;

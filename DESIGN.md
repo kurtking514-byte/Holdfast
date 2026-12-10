@@ -314,6 +314,40 @@ These are the fight rules in zones today. The base's own night raids are unchang
 **First test:** in 100 test fights, a squad of four going in loud lost 0.15 survivors per
 fight on day 1, 0.20 by day 8, and 0.30 on day 14 at night.
 
+### 5.7b The newer undead (build step 8a)
+Four more kinds, from the table in section 5.3:
+
+| Kind | Health | Speed | Bite | Looks like | What it does |
+|---|---|---|---|---|---|
+| **Crawler** | 5 | lunges fast, lies still otherwise | 2 | dark, flat on the ground | **Hidden** until someone gets within 2.5 tiles and can see it (scouts: 4 tiles). Until then it's a faint shape: you can't tap it, and your people won't fight it. If it bites before it's spotted, the bite does **double** damage. |
+| **Bloater** | 10 | slower than a shambler | 1 | swollen, sickly green, a fifth bigger | When it dies it **bursts** into a green cloud (1.6 tiles across) that hangs for 6 seconds. Anyone in it loses about 1 health a second. Your people step out of it on their own unless you've told them to run somewhere. Shoot them from a distance. |
+| **Climber** | 6 | a little faster than a shambler | 2 | grey-blue | Goes **over** fences, cars, crates and barricades instead of bashing through or walking round, at less than half speed while climbing. A barricade doesn't stop it. |
+| **Alpha** | 30 | a little faster than a shambler | 3 | big and blood red, with a ring showing its reach | One at most, waiting deepest in the zone. Undead within 6 tiles of it move **20% faster** and see **2 tiles further**. When it sees someone, every one it leads comes for them at once. **Kill it and they fall apart:** the ones near it stagger about, lost, for 6 seconds (a grey swirl over their heads). |
+
+**When they show up:**
+- Crawlers appear from day 4, climbers from day 6 and bloaters from day 8.
+- An alpha can lead a zone from day 10, more often as the days go by (up to half the time).
+  It only comes to zones with at least 6 undead.
+- Dangerous zones get all of them sooner.
+- At most 70% of a zone's undead are special kinds. The rest are plain shamblers.
+- The zone panel lists the kinds that may be there, and "maybe an alpha".
+
+**The director uses them too:**
+- **Holding doorways:** more climbers as well as brutes.
+- **Sneaking:** more crawlers.
+- **Fighting at night:** a few more crawlers.
+- **Easing off:** fewer of the special kinds.
+- **Winning easily:** alphas come more often.
+
+**New gear:** a **☣️ hazmat suit** (body). It makes you safe in the gas, and bites get infected
+half as often, but you're 10% slower. It turns up at the police station and the warehouse.
+
+**First test:**
+- A climber got over a barricade and bit someone in about 4 seconds. A shambler was still
+  bashing at it after 15.
+- Bloaters hurt (lots of choking) but don't wipe squads, now that people step out of the gas.
+- On day 14, an alpha raised losses from 0.29 to 0.42 survivors per fight.
+
 ### 5.8 The director in the game so far (build step 6)
 The base itself isn't attacked by the undead yet, so for now the director watches your
 fights in zones and pushes back there and on the city map. "Turtling" (section 5.4) waits
@@ -906,6 +940,7 @@ We build in small slices so there's always something you can play and test.
    - *7c done: gear in five slots that shows on people and changes how they fight, found in
      crates, made at the Workshop, and left where the fallen dropped it. Step 7 is done.*
 8. **More content:** more buildings, zones and undead types, and more faction events.
+   - *8a done: crawlers, bloaters, climbers and alphas, and the hazmat suit (section 5.7b).*
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
 
 ---

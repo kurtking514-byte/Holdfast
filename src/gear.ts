@@ -5,7 +5,7 @@ import type { Look, Melee } from './people';
 
 export type GunId = 'pistol' | 'shotgun' | 'rifle';
 export type HeadId = 'bikehelmet' | 'riothelmet' | 'hood';
-export type BodyId = 'hoodie' | 'overalls' | 'policevest' | 'riotarmour' | 'scrubs';
+export type BodyId = 'hoodie' | 'overalls' | 'policevest' | 'riotarmour' | 'scrubs' | 'hazmat';
 export type BackId = 'backpack';
 export type GearId = Melee | GunId | HeadId | BodyId | BackId;
 export type GearSlot = 'melee' | 'gun' | 'head' | 'body' | 'back';
@@ -39,6 +39,7 @@ export interface GearDef {
   search?: number; // multiplies the time to search a crate
   loot?: number; // multiplies what they find
   heal?: number; // multiplies how often a medic patches someone up
+  gas?: number; // multiplies the harm from a bloater's gas
 }
 
 export const GEAR: Record<GearId, GearDef> = {
@@ -62,6 +63,7 @@ export const GEAR: Record<GearId, GearDef> = {
   policevest: { slot: 'body', name: 'Police vest', icon: '🦺', desc: 'Gunshots do 2 less damage.', bulletArmour: 2 },
   riotarmour: { slot: 'body', name: 'Riot armour', icon: '🛡', desc: 'Every hit does 1 less damage, and bites rarely break the skin. But 15% slower and louder.', armour: 1, infect: 0.4, speed: 0.85, noise: 1.2 },
   scrubs: { slot: 'body', name: 'Scrubs', icon: '🥼', desc: 'Clean: bites get infected half as often. A medic in scrubs patches people up 50% faster.', infect: 0.5, heal: 1.5 },
+  hazmat: { slot: 'body', name: 'Hazmat suit', icon: '☣️', desc: "Safe in a bloater's gas, and bites rarely get through. But hot and stiff: 10% slower.", gas: 0, infect: 0.5, speed: 0.9 },
   // Back
   backpack: { slot: 'back', name: 'Backpack', icon: '🎒', desc: 'Brings home 40% more from crates, but 5% slower.', loot: 1.4, speed: 0.95, make: 20 },
 };
@@ -100,7 +102,7 @@ export function unequip(l: Look, slot: GearSlot): GearId | null {
 
 /** The gear that can turn up in each kind of zone, the most likely first. */
 const FINDS: Record<string, GearId[]> = {
-  police: ['policevest', 'riothelmet', 'riotarmour', 'shotgun', 'rifle'],
+  police: ['policevest', 'riothelmet', 'riotarmour', 'shotgun', 'rifle', 'hazmat'],
   hardware: ['overalls', 'machete', 'crowbar', 'bikehelmet', 'backpack'],
   school: ['backpack', 'bat', 'hoodie', 'bikehelmet'],
   houses: ['hoodie', 'bat', 'backpack', 'shotgun', 'bikehelmet'],
@@ -108,7 +110,7 @@ const FINDS: Record<string, GearId[]> = {
   supermarket: ['backpack', 'knife', 'hoodie', 'overalls'],
   diner: ['knife', 'hoodie', 'overalls'],
   corner: ['knife', 'bat', 'hood'],
-  warehouse: ['overalls', 'crowbar', 'backpack', 'machete'],
+  warehouse: ['overalls', 'crowbar', 'backpack', 'machete', 'hazmat'],
   gasstation: ['overalls', 'crowbar', 'bikehelmet', 'hood'],
   farmstead: ['overalls', 'machete', 'shotgun', 'hood'],
 };

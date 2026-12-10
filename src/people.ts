@@ -223,6 +223,7 @@ function paletteOf(l: Look, skill: SkillId, band?: string): Palette {
   if (p.body === 'overalls') Object.assign(p, { top: 'overalls', topCol: '#3c5a7a', torso: shade('#3c5a7a', 0.85), pants: shade('#3c5a7a', 0.85), under: '#b8b0a0', sleeve: '#b8b0a0' });
   if (p.body === 'policevest') Object.assign(p, { top: 'vest', torso: '#262c40', topCol: '#262c40' });
   if (p.body === 'riotarmour') Object.assign(p, { top: 'jacket', torso: '#24262a', topCol: '#24262a', sleeve: '#2e3034', under: '#2e3034', pants: '#232427' });
+  if (p.body === 'hazmat') Object.assign(p, { top: 'jacket', torso: '#c9a832', topCol: '#c9a832', sleeve: '#b8982c', pants: '#b8982c', under: '#c9a832' });
   if (p.body === 'scrubs') Object.assign(p, { top: 'jacket', torso: '#3f8a82', topCol: '#3f8a82', sleeve: '#3f8a82', pants: '#3a7a72', under: '#3f8a82' });
   // Uniforms replace the everyday clothes
   if (l.outfit === 'scrap') Object.assign(p, { top: 'vest', torso: '#5e5446', topCol: '#7a6a54', sleeve: '#4a4038', pants: '#3a3530' });
@@ -373,6 +374,7 @@ function torsoOf(dir: Dir, p: Palette, build: number): Px {
     if (dir !== 'side') { set(x0, 0, '#4a4e54'); set(x1, 0, '#4a4e54'); }
   }
   if (p.body === 'scrubs' && dir === 'down') { set(6, 0, p.skin); set(7, 0, p.skin); }
+  if (p.body === 'hazmat') for (let x = x0; x <= x1; x++) if (isT(x, 3)) set(x, 3, '#2a2a2a'); // taped seam at the waist
   return g;
 }
 

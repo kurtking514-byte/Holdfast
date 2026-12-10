@@ -2,7 +2,7 @@
 // Positions are in tiles (a unit at the middle of tile 3,4 is at 3.5,4.5). Time is in seconds.
 
 import { ResourceId, SkillId } from './data';
-import { UNDEAD, UndeadKind, Z, ZoneDef, rollKind, rollLoot } from './zones';
+import { UNDEAD, UndeadKind, Z, ZoneDef, rollKind, rollLoot, undeadMix } from './zones';
 import { FightStats, TraitId, fightStats, rankOf } from './traits';
 import { GEAR, GearId, rollGear, slotItem, SLOTS } from './gear';
 import { Look } from './people';
@@ -10,7 +10,9 @@ import { noteById } from './story';
 
 export type Stance = 'quiet' | 'loud';
 type P = { x: number; y: number };
-type Who = 'survivor' | 'zombie';
+type Who = 'survivor' | 'zombie' | 'climber';
+/** What a climber can go over (slowly) instead of bashing through or walking round. */
+const CLIMB = new Set(['f', 'B', 'c', 'a', 'b']);
 
 export interface Order {
   kind: 'move' | 'attack' | 'door' | 'search' | 'alarm' | 'barricade';
@@ -60,6 +62,9 @@ export interface Shambler extends Unit {
   kind: UndeadKind;
   screamT: number; // screamers: seconds until they can scream again
   windup: number; // screamers: seconds left drawing breath before the scream (-1: not screaming)
+  hidden: boolean; // crawlers: not spotted yet (you can't see or target it)
+  led: boolean; // near an alpha: faster, sharper eyes
+  falter: number; // seconds left standing lost after the alpha that led it died
   flockT: number; // seconds until it next pulls in idle undead nearby
   state: 'idle' | 'search' | 'chase';
   goal: P | null; // where it heard something
@@ -153,6 +158,8 @@ export interface ZoneState {
   dropped: GearId[]; // left behind by the fallen on this trip
   leftover: GearId[]; // left by the fallen on an earlier trip and not found yet
   dropBox: number; // the crate where the leftover gear lies (-1: none)
+  gas: { x: number; y: number; t: number }[]; // bloater clouds, and seconds each has left
+  told: Set<string>; // one-time tips already shown in this fight
 }
 
 // ---------- The map ----------
@@ -170,6 +177,7 @@ const tileOf = (u: { x: number; y: number }): P => ({ x: Math.floor(u.x), y: Mat
 /** What it costs to step onto a tile when planning a route (Infinity = never). */
 function stepCost(t: string, who: Who): number {
   if (GROUND.has(t)) return 1;
+  if (who === 'climber' && CLIMB.has(t)) return 3;
   if (t === '+') return who === 'survivor' ? 2 : 6; // survivors open doors, shamblers bash them
   if (t === 'B') return who === 'zombie' ? 8 : Infinity;
   return Infinity;
@@ -261,6 +269,7 @@ export interface ZoneMemory {
   horde?: { every: number; size: number };
   gearKind?: string; // which kind of zone, for the gear that can turn up
   dropped?: GearId[]; // gear the fallen left here on earlier trips
+  alpha?: boolean; // an alpha leads the undead here
 }
 
 export function makeZone(def: ZoneDef, members: Member[], materials: number, mem: ZoneMemory = {}): ZoneState {
@@ -275,10 +284,11 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     materials, kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
     notesLeft: [...(mem.notes ?? [])], notesFound: [],
     people: [], faction: null, factionName: '', peopleStart: 0, peopleKilled: 0, peopleFled: 0, peopleAlerted: false, peopleGone: false, gunfire: 0,
-    night: mem.night ?? false, mix: mem.mix ?? { shambler: 1, runner: 0, brute: 0, screamer: 0 }, pushWarned: new Set(),
+    night: mem.night ?? false, mix: mem.mix ?? undeadMix(1, 1), pushWarned: new Set(),
     melees: 0, sneaks: 0, chokeKills: 0, sightBonus: mem.sightBonus ?? 0,
     horde: mem.horde ?? { every: mem.people ? Z.SHOTS_PER_WANDERER : 0, size: 1 },
     gearAt: new Map(), foundGear: [], dropped: [], leftover: [], dropBox: -1,
+    gas: [], told: new Set(),
   };
   const raw = def.map.join('');
   const spawns: P[] = [];
@@ -344,6 +354,13 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     }
   }
   for (const p of spawns) z.zombies.push(makeShambler(z, p, rollKind(z.mix)));
+  // An alpha waits deepest in, furthest from the way in
+  if (mem.alpha && z.zombies.length) {
+    const a = z.zombies.reduce((b, zb) => (zb.x > b.x ? zb : b));
+    a.kind = 'alpha';
+    a.hp = UNDEAD.alpha.hp;
+    a.hidden = false;
+  }
   if (mem.people) placePeople(z, mem.people, spawns);
   for (const f of z.squad) z.selected.add(f.id);
   return z;
@@ -353,13 +370,15 @@ function makeShambler(z: ZoneState, p: P, kind: UndeadKind): Shambler {
   return {
     id: z.nextId++, kind, x: p.x + 0.5, y: p.y + 0.5, hp: UNDEAD[kind].hp, path: [], cool: 0, hit: 0, moving: false,
     fx: Math.random() < 0.5 ? -1 : 1, fy: 0, screamT: 0, windup: -1, flockT: Math.random(),
+    hidden: kind === 'crawler', led: false, falter: 0,
     state: 'idle', goal: null, lastSeen: null, seenAgo: 0, searchLeft: 0, target: null, repath: 0,
     idleT: Math.random() * 5, bash: -1, noiseT: 0,
   };
 }
 
-/** How fast this one moves right now: its kind, and faster in the dark. */
-const pace = (z: ZoneState, zb: Shambler, how: 'speed' | 'search' | 'idle') => UNDEAD[zb.kind][how] * (z.night ? Z.NIGHT_SPEED : 1);
+/** How fast this one moves right now: its kind, faster in the dark and near an alpha. */
+const pace = (z: ZoneState, zb: Shambler, how: 'speed' | 'search' | 'idle') =>
+  UNDEAD[zb.kind][how] * (z.night ? Z.NIGHT_SPEED : 1) * (zb.led ? Z.ALPHA_SPEED : 1);
 
 function shuffle<T>(a: T[]): T[] {
   for (let i = a.length - 1; i > 0; i--) {
@@ -442,8 +461,8 @@ export function noise(z: ZoneState, x: number, y: number, r: number, byUndead = 
 
 // ---------- Moving ----------
 
-function walkable(z: ZoneState, x: number, y: number): boolean {
-  return isGround(z, Math.floor(x), Math.floor(y));
+function walkable(z: ZoneState, x: number, y: number, climb = false): boolean {
+  return isGround(z, Math.floor(x), Math.floor(y)) || (climb && CLIMB.has(tileAt(z, Math.floor(x), Math.floor(y))));
 }
 
 /** Walks along the path. Survivors open closed doors on the way; shamblers stop and bash them. */
@@ -453,7 +472,16 @@ function follow(z: ZoneState, u: Unit, speed: number, dt: number, who: Who): voi
     const next = u.path[0];
     const i = idx(z, next.x, next.y);
     const t = z.tiles[i];
-    if (t === '+') {
+    // A climber goes over fences, cars and barricades, slowly
+    const climbing = who === 'climber' && (CLIMB.has(t) || CLIMB.has(tileAt(z, Math.floor(u.x), Math.floor(u.y))));
+    if (climbing && t === 'B' && !z.told.has(`climb${i}`)) {
+      z.told.add(`climb${i}`);
+      z.log.push('A climber is going right over the barricade!');
+    }
+    const mult = climbing ? Z.CLIMB_SPEED : 1;
+    if (climbing && CLIMB.has(t)) {
+      // nothing to open or bash: on it goes
+    } else if (t === '+') {
       if (who === 'survivor') z.tiles[i] = '/';
       else {
         (u as Shambler).bash = i;
@@ -470,14 +498,14 @@ function follow(z: ZoneState, u: Unit, speed: number, dt: number, who: Who): voi
     const tx = next.x + 0.5;
     const ty = next.y + 0.5;
     const d = dist(u.x, u.y, tx, ty);
-    if (d <= left) {
+    if (d <= left * mult) {
       u.x = tx;
       u.y = ty;
-      left -= d;
+      left -= d / mult;
       u.path.shift();
     } else {
-      u.x += ((tx - u.x) / d) * left;
-      u.y += ((ty - u.y) / d) * left;
+      u.x += ((tx - u.x) / d) * left * mult;
+      u.y += ((ty - u.y) / d) * left * mult;
       left = 0;
     }
     u.fx = tx - u.x || u.fx;
@@ -487,15 +515,15 @@ function follow(z: ZoneState, u: Unit, speed: number, dt: number, who: Who): voi
 }
 
 /** Steps straight at a point (used up close, where a route isn't needed), sliding along walls. */
-function stepToward(z: ZoneState, u: Unit, tx: number, ty: number, speed: number, dt: number, stopAt: number): void {
+function stepToward(z: ZoneState, u: Unit, tx: number, ty: number, speed: number, dt: number, stopAt: number, climb = false): void {
   const d = dist(u.x, u.y, tx, ty);
   if (d <= stopAt) return;
   const s = Math.min(speed * dt, d - stopAt);
   const nx = u.x + ((tx - u.x) / d) * s;
   const ny = u.y + ((ty - u.y) / d) * s;
-  if (walkable(z, nx, ny)) [u.x, u.y] = [nx, ny];
-  else if (walkable(z, nx, u.y)) u.x = nx;
-  else if (walkable(z, u.x, ny)) u.y = ny;
+  if (walkable(z, nx, ny, climb)) [u.x, u.y] = [nx, ny];
+  else if (walkable(z, nx, u.y, climb)) u.x = nx;
+  else if (walkable(z, u.x, ny, climb)) u.y = ny;
   u.fx = tx - u.x;
   u.fy = ty - u.y;
   u.moving = true;
@@ -596,12 +624,15 @@ function hurt(z: ZoneState, foe: Foe, dmg: number, by: Unit): void {
   const zb = foe;
   zb.hp -= dmg;
   zb.hit = 0.15;
+  zb.hidden = false;
   // It knows where the hit came from
   if (zb.state !== 'chase') startChase(z, zb, by);
   if (zb.hp > 0) return;
   z.zombies = z.zombies.filter((x) => x !== zb);
   z.corpses.push({ x: zb.x, y: zb.y, zombie: true, kind: zb.kind, flip: zb.fx < 0 });
   z.fx.push({ kind: 'blood', x: zb.x, y: zb.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.5 });
+  if (zb.kind === 'bloater') burst(z, zb);
+  if (zb.kind === 'alpha') alphaDown(z, zb);
   if (isFighter(by)) {
     z.kills++;
     by.kills++;
@@ -613,7 +644,11 @@ function bite(z: ZoneState, zb: Shambler, h: Fighter | Raider): void {
   zb.cool = Z.BITE_COOLDOWN;
   zb.fx = h.x - zb.x;
   zb.fy = h.y - zb.y;
-  const dmg = UNDEAD[zb.kind].bite;
+  // A crawler nobody had spotted gets a free, hard bite in
+  const ambush = zb.hidden;
+  zb.hidden = false;
+  const dmg = UNDEAD[zb.kind].bite * (ambush ? Z.AMBUSH_MULT : 1);
+  if (ambush && !isRaider(h)) z.log.push(`A crawler lunges out of nowhere at ${h.name}!`);
   if (isRaider(h)) hurtRaider(z, h, dmg);
   else {
     if (!h.bitten && Math.random() < UNDEAD[zb.kind].infect * h.st.infect) {
@@ -628,6 +663,11 @@ function damageFighter(z: ZoneState, f: Fighter, dmg: number, bullet = false): v
   f.hp -= Math.max(1, dmg - f.st.armour - (bullet ? f.st.bulletArmour : 0));
   f.hit = 0.15;
   z.fx.push({ kind: 'blood', x: f.x, y: f.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.4 });
+  hurtCheck(z, f);
+}
+
+/** After losing health: their nerve is tested when badly hurt, and at 0 they fall. */
+function hurtCheck(z: ZoneState, f: Fighter): void {
   if (f.hp > 0) {
     if (!f.shaken && f.hp <= f.maxHp * Z.PANIC_AT) {
       f.shaken = true;
@@ -702,10 +742,24 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
   zb.screamT -= dt;
   zb.flockT -= dt;
   zb.bash = -1;
+  const who: Who = zb.kind === 'climber' ? 'climber' : 'zombie';
+
+  // Their alpha just died: they stagger about, lost, for a while
+  if (zb.falter > 0) {
+    zb.falter -= dt;
+    zb.idleT -= dt;
+    if (zb.idleT <= 0) {
+      zb.idleT = 0.8 + Math.random() * 1.2;
+      const p = randomGroundNear(z, tileOf(zb), 1);
+      if (p) zb.path = [p];
+    }
+    follow(z, zb, pace(z, zb, 'idle'), dt, who);
+    return;
+  }
 
   // Look for survivors
   let seen: Fighter | Raider | null = null;
-  let best = UNDEAD[zb.kind].sight + (z.night ? Z.NIGHT_SIGHT : 0) + z.sightBonus;
+  let best = UNDEAD[zb.kind].sight + (z.night ? Z.NIGHT_SIGHT : 0) + z.sightBonus + (zb.led ? Z.ALPHA_SIGHT : 0);
   for (const f of [...z.squad, ...z.people]) {
     const d = dist(zb.x, zb.y, f.x, f.y);
     if (d <= best && canSee(z, zb.x, zb.y, f.x, f.y)) {
@@ -722,7 +776,9 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
     else return;
   }
   if (seen) startChase(z, zb, seen);
-  else if (zb.state === 'chase') {
+  // An alpha sets every one it leads on whoever it has seen
+  if (seen && zb.kind === 'alpha') for (const o of z.zombies) if (o.led && o.state !== 'chase' && o.falter <= 0) startChase(z, o, seen);
+  if (!seen && zb.state === 'chase') {
     zb.seenAgo += dt;
     if (zb.seenAgo > Z.FORGET_AFTER) {
       zb.state = 'search';
@@ -749,15 +805,15 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
     }
     if (d < 1.8 && seen === f) {
       zb.path = [];
-      stepToward(z, zb, f.x, f.y, pace(z, zb, 'speed'), dt, Z.BITE_REACH * 0.9);
+      stepToward(z, zb, f.x, f.y, pace(z, zb, 'speed'), dt, Z.BITE_REACH * 0.9, who === 'climber');
       return;
     }
     if (zb.repath <= 0 || !zb.path.length) {
       zb.repath = 0.5 + Math.random() * 0.3;
       const goal = seen === f ? tileOf(f) : zb.lastSeen!;
-      zb.path = findPath(z, tileOf(zb), (x, y) => x === goal.x && y === goal.y, goal, 'zombie') ?? [];
+      zb.path = findPath(z, tileOf(zb), (x, y) => x === goal.x && y === goal.y, goal, who) ?? [];
     }
-    follow(z, zb, pace(z, zb, 'speed'), dt, 'zombie');
+    follow(z, zb, pace(z, zb, 'speed'), dt, who);
   } else if (zb.state === 'search') {
     const goal = zb.goal!;
     const here = tileOf(zb);
@@ -768,7 +824,7 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
       if (zb.idleT <= 0) {
         zb.idleT = 1.5 + Math.random() * 2;
         const p = randomGroundNear(z, goal, 2);
-        if (p) zb.path = findPath(z, here, (x, y) => x === p.x && y === p.y, p, 'zombie', 200) ?? [];
+        if (p) zb.path = findPath(z, here, (x, y) => x === p.x && y === p.y, p, who, 200) ?? [];
       }
       if (zb.searchLeft <= 0) {
         zb.state = 'idle';
@@ -776,10 +832,10 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
       }
     } else if (!zb.path.length && zb.repath <= 0) {
       zb.repath = 1;
-      zb.path = findPath(z, here, (x, y) => x === goal.x && y === goal.y, goal, 'zombie') ?? [];
+      zb.path = findPath(z, here, (x, y) => x === goal.x && y === goal.y, goal, who) ?? [];
       if (!zb.path.length) zb.goal = here; // can't get there: search where it stands
     }
-    follow(z, zb, pace(z, zb, 'search'), dt, 'zombie');
+    follow(z, zb, pace(z, zb, 'search'), dt, who);
     if (!zb.path.length && (here.x !== goal.x || here.y !== goal.y)) zb.searchLeft -= dt;
     // Flocking: one on the move pulls the idle ones near it along
     if (zb.moving && zb.flockT <= 0) {
@@ -800,7 +856,7 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
       const p = flockStep(z, zb) ?? randomGroundNear(z, tileOf(zb), 1);
       if (p) zb.path = [p];
     }
-    follow(z, zb, pace(z, zb, 'idle'), dt, 'zombie');
+    follow(z, zb, pace(z, zb, 'idle'), dt, who);
   }
 
   // Bashing a door or barricade in the way makes noise (the damage is done in bashPass)
@@ -840,6 +896,87 @@ function bashPass(z: ZoneState, dt: number): void {
       z.log.push(was === '+' ? 'The undead broke a door down!' : 'A barricade gave way!');
     }
   }
+}
+
+// ---------- The newer kinds ----------
+
+/** Crawlers stay hidden until someone gets close enough to see them. Scouts spot them sooner. */
+function spotPass(z: ZoneState): void {
+  for (const zb of z.zombies) {
+    if (!zb.hidden) continue;
+    for (const f of z.squad) {
+      const r = Z.CRAWLER_SPOT + (f.skill === 'scout' ? 1.5 : 0);
+      if (dist(f.x, f.y, zb.x, zb.y) > r || !canSee(z, f.x, f.y, zb.x, zb.y)) continue;
+      zb.hidden = false;
+      if (!z.told.has('crawler')) {
+        z.told.add('crawler');
+        z.log.push(`${f.name} spots something low in the rubble: a crawler! You only see them up close. Scouts spot them sooner.`);
+      }
+      break;
+    }
+  }
+}
+
+/** Who is near an alpha (they move faster and see further), and the first time you see one. */
+function leadPass(z: ZoneState): void {
+  const alphas = z.zombies.filter((zb) => zb.kind === 'alpha');
+  for (const zb of z.zombies) zb.led = zb.kind !== 'alpha' && alphas.some((a) => dist(a.x, a.y, zb.x, zb.y) <= Z.ALPHA_RADIUS);
+  if (!alphas.length || z.told.has('alpha')) return;
+  if (alphas.some((a) => z.squad.some((f) => dist(f.x, f.y, a.x, a.y) <= 7 && canSee(z, f.x, f.y, a.x, a.y)))) {
+    z.told.add('alpha');
+    z.log.push('An alpha leads the Hollows here. Near it they are faster, sharper and hunt together. Kill it and they fall apart.');
+  }
+}
+
+/** The alpha is dead: the ones it led stand lost for a while. */
+function alphaDown(z: ZoneState, a: Shambler): void {
+  for (const o of z.zombies) {
+    if (dist(o.x, o.y, a.x, a.y) > Z.ALPHA_RADIUS + 2) continue;
+    o.falter = Z.FALTER_TIME;
+    o.state = 'idle';
+    o.target = null;
+    o.path = [];
+    o.windup = -1;
+  }
+  z.log.push('The alpha is down! The Hollows it led stagger about, lost.');
+}
+
+/** A bloater dies: it bursts, and the gas hangs there a while. */
+function burst(z: ZoneState, zb: Shambler): void {
+  z.gas.push({ x: zb.x, y: zb.y, t: Z.GAS_TIME });
+  if (z.told.has('gas')) z.log.push('A bloater bursts!');
+  else {
+    z.told.add('gas');
+    z.log.push('The bloater bursts into a cloud of gas! Stay out of it. Better to shoot bloaters from a distance.');
+  }
+}
+
+/** The gas hurts anyone breathing it. Your people step out of it on their own if they have no orders. */
+function gasPass(z: ZoneState, dt: number): void {
+  for (const g of z.gas) g.t -= dt;
+  z.gas = z.gas.filter((g) => g.t > 0);
+  if (!z.gas.length) return;
+  const gassed = (x: number, y: number, pad = 0) => z.gas.some((g) => dist(x, y, g.x, g.y) <= Z.GAS_RADIUS + pad);
+  for (const f of [...z.squad]) {
+    if (!gassed(f.x, f.y) || f.st.gas <= 0) continue;
+    f.hp -= Z.GAS_DPS * f.st.gas * dt;
+    if (Math.random() < dt * 2) f.hit = 0.1;
+    // Unless you told them to run somewhere, they get out of it first
+    if (f.order?.kind !== 'move' && f.panic <= 0) {
+      const here = tileOf(f);
+      const p = findPath(z, here, (x, y) => isGround(z, x, y) && !gassed(x + 0.5, y + 0.5, 0.4), here, 'survivor', 400);
+      if (p?.length) {
+        f.path = p;
+        f.order = { kind: 'move', x: p[p.length - 1].x, y: p[p.length - 1].y };
+      }
+    }
+    if (!z.told.has(`gas${f.id}`)) {
+      z.told.add(`gas${f.id}`);
+      z.log.push(`${f.name} is choking in the gas!`);
+    }
+    hurtCheck(z, f);
+  }
+  for (const r of [...z.people]) if (z.people.includes(r) && gassed(r.x, r.y)) hurtRaider(z, r, Z.GAS_DPS * dt);
 }
 
 /** Idle undead drift toward the others close by, so they gather in clumps. */
@@ -1076,6 +1213,7 @@ function nearest(z: ZoneState, f: Fighter, ok: (zb: Foe) => boolean): Foe | unde
   let best: Foe | undefined;
   let bd = Infinity;
   for (const zb of [...z.zombies, ...z.people]) {
+    if (!isRaider(zb) && zb.hidden) continue;
     const d = dist(f.x, f.y, zb.x, zb.y);
     if (d < bd && ok(zb)) [best, bd] = [zb, d];
   }
@@ -1319,8 +1457,11 @@ export function tickZone(z: ZoneState, dt: number): void {
     z.peopleGone = true;
     z.log.push(`${cap(z.factionName)} are gone. Nobody holds this place now.`);
   }
+  leadPass(z);
   for (const zb of [...z.zombies]) if (z.zombies.includes(zb)) updateShambler(z, zb, dt);
   bashPass(z, dt);
+  spotPass(z);
+  gasPass(z, dt);
   separate(z);
   if (z.alarm) {
     z.alarm.t -= dt;
@@ -1351,6 +1492,7 @@ function shamblerAt(z: ZoneState, x: number, y: number): Foe | undefined {
   let best: Foe | undefined;
   let bd = 0.7;
   for (const zb of [...z.zombies, ...z.people]) {
+    if (!isRaider(zb) && zb.hidden) continue;
     const d = dist(zb.x, zb.y - 0.3, x, y);
     if (d < bd) [best, bd] = [zb, d];
   }
