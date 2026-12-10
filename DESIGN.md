@@ -466,6 +466,20 @@ and a weapon you can see in their hands.
   style as the tileset, at the same size. So people always show up, even without the tileset
   art, and the most important sprites don't depend on that art's licence.
 
+### 8.1b How people move (animation)
+People must look like they walk on the ground, not glide over it. Every pose is drawn for
+three facings (toward you, sideways, away), with the side facing flipped for the other side.
+
+| Pose | When | What you see |
+|---|---|---|
+| **Walk** (4 frames) | Moving | Legs step one after the other, the arms swing the opposite way, and the body bounces up a pixel between steps. The shadow stays on the ground. |
+| **Idle** (2 frames) | Standing still | A slow breath: the head dips a pixel now and then, each person at their own rhythm. |
+| **Swing** (2 frames) | A melee hit | The weapon goes up over the shoulder, then comes down and forward. |
+| **Shoot** (2 frames) | Firing a gun | Arm out with the pistol, then a kick upward with a muzzle flash. |
+| **Work** (2 frames) | Searching, building a barricade, building and clearing rubble at the base | Crouched down, hands going up and down. |
+
+The undead also lurch: their body dips and rises as they shuffle, so they don't glide either.
+
 ### 8.2 Gear does something
 | Gear | Good | Bad |
 |---|---|---|

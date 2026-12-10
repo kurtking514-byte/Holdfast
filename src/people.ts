@@ -1,6 +1,6 @@
 // Every survivor's own look: picked from parts when they join, then drawn pixel by pixel by
-// the game itself (no tileset needed). Frames come in the same order as the tileset's walking
-// character: 0-2 facing down, 3-5 facing left (flip for right), 6-8 facing up.
+// the game itself (no tileset needed), in every pose they need: walking, standing, swinging,
+// shooting and working, each facing down, sideways (drawn facing left) and up.
 
 import { SKILLS, SkillId } from './data';
 import { Img, Rgb, canvasOf, gradeSurvivor } from './art';
@@ -58,12 +58,19 @@ export function lookText(l: Look): string {
   return `${bits.join(', ')} · carries a ${l.weapon}`;
 }
 
-// ---------- The body templates ----------
-// o outline, h hair, s skin, e eye, t top, a arm (sleeve or bare), k skill armband, p trousers,
-// b boots, . empty. Each frame is 14 wide and 17 tall; legs are swapped in for walking.
 
-const W = 14;
-const H = 17;
+// ---------- Drawing ----------
+// Parts are laid out on a 14x17 grid (head rows 0-6, body 7-12, legs 13-16) and placed on a
+// 16x20 canvas, with room around them for a raised weapon and the walking bounce.
+
+export type Dir = 'down' | 'side' | 'up';
+export type Pose = 'walk' | 'idle' | 'melee' | 'shoot' | 'work';
+export type PersonSprites = Record<Dir, Record<Pose, Img[]>>;
+
+const CW = 16;
+const CH = 20;
+const OX = 1;
+const OY = 3;
 
 const DOWN_HEAD = [
   '....oooooo....',
@@ -73,19 +80,6 @@ const DOWN_HEAD = [
   '...osesseso...',
   '...osssssso...',
   '....oossoo....',
-];
-const DOWN_BODY = [
-  '..otttttttto..',
-  '.oattttttttao.',
-  '.okttttttttao.',
-  '.oattttttttao.',
-  '.osttttttttso.',
-  '..oppppppppo..',
-];
-const DOWN_LEGS = [
-  ['..opppoopppo..', '..opppoopppo..', '..obbboobbbo..', '..oooo..oooo..'],
-  ['..opppoopppo..', '..obbboopppo..', '..oooo.obbbo..', '.......oooo...'],
-  ['..opppoopppo..', '..opppoobbbo..', '..obbbo.oooo..', '..oooo........'],
 ];
 const UP_HEAD = [
   '....oooooo....',
@@ -105,26 +99,50 @@ const SIDE_HEAD = [
   '..ossssssho...',
   '...ossso......',
 ];
-const SIDE_BODY = [
+const FRONT_TORSO = [
+  '..otttttttto..',
+  '..otttttttto..',
+  '..otttttttto..',
+  '..otttttttto..',
+  '..otttttttto..',
+  '..oppppppppo..',
+];
+const SIDE_TORSO = [
   '...ottttto....',
-  '...ottatto....',
-  '...ottktto....',
-  '...ottatto....',
-  '...ottstto....',
+  '...ottttto....',
+  '...ottttto....',
+  '...ottttto....',
+  '...ottttto....',
   '...opppppo....',
 ];
-const SIDE_LEGS = [
-  ['...opppppo....', '...opppppo....', '...obbbbbo....', '...ooooooo....'],
-  ['..oppo.oppo...', '..oppo.oppo...', '..obbo.obbo...', '..oooo.oooo...'],
-  ['...oppopo.....', '...oppopo.....', '...obbobo.....', '...oooooo.....'],
-];
+const BLANK = '..............';
+const FRONT_LEGS = {
+  stand: ['..opppoopppo..', '..opppoopppo..', '..obbboobbbo..', '..oooo..oooo..'],
+  liftL: ['..opppoopppo..', '..obbboopppo..', '..oooo.obbbo..', '........oooo..'],
+  liftR: ['..opppoopppo..', '..opppoobbbo..', '..obbbo.oooo..', '..oooo........'],
+  crouch: [BLANK, BLANK, '.obbbo..obbbo.', '.ooooo..ooooo.'],
+};
+const SIDE_LEGS = {
+  stand: ['...opppppo....', '...opppppo....', '...obbbbbo....', '...ooooooo....'],
+  apart: ['...opppppo....', '..oppooppo....', '.obbo..obbo...', '.oooo..oooo...'],
+  pass: ['...opppppo....', '..obpppo......', '...obbbo......', '...ooooo......'],
+  crouch: [BLANK, BLANK, '..obbbbbo.....', '..ooooooo.....'],
+};
 
-type Dir = 'down' | 'side' | 'up';
-type Grid = (string | null)[][];
+type Arm = 'rest' | 'fwd' | 'back' | 'raise' | 'strike' | 'aim' | 'recoil' | 'workUp' | 'workDown';
+type Weapon = Melee | 'pistol';
+interface Spec { by: number; headBy?: number; legs: string[]; main: Arm; off: Arm; weapon: Weapon | null }
 
 const OUTLINE = '#0e0d0b';
 const EYE = '#16120e';
 const BOOTS = '#2a241e';
+const STEEL = '#9a9c98';
+const STEEL_DARK = '#5a5c58';
+const WOOD = '#8a6440';
+const RED_BAR = '#7a2a22';
+const GUN = '#3a3a38';
+const FLASH = '#ffe08a';
+const FLASH2 = '#ff9a3a';
 
 function shade(hex: string, k: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -132,190 +150,339 @@ function shade(hex: string, k: number): string {
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
-function frameGrid(dir: Dir, step: number, l: Look, skill: SkillId, gun: boolean): Grid {
-  const head = dir === 'down' ? DOWN_HEAD : dir === 'up' ? UP_HEAD : SIDE_HEAD;
-  const body = dir === 'side' ? SIDE_BODY : DOWN_BODY;
-  const legs = (dir === 'side' ? SIDE_LEGS : DOWN_LEGS)[step];
-  const rows = [...head, ...body, ...legs];
-  const top = TOPS[l.top % TOPS.length];
-  const hair = HAIR[l.hair % HAIR.length];
-  const face = FACE[l.face % FACE.length];
-  const skin = SKIN[l.skin % SKIN.length];
-  const hairCol = HAIR_COLOR[l.hairColor % HAIR_COLOR.length];
-  const topCol = TOP_COLOR[l.topColor % TOP_COLOR.length];
-  const pants = PANTS[l.pants % PANTS.length];
-  const hatCol = shade(TOP_COLOR[(l.topColor + 3) % TOP_COLOR.length], 0.9);
-  const bareArms = top === 'tshirt' || top === 'vest';
-  const shirtUnder = top === 'overalls' ? '#b8b0a0' : top === 'vest' ? topCol : topCol;
-  const torso = top === 'vest' ? '#3a3e36' : top === 'overalls' ? shade(topCol, 0.85) : topCol;
+type Px = (string | null)[][];
+const blank = (w: number, h: number): Px => Array.from({ length: h }, () => Array<string | null>(w).fill(null));
 
-  const g: Grid = rows.map((r) => [...r].map((ch) => {
+/** The colors of one person. */
+interface Palette {
+  skin: string; hair: string; torso: string; sleeve: string; pants: string; hat: string; skill: string;
+  top: (typeof TOPS)[number]; hairStyle: (typeof HAIR)[number]; face: (typeof FACE)[number]; topCol: string; under: string;
+}
+
+function paletteOf(l: Look, skill: SkillId): Palette {
+  const top = TOPS[l.top % TOPS.length];
+  const topCol = TOP_COLOR[l.topColor % TOP_COLOR.length];
+  const skin = SKIN[l.skin % SKIN.length];
+  const under = top === 'overalls' ? '#b8b0a0' : topCol;
+  const torso = top === 'vest' ? '#3a3e36' : top === 'overalls' ? shade(topCol, 0.85) : topCol;
+  return {
+    skin, top, topCol, under, torso,
+    hair: HAIR_COLOR[l.hairColor % HAIR_COLOR.length],
+    sleeve: top === 'tshirt' || top === 'vest' ? skin : under,
+    pants: top === 'overalls' ? shade(topCol, 0.85) : PANTS[l.pants % PANTS.length],
+    hat: shade(TOP_COLOR[(l.topColor + 3) % TOP_COLOR.length], 0.9),
+    skill: SKILLS[skill].color,
+    hairStyle: HAIR[l.hair % HAIR.length],
+    face: FACE[l.face % FACE.length],
+  };
+}
+
+function fromTemplate(rows: string[], p: Palette): Px {
+  return rows.map((r) => [...r].map((ch) => {
     switch (ch) {
       case 'o': return OUTLINE;
-      case 'h': return hair === 'bald' ? skin : hairCol;
-      case 's': return skin;
+      case 'h': return p.hairStyle === 'bald' ? p.skin : p.hair;
+      case 's': return p.skin;
       case 'e': return EYE;
-      case 't': return torso;
-      case 'a': return bareArms ? skin : shirtUnder;
-      case 'k': return SKILLS[skill].color;
-      case 'p': return top === 'overalls' ? shade(topCol, 0.85) : pants;
+      case 't': return p.torso;
+      case 'p': return p.pants;
       case 'b': return BOOTS;
       default: return null;
     }
   }));
-  const set = (x: number, y: number, c: string | null) => {
-    if (y >= 0 && y < H && x >= 0 && x < W) g[y][x] = c;
-  };
-  const get = (x: number, y: number) => (y >= 0 && y < H && x >= 0 && x < W ? g[y][x] : null);
+}
 
-  // Body build: skinny people lose the outer torso column, broad ones get a wider chest.
-  if (dir !== 'side') {
-    if (l.build === 0) for (const y of [8, 9, 10]) { set(3, y, OUTLINE); set(10, y, OUTLINE); }
-    if (l.build === 2) for (const y of [7]) { set(1, y, OUTLINE); set(12, y, OUTLINE); set(2, y, torso); set(11, y, torso); }
-  }
-
-  // ----- The top -----
-  const torsoRows = dir === 'side' ? [7, 8, 9, 10, 11] : [7, 8, 9, 10, 11];
-  const tx0 = dir === 'side' ? 4 : 3;
-  const tx1 = dir === 'side' ? 8 : 10;
-  const isTorso = (x: number, y: number) => get(x, y) === torso && torsoRows.includes(y) && x >= tx0 && x <= tx1;
-  if (top === 'tshirt' && dir !== 'side') { set(2, 8, torso); set(11, 8, torso); } // short sleeves
-  if (top === 'tshirt' && dir === 'side') set(6, 8, torso);
-  if (top === 'flannel') {
-    for (const y of torsoRows) for (let x = tx0; x <= tx1; x++) if (isTorso(x, y) && (x + y) % 2) set(x, y, shade(torso, 0.72));
-  }
-  if (top === 'jacket' && dir === 'down') {
-    for (const y of [7, 8, 9, 10, 11]) { set(6, y, '#c8c0b0'); set(7, y, '#c8c0b0'); }
-    set(6, 7, shade(torso, 0.8)); set(7, 7, shade(torso, 0.8));
-  }
-  if (top === 'hoodie') {
-    if (dir === 'down') { set(4, 6, torso); set(9, 6, torso); set(5, 10, shade(torso, 0.75)); set(6, 10, shade(torso, 0.75)); set(7, 10, shade(torso, 0.75)); set(8, 10, shade(torso, 0.75)); }
-    if (dir === 'up') for (const x of [4, 5, 6, 7, 8, 9]) set(x, 6, torso);
-    if (dir === 'side') { set(8, 6, torso); set(9, 5, torso); }
-  }
-  if (top === 'overalls') {
-    // A light shirt on top, the overall's bib and straps over it
-    for (const y of [7, 8]) for (let x = tx0; x <= tx1; x++) if (get(x, y) === torso) set(x, y, shirtUnder);
-    if (dir === 'down') { set(4, 7, torso); set(9, 7, torso); set(4, 8, torso); set(9, 8, torso); set(6, 9, '#c8b060'); }
-    if (dir === 'up') { set(5, 7, torso); set(8, 7, torso); set(5, 8, torso); set(8, 8, torso); }
-    if (dir === 'side') { set(6, 7, torso); set(5, 8, torso); }
-  }
-  if (top === 'vest') {
-    // A dark padded vest over a shirt: the shirt shows at the collar
-    if (dir === 'down') { set(6, 7, topCol); set(7, 7, topCol); set(6, 8, topCol); }
-    for (const y of torsoRows) for (let x = tx0; x <= tx1; x++) if (isTorso(x, y) && y === 9) set(x, y, shade(torso, 1.25));
-  }
-  if (dir === 'up') for (const y of [8, 9, 10]) if (get(6, y) === torso) set(6, y, shade(torso, 0.85)); // back seam
-
-  // ----- Hair and hats -----
+/** The head with its hair or hat and face details, in head rows 0-6. */
+function headOf(dir: Dir, p: Palette): Px {
+  const g = fromTemplate(dir === 'down' ? DOWN_HEAD : dir === 'up' ? UP_HEAD : SIDE_HEAD, p);
+  const set = (x: number, y: number, c: string) => { if (g[y] && x >= 0 && x < 14) g[y][x] = c; };
+  const get = (x: number, y: number) => g[y]?.[x] ?? null;
+  const { skin, hair, hairStyle, face, torso } = p;
   if (dir !== 'up') {
-    if (hair === 'long') {
-      if (dir === 'down') for (const y of [3, 4, 5]) { set(4, y, hairCol); set(9, y, hairCol); }
-      else for (const y of [3, 4, 5]) { set(8, y, hairCol); set(9, y, hairCol); }
+    if (hairStyle === 'long') {
+      if (dir === 'down') for (const y of [3, 4, 5]) { set(4, y, hair); set(9, y, hair); }
+      else for (const y of [3, 4, 5]) { set(8, y, hair); set(9, y, hair); }
     }
-    if (hair === 'mohawk') {
-      if (dir === 'down') { for (const x of [4, 5, 8, 9]) { set(x, 1, skin); set(x, 2, skin); } }
+    if (hairStyle === 'mohawk') {
+      if (dir === 'down') for (const x of [4, 5, 8, 9]) { set(x, 1, skin); set(x, 2, skin); }
       else { for (const x of [4, 5, 6]) set(x, 2, skin); set(4, 1, skin); }
     }
   } else {
-    if (hair === 'long') for (const y of [6, 7]) for (const x of [5, 6, 7, 8]) set(x, y, hairCol);
-    if (hair === 'ponytail') { set(6, 6, hairCol); set(7, 6, hairCol); set(6, 7, hairCol); set(7, 7, hairCol); set(7, 8, hairCol); }
-    if (hair === 'mohawk') for (const y of [1, 2, 3, 4, 5]) { set(4, y, skin); set(5, y, skin); set(8, y, skin); set(9, y, skin); }
+    if (hairStyle === 'long') for (const x of [5, 6, 7, 8]) set(x, 6, hair);
+    if (hairStyle === 'ponytail') { set(6, 6, hair); set(7, 6, hair); }
+    if (hairStyle === 'mohawk') for (const y of [1, 2, 3, 4, 5]) { set(4, y, skin); set(5, y, skin); set(8, y, skin); set(9, y, skin); }
   }
-  if (hair === 'ponytail' && dir === 'side') { set(10, 3, hairCol); set(11, 4, hairCol); set(11, 5, hairCol); set(12, 5, OUTLINE); set(10, 2, OUTLINE); }
-  if (hair === 'cap' || hair === 'beanie' || hair === 'bandana') {
-    const band = hair === 'bandana' ? '#8a2a22' : hatCol;
-    const rowsHat = hair === 'bandana' ? [2] : [1, 2];
-    for (const y of rowsHat) for (let x = 0; x < W; x++) if (get(x, y) === hairCol || get(x, y) === skin) set(x, y, band);
-    if (hair === 'beanie') for (let x = 0; x < W; x++) if (get(x, 2) === band) set(x, 2, shade(band, 1.3));
-    if (hair === 'cap' && dir === 'down') for (let x = 4; x <= 9; x++) set(x, 3, shade(band, 0.7));
-    if (hair === 'cap' && dir === 'side') { set(1, 3, shade(band, 0.7)); set(2, 3, shade(band, 0.7)); set(0, 3, OUTLINE); }
+  if (hairStyle === 'ponytail' && dir === 'side') { set(10, 3, hair); set(11, 4, hair); set(11, 5, hair); set(12, 5, OUTLINE); set(10, 2, OUTLINE); }
+  if (hairStyle === 'cap' || hairStyle === 'beanie' || hairStyle === 'bandana') {
+    const band = hairStyle === 'bandana' ? '#8a2a22' : p.hat;
+    for (const y of hairStyle === 'bandana' ? [2] : [1, 2]) for (let x = 0; x < 14; x++) if (get(x, y) === hair || get(x, y) === skin) set(x, y, band);
+    if (hairStyle === 'beanie') for (let x = 0; x < 14; x++) if (get(x, 2) === band) set(x, 2, shade(band, 1.3));
+    if (hairStyle === 'cap' && dir === 'down') for (let x = 4; x <= 9; x++) set(x, 3, shade(band, 0.7));
+    if (hairStyle === 'cap' && dir === 'side') { set(1, 3, shade(band, 0.7)); set(2, 3, shade(band, 0.7)); set(0, 3, OUTLINE); }
   }
-
-  // ----- Face details -----
   if (dir === 'down') {
-    if (face === 'beard') { for (let x = 4; x <= 9; x++) set(x, 5, hairCol); set(5, 6, hairCol); set(6, 6, hairCol); set(7, 6, hairCol); set(8, 6, hairCol); }
+    if (face === 'beard') { for (let x = 4; x <= 9; x++) set(x, 5, hair); for (let x = 5; x <= 8; x++) set(x, 6, hair); }
     if (face === 'stubble') for (let x = 5; x <= 8; x++) set(x, 5, shade(skin, 0.78));
-    if (face === 'glasses') { set(4, 4, '#3a3a3a'); set(6, 4, '#3a3a3a'); set(7, 4, '#3a3a3a'); set(9, 4, '#3a3a3a'); }
+    if (face === 'glasses') for (const x of [4, 6, 7, 9]) set(x, 4, '#3a3a3a');
     if (face === 'scar') { set(8, 3, '#c46a5a'); set(9, 4, '#c46a5a'); set(8, 5, '#c46a5a'); }
     if (face === 'eyepatch') { set(5, 4, '#0a0a0a'); set(4, 3, '#0a0a0a'); set(6, 3, '#0a0a0a'); }
     if (face === 'bandage') { for (let x = 4; x <= 9; x++) set(x, 2, '#e8e2d4'); set(8, 2, '#b04a3a'); }
   } else if (dir === 'side') {
-    if (face === 'beard') { for (const x of [3, 4, 5, 6, 7]) set(x, 5, hairCol); set(4, 6, hairCol); set(5, 6, hairCol); }
+    if (face === 'beard') { for (const x of [3, 4, 5, 6, 7]) set(x, 5, hair); set(4, 6, hair); set(5, 6, hair); }
     if (face === 'stubble') for (const x of [3, 4, 5]) set(x, 5, shade(skin, 0.78));
     if (face === 'glasses') { set(2, 4, '#3a3a3a'); set(4, 4, '#3a3a3a'); }
     if (face === 'scar') { set(4, 3, '#c46a5a'); set(5, 4, '#c46a5a'); }
     if (face === 'eyepatch') { set(3, 4, '#0a0a0a'); set(4, 3, '#0a0a0a'); set(5, 3, '#0a0a0a'); }
     if (face === 'bandage') for (const x of [3, 4, 5, 6, 7, 8, 9]) if (get(x, 2) !== OUTLINE) set(x, 2, '#e8e2d4');
   } else if (face === 'bandage') for (let x = 4; x <= 9; x++) set(x, 2, '#e8e2d4');
-
-  // ----- The weapon in hand -----
-  drawWeapon(g, dir, gun ? 'pistol' : l.weapon);
+  // A hoodie's hood shows around the neck
+  if (p.top === 'hoodie') {
+    if (dir === 'down') { set(4, 6, torso); set(9, 6, torso); }
+    if (dir === 'up') for (const x of [4, 5, 6, 7, 8, 9]) set(x, 6, torso);
+    if (dir === 'side') { set(8, 6, torso); set(9, 5, torso); }
+  }
   return g;
 }
 
-const STEEL = '#9a9c98';
-const STEEL_DARK = '#5a5c58';
-const WOOD = '#8a6440';
-const GRIP = '#2a2622';
-
-/** The weapon sits in the right hand: screen-left when facing down, in front when facing left. */
-function drawWeapon(g: Grid, dir: Dir, w: Melee | 'pistol'): void {
-  const set = (x: number, y: number, c: string) => {
-    if (y >= 0 && y < H && x >= 0 && x < W) g[y][x] = c;
-  };
-  if (dir === 'down') {
-    // Hand at (2,11): weapons hang down or rest up against the shoulder
-    if (w === 'knife') { set(1, 12, GRIP); set(1, 13, STEEL); set(1, 14, STEEL); }
-    if (w === 'machete') { set(1, 12, GRIP); for (const y of [13, 14, 15]) set(1, y, STEEL); set(0, 15, STEEL_DARK); }
-    if (w === 'bat') { for (const y of [6, 7, 8, 9, 10]) set(1, y, WOOD); set(0, 6, WOOD); set(0, 7, WOOD); set(1, 11, GRIP); }
-    if (w === 'pipe') for (const y of [7, 8, 9, 10, 11]) set(1, y, STEEL_DARK);
-    if (w === 'crowbar') { set(1, 12, '#7a2a22'); set(1, 13, '#7a2a22'); set(1, 14, '#7a2a22'); set(0, 14, '#7a2a22'); }
-    if (w === 'pistol') { set(1, 11, GRIP); set(1, 12, STEEL_DARK); }
-  } else if (dir === 'side') {
-    // Hand at (6,11), facing left: hold it out in front
-    if (w === 'knife') { set(3, 11, STEEL); set(2, 11, STEEL); }
-    if (w === 'machete') { for (const x of [1, 2, 3]) set(x, 11, STEEL); set(1, 10, STEEL_DARK); }
-    if (w === 'bat') { set(4, 10, WOOD); set(3, 9, WOOD); set(2, 8, WOOD); set(1, 7, WOOD); set(2, 7, WOOD); }
-    if (w === 'pipe') { set(4, 10, STEEL_DARK); set(3, 9, STEEL_DARK); set(2, 8, STEEL_DARK); }
-    if (w === 'crowbar') { set(3, 11, '#7a2a22'); set(2, 11, '#7a2a22'); set(1, 10, '#7a2a22'); }
-    if (w === 'pistol') { set(3, 10, STEEL_DARK); set(2, 10, STEEL_DARK); set(4, 11, GRIP); }
-  } else {
-    // Facing away: the weapon shows past the right side
-    if (w === 'bat') for (const y of [6, 7, 8, 9, 10]) set(12, y, WOOD);
-    else if (w === 'pipe') for (const y of [7, 8, 9, 10]) set(12, y, STEEL_DARK);
-    else if (w === 'machete') for (const y of [12, 13, 14]) set(12, y, STEEL);
-    else set(12, 12, w === 'pistol' ? STEEL_DARK : STEEL);
+/** The body (rows 7-12 as rows 0-5) with the outfit's details. */
+function torsoOf(dir: Dir, p: Palette, build: number): Px {
+  const g = fromTemplate(dir === 'side' ? SIDE_TORSO : FRONT_TORSO, p);
+  const set = (x: number, y: number, c: string) => { if (g[y] && x >= 0 && x < 14) g[y][x] = c; };
+  const isT = (x: number, y: number) => g[y]?.[x] === p.torso && y < 5;
+  const [x0, x1] = dir === 'side' ? [4, 8] : [3, 10];
+  if (dir !== 'side') {
+    if (build === 0) for (const y of [1, 2, 3]) { set(3, y, OUTLINE); set(10, y, OUTLINE); }
+    if (build === 2) { set(1, 0, OUTLINE); set(12, 0, OUTLINE); set(2, 0, p.torso); set(11, 0, p.torso); }
   }
+  const { top, torso } = p;
+  if (top === 'flannel') for (let y = 0; y < 5; y++) for (let x = x0; x <= x1; x++) if (isT(x, y) && (x + y) % 2) set(x, y, shade(torso, 0.72));
+  if (top === 'jacket' && dir === 'down') { for (let y = 1; y < 5; y++) { set(6, y, '#c8c0b0'); set(7, y, '#c8c0b0'); } }
+  if (top === 'hoodie' && dir === 'down') for (const x of [5, 6, 7, 8]) set(x, 3, shade(torso, 0.75));
+  if (top === 'overalls') {
+    for (const y of [0, 1]) for (let x = x0; x <= x1; x++) if (isT(x, y)) set(x, y, p.under);
+    if (dir === 'down') { set(4, 0, torso); set(9, 0, torso); set(4, 1, torso); set(9, 1, torso); set(6, 2, '#c8b060'); }
+    if (dir === 'up') { set(5, 0, torso); set(8, 0, torso); set(5, 1, torso); set(8, 1, torso); }
+    if (dir === 'side') { set(6, 0, torso); set(5, 1, torso); }
+  }
+  if (top === 'vest') {
+    if (dir === 'down') { set(6, 0, p.topCol); set(7, 0, p.topCol); set(6, 1, p.topCol); }
+    for (let x = x0; x <= x1; x++) if (isT(x, 2)) set(x, 2, shade(torso, 1.25));
+  }
+  if (dir === 'up') for (const y of [1, 2, 3]) if (isT(6, y)) set(6, y, shade(torso, 0.85)); // the back seam
+  return g;
 }
 
-// ---------- Making the frames ----------
+/** Points along a weapon, from next to the hand outward. */
+function weaponLine(x: number, y: number, dx: number, dy: number, n: number): [number, number][] {
+  const pts: [number, number][] = [];
+  for (let i = 0; i < n; i++) pts.push([x + dx * i, y + dy * i]);
+  return pts;
+}
 
-const cache = new Map<string, Img[]>();
+const WEAPON_LEN: Record<Weapon, number> = { knife: 2, machete: 3, crowbar: 3, pipe: 4, bat: 4, pistol: 2 };
+const WEAPON_COL: Record<Weapon, string> = { knife: STEEL, machete: STEEL, crowbar: RED_BAR, pipe: STEEL_DARK, bat: WOOD, pistol: GUN };
 
-/** The nine walking frames for this look, graded like the rest of the game's people. */
-export function personFrames(l: Look, skill: SkillId, gun = false): Img[] {
+/** Draws one full frame. */
+function frame(dir: Dir, spec: Spec, p: Palette, build: number): Px {
+  const g = blank(CW, CH);
+  const set = (x: number, y: number, c: string | null) => {
+    const X = x + OX;
+    const Y = y + OY;
+    if (c && X >= 0 && Y >= 0 && X < CW && Y < CH) g[Y][X] = c;
+  };
+  const stamp = (part: Px, y0: number) => part.forEach((row, y) => row.forEach((c, x) => set(x, y0 + y, c)));
+  const by = spec.by;
+  const front = dir !== 'side';
+
+  // Legs, then the body on top (a bounce lifts it, a crouch drops it over the legs)
+  stamp(fromTemplate(spec.legs, p), 13);
+  const torso = torsoOf(dir, p, build);
+  stamp(torso, 7 + by);
+  if (by < 0) stamp([torso[5]], 12); // fill the gap at the hips
+  if (spec.legs === FRONT_LEGS.crouch) { set(1, 14, OUTLINE); set(2, 14, p.pants); set(11, 14, p.pants); set(12, 14, OUTLINE); }
+  if (spec.legs === SIDE_LEGS.crouch) { set(1, 14, OUTLINE); set(2, 14, p.pants); set(3, 14, p.pants); }
+
+  // Arms. Facing down the weapon hand is on screen-left; facing up it's on screen-right.
+  const armColor = (i: number) => (i === 0 && p.top === 'tshirt' ? p.torso : p.sleeve);
+  const frontArm = (x: number, arm: Arm, band: boolean): [number, number] => {
+    const out = x < 7 ? -1 : 1;
+    const ox = x + out;
+    const dy = arm === 'fwd' ? -1 : arm === 'back' ? 1 : 0;
+    if (arm === 'raise') {
+      const t = 4 + by;
+      for (let i = 0; i < 3; i++) set(x, t + 1 + i, armColor(2 - i));
+      set(x, t, p.skin);
+      for (let i = -1; i < 4; i++) set(ox, t + i, OUTLINE);
+      set(x, t - 1, OUTLINE);
+      return [x, t];
+    }
+    if (arm === 'workUp' || arm === 'workDown') {
+      const t = 8 + by;
+      set(x, t, armColor(0));
+      set(x, t + 1, band ? p.skill : armColor(1));
+      const hy = t + (arm === 'workUp' ? 1 : 3);
+      set(x - out, hy, p.skin);
+      set(x - out, hy + 1, OUTLINE);
+      for (let i = -1; i < 3; i++) set(ox, t + i, OUTLINE);
+      set(x, t + 2, OUTLINE);
+      return [x - out, hy];
+    }
+    const t = 8 + by + (arm === 'recoil' ? -1 : dy);
+    const len = arm === 'aim' || arm === 'recoil' ? 4 : 3;
+    for (let i = 0; i < len; i++) set(x, t + i, i === 1 && band ? p.skill : armColor(i));
+    let hx = x;
+    let hy = t + len;
+    if (arm === 'strike') { hx = x - out; hy = t + len + 1; set(x, t + len, armColor(2)); }
+    set(hx, hy, p.skin);
+    for (let i = -1; i <= len; i++) set(ox, t + i, OUTLINE);
+    set(x, t - 1, OUTLINE);
+    if (hx === x) set(x, hy + 1, OUTLINE);
+    return [hx, hy];
+  };
+  const sideArm = (arm: Arm): [number, number] => {
+    // Shoulder at (6,8); the path to the hand depends on the pose
+    const paths: Record<Arm, [number, number][]> = {
+      rest: [[6, 8], [6, 9], [6, 10], [6, 11]],
+      fwd: [[6, 8], [6, 9], [5, 10], [4, 11]],
+      back: [[6, 8], [6, 9], [7, 10], [8, 11]],
+      raise: [[6, 8], [7, 7], [7, 6], [8, 5]],
+      strike: [[6, 8], [5, 9], [4, 9], [3, 9], [2, 9]],
+      aim: [[6, 8], [5, 9], [4, 9], [3, 9], [2, 9]],
+      recoil: [[6, 8], [5, 8], [4, 8], [3, 8]],
+      workUp: [[6, 9], [5, 10], [4, 10], [3, 10]],
+      workDown: [[6, 9], [5, 10], [4, 11], [3, 12]],
+    };
+    const path = paths[arm];
+    const sleeve = p.sleeve === p.torso ? shade(p.sleeve, 0.78) : p.sleeve;
+    path.forEach(([x, y], i) => {
+      const last = i === path.length - 1;
+      set(x, y + by, last ? p.skin : i === 1 ? p.skill : i === 0 && p.top === 'tshirt' ? p.torso : sleeve);
+    });
+    const [hx, hy] = path[path.length - 1];
+    set(hx, hy + by + 1, OUTLINE);
+    return [hx, hy + by];
+  };
+
+  let hand: [number, number];
+  let out = -1; // which way is "away from the body" for the weapon hand
+  if (dir === 'down') {
+    frontArm(12, spec.off, false);
+    stamp(headOf(dir, p), by + (spec.headBy ?? 0));
+    hand = frontArm(1, spec.main, true);
+  } else if (dir === 'up') {
+    frontArm(1, spec.off, true);
+    stamp(headOf(dir, p), by + (spec.headBy ?? 0));
+    hand = frontArm(12, spec.main, false);
+    out = 1;
+  } else {
+    stamp(headOf(dir, p), by + (spec.headBy ?? 0));
+    hand = sideArm(spec.main);
+  }
+
+  // The weapon in hand
+  const w = spec.weapon;
+  if (w) {
+    const [hx, hy] = hand;
+    const n = WEAPON_LEN[w];
+    const long = w === 'bat' || w === 'pipe';
+    let pts: [number, number][] = [];
+    const arm = spec.main;
+    if (front) {
+      if (arm === 'raise') pts = weaponLine(hx, hy - 1, 0, -1, n);
+      else if (arm === 'strike') pts = weaponLine(hx + out, hy + 1, out, 1, n);
+      else if (w === 'pistol') pts = weaponLine(hx, hy + 1, 0, 1, 2);
+      else if (long) pts = weaponLine(hx + out, hy + 1, 0, -1, n + 1);
+      else pts = weaponLine(hx, hy + 1, 0, 1, n);
+    } else if (arm === 'raise') pts = weaponLine(hx + 1, hy - 1, 1, -1, n);
+    else if (arm === 'strike' || arm === 'aim' || arm === 'recoil' || w === 'pistol' || !long) pts = weaponLine(hx - 1, hy, -1, 0, n);
+    else pts = weaponLine(hx - 1, hy - 1, -1, -1, n - 1);
+    pts.forEach(([x, y]) => set(x, y, WEAPON_COL[w]));
+    if (w === 'bat' && pts.length > 1) {
+      // The thick end of the bat
+      const [x, y] = pts[pts.length - 1];
+      const [px, py] = pts[pts.length - 2];
+      const dx = x - px;
+      const dy = y - py;
+      set(x + (dy !== 0 ? (front ? -out : 1) : 0), y + (dx !== 0 ? 1 : 0), WOOD);
+    }
+    if (w === 'crowbar' && pts.length) {
+      const [x, y] = pts[pts.length - 1];
+      set(x + (front ? -out : 0), y + (front ? 0 : 1), RED_BAR);
+    }
+    if (arm === 'recoil' && pts.length) {
+      const [x, y] = pts[pts.length - 1];
+      const [px, py] = pts.length > 1 ? pts[pts.length - 2] : [hx, hy];
+      set(x + (x - px), y + (y - py), FLASH);
+      set(x + 2 * (x - px), y + 2 * (y - py), FLASH2);
+    }
+  }
+  return g;
+}
+
+/** Every frame of every pose, for one facing. */
+function poses(dir: Dir, l: Look, p: Palette, gun: boolean): Record<Pose, Px[]> {
+  const L = dir === 'side' ? SIDE_LEGS : FRONT_LEGS;
+  const side = dir === 'side';
+  const carry: Weapon = gun ? 'pistol' : l.weapon;
+  const walkLegs = side ? [SIDE_LEGS.apart, SIDE_LEGS.pass, SIDE_LEGS.apart, SIDE_LEGS.pass] : [FRONT_LEGS.liftR, FRONT_LEGS.stand, FRONT_LEGS.liftL, FRONT_LEGS.stand];
+  const swing: [Arm, Arm][] = [['fwd', 'back'], ['rest', 'rest'], ['back', 'fwd'], ['rest', 'rest']];
+  const f = (s: Spec) => frame(dir, s, p, l.build);
+  return {
+    walk: walkLegs.map((legs, i) => f({ by: i % 2 ? -1 : 0, legs, main: swing[i][0], off: swing[i][1], weapon: carry })),
+    idle: [
+      f({ by: 0, legs: L.stand, main: 'rest', off: 'rest', weapon: carry }),
+      f({ by: 0, headBy: 1, legs: L.stand, main: 'rest', off: 'rest', weapon: carry }),
+    ],
+    melee: [
+      f({ by: 0, legs: L.stand, main: 'raise', off: 'rest', weapon: l.weapon }),
+      f({ by: 1, legs: L.stand, main: 'strike', off: 'back', weapon: l.weapon }),
+    ],
+    shoot: [
+      f({ by: 0, legs: L.stand, main: 'aim', off: 'rest', weapon: 'pistol' }),
+      f({ by: 0, legs: L.stand, main: 'recoil', off: 'rest', weapon: 'pistol' }),
+    ],
+    work: [
+      f({ by: 2, legs: L.crouch, main: 'workUp', off: 'workDown', weapon: null }),
+      f({ by: 2, legs: L.crouch, main: 'workDown', off: 'workUp', weapon: null }),
+    ],
+  };
+}
+
+const cache = new Map<string, PersonSprites>();
+
+/** All of someone's frames, graded like the rest of the game's people. `gun`: carrying a pistol. */
+export function personSprites(l: Look, skill: SkillId, gun = false): PersonSprites {
   const key = `${l.build}.${l.skin}.${l.hair}.${l.hairColor}.${l.face}.${l.top}.${l.topColor}.${l.pants}.${l.weapon}|${skill}|${gun}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const frames: Img[] = [];
+  const p = paletteOf(l, skill);
+  const out = {} as PersonSprites;
   for (const dir of ['down', 'side', 'up'] as Dir[]) {
-    for (let step = 0; step < 3; step++) frames.push(paint(frameGrid(dir, step, l, skill, gun)));
+    const ps = poses(dir, l, p, gun);
+    out[dir] = {} as Record<Pose, Img[]>;
+    for (const k of Object.keys(ps) as Pose[]) out[dir][k] = ps[k].map(paint);
   }
-  cache.set(key, frames);
-  return frames;
+  cache.set(key, out);
+  return out;
 }
 
-function paint(g: Grid): HTMLCanvasElement {
-  const [c, x] = canvasOf(W, H);
-  const img = x.createImageData(W, H);
-  for (let y = 0; y < H; y++) {
-    for (let i = 0; i < W; i++) {
+/** One frame of a pose; i counts up (it wraps around). */
+export function personFrame(sp: PersonSprites, dir: Dir, pose: Pose, i: number): Img {
+  const a = sp[dir][pose];
+  return a[((Math.floor(i) % a.length) + a.length) % a.length];
+}
+
+function paint(g: Px): HTMLCanvasElement {
+  const [c, x] = canvasOf(CW, CH);
+  const img = x.createImageData(CW, CH);
+  for (let y = 0; y < CH; y++) {
+    for (let i = 0; i < CW; i++) {
       const col = g[y][i];
       if (!col) continue;
       const n = parseInt(col.slice(1), 16);
-      const [r, gg, b]: Rgb = col === OUTLINE ? [14, 13, 11] : gradeSurvivor((n >> 16) & 255, (n >> 8) & 255, n & 255);
-      const k = (y * W + i) * 4;
+      const keep = col === OUTLINE || col === FLASH || col === FLASH2;
+      const [r, gg, b]: Rgb = keep ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : gradeSurvivor((n >> 16) & 255, (n >> 8) & 255, n & 255);
+      const k = (y * CW + i) * 4;
       img.data[k] = r;
       img.data[k + 1] = gg;
       img.data[k + 2] = b;
@@ -332,10 +499,11 @@ export function portraitUrl(l: Look, skill: SkillId): string {
   const key = JSON.stringify(l) + skill;
   const hit = portraits.get(key);
   if (hit) return hit;
-  const im = personFrames(l, skill)[0];
-  const [c, x] = canvasOf(W * 3, H * 3);
+  const im = personSprites(l, skill).down.idle[0];
+  // Just the head and shoulders
+  const [c, x] = canvasOf(14 * 3, 17 * 3);
   x.imageSmoothingEnabled = false;
-  x.drawImage(im, 0, 0, W * 3, H * 3);
+  x.drawImage(im, OX, OY, 14, 17, 0, 0, 14 * 3, 17 * 3);
   const url = c.toDataURL();
   portraits.set(key, url);
   return url;

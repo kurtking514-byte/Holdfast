@@ -4,7 +4,7 @@
 import { Art, Img, canvasOf, clamp, seeded, whiteOf } from './art';
 import { Camera, TILE, Viewport, viewport } from './view';
 import { Corpse, Fighter, Shambler, ZoneState, canLeave, idx, tileAt } from './zone';
-import { personFrames } from './people';
+import { personFrame, personSprites } from './people';
 import { Z } from './zones';
 
 const A16 = 16;
@@ -12,6 +12,7 @@ let ctx: CanvasRenderingContext2D;
 let vp: Viewport;
 let S = 1;
 let art: Art | null = null;
+let clockT = 0; // seconds, for idle breathing and work motions
 
 const sx = (x: number) => Math.round(vp.ox + x * S);
 const sy = (y: number) => Math.round(vp.oy + y * S);
@@ -183,6 +184,7 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
   art = a;
   vp = viewport(cam, W, H);
   S = vp.S;
+  clockT += dt;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#0c0b09';
@@ -400,7 +402,16 @@ function drawFighter(z: ZoneState, f: Fighter, dt: number): void {
   const x = f.x * TILE;
   const y = f.y * TILE;
   const a = animOf(`f${f.id}`, f, dt);
-  const im = frameOf(personFrames(f.look, f.skill, z.stance === 'loud' && f.ammo > 0), a);
+  const gun = z.stance === 'loud' && f.ammo > 0;
+  const sp = personSprites(f.look, f.skill, gun);
+  const working = !!f.order && (f.order.kind === 'search' || f.order.kind === 'barricade') && f.work > 0;
+  let im;
+  if (f.actKind === 'melee' && f.act < 0.32) im = personFrame(sp, a.dir, 'melee', f.act < 0.09 ? 0 : 1); // up, then down
+  else if (f.actKind === 'shot' && f.act < 0.12) im = personFrame(sp, a.dir, 'shoot', 1); // the kick and flash
+  else if (a.moving > 0) im = personFrame(sp, a.dir, 'walk', a.step);
+  else if (working) im = personFrame(sp, a.dir, 'work', clockT * 5);
+  else if (f.actKind === 'shot' && f.act < 1.5) im = personFrame(sp, a.dir, 'shoot', 0); // still aiming
+  else im = personFrame(sp, a.dir, 'idle', (clockT + f.id * 0.37) % 1.7 < 0.3 ? 1 : 0);
   rect(x - 5, y - 1, 10, 2, 'rgba(0,0,0,0.35)');
   sprite(f.hit > 0 ? white(im) : im, x - im.width / 2, y - im.height, a.dir === 'side' && a.flip);
 }
@@ -416,12 +427,14 @@ function drawShambler(zb: Shambler, dt: number): void {
   const frames = zb.hit > 0 && art.A.zhit ? art.A.zhit : art.A.skinny;
   const im = frameOf(frames, a);
   rect(x - 5, y - 1, 10, 2, 'rgba(0,0,0,0.35)');
-  sprite(im, x - im.width / 2, y - im.height, a.dir === 'side' && a.flip);
+  // A lurch: the body dips and rises with each dragging step, so they don't glide
+  const lurch = a.moving > 0 ? [0, -1, 0, -1][Math.floor(a.step) % 4] : 0;
+  sprite(im, x - im.width / 2, y - im.height + lurch, a.dir === 'side' && a.flip);
   // Red eyes on the ones that have seen you
   if (zb.state === 'chase' && a.dir !== 'up') {
     const ex = Math.round(x - im.width / 2 + (a.dir === 'side' ? (a.flip ? im.width - 4 : 2) : 3));
-    rect(ex, y - im.height + 4, 1, 1, '#ff3a2a');
-    if (a.dir === 'down') rect(ex + 3, y - im.height + 4, 1, 1, '#ff3a2a');
+    rect(ex, y - im.height + 4 + lurch, 1, 1, '#ff3a2a');
+    if (a.dir === 'down') rect(ex + 3, y - im.height + 4 + lurch, 1, 1, '#ff3a2a');
   }
 }
 
@@ -433,7 +446,7 @@ function drawCorpse(cp: Corpse): void {
     rect(wx - 6, wy - 2, 12, 4, cp.zombie ? '#2a2e22' : '#6a3030');
     return;
   }
-  const im = cp.zombie || !cp.look ? art.A.skinny[3] : personFrames(cp.look, cp.skill ?? 'scout')[3];
+  const im = cp.zombie || !cp.look ? art.A.skinny[3] : personSprites(cp.look, cp.skill ?? 'scout').side.idle[0];
   // Lying on its side: turned a quarter, darker
   ctx.save();
   ctx.translate(sx(wx), sy(wy - 3));

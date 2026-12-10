@@ -2,7 +2,7 @@
 // computer (its files aren't in the repository). Nothing here changes the game state.
 
 import { BUILDINGS, CLEAR_HOURS, MAP_SIZE } from './data';
-import { personFrames } from './people';
+import { personSprites } from './people';
 import { GameState, isConcrete, rectOf } from './state';
 import { Camera, TILE, View, WORLD, viewport } from './view';
 
@@ -116,7 +116,7 @@ export function drawSimple(ctx: CanvasRenderingContext2D, W: number, H: number, 
   // Survivors: their own little figures (drawn by the game, so they show even without the tileset)
   ctx.imageSmoothingEnabled = false;
   for (const v of s.survivors.filter((x) => !x.away)) {
-    const im = personFrames(v.look, v.skill)[0];
+    const im = personSprites(v.look, v.skill).down.idle[0];
     ctx.drawImage(im, v.x * TILE - im.width / 2, v.y * TILE - im.height + 2);
   }
 

@@ -37,6 +37,8 @@ export interface Fighter extends Unit {
   skill: SkillId;
   look: Look;
   ammo: number;
+  act: number; // seconds since the last swing or shot (for drawing)
+  actKind: 'melee' | 'shot' | null;
   order: Order | null;
   work: number; // seconds spent on the current search or barricade
   repath: number;
@@ -235,7 +237,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     z.squad.push({
       id: z.nextId++, sid: m.sid, name: m.name, skill: m.skill, look: m.look, ammo: m.ammo,
       x: p.x + 0.5, y: p.y + 0.5, hp: Z.SURVIVOR_HP, path: [], cool: 0, hit: 0, moving: false, fx: 1, fy: 0,
-      order: null, work: 0, repath: 0,
+      order: null, work: 0, repath: 0, act: 9, actKind: null,
     });
   });
   // Only as many shamblers as the zone holds now: the ones killed on earlier trips stay dead,
@@ -417,6 +419,8 @@ function canShoot(z: ZoneState, f: Fighter, zb: Shambler): boolean {
 
 function strike(z: ZoneState, f: Fighter, zb: Shambler): void {
   f.cool = Z.MELEE_COOLDOWN;
+  f.act = 0;
+  f.actKind = 'melee';
   f.fx = zb.x - f.x;
   f.fy = zb.y - f.y;
   z.fx.push({ kind: 'slash', x: zb.x, y: zb.y, x2: f.x, y2: f.y, r: 0, t: 0, life: 0.25 });
@@ -426,6 +430,8 @@ function strike(z: ZoneState, f: Fighter, zb: Shambler): void {
 
 function shoot(z: ZoneState, f: Fighter, zb: Shambler): void {
   f.cool = Z.SHOT_COOLDOWN;
+  f.act = 0;
+  f.actKind = 'shot';
   f.ammo--;
   f.fx = zb.x - f.x;
   f.fy = zb.y - f.y;
@@ -752,6 +758,7 @@ function nearest(z: ZoneState, f: Fighter, ok: (zb: Shambler) => boolean): Shamb
 export function tickZone(z: ZoneState, dt: number): void {
   if (z.result) return;
   for (const u of [...z.squad, ...z.zombies]) u.moving = false;
+  for (const f of z.squad) f.act += dt;
   for (const f of [...z.squad]) updateFighter(z, f, dt);
   for (const zb of [...z.zombies]) if (z.zombies.includes(zb)) updateShambler(z, zb, dt);
   separate(z);

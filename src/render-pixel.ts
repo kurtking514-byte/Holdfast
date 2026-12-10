@@ -6,12 +6,13 @@ import { Building, GameState, Rect, Survivor, buildingName, isConcrete, rectOf }
 import { siteKeyBuilding, siteKeyDebris } from './sim';
 import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, canvasOf, clamp, lerp, seeded } from './art';
 import { Camera, TILE, View, Viewport, WORLD, viewport } from './view';
-import { personFrames } from './people';
+import { personFrame, personSprites } from './people';
 
 const MARGIN = 12 * TILE; // scenery drawn around the walled map
 const A16 = 16; // one tileset tile
 
 let art: Art;
+let clockT = 0; // seconds, for idle breathing and work motions
 let site: SiteId = 'farmstead';
 let ctx: CanvasRenderingContext2D;
 let vp: Viewport;
@@ -210,7 +211,6 @@ function buildWorld(s: GameState): World {
 
 interface Walker { x: number; y: number; dir: 'down' | 'side' | 'up'; flip: boolean; anim: number; moving: number; alpha: number }
 const walkers = new Map<number, Walker>();
-const WALK = [0, 1, 0, 2];
 
 /** True when a survivor is inside a building with walls (they're indoors: hide them). */
 function indoors(s: GameState, v: Survivor): boolean {
@@ -254,9 +254,13 @@ function updateWalkers(s: GameState, dt: number): void {
 function drawSurvivor(v: Survivor): void {
   const w = walkers.get(v.id);
   if (!w || w.alpha <= 0) return;
-  const frames = personFrames(v.look, v.skill);
-  const base = w.dir === 'down' ? 0 : w.dir === 'side' ? 3 : 6;
-  const im = frames[base + (w.moving > 0 ? WALK[Math.floor(w.anim) % 4] : 0)];
+  const sp = personSprites(v.look, v.skill);
+  // Walking, working at a building site or a job, or just standing and breathing
+  const im = w.moving > 0
+    ? personFrame(sp, w.dir, 'walk', w.anim)
+    : v.site || v.job !== null
+      ? personFrame(sp, w.dir, 'work', clockT * 4 + v.id)
+      : personFrame(sp, w.dir, 'idle', (clockT + v.id * 0.37) % 1.7 < 0.3 ? 1 : 0);
   ctx.globalAlpha = w.alpha;
   ctx.fillStyle = 'rgba(0,0,0,0.32)';
   ctx.beginPath();
@@ -625,6 +629,7 @@ export function drawPixel(
   art = a;
   vp = viewport(cam, W, H);
   S = vp.S;
+  clockT += dt;
   site = s.site;
   const key = `${s.site}:${s.ground}`;
   if (worldArt !== a || worldFor !== key) {
