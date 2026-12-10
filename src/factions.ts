@@ -5,6 +5,7 @@
 import { ResourceId } from './data';
 import { CITY, cityZone, the, zonesFor } from './city';
 import type { GameState } from './state';
+import { Look, Outfit, factionLook } from './people';
 
 export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
 export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid'];
@@ -656,6 +657,43 @@ export function factionsAfterFight(s: GameState, zone: string, shots: number, ki
   if (cleared) {
     if (GRID_LINES.includes(zone)) moodChange(s, 'grid', 5, log, false);
     moodChange(s, 'tollmen', 2, log, false);
+  }
+}
+
+// ---------- Fighting them in a zone they hold ----------
+
+const OUTFIT: Record<FactionId, Outfit> = { tollmen: 'scrap', choir: 'robe', mercy: 'scrubs', grid: 'hivis' };
+const GUARD_AMMO: Record<FactionId, number> = { tollmen: 10, grid: 6, mercy: 4, choir: 2 };
+
+/** Who stands guard in a zone a faction holds: more in dangerous places, and the Tollmen bring extra. */
+export function guardsFor(s: GameState, id: FactionId, danger: number): { faction: string; name: string; looks: Look[]; ammo: number } {
+  const n = 2 + danger + (id === 'tollmen' ? 1 : 0);
+  return {
+    faction: id,
+    name: s.factions[id].met ? nameIn(id) : 'the strangers',
+    looks: Array.from({ length: n }, () => factionLook(OUTFIT[id])),
+    ammo: GUARD_AMMO[id],
+  };
+}
+
+/**
+ * A fight in a zone a faction holds is over. If they never noticed you, nothing happened.
+ * Otherwise it was an attack: they hate you for it (their rivals like it), more for every
+ * one of them who fell. If none of them are left, the zone is free.
+ */
+export function afterAttack(s: GameState, id: FactionId, zone: string, noticed: boolean, killed: number, gone: boolean, log: Log): void {
+  const f = s.factions[id];
+  const z = cityZone(zone)!;
+  if (noticed && !f.met) {
+    f.met = true;
+    f.nextRequest = s.time + 24;
+    addRumour(s, `The people holding ${the(z.name)} were ${nameIn(id)}. ${FACTIONS[id].who}`, id);
+    log(`${FACTIONS[id].icon} Now you know who they were: ${nameIn(id)}. Their home, ${the(homeZone(id).name)}, is on the map.`);
+  }
+  if (noticed) moodChange(s, id, -12 - Math.min(30, killed * 6), log);
+  if (gone && s.city[zone]) {
+    s.city[zone].holder = null;
+    news(s, `You drove ${nameIn(id)} out of ${the(z.name)}.`, log, id);
   }
 }
 

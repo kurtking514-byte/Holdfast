@@ -16,7 +16,7 @@ import {
   bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml,
   fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml,
 } from './ui';
-import { FactionId, FACTIONS, answerEvent, completeRequest, factionAt, factionsAfterFight, trade } from './factions';
+import { FactionId, FACTIONS, afterAttack, answerEvent, completeRequest, factionAt, factionsAfterFight, guardsFor, trade } from './factions';
 import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zone';
 import { Z } from './zones';
 import { drawZone, resetZoneArt } from './render-zone';
@@ -435,7 +435,9 @@ function startFight(): void {
   }
   const notes = NOTES.filter((n) => n.zone === cz.id && !r.found.includes(n.id) && !s.notes.includes(n.id)).map((n) => n.id);
   const members = team.map((v) => ({ sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: t.ammoEach }));
-  const z = makeZone(zoneDef(s.seed, cz), members, t.materials, { undead: r.undead, searched: r.searched, notes });
+  const holder = (r.holder ?? null) as FactionId | null;
+  const people = holder ? guardsFor(s, holder, cz.danger) : undefined;
+  const z = makeZone(zoneDef(s.seed, cz), members, t.materials, { undead: r.undead, searched: r.searched, notes, people });
   if (onMap) leaveMap();
   fight = { z, zone: cz.id, barricade: false, baseCam: { ...cam } };
   mode = { kind: 'none' };
@@ -448,7 +450,8 @@ function startFight(): void {
   cam.y = f.y * TILE + 1.5 * TILE;
   clampCamera();
   const left = z.zombies.length;
-  toast(left ? `The squad reaches ${the(cz.name)}. ${left} undead in there. Tap the ground to move.` : `The squad reaches ${the(cz.name)}. It's quiet.`);
+  if (people) toast(`The squad reaches ${the(cz.name)}. ${z.people.length} armed people hold it. Keep to cover, and keep quiet until you're close.`);
+  else toast(left ? `The squad reaches ${the(cz.name)}. ${left} undead in there. Tap the ground to move.` : `The squad reaches ${the(cz.name)}. It's quiet.`);
 }
 
 /** The fight is over: the zone remembers what happened, and the survivors head home with the loot. */
@@ -462,7 +465,8 @@ function endFight(): void {
     r.scouted = true;
     r.searched = [...z.loot.entries()].filter(([, v]) => v === null).map(([i]) => i);
     if (z.result === 'left') r.found.push(...z.notesFound);
-    factionsAfterFight(s, fight.zone, z.shots, z.kills, r.undead === 0, toast);
+    if (z.faction) afterAttack(s, z.faction as FactionId, fight.zone, z.peopleAlerted || z.peopleKilled > 0, z.peopleKilled, z.peopleGone, toast);
+    factionsAfterFight(s, fight.zone, z.shots, z.kills, r.undead === 0 && !r.holder, toast);
   }
   const lost = new Set(z.fallen.map((f) => f.sid));
   s.survivors = s.survivors.filter((v) => !lost.has(v.id));

@@ -119,4 +119,20 @@ export const Z = {
   BARRICADE_COST: 5,
   BARRICADE_TIME: 4,
   LOOT_TIME: 3,
+
+  // Faction people defending a zone they hold
+  RAIDER_HP: 14,
+  RAIDER_SPEED: 2.0,
+  RAIDER_SIGHT: 7,
+  RAIDER_SHOT_RANGE: 7, // a little further than yours
+  RAIDER_SHOT_COOLDOWN: 1.1,
+  RAIDER_SHOT_DMG: 3,
+  RAIDER_MELEE_DMG: 2,
+  RAIDER_HIT: 0.55, // chance to hit someone out in the open
+  COVER_HIT: 0.3, // ...and someone behind cover
+  SURVIVOR_HIT_PERSON: 0.7, // your shots at a person in the open (they duck; Hollows don't)
+  SURVIVOR_COVER_HIT: 0.4, // ...and at a person behind cover
+  RAIDER_FLEE_HP: 5, // they run when hurt this badly, or when half of them are down
+  ALERT_RADIUS: 8, // a shout reaches everyone in the group this close
+  SHOTS_PER_WANDERER: 5, // in a held zone, every this many shots draws a Hollow in from the road
 };

@@ -488,7 +488,37 @@ designer's view, not what the player sees.
 - **On the map:** a held zone shows its holder's sign and "Held by ...", or "Someone is here"
   if you haven't met them. Scouting it meets them.
 - **Requests:** a request to clear a zone is cancelled if a faction moves into it.
-- **Not yet:** for now your squads won't enter a held zone. Fighting people comes in 4c.
+
+**4c: fighting people.**
+- **Attacking a held zone:** the zone panel offers **Attack them**, with a warning.
+- **Defenders:** 2 + the zone's danger level, and the Tollmen bring one extra. They wear
+  their faction's uniform, with an armband and a small diamond over their heads in the
+  faction's colour (grey while they're still on guard).
+  - Tollmen carry the most ammo, then the Grid, then Mercy Ward. The Choir has almost none.
+- **Guarding:** they stand watch indoors, spread out, away from the way in.
+- **Noticing you:** seeing a survivor (7 tiles), hearing a noise or getting hit alerts
+  everyone in the group within 8 tiles.
+- **Fighting:** they shoot whenever they're ready (a little further than you can), then run
+  to the nearest spot behind something solid that still lets them shoot. If they lose sight
+  of you, they creep toward you a few steps at a time. With no ammo they close in with
+  their weapons.
+- **Cover works both ways:** standing next to a wall, car, crate, shelf or barricade on the
+  side facing the shooter makes you harder to hit.
+  - Their shots: 55% in the open, 30% behind cover.
+  - Your shots at people: 70% in the open, 40% behind cover. Hollows don't duck, so 85%.
+- **Running away:** a badly hurt defender runs for the far edge of the map. When half the
+  group is down, the rest all run. Anyone cornered fights on.
+- **Gunfire draws Hollows:** in a held zone, every 5 shots from anyone brings a Hollow in
+  from the road, heading for the shooting. Hollows attack people and survivors alike, and
+  the defenders shoot them too.
+- **Afterwards:**
+  - If they never noticed you, nothing changes.
+  - If they did, their mood drops by 12, plus 6 for each one who fell (their rivals like
+    it).
+  - If you didn't know who they were, now you do.
+  - If none of them are left, the zone is free to claim.
+- **First test:** a squad of four going in loud wins most fights but loses about one
+  survivor every two attacks. The Tollmen and anyone holding the Police Station hurt most.
 
 ---
 
@@ -626,6 +656,7 @@ We build in small slices so there's always something you can play and test.
    - *4a done: homes, signs, meetings, mood, requests, trade, tolls, raids, gifts and the
      Contacts list (section 7.6).*
    - *4b done: factions move into zones and fight each other on the city map, with news.*
+   - *4c done: faction people in zones who take cover, shoot back and run. Step 4 is done.*
 5. **Smarter undead:** flocking, horde push, runners, brutes and screamers, and day/night.
 6. **The director:** adapting spawns to the player's habits.
 7. **Survivor depth:** skills, traits, morale, injuries and infection, plus gear slots and

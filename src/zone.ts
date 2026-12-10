@@ -57,6 +57,25 @@ export interface Shambler extends Unit {
   noiseT: number;
 }
 
+/** A faction member defending a zone they hold: they take cover, shoot back and run when losing. */
+export interface Raider extends Unit {
+  faction: string; // a FactionId
+  look: Look;
+  ammo: number;
+  state: 'guard' | 'fight' | 'flee';
+  cover: P | null; // the tile they're heading for to shoot from
+  act: number; // seconds since the last swing or shot (for drawing)
+  actKind: 'melee' | 'shot' | null;
+  repath: number;
+  bash: number; // always -1: people open doors, they don't bash them
+  idleT: number;
+}
+
+/** Anything the squad fights. */
+export type Foe = Shambler | Raider;
+export const isRaider = (u: object): u is Raider => 'faction' in u;
+const isFighter = (u: object): u is Fighter => 'sid' in u;
+
 export interface Fx {
   kind: 'slash' | 'shot' | 'noise' | 'blood';
   x: number;
@@ -95,6 +114,15 @@ export interface ZoneState {
   nextId: number;
   notesLeft: string[]; // story notes still hidden in this zone's crates and shelves
   notesFound: string[]; // picked up this trip
+  people: Raider[]; // faction members holding this zone
+  faction: string | null; // who holds it (a FactionId), if anyone
+  factionName: string; // "the Tollmen", for messages
+  peopleStart: number;
+  peopleKilled: number;
+  peopleFled: number;
+  peopleAlerted: boolean;
+  peopleGone: boolean; // all of them dead or run off (said once)
+  gunfire: number; // shots fired here by anyone (they draw Hollows in from the road)
 }
 
 // ---------- The map ----------
@@ -184,7 +212,7 @@ export function canSee(z: ZoneState, ax: number, ay: number, bx: number, by: num
 
 function occupied(z: ZoneState, x: number, y: number): boolean {
   const near = (u: Unit) => Math.floor(u.x) === x && Math.floor(u.y) === y;
-  return z.squad.some(near) || z.zombies.some(near);
+  return z.squad.some(near) || z.zombies.some(near) || z.people.some(near);
 }
 
 // ---------- Setting up ----------
@@ -196,6 +224,7 @@ export interface ZoneMemory {
   undead?: number; // how many shamblers are in it now (default: every one on the map)
   searched?: number[]; // crates and shelves already emptied
   notes?: string[]; // story notes still hidden here
+  people?: { faction: string; name: string; looks: Look[]; ammo: number }; // a faction holds it
 }
 
 export function makeZone(def: ZoneDef, members: Member[], materials: number, mem: ZoneMemory = {}): ZoneState {
@@ -209,6 +238,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     found: { food: 0, materials: 0, ammo: 0 },
     materials, kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
     notesLeft: [...(mem.notes ?? [])], notesFound: [],
+    people: [], faction: null, factionName: '', peopleStart: 0, peopleKilled: 0, peopleFled: 0, peopleAlerted: false, peopleGone: false, gunfire: 0,
   };
   const raw = def.map.join('');
   const spawns: P[] = [];
@@ -264,8 +294,49 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
       idleT: Math.random() * 5, bash: -1, noiseT: 0,
     });
   }
+  if (mem.people) placePeople(z, mem.people, spawns);
   for (const f of z.squad) z.selected.add(f.id);
   return z;
+}
+
+function shuffle<T>(a: T[]): T[] {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Faction people stand guard indoors where they can, spread out, away from the way in. */
+function placePeople(z: ZoneState, g: NonNullable<ZoneMemory['people']>, taken: P[]): void {
+  z.faction = g.faction;
+  z.factionName = g.name;
+  const floor: P[] = [];
+  const open: P[] = [];
+  for (let y = 0; y < z.h; y++) {
+    for (let x = 8; x < z.w; x++) {
+      const t = z.tiles[idx(z, x, y)];
+      if (t === '_') floor.push({ x, y });
+      else if (t === '.' || t === ',' || t === '"') open.push({ x, y });
+    }
+  }
+  const spots: P[] = [];
+  for (const p of [...shuffle(floor), ...shuffle(open)]) {
+    if (spots.length >= g.looks.length) break;
+    if (spots.some((q) => dist(q.x, q.y, p.x, p.y) < 3) || taken.some((q) => q.x === p.x && q.y === p.y)) continue;
+    spots.push(p);
+  }
+  g.looks.forEach((look, k) => {
+    const p = spots[k];
+    if (!p) return;
+    z.people.push({
+      id: z.nextId++, faction: g.faction, look, ammo: g.ammo,
+      x: p.x + 0.5, y: p.y + 0.5, hp: Z.RAIDER_HP, path: [], cool: 0, hit: 0, moving: false,
+      fx: Math.random() < 0.5 ? -1 : 1, fy: 0,
+      state: 'guard', cover: null, act: 9, actKind: null, repath: 0, bash: -1, idleT: Math.random() * 3,
+    });
+  });
+  z.peopleStart = z.people.length;
 }
 
 /** The ground a map-maker's shambler mark stands on: whatever most of its neighbors are. */
@@ -289,6 +360,8 @@ function groundNear(def: ZoneDef, x: number, y: number): string {
  */
 export function noise(z: ZoneState, x: number, y: number, r: number, byUndead = false): void {
   z.fx.push({ kind: 'noise', x, y, x2: x, y2: y, r, t: 0, life: 0.9 });
+  // Guards hear it too
+  if (!byUndead) for (const p of z.people) if (p.state === 'guard' && dist(p.x, p.y, x, y) <= r * 0.7) alertPeople(z, p);
   const goal = { x: Math.floor(x), y: Math.floor(y) };
   for (const zb of z.zombies) {
     if (zb.state === 'chase' || (byUndead && zb.state !== 'idle')) continue;
@@ -372,7 +445,7 @@ function stepToward(z: ZoneState, u: Unit, tx: number, ty: number, speed: number
  */
 function separate(z: ZoneState): void {
   const nf = z.squad.length;
-  const all: Unit[] = [...z.squad, ...z.zombies];
+  const all: Unit[] = [...z.squad, ...z.people, ...z.zombies];
   for (let a = 0; a < all.length; a++) {
     for (let b = a + 1; b < all.length; b++) {
       const u = all[a];
@@ -402,10 +475,10 @@ function separate(z: ZoneState): void {
 
 // ---------- Fighting ----------
 
-function canMelee(z: ZoneState, f: Fighter, zb: Shambler): boolean {
+function canMelee(z: ZoneState, f: Fighter, zb: Foe): boolean {
   if (dist(f.x, f.y, zb.x, zb.y) <= Z.MELEE_REACH && canSee(z, f.x, f.y, zb.x, zb.y)) return true;
   // Across a barricade: hit the ones bashing at it from the other side
-  if (zb.bash >= 0 && z.tiles[zb.bash] === 'B') {
+  if (!isRaider(zb) && zb.bash >= 0 && z.tiles[zb.bash] === 'B') {
     const bx = zb.bash % z.w;
     const by = Math.floor(zb.bash / z.w);
     const t = tileOf(f);
@@ -414,11 +487,11 @@ function canMelee(z: ZoneState, f: Fighter, zb: Shambler): boolean {
   return false;
 }
 
-function canShoot(z: ZoneState, f: Fighter, zb: Shambler): boolean {
+function canShoot(z: ZoneState, f: Fighter, zb: Foe): boolean {
   return z.stance === 'loud' && f.ammo > 0 && dist(f.x, f.y, zb.x, zb.y) <= Z.SHOT_RANGE && canSee(z, f.x, f.y, zb.x, zb.y);
 }
 
-function strike(z: ZoneState, f: Fighter, zb: Shambler): void {
+function strike(z: ZoneState, f: Fighter, zb: Foe): void {
   f.cool = Z.MELEE_COOLDOWN;
   f.act = 0;
   f.actKind = 'melee';
@@ -429,7 +502,7 @@ function strike(z: ZoneState, f: Fighter, zb: Shambler): void {
   hurt(z, zb, Z.MELEE_DMG, f);
 }
 
-function shoot(z: ZoneState, f: Fighter, zb: Shambler): void {
+function shoot(z: ZoneState, f: Fighter, zb: Foe): void {
   f.cool = Z.SHOT_COOLDOWN;
   f.act = 0;
   f.actKind = 'shot';
@@ -437,15 +510,21 @@ function shoot(z: ZoneState, f: Fighter, zb: Shambler): void {
   f.ammo--;
   f.fx = zb.x - f.x;
   f.fy = zb.y - f.y;
-  const hit = Math.random() < 0.85;
+  const hit = Math.random() < (!isRaider(zb) ? 0.85 : inCover(z, zb, f) ? Z.SURVIVOR_COVER_HIT : Z.SURVIVOR_HIT_PERSON);
   const miss = hit ? 0 : 0.6;
   z.fx.push({ kind: 'shot', x: f.x, y: f.y, x2: zb.x + miss, y2: zb.y - miss, r: 0, t: 0, life: 0.12 });
   noise(z, f.x, f.y, Z.NOISE_SHOT);
+  gunfire(z);
   if (hit) hurt(z, zb, Z.SHOT_DMG, f);
   if (f.ammo === 0) z.log.push(`${f.name} is out of ammo.`);
 }
 
-function hurt(z: ZoneState, zb: Shambler, dmg: number, by: Fighter): void {
+function hurt(z: ZoneState, foe: Foe, dmg: number, by: Unit): void {
+  if (isRaider(foe)) {
+    hurtRaider(z, foe, dmg);
+    return;
+  }
+  const zb = foe;
   zb.hp -= dmg;
   zb.hit = 0.15;
   // It knows where the hit came from
@@ -454,14 +533,19 @@ function hurt(z: ZoneState, zb: Shambler, dmg: number, by: Fighter): void {
   z.zombies = z.zombies.filter((x) => x !== zb);
   z.corpses.push({ x: zb.x, y: zb.y, zombie: true, flip: zb.fx < 0 });
   z.fx.push({ kind: 'blood', x: zb.x, y: zb.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.5 });
-  z.kills++;
+  if (isFighter(by)) z.kills++;
 }
 
-function bite(z: ZoneState, zb: Shambler, f: Fighter): void {
+function bite(z: ZoneState, zb: Shambler, h: Fighter | Raider): void {
   zb.cool = Z.BITE_COOLDOWN;
-  zb.fx = f.x - zb.x;
-  zb.fy = f.y - zb.y;
-  f.hp -= Z.BITE_DMG;
+  zb.fx = h.x - zb.x;
+  zb.fy = h.y - zb.y;
+  if (isRaider(h)) hurtRaider(z, h, Z.BITE_DMG);
+  else damageFighter(z, h, Z.BITE_DMG);
+}
+
+function damageFighter(z: ZoneState, f: Fighter, dmg: number): void {
+  f.hp -= dmg;
   f.hit = 0.15;
   z.fx.push({ kind: 'blood', x: f.x, y: f.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.4 });
   if (f.hp > 0) return;
@@ -473,7 +557,7 @@ function bite(z: ZoneState, zb: Shambler, f: Fighter): void {
   if (!z.squad.length) z.result = 'wiped';
 }
 
-function startChase(z: ZoneState, zb: Shambler, f: Fighter): void {
+function startChase(z: ZoneState, zb: Shambler, f: Unit): void {
   const was = zb.state;
   zb.state = 'chase';
   zb.target = f.id;
@@ -503,9 +587,9 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
   zb.bash = -1;
 
   // Look for survivors
-  let seen: Fighter | null = null;
+  let seen: Fighter | Raider | null = null;
   let best = Z.SIGHT;
-  for (const f of z.squad) {
+  for (const f of [...z.squad, ...z.people]) {
     const d = dist(zb.x, zb.y, f.x, f.y);
     if (d <= best && canSee(z, zb.x, zb.y, f.x, f.y)) {
       best = d;
@@ -524,7 +608,7 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
   }
 
   if (zb.state === 'chase') {
-    const f = z.squad.find((x) => x.id === zb.target);
+    const f = z.squad.find((x) => x.id === zb.target) ?? z.people.find((x) => x.id === zb.target);
     if (!f) {
       zb.state = 'search';
       zb.goal = zb.lastSeen;
@@ -632,7 +716,7 @@ function updateFighter(z: ZoneState, f: Fighter, dt: number): void {
   }
 
   // Fight whatever is in reach: the chosen target first
-  const target = o?.kind === 'attack' ? z.zombies.find((x) => x.id === o.id) : undefined;
+  const target = o?.kind === 'attack' ? foeById(z, o.id) : undefined;
   if (o?.kind === 'attack' && !target) f.order = null;
   const inReach = target && canMelee(z, f, target) ? target : nearest(z, f, (zb) => canMelee(z, f, zb));
   if (inReach) {
@@ -745,14 +829,241 @@ function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
   }
 }
 
-function nearest(z: ZoneState, f: Fighter, ok: (zb: Shambler) => boolean): Shambler | undefined {
-  let best: Shambler | undefined;
+const foeById = (z: ZoneState, id: number | undefined): Foe | undefined =>
+  z.zombies.find((x) => x.id === id) ?? z.people.find((x) => x.id === id);
+
+function nearest(z: ZoneState, f: Fighter, ok: (zb: Foe) => boolean): Foe | undefined {
+  let best: Foe | undefined;
   let bd = Infinity;
-  for (const zb of z.zombies) {
+  for (const zb of [...z.zombies, ...z.people]) {
     const d = dist(f.x, f.y, zb.x, zb.y);
     if (d < bd && ok(zb)) [best, bd] = [zb, d];
   }
   return best;
+}
+
+// ---------- Faction people ----------
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Things solid enough to hide behind. */
+const COVER = new Set(['#', 'f', 'T', 'b', 'c', 'a', 'L', 'S', 'B', '+']);
+
+/** True when u stands next to something solid on the side facing `from`: shots at them often miss. */
+export function inCover(z: ZoneState, u: { x: number; y: number }, from: { x: number; y: number }): boolean {
+  const tx = Math.floor(u.x);
+  const ty = Math.floor(u.y);
+  const len = dist(u.x, u.y, from.x, from.y) || 1;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if ((!dx && !dy) || !COVER.has(tileAt(z, tx + dx, ty + dy))) continue;
+      if ((dx * (from.x - u.x) + dy * (from.y - u.y)) / len > 0.5) return true;
+    }
+  }
+  return false;
+}
+
+/** A free tile close by, next to something solid, from which they can still shoot the enemy. */
+function findCover(z: ZoneState, r: Raider, enemy: Unit): P | null {
+  let best: P | null = null;
+  let bd = Infinity;
+  const c = tileOf(r);
+  for (let dy = -4; dy <= 4; dy++) {
+    for (let dx = -4; dx <= 4; dx++) {
+      const x = c.x + dx;
+      const y = c.y + dy;
+      if (!isGround(z, x, y) || tileAt(z, x, y) === 'E') continue;
+      const p = { x: x + 0.5, y: y + 0.5 };
+      const de = dist(p.x, p.y, enemy.x, enemy.y);
+      if (de < 2.5 || de > Z.RAIDER_SHOT_RANGE) continue;
+      if (!inCover(z, p, enemy) || !canSee(z, p.x, p.y, enemy.x, enemy.y)) continue;
+      if (z.people.some((o) => o !== r && o.cover?.x === x && o.cover?.y === y)) continue;
+      const d = dist(r.x, r.y, p.x, p.y);
+      if (d < bd) [best, bd] = [{ x, y }, d];
+    }
+  }
+  return best;
+}
+
+/** One of them saw or heard you: everyone in the group within earshot joins the fight. */
+function alertPeople(z: ZoneState, r: Raider): void {
+  for (const o of z.people) {
+    if (o.state === 'guard' && dist(o.x, o.y, r.x, r.y) <= Z.ALERT_RADIUS) {
+      o.state = 'fight';
+      o.repath = Math.random() * 0.6;
+    }
+  }
+  if (r.state === 'guard') r.state = 'fight';
+  if (!z.peopleAlerted) {
+    z.peopleAlerted = true;
+    z.log.push(`${cap(z.factionName)} know you're here! Stay behind cover.`);
+  }
+}
+
+/** In a zone people hold, gunfire draws Hollows in from the road. */
+function gunfire(z: ZoneState): void {
+  if (!z.faction) return;
+  z.gunfire++;
+  if (z.gunfire % Z.SHOTS_PER_WANDERER) return;
+  const edge: P[] = [];
+  for (let y = 0; y < z.h; y++) for (const x of [z.w - 1, z.w - 2]) if (isGround(z, x, y) && !occupied(z, x, y)) edge.push({ x, y });
+  const p = edge[Math.floor(Math.random() * edge.length)];
+  if (!p) return;
+  const loud = [...z.squad, ...z.people].reduce<Unit | null>((a, u) => (!a || u.x > a.x ? u : a), null);
+  z.zombies.push({
+    id: z.nextId++, x: p.x + 0.5, y: p.y + 0.5, hp: Z.ZOMBIE_HP, path: [], cool: 0, hit: 0, moving: false, fx: -1, fy: 0,
+    state: 'search', goal: loud ? tileOf(loud) : { x: Math.floor(z.w / 2), y: p.y }, lastSeen: null, seenAgo: 0,
+    searchLeft: Z.SEARCH_TIME, target: null, repath: 0, idleT: 2, bash: -1, noiseT: 0,
+  });
+  if (z.gunfire === Z.SHOTS_PER_WANDERER) z.log.push('The gunfire is drawing Hollows in from the road.');
+}
+
+function hurtRaider(z: ZoneState, r: Raider, dmg: number): void {
+  r.hp -= dmg;
+  r.hit = 0.15;
+  if (r.state === 'guard') alertPeople(z, r);
+  if (r.hp > 0) {
+    if (r.hp <= Z.RAIDER_FLEE_HP) flee(z, r);
+    else r.cover = null; // hit where they stand: find somewhere better
+    return;
+  }
+  z.people = z.people.filter((x) => x !== r);
+  z.corpses.push({ x: r.x, y: r.y, zombie: false, skill: 'scout', look: r.look, flip: r.fx < 0 });
+  z.fx.push({ kind: 'blood', x: r.x, y: r.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.5 });
+  z.peopleKilled++;
+  // Half of them down: the rest break and run
+  if (z.peopleKilled * 2 >= z.peopleStart) for (const o of [...z.people]) flee(z, o);
+}
+
+/** Runs for the far side of the map, away from the squad. Cornered, they fight on. */
+function flee(z: ZoneState, r: Raider): void {
+  if (r.state === 'flee') return;
+  const here = tileOf(r);
+  const path = findPath(z, here, (x, y) => x >= z.w - 1 && isGround(z, x, y), { x: z.w - 1, y: here.y }, 'survivor', 3000);
+  if (!path) return;
+  r.state = 'flee';
+  r.path = path;
+  r.cover = null;
+  z.log.push(`One of ${z.factionName} runs for it.`);
+}
+
+/** A hit on a survivor or a Hollow from one of them. */
+function hitUnit(z: ZoneState, t: Unit, dmg: number, by: Raider): void {
+  if (isFighter(t)) damageFighter(z, t, dmg);
+  else if (!isRaider(t)) hurt(z, t as Shambler, dmg, by);
+}
+
+function personShoot(z: ZoneState, r: Raider, t: Unit): void {
+  r.cool = Z.RAIDER_SHOT_COOLDOWN * (0.8 + Math.random() * 0.4);
+  r.ammo--;
+  r.act = 0;
+  r.actKind = 'shot';
+  const hit = Math.random() < (inCover(z, t, r) ? Z.COVER_HIT : Z.RAIDER_HIT);
+  const miss = hit ? 0 : 0.6;
+  z.fx.push({ kind: 'shot', x: r.x, y: r.y, x2: t.x + miss, y2: t.y - miss, r: 0, t: 0, life: 0.12 });
+  noise(z, r.x, r.y, Z.NOISE_SHOT);
+  gunfire(z);
+  if (hit) hitUnit(z, t, Z.RAIDER_SHOT_DMG, r);
+}
+
+function personStrike(z: ZoneState, r: Raider, t: Unit): void {
+  r.cool = 1;
+  r.act = 0;
+  r.actKind = 'melee';
+  z.fx.push({ kind: 'slash', x: t.x, y: t.y, x2: r.x, y2: r.y, r: 0, t: 0, life: 0.25 });
+  noise(z, r.x, r.y, Z.NOISE_MELEE);
+  hitUnit(z, t, Z.RAIDER_MELEE_DMG, r);
+}
+
+function updatePerson(z: ZoneState, r: Raider, dt: number): void {
+  r.cool -= dt;
+  r.hit -= dt;
+  r.repath -= dt;
+  r.act += dt;
+  if (r.state === 'flee') {
+    follow(z, r, Z.RAIDER_SPEED * 1.15, dt, 'survivor');
+    if (r.path.length) return;
+    if (Math.floor(r.x) >= z.w - 1) {
+      z.people = z.people.filter((x) => x !== r);
+      z.peopleFled++;
+    } else r.state = 'fight'; // couldn't get away
+    return;
+  }
+  // What they can see: survivors, and Hollows coming for them
+  let enemy: Fighter | null = null;
+  let ed = Z.RAIDER_SIGHT;
+  for (const f of z.squad) {
+    const d = dist(r.x, r.y, f.x, f.y);
+    if (d <= ed && canSee(z, r.x, r.y, f.x, f.y)) [enemy, ed] = [f, d];
+  }
+  let hollow: Shambler | null = null;
+  let hd = 4;
+  for (const zb of z.zombies) {
+    const d = dist(r.x, r.y, zb.x, zb.y);
+    if (d <= hd && (zb.target === r.id || d < 2) && canSee(z, r.x, r.y, zb.x, zb.y)) [hollow, hd] = [zb, d];
+  }
+  if (enemy && r.state === 'guard') alertPeople(z, r);
+  if (r.state === 'guard' && !hollow) {
+    // Standing watch, looking around now and then
+    r.idleT -= dt;
+    if (r.idleT <= 0) {
+      r.idleT = 2 + Math.random() * 3;
+      r.fx = Math.random() - 0.5;
+      r.fy = Math.random() - 0.5;
+    }
+    return;
+  }
+  // The closest danger first: a Hollow at arm's length beats a survivor across the room
+  const threat: Unit | null = hollow && (!enemy || hd < 2 || hd < ed) ? hollow : enemy;
+  if (!threat) {
+    // Lost sight of them: creep toward the nearest survivor a few steps at a time
+    const f = z.squad.reduce<Fighter | null>((a, b) => (!a || dist(r.x, r.y, b.x, b.y) < dist(r.x, r.y, a.x, a.y) ? b : a), null);
+    if (!f) return;
+    r.cover = null;
+    if (r.repath <= 0 || !r.path.length) {
+      r.repath = 1 + Math.random();
+      const g = tileOf(f);
+      r.path = (findPath(z, tileOf(r), (x, y) => adjacent({ x, y }, g), g, 'survivor') ?? []).slice(0, 4);
+    }
+    follow(z, r, Z.RAIDER_SPEED * 0.8, dt, 'survivor');
+    return;
+  }
+  r.fx = threat.x - r.x;
+  r.fy = threat.y - r.y;
+  const d = dist(r.x, r.y, threat.x, threat.y);
+  if (d <= Z.MELEE_REACH) {
+    r.path = [];
+    if (r.cool <= 0) personStrike(z, r, threat);
+    return;
+  }
+  if (r.ammo > 0 && d <= Z.RAIDER_SHOT_RANGE) {
+    // Shoot whenever ready, and get behind something between shots
+    if (r.cool <= 0 && canSee(z, r.x, r.y, threat.x, threat.y)) {
+      personShoot(z, r, threat);
+      return;
+    }
+    if (threat === enemy && !inCover(z, r, threat)) {
+      if (!r.cover && r.repath <= 0) {
+        r.repath = 1.5;
+        const c = findCover(z, r, threat);
+        r.path = c ? findPath(z, tileOf(r), (x, y) => x === c.x && y === c.y, c, 'survivor', 400) ?? [] : [];
+        r.cover = r.path.length ? c : null;
+      }
+      if (r.cover && r.path.length) {
+        follow(z, r, Z.RAIDER_SPEED, dt, 'survivor');
+        return;
+      }
+    }
+    r.path = [];
+    return;
+  }
+  // No ammo, or too far: close in
+  if (r.repath <= 0 || !r.path.length) {
+    r.repath = 0.5;
+    const g = tileOf(threat);
+    r.path = findPath(z, tileOf(r), (x, y) => adjacent({ x, y }, g), g, 'survivor') ?? [];
+  }
+  follow(z, r, Z.RAIDER_SPEED, dt, 'survivor');
 }
 
 // ---------- The tick ----------
@@ -762,6 +1073,11 @@ export function tickZone(z: ZoneState, dt: number): void {
   for (const u of [...z.squad, ...z.zombies]) u.moving = false;
   for (const f of z.squad) f.act += dt;
   for (const f of [...z.squad]) updateFighter(z, f, dt);
+  for (const p of [...z.people]) if (z.people.includes(p)) updatePerson(z, p, dt);
+  if (z.peopleStart && !z.people.length && !z.peopleGone) {
+    z.peopleGone = true;
+    z.log.push(`${cap(z.factionName)} are gone. Nobody holds this place now.`);
+  }
   for (const zb of [...z.zombies]) if (z.zombies.includes(zb)) updateShambler(z, zb, dt);
   separate(z);
   if (z.alarm) {
@@ -789,10 +1105,10 @@ export function fighterAt(z: ZoneState, x: number, y: number): Fighter | undefin
   return best;
 }
 
-function shamblerAt(z: ZoneState, x: number, y: number): Shambler | undefined {
-  let best: Shambler | undefined;
+function shamblerAt(z: ZoneState, x: number, y: number): Foe | undefined {
+  let best: Foe | undefined;
   let bd = 0.7;
-  for (const zb of z.zombies) {
+  for (const zb of [...z.zombies, ...z.people]) {
     const d = dist(zb.x, zb.y - 0.3, x, y);
     if (d < bd) [best, bd] = [zb, d];
   }

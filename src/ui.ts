@@ -287,10 +287,10 @@ export function zoneHtml(s: GameState, z: CityZone): string {
        <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🪵)</button></div>`
     : '';
   const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>`
-    : holder ? '<p class="hint">Your people will not go in while armed people hold it.</p>' : '';
+    : holder ? `<p class="hint">⚔ They will fight back from cover, and their gunfire draws Hollows. If they see you, ${knownHolder ? nameIn(holder) : 'whoever they are'} will hate you for it. Drive them all out or down, and the zone is free to claim.</p>` : '';
   const canScout = holder ? !knownHolder : !r.scouted && r.undead > 0;
   const scoutOk = !busy && canScout && homeIdle.length > 0;
-  const squadOk = !busy && homeIdle.length > 0 && !holder && (!r.claimed || r.undead > 0);
+  const squadOk = !busy && homeIdle.length > 0 && (!r.claimed || r.undead > 0 || !!holder);
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
     ${state}${searched}
@@ -298,7 +298,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
     ${claimRow}${why}
     <div class="row">
       ${!canScout ? '' : `<button class="btn" data-action="scout" data-zone="${z.id}" ${scoutOk ? '' : 'disabled'}>🔭 Scout</button>`}
-      ${r.claimed ? '' : `<button class="btn${r.undead > 0 ? ' primary' : ''}" data-action="send-squad" data-zone="${z.id}" ${squadOk ? '' : 'disabled'}>⚔ Send a squad</button>`}
+      ${r.claimed ? '' : `<button class="btn${r.undead > 0 || holder ? ' primary' : ''}" data-action="send-squad" data-zone="${z.id}" ${squadOk ? '' : 'disabled'}>⚔ ${holder ? 'Attack them' : 'Send a squad'}</button>`}
       <button class="btn" data-action="close">Close</button>
     </div>`;
 }
@@ -320,7 +320,8 @@ export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
   const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / Math.max(1, picked.length)));
   const mats = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
   const hours = travelHours(s.site, z);
-  return `${head(`Squad to ${the(z.name)}`)}
+  const attack = !!s.city[z.id]?.holder;
+  return `${head(`${attack ? 'Attack on' : 'Squad to'} ${the(z.name)}`)}
     <p><b>Who goes?</b> <small class="hint">(up to ${Z.MAX_SQUAD}; they leave their jobs)</small></p>
     <ul class="slots picks">${rows}</ul>
     <p class="hint">They pack ${ammoEach} rounds each and ${mats} materials for barricades. ${hours} hour${hours > 1 ? 's' : ''} there and ${hours} back; the base keeps working meanwhile, and waits while they fight.</p>
@@ -360,7 +361,8 @@ const lootText = (r: Record<ResourceId, number>) =>
 /** The top bar during a fight. */
 export function fightTopHtml(z: ZoneState): string {
   const alarm = z.alarm ? ' <span class="res warn">🚨 Alarm</span>' : '';
-  return `<div class="clock">${z.def.name} · ${z.zombies.length} undead left</div>
+  const armed = z.peopleStart ? ` · ${z.people.length} armed` : '';
+  return `<div class="clock">${z.def.name} · ${z.zombies.length} undead${armed}</div>
     <div class="res-row"><span class="res">🎒 ${lootText(z.found)}</span><span class="res">💀 ${z.kills}</span>${alarm}</div>`;
 }
 
@@ -408,6 +410,7 @@ export function resultHtml(z: ZoneState): string {
     ${lost ? `<p class="bad">Fallen: ${lost}</p>` : ''}
     ${wiped ? '' : `<p>Found: ${lootText(z.found)}</p><p class="hint">Also carrying home: 🎯 ${ammo} unused rounds, 🪵 ${z.materials} materials.</p>`}
     <p>💀 Undead put down: ${z.kills}</p>
+    ${z.peopleStart ? `<p>⚔ ${z.factionName.charAt(0).toUpperCase() + z.factionName.slice(1)}: ${z.peopleKilled} down, ${z.peopleFled} ran off${z.people.length ? `, ${z.people.length} still there` : ''}.${z.peopleGone ? ' <b class="good">The zone is free.</b>' : ''}</p>` : ''}
     ${!wiped && z.notesFound.length ? `<p>📓 Notes: ${z.notesFound.map((id) => `"${noteById(id)?.title}"`).join(', ')}</p>` : ''}
     ${!wiped ? '<p class="hint">They head home now. The loot arrives when they do.</p>' : ''}
     ${z.zombies.length === 0 ? `<p class="good">✓ ${the(z.def.name, true)} is cleared. Claim it from the map.</p>` : `<p class="hint">${z.zombies.length} undead are still in there. They'll still be there next time.</p>`}

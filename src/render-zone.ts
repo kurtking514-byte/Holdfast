@@ -3,7 +3,8 @@
 
 import { Art, Img, canvasOf, clamp, seeded, whiteOf } from './art';
 import { Camera, TILE, Viewport, viewport } from './view';
-import { Corpse, Fighter, Shambler, ZoneState, canLeave, idx, tileAt } from './zone';
+import { Corpse, Fighter, Raider, Shambler, ZoneState, canLeave, idx, tileAt } from './zone';
+import { FACTIONS, FactionId } from './factions';
 import { personFrame, personSprites } from './people';
 import { Z } from './zones';
 
@@ -234,6 +235,7 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
   }
   for (const f of z.squad) list.push({ y: f.y * TILE, draw: () => drawFighter(z, f, dt) });
   for (const zb of z.zombies) list.push({ y: zb.y * TILE, draw: () => drawShambler(zb, dt) });
+  for (const p of z.people) list.push({ y: p.y * TILE, draw: () => drawPerson(p, dt) });
   list.sort((p, q) => p.y - q.y);
   for (const item of list) item.draw();
 
@@ -246,6 +248,16 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
     }
   }
   for (const zb of z.zombies) if (zb.hp < Z.ZOMBIE_HP) bar(zb.x * TILE - 6, zb.y * TILE - 19, 12, zb.hp / Z.ZOMBIE_HP, '#c0392b');
+  for (const p of z.people) {
+    const col = FACTIONS[p.faction as FactionId]?.color ?? '#c0392b';
+    if (p.hp < Z.RAIDER_HP) bar(p.x * TILE - 6, p.y * TILE - 22, 12, p.hp / Z.RAIDER_HP, col);
+    // A small diamond in their colour: these are people, and they're not yours
+    const mx = p.x * TILE;
+    const my = p.y * TILE - (p.hp < Z.RAIDER_HP ? 27 : 23);
+    rect(mx - 1, my - 2, 2, 1, '#0a0a08');
+    rect(mx - 2, my - 1, 4, 2, p.state === 'guard' ? 'rgba(200,196,180,0.8)' : col);
+    rect(mx - 1, my + 1, 2, 1, p.state === 'guard' ? 'rgba(200,196,180,0.8)' : col);
+  }
 
   drawFx(z);
 
@@ -414,6 +426,22 @@ function drawFighter(z: ZoneState, f: Fighter, dt: number): void {
   else im = personFrame(sp, a.dir, 'idle', (clockT + f.id * 0.37) % 1.7 < 0.3 ? 1 : 0);
   rect(x - 5, y - 1, 10, 2, 'rgba(0,0,0,0.35)');
   sprite(f.hit > 0 ? white(im) : im, x - im.width / 2, y - im.height, a.dir === 'side' && a.flip);
+}
+
+/** A faction member: drawn like a survivor, in their uniform with an armband in their colour. */
+function drawPerson(p: Raider, dt: number): void {
+  const x = p.x * TILE;
+  const y = p.y * TILE;
+  const a = animOf(`p${p.id}`, p, dt);
+  const sp = personSprites(p.look, 'scout', p.ammo > 0 && p.state !== 'guard', FACTIONS[p.faction as FactionId]?.color);
+  let im;
+  if (p.actKind === 'melee' && p.act < 0.32) im = personFrame(sp, a.dir, 'melee', p.act < 0.09 ? 0 : 1);
+  else if (p.actKind === 'shot' && p.act < 0.12) im = personFrame(sp, a.dir, 'shoot', 1);
+  else if (a.moving > 0) im = personFrame(sp, a.dir, 'walk', a.step);
+  else if (p.state === 'fight' && p.ammo > 0 && p.actKind === 'shot' && p.act < 2.5) im = personFrame(sp, a.dir, 'shoot', 0);
+  else im = personFrame(sp, a.dir, 'idle', (clockT + p.id * 0.37) % 1.7 < 0.3 ? 1 : 0);
+  rect(x - 5, y - 1, 10, 2, 'rgba(0,0,0,0.35)');
+  sprite(p.hit > 0 ? white(im) : im, x - im.width / 2, y - im.height, a.dir === 'side' && a.flip);
 }
 
 function drawShambler(zb: Shambler, dt: number): void {

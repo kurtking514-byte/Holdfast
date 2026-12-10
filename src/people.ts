@@ -17,6 +17,34 @@ export interface Look {
   topColor: number;
   pants: number;
   weapon: Melee;
+  outfit?: Outfit; // a faction's uniform, worn over everything else
+}
+
+/** Faction uniforms: Tollmen scrap armour, Choir robes, Mercy Ward scrubs, Grid hi-vis and hard hats. */
+export type Outfit = 'scrap' | 'robe' | 'scrubs' | 'hivis';
+
+/** A member of a faction: their own face and build, in the faction's uniform. */
+export function factionLook(outfit: Outfit, rnd: () => number = Math.random): Look {
+  const l = randomLook(rnd);
+  l.outfit = outfit;
+  const pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  if (outfit === 'scrap') {
+    l.hair = pick([0, 5, 8, 4]); // buzz, mohawk, bandana, bald
+    l.face = pick([4, 7, 2, 5]);
+    l.weapon = pick<Melee>(['pipe', 'crowbar', 'bat']);
+  } else if (outfit === 'robe') {
+    l.hair = pick([0, 1, 2, 3, 4]); // no hats under the hood
+    l.face = pick([0, 1, 6]);
+    l.weapon = 'knife';
+  } else if (outfit === 'scrubs') {
+    l.hair = pick([1, 2, 3, 0]);
+    l.face = pick([0, 3]);
+    l.weapon = pick<Melee>(['knife', 'pipe']);
+  } else {
+    l.hair = 6; // the hard hat is drawn like a cap
+    l.weapon = pick<Melee>(['crowbar', 'pipe']);
+  }
+  return l;
 }
 
 const SKIN = ['#f0c8a4', '#dba67c', '#b97c54', '#8c5a3a', '#5f3d27'];
@@ -157,24 +185,32 @@ const blank = (w: number, h: number): Px => Array.from({ length: h }, () => Arra
 interface Palette {
   skin: string; hair: string; torso: string; sleeve: string; pants: string; hat: string; skill: string;
   top: (typeof TOPS)[number]; hairStyle: (typeof HAIR)[number]; face: (typeof FACE)[number]; topCol: string; under: string;
+  outfit?: Outfit;
 }
 
-function paletteOf(l: Look, skill: SkillId): Palette {
+function paletteOf(l: Look, skill: SkillId, band?: string): Palette {
   const top = TOPS[l.top % TOPS.length];
   const topCol = TOP_COLOR[l.topColor % TOP_COLOR.length];
   const skin = SKIN[l.skin % SKIN.length];
   const under = top === 'overalls' ? '#b8b0a0' : topCol;
   const torso = top === 'vest' ? '#3a3e36' : top === 'overalls' ? shade(topCol, 0.85) : topCol;
-  return {
+  const p: Palette = {
     skin, top, topCol, under, torso,
     hair: HAIR_COLOR[l.hairColor % HAIR_COLOR.length],
     sleeve: top === 'tshirt' || top === 'vest' ? skin : under,
     pants: top === 'overalls' ? shade(topCol, 0.85) : PANTS[l.pants % PANTS.length],
     hat: shade(TOP_COLOR[(l.topColor + 3) % TOP_COLOR.length], 0.9),
-    skill: SKILLS[skill].color,
+    skill: band ?? SKILLS[skill].color,
     hairStyle: HAIR[l.hair % HAIR.length],
     face: FACE[l.face % FACE.length],
+    outfit: l.outfit,
   };
+  // Uniforms replace the everyday clothes
+  if (l.outfit === 'scrap') Object.assign(p, { top: 'vest', torso: '#5e5446', topCol: '#7a6a54', sleeve: '#4a4038', pants: '#3a3530' });
+  if (l.outfit === 'robe') Object.assign(p, { top: 'hoodie', torso: '#77766c', topCol: '#77766c', sleeve: '#77766c', pants: '#6a695f', under: '#77766c' });
+  if (l.outfit === 'scrubs') Object.assign(p, { top: 'jacket', torso: '#3f8a82', topCol: '#3f8a82', sleeve: '#3f8a82', pants: '#3a7a72', under: '#3f8a82' });
+  if (l.outfit === 'hivis') Object.assign(p, { top: 'tshirt', torso: '#d8742a', topCol: '#d8742a', sleeve: '#4a4a46', pants: '#3a3e4a', hat: '#e0c040', hairStyle: 'cap' });
+  return p;
 }
 
 function fromTemplate(rows: string[], p: Palette): Px {
@@ -241,6 +277,17 @@ function headOf(dir: Dir, p: Palette): Px {
     if (dir === 'up') for (const x of [4, 5, 6, 7, 8, 9]) set(x, 6, torso);
     if (dir === 'side') { set(8, 6, torso); set(9, 5, torso); }
   }
+  // Uniform details on the head
+  if (p.outfit === 'robe') {
+    // The hood is up: it covers the hair
+    const hood = shade(torso, 0.9);
+    for (let y = 1; y <= 5; y++) for (let x = 0; x < 14; x++) if (g[y][x] === p.hair || (y <= 2 && g[y][x] === skin)) set(x, y, hood);
+  }
+  if (p.outfit === 'scrubs') {
+    const mask = '#d4e2de';
+    if (dir === 'down') for (let x = 4; x <= 9; x++) set(x, 5, mask);
+    if (dir === 'side') for (const x of [2, 3, 4, 5]) set(x, 5, mask);
+  }
   return g;
 }
 
@@ -256,7 +303,7 @@ function torsoOf(dir: Dir, p: Palette, build: number): Px {
   }
   const { top, torso } = p;
   if (top === 'flannel') for (let y = 0; y < 5; y++) for (let x = x0; x <= x1; x++) if (isT(x, y) && (x + y) % 2) set(x, y, shade(torso, 0.72));
-  if (top === 'jacket' && dir === 'down') { for (let y = 1; y < 5; y++) { set(6, y, '#c8c0b0'); set(7, y, '#c8c0b0'); } }
+  if (top === 'jacket' && dir === 'down' && !p.outfit) { for (let y = 1; y < 5; y++) { set(6, y, '#c8c0b0'); set(7, y, '#c8c0b0'); } }
   if (top === 'hoodie' && dir === 'down') for (const x of [5, 6, 7, 8]) set(x, 3, shade(torso, 0.75));
   if (top === 'overalls') {
     for (const y of [0, 1]) for (let x = x0; x <= x1; x++) if (isT(x, y)) set(x, y, p.under);
@@ -269,6 +316,17 @@ function torsoOf(dir: Dir, p: Palette, build: number): Px {
     for (let x = x0; x <= x1; x++) if (isT(x, 2)) set(x, 2, shade(torso, 1.25));
   }
   if (dir === 'up') for (const y of [1, 2, 3]) if (isT(6, y)) set(6, y, shade(torso, 0.85)); // the back seam
+  // Uniform details on the body
+  if (p.outfit === 'scrap') {
+    // Plates cut from road signs, and a tyre for a belt
+    for (let y = 0; y < 4; y++) for (let x = x0; x <= x1; x++) if (isT(x, y) && (x + 2 * y) % 4 === 0) set(x, y, '#8c8c82');
+    if (isT(x0 + 1, 1)) set(x0 + 1, 1, '#9a3a2a');
+    if (isT(x0 + 2, 1)) set(x0 + 2, 1, '#9a3a2a');
+    for (let x = x0; x <= x1; x++) if (isT(x, 4)) set(x, 4, '#262422');
+  }
+  if (p.outfit === 'hivis') for (const y of [2, 3]) for (let x = x0; x <= x1; x++) if (isT(x, y) && y === 2) set(x, y, '#ece27a');
+  if (p.outfit === 'robe') for (let x = x0; x <= x1; x++) if (isT(x, 4)) set(x, 4, '#b8a070'); // a rope belt
+  if (p.outfit === 'scrubs' && dir === 'down') { set(6, 0, p.skin); set(7, 0, p.skin); }
   return g;
 }
 
@@ -451,11 +509,11 @@ function poses(dir: Dir, l: Look, p: Palette, gun: boolean): Record<Pose, Px[]> 
 const cache = new Map<string, PersonSprites>();
 
 /** All of someone's frames, graded like the rest of the game's people. `gun`: carrying a pistol. */
-export function personSprites(l: Look, skill: SkillId, gun = false): PersonSprites {
-  const key = `${l.build}.${l.skin}.${l.hair}.${l.hairColor}.${l.face}.${l.top}.${l.topColor}.${l.pants}.${l.weapon}|${skill}|${gun}`;
+export function personSprites(l: Look, skill: SkillId, gun = false, band?: string): PersonSprites {
+  const key = `${l.build}.${l.skin}.${l.hair}.${l.hairColor}.${l.face}.${l.top}.${l.topColor}.${l.pants}.${l.weapon}.${l.outfit ?? ''}|${skill}|${gun}|${band ?? ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const p = paletteOf(l, skill);
+  const p = paletteOf(l, skill, band);
   const out = {} as PersonSprites;
   for (const dir of ['down', 'side', 'up'] as Dir[]) {
     const ps = poses(dir, l, p, gun);
