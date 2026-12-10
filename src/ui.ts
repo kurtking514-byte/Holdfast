@@ -9,6 +9,7 @@ import { buildingRates, isHungry, netRates, siteKeyBuilding, siteKeyDebris } fro
 import { Z, isNight, newKindsText } from './zones';
 import { expectText } from './director';
 import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
+import { W as WB, moodName, moraleTarget } from './wellbeing';
 import { ZoneState, canLeave } from './zone';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
@@ -247,7 +248,29 @@ const face = (v: { look: Survivor['look']; skill: Survivor['skill'] }) => `<img 
 /** A survivor's rank mark and trait icon, to put after their name. */
 function tags(v: Survivor): string {
   const r = RANKS[rankOf(v.xp)];
-  return `${r.icon ? ` <span class="rank" title="${r.name}">${r.icon}</span>` : ''} <span class="trait" title="${TRAITS[v.trait].name}">${TRAITS[v.trait].icon}</span>`;
+  const worry = `${v.infected > 0 ? ' <span title="Bitten">🦠</span>' : ''}${v.injury >= 1 ? ' <span title="Hurt">🩹</span>' : ''}${v.morale < WB.LOW ? ' <span title="Unhappy">😟</span>' : ''}`;
+  return `${r.icon ? ` <span class="rank" title="${r.name}">${r.icon}</span>` : ''} <span class="trait" title="${TRAITS[v.trait].name}">${TRAITS[v.trait].icon}</span>${worry}`;
+}
+
+/** Health, any bite, and morale with its reasons, for the survivor card. */
+function healthHtml(s: GameState, v: Survivor, maxHp: number): string {
+  const hp = Math.max(1, Math.round(maxHp - v.injury));
+  const clinic = s.buildings.some((b) => b.built && b.type === 'clinic' && b.workers.length);
+  let html = `<p>❤ Health in a fight: <b>${hp}/${maxHp}</b>${v.injury >= 1 ? ` <small class="hint">(hurt: heals with rest${clinic ? ', faster at the Clinic' : '; a Clinic heals faster'})</small>` : ''}</p>`;
+  if (v.infected > 0) {
+    const h = Math.ceil(v.infected);
+    const cure = v.cure > 0 ? ` The Clinic is cleaning it: ${Math.floor((v.cure / WB.CURE_HOURS) * 100)}%.` : '';
+    html += `<p class="bad">🦠 <b>Bitten.</b> ${h} hour${h > 1 ? 's' : ''} until they turn.${cure}${clinic ? '' : ' Only a staffed Clinic can save them.'}</p>
+      <div class="row"><button class="btn danger" data-action="let-go" data-id="${v.id}">Let them go</button></div>
+      <p class="hint">Letting them walk out now spares everyone from watching them turn. It still hurts morale, but much less.</p>`;
+  }
+  const { target, why } = moraleTarget(s, v);
+  const m = Math.round(v.morale);
+  const trend = target > m + 2 ? ' ↑' : target < m - 2 ? ' ↓' : '';
+  html += `<p>🙂 Morale: <b>${moodName(v.morale)}</b> (${m}${trend})</p>
+    <div class="xpbar mood"><i style="width:${m}%"></i></div>
+    <p class="hint">${why.length ? `Heading for ${Math.round(target)}: ${why.join(', ')}.` : `Heading for ${Math.round(target)}.`} Below ${WB.LOW} they work slower and may panic in a fight; below ${WB.BREAKING} for a day, they leave. Above ${WB.HIGH}, they work a little faster.</p>`;
+  return html;
 }
 
 /** One survivor's card: who they are, what they're good at, and how far along they are. */
@@ -268,7 +291,8 @@ export function survivorHtml(s: GameState, v: Survivor): string {
       <div><p>${dot(sk.color)}<b>${sk.name}</b><br><small class="hint">${sk.desc}</small></p>
       <p>${tr.icon} <b>${tr.name}</b>${tr.flaw ? ' <small class="bad">(a flaw)</small>' : ''}<br><small class="hint">${tr.desc}</small></p></div></div>
     ${rankLine}${bar}
-    <p class="hint">${job} · ${st.maxHp} health in a fight</p>
+    ${healthHtml(s, v, st.maxHp)}
+    <p class="hint">${job}</p>
     <div class="row"><button class="btn" data-action="survivor-back">Back</button></div>`;
 }
 
@@ -347,7 +371,7 @@ export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
       const doing = job ? `works at the ${buildingName(s, job)}` : 'idle';
       const full = !on && picked.length >= Z.MAX_SQUAD;
       return `<li><button class="pick-row${on ? ' on' : ''}" data-action="squad-toggle" data-id="${v.id}" ${full ? 'disabled' : ''}>
-        <span class="check">${on ? '✓' : ''}</span>${face(v)}<b>${v.name}${tags(v)}</b><small>${SKILLS[v.skill].name}</small>
+        <span class="check">${on ? '✓' : ''}</span>${face(v)}<b>${v.name}${tags(v)}</b><small>${SKILLS[v.skill].name} · ❤${Math.max(1, Math.round(fightStats(v.skill, v.trait, v.xp).maxHp - v.injury))}</small>
         <span class="job">${doing}</span></button></li>`;
     })
     .join('');
@@ -422,7 +446,7 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
     .map((f) => {
       const on = z.selected.has(f.id);
       const hp = Math.max(0, f.hp / f.maxHp);
-      const doing = f.order ? ORDER_WORD[f.order.kind] : '';
+      const doing = f.panic > 0 ? '<b class="bad">panicking</b>' : f.order ? ORDER_WORD[f.order.kind] : '';
       return `<button class="unit${on ? ' on' : ''}" data-action="sel" data-id="${f.id}">
         <span class="unit-name">${face(f)}${f.name}</span>
         <span class="hp"><span style="width:${Math.round(hp * 100)}%;background:${hp > 0.4 ? '#8fd16a' : '#e6463c'}"></span></span>

@@ -6,8 +6,9 @@ import {
   GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, mostlyConcrete, newGame,
   newId, pay, rectOf, refund, saveGame,
 } from './state';
-import { gainXp, tick } from './sim';
+import { gainXp, removeSurvivor, tick } from './sim';
 import { XP } from './traits';
+import { W as WB, letGo, moraleAll } from './wellbeing';
 import { drawSimple } from './render';
 import { drawPixel } from './render-pixel';
 import { Art, loadArt } from './art';
@@ -176,6 +177,13 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   survivor: (el) => {
     const id = Number(el.dataset.id);
     if (s.survivors.some((v) => v.id === id)) mode = { kind: 'survivor', id, back: mode.kind === 'survivor' ? mode.back : mode };
+  },
+  'let-go': (el) => {
+    const v = s.survivors.find((x) => x.id === Number(el.dataset.id));
+    if (!v || !(v.infected > 0)) return;
+    letGo(s, v, toast, (x) => removeSurvivor(s, x));
+    mode = { kind: 'none' };
+    saveNow();
   },
   'survivor-back': () => {
     if (mode.kind === 'survivor') mode = mode.back;
@@ -444,7 +452,7 @@ function startFight(): void {
     return;
   }
   const notes = NOTES.filter((n) => n.zone === cz.id && !r.found.includes(n.id) && !s.notes.includes(n.id)).map((n) => n.id);
-  const members = team.map((v) => ({ sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: t.ammoEach, trait: v.trait, xp: v.xp }));
+  const members = team.map((v) => ({ sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: t.ammoEach, trait: v.trait, xp: v.xp, injury: v.injury, morale: v.morale }));
   const holder = (r.holder ?? null) as FactionId | null;
   const people = holder ? guardsFor(s, holder, cz.danger) : undefined;
   const night = isNight(s.time);
@@ -483,12 +491,28 @@ function endFight(): void {
     if (z.faction) afterAttack(s, z.faction as FactionId, fight.zone, z.peopleAlerted || z.peopleKilled > 0, z.peopleKilled, z.peopleGone, toast);
     factionsAfterFight(s, fight.zone, z.shots, z.kills, r.undead === 0 && !r.holder, toast);
   }
-  // Those who made it learn from it
+  // Those who made it learn from it, and carry their wounds home
   for (const f of z.squad) {
     const v = s.survivors.find((x) => x.id === f.sid);
-    if (v) gainXp(v, f.kills * XP.KILL + XP.FIGHT, toast);
+    if (!v) continue;
+    gainXp(v, f.kills * XP.KILL + XP.FIGHT, toast);
+    v.injury = Math.max(0, f.maxHp - f.hp);
+    if (f.bitten && !(v.infected > 0)) {
+      v.infected = WB.INFECTION_HOURS;
+      v.cure = 0;
+      const clinic = s.buildings.some((b) => b.built && b.type === 'clinic');
+      toast(`🦠 ${v.name} was bitten. They have ${WB.INFECTION_HOURS} hours. ${clinic ? 'Get them to the Clinic.' : 'Without a Clinic, they will turn.'}`);
+    }
   }
   const lost = new Set(z.fallen.map((f) => f.sid));
+  // Losing people hurts everyone, and those who saw it most
+  if (lost.size) {
+    moraleAll(s, WB.FRIEND_FELL * lost.size);
+    for (const f of z.squad) {
+      const v = s.survivors.find((x) => x.id === f.sid);
+      if (v) v.morale = Math.max(0, v.morale + WB.WAS_THERE);
+    }
+  }
   s.survivors = s.survivors.filter((v) => !lost.has(v.id));
   for (const b of s.buildings) b.workers = b.workers.filter((w) => !lost.has(w));
   afterFightDirector(s, z, toast);

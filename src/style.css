@@ -323,3 +323,4 @@ body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 140px); }
 .portrait { width: 64px; height: auto; image-rendering: pixelated; background: #24231d; border-radius: 6px; flex: none; }
 .xpbar { height: 6px; background: #2a2923; border-radius: 3px; overflow: hidden; margin: 4px 0; }
 .xpbar i { display: block; height: 100%; background: #e0b04a; }
+.xpbar.mood i { background: linear-gradient(90deg, #c0392b, #e0b04a 40%, #8fd16a); }

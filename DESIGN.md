@@ -199,8 +199,8 @@ The first playable fight, before the city map exists. Numbers are starting value
 - **Fighting:** survivors hit any shambler in reach, even while running (a move order never
   stops to fight, which is how you fall back). Standing still in Loud stance, they also shoot
   any they can see within 6 tiles. Survivors shove shamblers aside, so one can't pin them. A survivor has 10 health, a shambler 8. A melee
-  hit does 3, a bullet 6. A survivor who drops to 0 is dead for good. Injuries heal on the way
-  home for now (bites and infection come in step 6).
+  hit does 3, a bullet 6. A survivor who drops to 0 is dead for good. Injuries last and bites
+  can get infected (section 8.3, 7b).
 - **Shamblers:** slow (less than half a survivor's speed) but they never stop.
   - **Hearing:** every noise is a circle: footsteps none, melee 3 tiles, a gunshot 12 tiles,
     a door being bashed 5 tiles, the car alarm 16 tiles. Every shambler in it walks to the
@@ -682,14 +682,15 @@ The undead also lurch: their body dips and rises as they shuffle, so they don't 
 | **Medic** (new) | (the Clinic comes in 7b) | Patches up the most hurt squad mate within 2.5 tiles: 1 health every 3 seconds, when nothing is close. A small green cross rises. |
 | **Shooter** (new) | | +10% to hit, 1.5 tiles more range |
 
-- **One trait each**, shown as an icon after their name. About one in four is a flaw:
+- **One trait each** (ten in all), shown as an icon after their name. About one in four is a flaw:
 
 | Trait | What it does |
 |---|---|
 | 🪨 Tough | +3 health in fights |
 | 👟 Quick | Moves 15% faster |
 | 🤫 Quiet | Half the noise in melee |
-| 🦁 Brave | Hits 25% harder up close |
+| 🦁 Brave | Hits 25% harder up close, and never panics (7b) |
+| 📣 Leader | Everyone else at the base is happier; squad mates panic half as often (7b) |
 | 🦉 Night owl | Works 30% faster from 20:00 to 06:00, and a brighter light in night fights |
 | 💪 Hard worker | +20% at any job, building included |
 | 🍀 Lucky | Finds about a third more in crates and shelves |
@@ -709,7 +710,58 @@ The undead also lurch: their body dips and rises as they shuffle, so they don't 
   to see:
   - their portrait, skill and trait, with what each does
   - their rank and progress to the next one
-  - where they are and their health in a fight
+  - their health, any bite and their morale (7b)
+  - where they are
+
+**7b: wounds, bites, the Clinic and morale.**
+- **Wounds last.** Health lost in a fight comes home with them, and they start the next
+  fight with it missing.
+  - **Healing:** at the base they heal 1 health every 8 hours (not while out on a trip).
+  - **Badly hurt** (4 or more missing): they work at 70%.
+  - **Medics:** a medic in the squad still patches people up during the fight.
+- **Bites:** each bite has a small chance to get infected: 6% for shamblers and screamers,
+  7% for runners, 4% for brutes.
+  - **In the fight:** "X was bitten! It's in the blood."
+  - **Back home:** they have **36 hours**, with a warning at 12 hours left.
+  - **If time runs out, they turn.** Everyone loses 20 morale, and someone at the base is
+    hurt stopping them (3 health).
+  - **The hard choice:** **Let them go** (on their card). They walk out while they're still
+    themselves: everyone loses only 5 morale, and nobody gets hurt.
+- **The Clinic** (new building, 35 materials, 1 worker, Medics +50%):
+  - **Bites first:** it cleans the most urgent bite. That takes 6 hours, or 4 with a medic
+    working there.
+  - **Then wounds:** it heals the worst-hurt survivor at 0.5 health an hour (0.75 with a
+    medic), on top of rest.
+  - **Without one, a bite is a death sentence.**
+  - **Looks:** a whitewashed house with a red cross over the door and a stretcher by the
+    wall.
+- **Morale** (0 to 100, everyone starts at 65) drifts toward a target. The card shows the
+  target and why:
+  - **The target** starts at 60:
+    - +10 with a staffed Kitchen (hot meals)
+    - +8 when a **📣 Leader** (a new trait) is at the base
+    - −30 with no food
+    - −10 badly hurt
+    - −15 bitten
+  - **Sudden blows and lifts:**
+    - Each death in a fight: −15 to everyone, and −10 more to the squad that saw it.
+    - Someone turning: −20 to everyone.
+    - A newcomer joining: +3 to everyone.
+  - **Below 30** they work at 75% and can **panic** in fights. **Above 75** they work at 110%.
+  - **Below 15 for a whole day**, they walk out.
+- **Panic in fights:** when someone drops to 35% health, or sees a squad mate fall, they test
+  their nerve.
+  - **The chance** is (55 − morale)%, at most 45%.
+  - **Who breaks:** 🦁 Brave never panic. A 📣 Leader in the squad halves everyone else's
+    chance.
+  - **Panicking:** they run for the nearest way out for 4 seconds, deaf to orders, and their
+    status shows **panicking**.
+- **Icons** after names in lists: 🦠 bitten, 🩹 hurt, 😟 unhappy. The squad picker shows
+  everyone's health.
+- **First test:**
+  - **Panic:** a squad with good morale never panicked in 16 fights. With low morale they
+    panicked 4 times. Low and hurt, 26 times, and they lost 1.25 survivors per fight.
+  - **The Clinic:** with a medic, it cleaned a bite in 4 hours.
 
 ---
 
@@ -793,6 +845,7 @@ We build in small slices so there's always something you can play and test.
    what outfits do (section 8.2).
    - *7a done: Medic and Shooter skills, nine traits, experience and ranks, and the survivor
      card (section 8.3).*
+   - *7b done: lasting wounds, infected bites, the Clinic, morale, panic, and the Leader trait.*
 8. **More content:** more buildings, zones and undead types, and more faction events.
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
 

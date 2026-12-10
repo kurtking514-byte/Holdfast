@@ -9,6 +9,7 @@ import { seeded } from './art';
 import { FactionEvent, FactionId, FactionRecord, Rumour, newFactions } from './factions';
 import { Director, newDirector } from './director';
 import { TraitId, randomTrait } from './traits';
+import { W, healthDefaults } from './wellbeing';
 
 export interface Building {
   id: number;
@@ -36,6 +37,11 @@ export interface Survivor {
   look: Look;
   trait: TraitId;
   xp: number; // experience: see RANKS
+  injury: number; // health missing from fights; heals with rest, faster in a Clinic
+  infected: number; // hours until a bite turns them (0: not bitten)
+  cure: number; // Clinic hours spent cleaning the bite
+  morale: number; // 0 to 100
+  lowHours: number; // hours spent at breaking point
   away?: boolean; // out on a trip: not at the base, can't work
 }
 
@@ -153,6 +159,11 @@ export function makeSurvivor(s: GameState, skill?: SkillId): Survivor {
     look: randomLook(),
     trait: randomTrait(),
     xp: 0,
+    injury: 0,
+    infected: 0,
+    cure: 0,
+    morale: W.MORALE_START,
+    lowHours: 0,
   };
 }
 
@@ -306,6 +317,7 @@ export function loadGame(): GameState | null {
         v.look ??= randomLook(seeded(game.seed + v.id * 7919));
         v.trait ??= randomTrait(seeded(game.seed + v.id * 104729));
         v.xp ??= 0;
+        healthDefaults(v);
       }
       if (!game.trip) for (const v of game.survivors) v.away = false;
       fillCity(game);

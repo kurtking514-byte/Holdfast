@@ -43,6 +43,10 @@ export interface Fighter extends Unit {
   maxHp: number;
   kills: number;
   healT: number; // medics: seconds until they can patch someone up again
+  morale: number;
+  bitten: boolean; // a bite got infected
+  panic: number; // seconds left running in a panic
+  shaken: boolean; // their nerve has been tested at low health already
   ammo: number;
   act: number; // seconds since the last swing or shot (for drawing)
   actKind: 'melee' | 'shot' | null;
@@ -237,7 +241,7 @@ function occupied(z: ZoneState, x: number, y: number): boolean {
 
 // ---------- Setting up ----------
 
-export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number }
+export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number; injury?: number; morale?: number }
 
 /** What the zone remembers from earlier trips. */
 export interface ZoneMemory {
@@ -296,7 +300,8 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     z.squad.push({
       id: z.nextId++, sid: m.sid, name: m.name, skill: m.skill, look: m.look, ammo: m.ammo,
       trait: m.trait, xp: m.xp, st, maxHp: st.maxHp, kills: 0, healT: 2,
-      x: p.x + 0.5, y: p.y + 0.5, hp: st.maxHp, path: [], cool: 0, hit: 0, moving: false, fx: 1, fy: 0,
+      morale: m.morale ?? 65, bitten: false, panic: 0, shaken: false,
+      x: p.x + 0.5, y: p.y + 0.5, hp: Math.max(1, Math.round(st.maxHp - (m.injury ?? 0))), path: [], cool: 0, hit: 0, moving: false, fx: 1, fy: 0,
       order: null, work: 0, repath: 0, act: 9, actKind: null,
     });
   });
@@ -587,20 +592,56 @@ function bite(z: ZoneState, zb: Shambler, h: Fighter | Raider): void {
   zb.fy = h.y - zb.y;
   const dmg = UNDEAD[zb.kind].bite;
   if (isRaider(h)) hurtRaider(z, h, dmg);
-  else damageFighter(z, h, dmg);
+  else {
+    if (!h.bitten && Math.random() < UNDEAD[zb.kind].infect) {
+      h.bitten = true;
+      z.log.push(`${h.name} was bitten! It's in the blood. They'll need a Clinic once home.`);
+    }
+    damageFighter(z, h, dmg);
+  }
 }
 
 function damageFighter(z: ZoneState, f: Fighter, dmg: number): void {
   f.hp -= dmg;
   f.hit = 0.15;
   z.fx.push({ kind: 'blood', x: f.x, y: f.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.4 });
-  if (f.hp > 0) return;
+  if (f.hp > 0) {
+    if (!f.shaken && f.hp <= f.maxHp * Z.PANIC_AT) {
+      f.shaken = true;
+      nerve(z, f);
+    }
+    return;
+  }
   z.squad = z.squad.filter((x) => x !== f);
   z.selected.delete(f.id);
   z.fallen.push({ name: f.name, skill: f.skill, sid: f.sid });
   z.corpses.push({ x: f.x, y: f.y, zombie: false, skill: f.skill, look: f.look, flip: f.fx < 0 });
   z.log.push(rankOf(f.xp) === 2 ? `${f.name}, one of your veterans, has fallen.` : `${f.name} has fallen.`);
   if (!z.squad.length) z.result = 'wiped';
+  // Watching a friend go down tests everyone's nerve
+  else for (const m of z.squad) nerve(z, m);
+}
+
+/**
+ * Do they hold, or break and run? Low morale makes it likelier, brave ones never break, and
+ * a leader in the squad halves the chance.
+ */
+function nerve(z: ZoneState, f: Fighter): void {
+  if (f.panic > 0 || f.trait === 'brave') return;
+  let chance = Math.min(0.45, Math.max(0, (Z.PANIC_MORALE - f.morale) / 100));
+  if (z.squad.some((m) => m !== f && m.trait === 'leader')) chance /= 2;
+  if (Math.random() >= chance) return;
+  const exits: P[] = [];
+  for (let y = 0; y < z.h; y++) for (let x = 0; x < z.w; x++) if (tileAt(z, x, y) === 'E') exits.push({ x, y });
+  if (!exits.length) return;
+  const here = tileOf(f);
+  exits.sort((a, b) => dist(a.x, a.y, here.x, here.y) - dist(b.x, b.y, here.x, here.y));
+  const goal = exits[0];
+  f.path = findPath(z, here, (x, y) => x === goal.x && y === goal.y, goal, 'survivor') ?? [];
+  f.order = null;
+  f.panic = Z.PANIC_TIME;
+  z.selected.delete(f.id);
+  z.log.push(`${f.name} panics and runs!`);
 }
 
 function startChase(z: ZoneState, zb: Shambler, f: Unit): void {
@@ -828,6 +869,17 @@ function updateFighter(z: ZoneState, f: Fighter, dt: number): void {
   f.cool -= dt;
   f.hit -= dt;
   f.repath -= dt;
+  // Panicking: running for the way out, deaf to orders
+  if (f.panic > 0) {
+    f.panic -= dt;
+    f.order = null;
+    follow(z, f, Z.SURVIVOR_SPEED * f.st.speed * 1.15, dt, 'survivor');
+    if (f.panic <= 0) {
+      f.path = [];
+      z.log.push(`${f.name} gets a grip again.`);
+    }
+    return;
+  }
   if (f.st.heals) patchUp(z, f, dt);
   const o = f.order;
 

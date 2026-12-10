@@ -92,12 +92,13 @@ export interface UndeadStats {
   bite: number;
   bash: number; // damage per second to a door or barricade
   sight: number;
+  infect: number; // chance that a bite gets infected
 }
 export const UNDEAD: Record<UndeadKind, UndeadStats> = {
-  shambler: { name: 'shambler', hp: 8, speed: 1.0, search: 0.6, idle: 0.35, bite: 2, bash: 1, sight: 5 },
-  runner: { name: 'runner', hp: 4, speed: 2.1, search: 1.3, idle: 0.5, bite: 1, bash: 0.5, sight: 6 },
-  brute: { name: 'brute', hp: 26, speed: 0.75, search: 0.5, idle: 0.3, bite: 4, bash: 4, sight: 4 },
-  screamer: { name: 'screamer', hp: 6, speed: 1.0, search: 0.6, idle: 0.35, bite: 1, bash: 0.5, sight: 6 },
+  shambler: { name: 'shambler', hp: 8, speed: 1.0, search: 0.6, idle: 0.35, bite: 2, bash: 1, sight: 5, infect: 0.06 },
+  runner: { name: 'runner', hp: 4, speed: 2.1, search: 1.3, idle: 0.5, bite: 1, bash: 0.5, sight: 6, infect: 0.07 },
+  brute: { name: 'brute', hp: 26, speed: 0.75, search: 0.5, idle: 0.3, bite: 4, bash: 4, sight: 4, infect: 0.04 },
+  screamer: { name: 'screamer', hp: 6, speed: 1.0, search: 0.6, idle: 0.35, bite: 1, bash: 0.5, sight: 6, infect: 0.06 },
 };
 
 /**
@@ -174,6 +175,11 @@ export const Z = {
   BARRICADE_TIME: 4,
   LOOT_TIME: 3,
   HEAL_EVERY: 3, // seconds between a medic's patch-ups
+
+  // Panic
+  PANIC_TIME: 4, // seconds a panicking survivor runs for the way out
+  PANIC_AT: 0.35, // share of health left that tests their nerve
+  PANIC_MORALE: 55, // morale below this can panic: chance (55 - morale)%, at most 45%
   HEAL_REACH: 2.5, // tiles
 
   // Hordes and screamers

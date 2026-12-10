@@ -3,7 +3,7 @@
 
 export type ResourceId = 'food' | 'materials' | 'ammo';
 export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder' | 'medic' | 'shooter';
-export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio';
+export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic';
 export type Cost = Partial<Record<ResourceId, number>>;
 
 export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
@@ -37,6 +37,7 @@ export interface BuildingDef {
   skill?: SkillId; // this skill works 50% better here
   bonus?: { near: BuildingId; mult: number; text: string };
   recruit?: boolean; // radio tower: brings new survivors
+  heals?: boolean; // clinic: treats wounds and bites
   color: string;
   buildable: boolean;
 }
@@ -90,6 +91,12 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     desc: 'Calls out to other survivors. With an operator, someone new arrives about every half day if a bed is free.',
     w: 1, h: 1, cost: { materials: 40 }, buildHours: 6, workers: 1, skill: 'scout', recruit: true,
     color: '#4a6f80', buildable: true,
+  },
+  clinic: {
+    id: 'clinic', name: 'Clinic', label: 'CLINIC',
+    desc: 'Treats bites first, then the worst wound. Needs a worker. Without a Clinic, a bite is a death sentence.',
+    w: 1, h: 1, cost: { materials: 35 }, buildHours: 4, workers: 1, skill: 'medic', heals: true,
+    color: '#c8c6bc', buildable: true,
   },
 };
 

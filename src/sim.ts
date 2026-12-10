@@ -15,6 +15,7 @@ import { factionsDay, factionsTrip } from './factions';
 import { directorDay } from './director';
 import { isNight } from './zones';
 import { RANKS, TRAITS, XP, eatMult, rankOf, workMult } from './traits';
+import { W, hurtWork, moraleAll, moraleWork, wellbeingTick } from './wellbeing';
 
 export type Log = (msg: string) => void;
 
@@ -23,7 +24,7 @@ export function isHungry(s: GameState): boolean {
 }
 
 export function workerPower(v: Survivor, d: BuildingDef, night = false): number {
-  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night);
+  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night) * moraleWork(v.morale) * hurtWork(v);
 }
 
 /** Experience: log it when someone moves up a rank. */
@@ -157,6 +158,9 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }
   }
 
+  // 2b. Wounds, bites and morale
+  wellbeingTick(s, dt, log, (v) => removeSurvivor(s, v));
+
   // 3. Construction and rubble clearing, done by idle survivors
   const anchors = new Map<number, Rect>();
   // Builders go first: they work twice as fast.
@@ -202,7 +206,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
       const v = idle[next++];
       v.site = site.key;
       anchors.set(v.id, site.rect);
-      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time));
+      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v);
       gainXp(v, dt * (v.skill === 'builder' ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
     }
     if (power > 0) site.work(power * hungerMult * dt);
@@ -222,6 +226,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
       if (s.radioTimer >= RADIO_HOURS) {
         s.radioTimer = 0;
         const v = makeSurvivor(s);
+        moraleAll(s, W.JOINED);
         s.survivors.push(v);
         log(`${v.name} (${SKILLS[v.skill].name}, ${TRAITS[v.trait].name.toLowerCase()}) heard your radio and joined!`);
       }

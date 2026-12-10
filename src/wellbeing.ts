@@ -1,0 +1,163 @@
+// How your people are doing at the base: wounds that take time to heal, bites that turn
+// into death without a Clinic, and morale that rises and falls with how life is going.
+
+import { BUILDINGS } from './data';
+import type { GameState, Survivor } from './state';
+
+type Log = (msg: string) => void;
+
+export const W = {
+  REST_HEAL: 1 / 8, // health back per hour for anyone resting at the base
+  CLINIC_HEAL: 0.5, // health back per hour per point of Clinic worker power, for the most hurt patient
+  INFECTION_HOURS: 36, // from a bite to turning
+  WARN_AT: 12, // hours left when we warn again
+  CURE_HOURS: 6, // Clinic hours (per point of worker power) to clean a bite
+  HURT_WORK: 0.7, // work speed with 4 or more health missing
+  BAD_HURT: 4,
+
+  MORALE_START: 65,
+  MORALE_BASE: 60,
+  MORALE_DRIFT: 0.04, // share of the gap to the target closed per hour
+  KITCHEN: 10, // a staffed Kitchen: hot meals
+  LEADER: 8, // a leader at the base
+  HUNGRY: -30,
+  HURT: -10,
+  BITTEN: -15,
+  LOW: 30, // below this they work slower and may panic
+  HIGH: 75, // above this they work a little faster
+  BREAKING: 15, // below this for a day, they leave
+  LEAVE_HOURS: 24,
+
+  // Moments that hit everyone at once
+  FRIEND_FELL: -15,
+  WAS_THERE: -10, // extra for the squad who saw it
+  TURNED: -20,
+  JOINED: 3,
+};
+
+/** Fill in what older saves don't have. */
+export function healthDefaults(v: Survivor): void {
+  v.injury ??= 0;
+  v.infected ??= 0;
+  v.cure ??= 0;
+  v.morale ??= W.MORALE_START;
+  v.lowHours ??= 0;
+}
+
+export const moraleWork = (m: number) => (m < W.LOW ? 0.75 : m > W.HIGH ? 1.1 : 1);
+export const hurtWork = (v: Survivor) => (v.injury >= W.BAD_HURT ? W.HURT_WORK : 1);
+
+export function moodName(m: number): string {
+  return m < W.BREAKING ? 'Breaking' : m < W.LOW ? 'Low' : m > W.HIGH ? 'Good' : 'Steady';
+}
+
+/** Where someone's morale is heading, and why. */
+export function moraleTarget(s: GameState, v: Survivor): { target: number; why: string[] } {
+  const why: string[] = [];
+  let t = W.MORALE_BASE;
+  const kitchen = s.buildings.some((b) => b.built && b.type === 'kitchen' && b.workers.length);
+  if (kitchen) {
+    t += W.KITCHEN;
+    why.push(`+${W.KITCHEN} hot meals from the Kitchen`);
+  }
+  const leader = s.survivors.find((o) => o !== v && o.trait === 'leader' && !o.away);
+  if (leader) {
+    t += W.LEADER;
+    why.push(`+${W.LEADER} ${leader.name} keeps everyone going`);
+  }
+  if (s.res.food <= 0.001) {
+    t += W.HUNGRY;
+    why.push(`${W.HUNGRY} no food`);
+  }
+  if (v.injury >= W.BAD_HURT) {
+    t += W.HURT;
+    why.push(`${W.HURT} badly hurt`);
+  }
+  if (v.infected > 0) {
+    t += W.BITTEN;
+    why.push(`${W.BITTEN} bitten, and scared`);
+  }
+  return { target: Math.max(0, Math.min(100, t)), why };
+}
+
+/** Everyone takes the same blow (a death, someone turning) or the same lift (a new face). */
+export function moraleAll(s: GameState, delta: number): void {
+  for (const v of s.survivors) v.morale = Math.max(0, Math.min(100, v.morale + delta));
+}
+
+/** Every hour of game time at the base. */
+export function wellbeingTick(s: GameState, dt: number, log: Log, remove: (v: Survivor) => void): void {
+  // The Clinic: bites first, then the worst wound
+  for (const b of s.buildings) {
+    if (!b.built || !BUILDINGS[b.type].heals || !b.workers.length) continue;
+    const d = BUILDINGS[b.type];
+    const power = b.workers.reduce((n, id) => {
+      const w = s.survivors.find((x) => x.id === id);
+      return n + (w ? 1 + (d.skill === w.skill ? 0.5 : 0) : 0);
+    }, 0);
+    const here = s.survivors.filter((v) => !v.away && !b.workers.includes(v.id));
+    const bitten = here.filter((v) => v.infected > 0).sort((a, c) => a.infected - c.infected)[0];
+    if (bitten) {
+      bitten.cure += power * dt;
+      if (bitten.cure >= W.CURE_HOURS) {
+        bitten.infected = 0;
+        bitten.cure = 0;
+        log(`✚ The Clinic cleaned ${bitten.name}'s bite. They'll live.`);
+      }
+      continue;
+    }
+    const hurt = here.filter((v) => v.injury > 0).sort((a, c) => c.injury - a.injury)[0];
+    if (hurt) hurt.injury = Math.max(0, hurt.injury - W.CLINIC_HEAL * power * dt);
+  }
+
+  for (const v of [...s.survivors]) {
+    // Rest heals slowly, but not on the road
+    if (!v.away && v.injury > 0) v.injury = Math.max(0, v.injury - W.REST_HEAL * dt);
+
+    // A bite runs its course
+    if (v.infected > 0) {
+      const before = v.infected;
+      v.infected -= dt;
+      if (before > W.WARN_AT && v.infected <= W.WARN_AT) {
+        log(`🦠 ${v.name}'s bite is getting worse: ${W.WARN_AT} hours left. ${s.buildings.some((b) => b.built && b.type === 'clinic') ? 'Staff the Clinic.' : 'Only a Clinic can save them.'}`);
+      }
+      if (v.infected <= 0) {
+        turn(s, v, log, remove);
+        continue;
+      }
+    }
+
+    // Morale drifts toward how life is going
+    const { target } = moraleTarget(s, v);
+    v.morale += (target - v.morale) * Math.min(1, W.MORALE_DRIFT * dt);
+    if (v.morale < W.BREAKING && !v.away) {
+      if (v.lowHours === 0) log(`😟 ${v.name} is close to breaking. Feed them, heal them, give them a reason to stay.`);
+      v.lowHours += dt;
+      if (v.lowHours >= W.LEAVE_HOURS) {
+        remove(v);
+        log(`${v.name} couldn't take it any more and walked out in the night.`);
+      }
+    } else v.lowHours = 0;
+  }
+}
+
+/** A bite has run its course. */
+function turn(s: GameState, v: Survivor, log: Log, remove: (v: Survivor) => void): void {
+  remove(v);
+  moraleAll(s, W.TURNED);
+  if (v.away) {
+    log(`🦠 ${v.name} turned on the road. The others had to put them down.`);
+    return;
+  }
+  const near = s.survivors.filter((o) => !o.away);
+  const unlucky = near[Math.floor(Math.random() * near.length)];
+  if (unlucky) unlucky.injury += 3;
+  log(`🦠 ${v.name} turned.${unlucky ? ` ${unlucky.name} was hurt stopping them.` : ''} Everyone is shaken.`);
+}
+
+/** The hard choice for someone bitten with no cure in sight: send them off while they're still themselves. */
+export function letGo(s: GameState, v: Survivor, log: Log, remove: (v: Survivor) => void): void {
+  remove(v);
+  moraleAll(s, -5);
+  log(`${v.name} said their goodbyes and walked out alone, before the bite could take them.`);
+}

@@ -41,6 +41,7 @@ export const HOUSE_SPOTS: Record<HouseId, HouseSpots> = {
   workshop: { door: { x: 16, y: 49 } },
   armory: { door: { x: 16, y: 49 } },
   radio: { door: { x: 16, y: 49 }, beacon: { x: 25, y: 1 } },
+  clinic: { door: { x: 16, y: 49 } },
 };
 
 // ---------- Small helpers ----------
@@ -203,6 +204,7 @@ const WALL_TINT: Record<HouseId, string> = {
   workshop: '#c48d66', // rust
   armory: '#94a079', // olive
   radio: '#b0b0b0', // plain grey
+  clinic: '#ecebe4', // whitewashed
 };
 
 /** House sprites are this big; the house itself fills the bottom HOUSE_H rows. */
@@ -282,6 +284,16 @@ function makeHouse(id: HouseId, pieces: Img[], A: Record<string, Img[]>): HTMLCa
       px('#2a2620', 2 + i * 5, roofY + 9, 6, 4);
       px('#8f8466', 3 + i * 5, roofY + 10, 4, 2);
     }
+  } else if (id === 'clinic') {
+    // A red cross painted over the door, and a stretcher by the wall
+    px('#1c1a18', 12, roofY + 15, 8, 8);
+    px('#e8e6de', 13, roofY + 16, 6, 6);
+    px('#a8241c', 15, roofY + 16, 2, 6);
+    px('#a8241c', 13, roofY + 18, 6, 2);
+    px('#1c1a18', 21, H - 5, 10, 3);
+    px('#6a7a6a', 22, H - 5, 8, 1);
+    px('#3a3a34', 22, H - 3, 1, 2);
+    px('#3a3a34', 29, H - 3, 1, 2);
   } else if (id === 'shelter') {
     // Two rolled-up sleeping bags by the door, and a patched tarp on the roof
     for (const bx of [2, 22]) {

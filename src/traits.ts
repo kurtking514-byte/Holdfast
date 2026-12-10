@@ -5,7 +5,7 @@
 import type { SkillId } from './data';
 
 export type TraitId =
-  | 'tough' | 'quick' | 'quiet' | 'brave' | 'nightowl' | 'hardworker' | 'lucky'
+  | 'tough' | 'quick' | 'quiet' | 'brave' | 'nightowl' | 'hardworker' | 'lucky' | 'leader'
   | 'clumsy' | 'glutton';
 
 export interface TraitDef {
@@ -19,7 +19,8 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   tough: { name: 'Tough', icon: '🪨', desc: '+3 health in fights.' },
   quick: { name: 'Quick', icon: '👟', desc: 'Moves 15% faster.' },
   quiet: { name: 'Quiet', icon: '🤫', desc: 'Makes half the noise in melee. Good for sneaking.' },
-  brave: { name: 'Brave', icon: '🦁', desc: 'Hits 25% harder up close.' },
+  brave: { name: 'Brave', icon: '🦁', desc: 'Hits 25% harder up close, and never panics.' },
+  leader: { name: 'Leader', icon: '📣', desc: 'Everyone else at the base is happier. Squad mates panic half as often.' },
   nightowl: { name: 'Night owl', icon: '🦉', desc: 'Works 30% faster at night, and carries a brighter light in night fights.' },
   hardworker: { name: 'Hard worker', icon: '💪', desc: '+20% at any job, building included.' },
   lucky: { name: 'Lucky', icon: '🍀', desc: 'Finds about a third more in crates and shelves.' },
