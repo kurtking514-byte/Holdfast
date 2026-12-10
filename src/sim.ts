@@ -183,10 +183,11 @@ export function tick(s: GameState, dt: number, log: Log): void {
 
   // 5. Walking: everyone drifts around the place they belong
   const h = hq(s);
+  const hr = rectOf(h);
   const home: Rect = {
-    x: Math.max(1, h.x - 1), y: Math.max(1, h.y - 1),
-    w: Math.min(MAP_SIZE - 2, h.x + 2) - Math.max(1, h.x - 1) + 1,
-    h: Math.min(MAP_SIZE - 2, h.y + 2) - Math.max(1, h.y - 1) + 1,
+    x: Math.max(1, hr.x - 1), y: Math.max(1, hr.y - 1),
+    w: Math.min(MAP_SIZE - 2, hr.x + hr.w) - Math.max(1, hr.x - 1) + 1,
+    h: Math.min(MAP_SIZE - 2, hr.y + hr.h) - Math.max(1, hr.y - 1) + 1,
   };
   for (const v of s.survivors) {
     let anchor = anchors.get(v.id);

@@ -35,7 +35,7 @@ export interface Debris {
 }
 
 export interface GameState {
-  version: 1;
+  version: 2;
   time: number; // game hours since the start of day 1 (midnight)
   res: Record<ResourceId, number>;
   buildings: Building[];
@@ -78,8 +78,9 @@ export function makeSurvivor(s: GameState, skill?: SkillId): Survivor {
   const free = NAMES.filter((n) => !used.has(n));
   const name = free.length ? free[Math.floor(Math.random() * free.length)] : `Survivor ${s.nextId}`;
   const h = hq(s);
-  const x = h.x + 1 + (Math.random() - 0.5);
-  const y = h.y + 2.4;
+  const d = BUILDINGS.hq;
+  const x = h.x + d.w / 2 + (Math.random() - 0.5);
+  const y = h.y + d.h + 0.4;
   return {
     id: newId(s),
     name,
@@ -93,7 +94,7 @@ export function makeSurvivor(s: GameState, skill?: SkillId): Survivor {
 
 export function newGame(): GameState {
   const s: GameState = {
-    version: 1,
+    version: 2,
     time: START_HOUR,
     res: { ...START_RESOURCES },
     buildings: [],
@@ -113,7 +114,8 @@ export function newGame(): GameState {
   while (s.debris.length < 28 && tries++ < 1000) {
     const x = 1 + Math.floor(Math.random() * (MAP_SIZE - 2));
     const y = 1 + Math.floor(Math.random() * (MAP_SIZE - 2));
-    if (Math.abs(x - mid - 0.5) < 3.5 && Math.abs(y - mid - 0.5) < 3.5) continue;
+    const c = mid + (BUILDINGS.hq.w - 1) / 2; // the HQ's center tile
+    if (Math.abs(x - c) < 4 && Math.abs(y - c) < 4) continue;
     if (debrisAt(s, x, y)) continue;
     s.debris.push({ x, y, marked: false, progress: 0 });
   }
@@ -186,12 +188,32 @@ export function loadGame(): GameState | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const s = JSON.parse(raw) as GameState;
-    if (s.version !== 1 || !Array.isArray(s.buildings) || !s.buildings.some((b) => b.type === 'hq')) return null;
-    return s;
+    const s = JSON.parse(raw) as GameState | (Omit<GameState, 'version'> & { version: 1 });
+    if (!Array.isArray(s.buildings) || !s.buildings.some((b) => b.type === 'hq')) return null;
+    if (s.version === 1) return upgradeFrom1(s);
+    return s.version === 2 ? s : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Version 1 saves had a 2x2 HQ. It's 3x3 now (so the barn fits): grow it into the space
+ * to its right and below, clearing rubble there. If a building is in the way, start over.
+ */
+function upgradeFrom1(old: Omit<GameState, 'version'>): GameState | null {
+  const s = { ...old, version: 2 } as GameState;
+  const h = hq(s);
+  const grown = { x: h.x, y: h.y, w: BUILDINGS.hq.w, h: BUILDINGS.hq.h };
+  const inGrown = (x: number, y: number) => x >= grown.x && x < grown.x + grown.w && y >= grown.y && y < grown.y + grown.h;
+  if (grown.x + grown.w > MAP_SIZE - 1 || grown.y + grown.h > MAP_SIZE - 1) return null;
+  for (const b of s.buildings) {
+    if (b === h) continue;
+    const r = rectOf(b);
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (inGrown(x, y)) return null;
+  }
+  s.debris = s.debris.filter((d) => !inGrown(d.x, d.y));
+  return s;
 }
 
 export function clearSave(): void {

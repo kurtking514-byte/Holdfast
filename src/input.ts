@@ -1,9 +1,10 @@
 // Touch and mouse controls for the map: tap, drag to pan, pinch or wheel to zoom.
 
-import { Camera, screenToWorld } from './render';
+import { Camera, dpr, screenToWorld, shownZoom } from './view';
 
-export const MIN_ZOOM = 0.4;
-export const MAX_ZOOM = 3;
+// CSS pixels per art pixel. The screen snaps to whole device pixels per art pixel.
+export const MIN_ZOOM = 0.5;
+export const MAX_ZOOM = 5;
 
 export function setupInput(
   canvas: HTMLCanvasElement,
@@ -58,15 +59,15 @@ export function setupInput(
     if (pointers.size === 1) {
       if (tapStart && Math.hypot(p.x - tapStart.x, p.y - tapStart.y) > 10) moved = true;
       if (moved) {
-        cam.x -= (p.x - prev.x) / cam.zoom;
-        cam.y -= (p.y - prev.y) / cam.zoom;
+        cam.x -= (p.x - prev.x) / shownZoom(cam);
+        cam.y -= (p.y - prev.y) / shownZoom(cam);
         clampCamera();
       }
     } else if (pointers.size === 2) {
       const now = pinchInfo();
       if (now && lastPinch) {
-        cam.x -= (now.mx - lastPinch.mx) / cam.zoom;
-        cam.y -= (now.my - lastPinch.my) / cam.zoom;
+        cam.x -= (now.mx - lastPinch.mx) / shownZoom(cam);
+        cam.y -= (now.my - lastPinch.my) / shownZoom(cam);
         zoomAt(now.mx, now.my, now.dist / lastPinch.dist);
       }
       lastPinch = now;
@@ -91,8 +92,11 @@ export function setupInput(
     'wheel',
     (e) => {
       e.preventDefault();
+      // One wheel notch = one pixel-size step, so every notch visibly zooms.
       const p = pos(e);
-      zoomAt(p.x, p.y, e.deltaY < 0 ? 1.12 : 1 / 1.12);
+      const r = dpr();
+      const step = Math.max(1, Math.round(cam.zoom * r)) + (e.deltaY < 0 ? 1 : -1);
+      zoomAt(p.x, p.y, Math.max(1, step) / r / cam.zoom);
     },
     { passive: false },
   );

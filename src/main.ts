@@ -7,7 +7,10 @@ import {
   newId, pay, refund, saveGame,
 } from './state';
 import { tick } from './sim';
-import { Camera, TILE, View, WORLD, draw, screenToWorld } from './render';
+import { drawSimple } from './render';
+import { drawPixel } from './render-pixel';
+import { Art, loadArt } from './art';
+import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
 import { buildMenuHtml, buildingHtml, debrisHtml, menuHtml, placeHtml, topBarHtml } from './ui';
 
@@ -37,6 +40,7 @@ let speed = 1;
 let W = 0;
 let H = 0;
 const cam: Camera = { x: 0, y: 0, zoom: 1 };
+let art: Art | null = null;
 
 // ---------- Screen size and camera ----------
 
@@ -47,7 +51,6 @@ function resize(): void {
   H = r.height;
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   clampCamera();
 }
 
@@ -58,9 +61,11 @@ function clampCamera(): void {
 
 function centerOnHq(): void {
   const h = hq(s);
-  cam.x = (h.x + 1) * TILE;
-  cam.y = (h.y + 1) * TILE;
-  cam.zoom = Math.max(0.6, Math.min(1.6, Math.min(W, H) / (11 * TILE)));
+  const d = BUILDINGS.hq;
+  cam.x = (h.x + d.w / 2) * TILE;
+  cam.y = (h.y + d.h / 2) * TILE;
+  // About 9 tiles across the short side of the screen
+  cam.zoom = Math.max(0.6, Math.min(3, Math.min(W, H) / (9 * TILE)));
   clampCamera();
 }
 
@@ -267,7 +272,8 @@ function frame(now: number): void {
   if (!paused) {
     for (let left = dt; left > 0; left -= 0.1) tick(s, (Math.min(0.1, left) * speed) / HOUR_SECONDS, toast);
   }
-  draw(ctx, W, H, s, cam, viewState());
+  if (art) drawPixel(ctx, W, H, s, cam, viewState(), art, dt);
+  else drawSimple(ctx, W, H, s, cam, viewState());
   uiTimer += dt;
   if (uiTimer > 0.2) {
     uiTimer = 0;
@@ -292,6 +298,10 @@ centerOnHq();
 setupInput(canvas, cam, onTap, clampCamera);
 renderUI();
 requestAnimationFrame(frame);
+loadArt().then((a) => {
+  art = a;
+  if (!a) console.info('Holdfast: pixel art not set up on this computer, using simple graphics. See ART_PLAN.md.');
+});
 
 // Handy for testing from the browser console.
 (window as unknown as { game: () => GameState }).game = () => s;

@@ -1,22 +1,9 @@
-// Drawing the base onto the canvas. Nothing here changes the game state.
+// The simple renderer: boxes and dots. Used when the pixel art isn't set up on this
+// computer (its files aren't in the repository). Nothing here changes the game state.
 
-import { BUILDINGS, BuildingId, CLEAR_HOURS, MAP_SIZE, SKILLS } from './data';
+import { BUILDINGS, CLEAR_HOURS, MAP_SIZE, SKILLS } from './data';
 import { GameState } from './state';
-
-export const TILE = 40; // world pixels per tile
-export const WORLD = MAP_SIZE * TILE;
-
-export interface Camera { x: number; y: number; zoom: number } // x,y = world point at screen center
-
-export interface View {
-  selectedBuilding: number | null;
-  selectedDebris: { x: number; y: number } | null;
-  ghost: { type: BuildingId; x: number; y: number; ok: boolean } | null;
-}
-
-export function screenToWorld(cam: Camera, W: number, H: number, sx: number, sy: number) {
-  return { x: (sx - W / 2) / cam.zoom + cam.x, y: (sy - H / 2) / cam.zoom + cam.y };
-}
+import { Camera, TILE, View, WORLD, viewport } from './view';
 
 /** 0 in daytime, up to 0.55 at night, with fades at dawn and dusk. */
 export function darkness(time: number): number {
@@ -33,14 +20,16 @@ function hash(x: number, y: number, n: number): number {
   return v - Math.floor(v);
 }
 
-export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, s: GameState, cam: Camera, view: View): void {
+export function drawSimple(ctx: CanvasRenderingContext2D, W: number, H: number, s: GameState, camera: Camera, view: View): void {
+  const vp = viewport(camera, W, H);
+  // Line widths below are divided by cam.zoom to stay about one screen pixel thick.
+  const cam = { zoom: vp.S / vp.dpr };
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#1a1c18';
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, vp.DW, vp.DH);
 
   ctx.save();
-  ctx.translate(W / 2, H / 2);
-  ctx.scale(cam.zoom, cam.zoom);
-  ctx.translate(-cam.x, -cam.y);
+  ctx.setTransform(vp.S, 0, 0, vp.S, vp.ox, vp.oy);
 
   // Ground and grid
   ctx.fillStyle = '#3b4733';
@@ -149,12 +138,10 @@ export function draw(ctx: CanvasRenderingContext2D, W: number, H: number, s: Gam
   const dark = darkness(s.time);
   if (dark > 0) {
     ctx.fillStyle = `rgba(8,12,38,${dark})`;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, vp.DW, vp.DH);
     // Warm window lights in staffed buildings
     ctx.save();
-    ctx.translate(W / 2, H / 2);
-    ctx.scale(cam.zoom, cam.zoom);
-    ctx.translate(-cam.x, -cam.y);
+    ctx.setTransform(vp.S, 0, 0, vp.S, vp.ox, vp.oy);
     ctx.fillStyle = `rgba(255,200,110,${dark * 1.4})`;
     for (const b of s.buildings) {
       if (!b.built || (b.type !== 'hq' && b.workers.length === 0)) continue;

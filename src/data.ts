@@ -43,7 +43,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   hq: {
     id: 'hq', name: 'Command Post', label: 'HQ',
     desc: 'The heart of your base. Holds 4 beds. If it falls, the game is over.',
-    w: 2, h: 2, cost: {}, buildHours: 0, workers: 0, beds: 4,
+    w: 3, h: 3, cost: {}, buildHours: 0, workers: 0, beds: 4,
     color: '#8a7550', buildable: false,
   },
   shelter: {
