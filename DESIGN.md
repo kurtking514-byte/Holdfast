@@ -275,6 +275,45 @@ A hidden "director" watches your habits and pushes back, so no single trick work
 ### 5.6 Other survivors
 Not every enemy is undead. See section 7 for the factions.
 
+### 5.7 The undead in the game so far (build step 5)
+These are the fight rules in zones today. The base's own night raids are unchanged.
+
+**Kinds:**
+
+| Kind | Health | Speed | Bite | Looks like | What it does |
+|---|---|---|---|---|---|
+| **Shambler** | 8 | slow | 2 | the usual Hollow | The crowd. |
+| **Runner** | 4 | twice as fast | 1 | pale and gaunt, bounding | Reaches you first, dies to one good hit. |
+| **Brute** | 26 | slower than a shambler | 4 | the big zombie, a third bigger | Smashes doors and barricades 4× as fast as a shambler. Shoves everyone aside and can't be shoved. |
+| **Screamer** | 6 | slow | 1 | bruised purple | When it sees someone, it stands still and shakes for about a second (purple sound lines over its head), then **shrieks**. Every Hollow within 14 tiles comes to that spot. Faction people nearby hear it too. Kill it during the wind-up and it never screams. |
+
+**When they show up:** a zone's undead are mostly shamblers at first.
+- Runners appear from day 3, screamers from day 5 and brutes from day 7.
+- Their share grows each day, up to about 30% runners, 12% screamers and 14% brutes.
+- Dangerous zones get them a day or two sooner.
+- The zone panel warns you which kinds may be there by now.
+
+**Moving as a horde:**
+- **Flocking:** idle undead drift toward the others near them, so they gather in clumps.
+  When one starts walking toward a noise, the idle ones near it follow along.
+- **Horde push:** doors and barricades take damage from everyone hitting them at once, and a
+  crowd pushes harder. Each extra one adds 30% to every one's damage, so three on one door
+  do 1.6 times what each of them would do on their own, added up. A message warns you when 3 or
+  more are pushing, or when a brute starts smashing.
+- **Sneak attacks:** a melee hit on an undead that isn't chasing you (or a faction guard who
+  hasn't noticed you) does double damage. Quiet is the way to deal with screamers.
+
+**Night (20:00 to 06:00):**
+- The undead move 20% faster and hear 25% further, but see 1.5 tiles less.
+- Faction people see only 4.5 tiles.
+- The zone goes dark. You see a pool of torchlight around each survivor, the flash of each
+  gunshot, and the way out. The red eyes of anything hunting you show in the dark.
+- The squad panel tells you if they'll arrive in the dark, and the fight starts with a
+  reminder.
+
+**First test:** in 100 test fights, a squad of four going in loud lost 0.15 survivors per
+fight on day 1, 0.20 by day 8, and 0.30 on day 14 at night.
+
 ---
 
 ## 6. The story: "The Hum"
@@ -658,6 +697,8 @@ We build in small slices so there's always something you can play and test.
    - *4b done: factions move into zones and fight each other on the city map, with news.*
    - *4c done: faction people in zones who take cover, shoot back and run. Step 4 is done.*
 5. **Smarter undead:** flocking, horde push, runners, brutes and screamers, and day/night.
+   - *Done: runners, brutes, screamers, flocking, horde push, sneak attacks and night in fights
+     (section 5.7).*
 6. **The director:** adapting spawns to the player's habits.
 7. **Survivor depth:** skills, traits, morale, injuries and infection, plus gear slots and
    what outfits do (section 8.2).

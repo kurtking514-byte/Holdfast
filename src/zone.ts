@@ -2,7 +2,7 @@
 // Positions are in tiles (a unit at the middle of tile 3,4 is at 3.5,4.5). Time is in seconds.
 
 import { ResourceId, SkillId } from './data';
-import { Z, ZoneDef, rollLoot } from './zones';
+import { UNDEAD, UndeadKind, Z, ZoneDef, rollKind, rollLoot } from './zones';
 import { Look } from './people';
 import { noteById } from './story';
 
@@ -45,6 +45,10 @@ export interface Fighter extends Unit {
 }
 
 export interface Shambler extends Unit {
+  kind: UndeadKind;
+  screamT: number; // screamers: seconds until they can scream again
+  windup: number; // screamers: seconds left drawing breath before the scream (-1: not screaming)
+  flockT: number; // seconds until it next pulls in idle undead nearby
   state: 'idle' | 'search' | 'chase';
   goal: P | null; // where it heard something
   lastSeen: P | null;
@@ -77,7 +81,7 @@ export const isRaider = (u: object): u is Raider => 'faction' in u;
 const isFighter = (u: object): u is Fighter => 'sid' in u;
 
 export interface Fx {
-  kind: 'slash' | 'shot' | 'noise' | 'blood';
+  kind: 'slash' | 'shot' | 'noise' | 'blood' | 'scream';
   x: number;
   y: number;
   x2: number;
@@ -87,7 +91,7 @@ export interface Fx {
   life: number;
 }
 
-export interface Corpse { x: number; y: number; zombie: boolean; skill?: SkillId; look?: Look; flip: boolean }
+export interface Corpse { x: number; y: number; zombie: boolean; kind?: UndeadKind; skill?: SkillId; look?: Look; flip: boolean }
 
 export interface ZoneState {
   def: ZoneDef;
@@ -123,6 +127,9 @@ export interface ZoneState {
   peopleAlerted: boolean;
   peopleGone: boolean; // all of them dead or run off (said once)
   gunfire: number; // shots fired here by anyone (they draw Hollows in from the road)
+  night: boolean; // the fight started in the dark
+  mix: Record<UndeadKind, number>; // what share of newcomers are runners, brutes, screamers
+  pushWarned: Set<number>; // doors and barricades we've already warned about a crowd at
 }
 
 // ---------- The map ----------
@@ -225,6 +232,8 @@ export interface ZoneMemory {
   searched?: number[]; // crates and shelves already emptied
   notes?: string[]; // story notes still hidden here
   people?: { faction: string; name: string; looks: Look[]; ammo: number }; // a faction holds it
+  night?: boolean;
+  mix?: Record<UndeadKind, number>; // see undeadMix
 }
 
 export function makeZone(def: ZoneDef, members: Member[], materials: number, mem: ZoneMemory = {}): ZoneState {
@@ -239,6 +248,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     materials, kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
     notesLeft: [...(mem.notes ?? [])], notesFound: [],
     people: [], faction: null, factionName: '', peopleStart: 0, peopleKilled: 0, peopleFled: 0, peopleAlerted: false, peopleGone: false, gunfire: 0,
+    night: mem.night ?? false, mix: mem.mix ?? { shambler: 1, runner: 0, brute: 0, screamer: 0 }, pushWarned: new Set(),
   };
   const raw = def.map.join('');
   const spawns: P[] = [];
@@ -286,18 +296,23 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
       if ((t === '"' || t === ',' || t === '.') && !spawns.some((p) => p.x === x && p.y === y)) spawns.push({ x, y });
     }
   }
-  for (const p of spawns) {
-    z.zombies.push({
-      id: z.nextId++, x: p.x + 0.5, y: p.y + 0.5, hp: Z.ZOMBIE_HP, path: [], cool: 0, hit: 0, moving: false,
-      fx: Math.random() < 0.5 ? -1 : 1, fy: 0,
-      state: 'idle', goal: null, lastSeen: null, seenAgo: 0, searchLeft: 0, target: null, repath: 0,
-      idleT: Math.random() * 5, bash: -1, noiseT: 0,
-    });
-  }
+  for (const p of spawns) z.zombies.push(makeShambler(z, p, rollKind(z.mix)));
   if (mem.people) placePeople(z, mem.people, spawns);
   for (const f of z.squad) z.selected.add(f.id);
   return z;
 }
+
+function makeShambler(z: ZoneState, p: P, kind: UndeadKind): Shambler {
+  return {
+    id: z.nextId++, kind, x: p.x + 0.5, y: p.y + 0.5, hp: UNDEAD[kind].hp, path: [], cool: 0, hit: 0, moving: false,
+    fx: Math.random() < 0.5 ? -1 : 1, fy: 0, screamT: 0, windup: -1, flockT: Math.random(),
+    state: 'idle', goal: null, lastSeen: null, seenAgo: 0, searchLeft: 0, target: null, repath: 0,
+    idleT: Math.random() * 5, bash: -1, noiseT: 0,
+  };
+}
+
+/** How fast this one moves right now: its kind, and faster in the dark. */
+const pace = (z: ZoneState, zb: Shambler, how: 'speed' | 'search' | 'idle') => UNDEAD[zb.kind][how] * (z.night ? Z.NIGHT_SPEED : 1);
 
 function shuffle<T>(a: T[]): T[] {
   for (let i = a.length - 1; i > 0; i--) {
@@ -367,7 +382,7 @@ export function noise(z: ZoneState, x: number, y: number, r: number, byUndead = 
     if (zb.state === 'chase' || (byUndead && zb.state !== 'idle')) continue;
     let d = dist(zb.x, zb.y, x, y);
     if (!canSee(z, zb.x, zb.y, x, y)) d *= 1.5; // walls muffle sound
-    if (d > r) continue;
+    if (d > r * (z.night ? Z.NIGHT_HEARING : 1)) continue;
     zb.searchLeft = Z.SEARCH_TIME;
     // Already heading that way: keep going
     if (zb.state === 'search' && zb.goal && Math.abs(zb.goal.x - goal.x) <= 2 && Math.abs(zb.goal.y - goal.y) <= 2) continue;
@@ -456,9 +471,11 @@ function separate(z: ZoneState): void {
       const nx = d > 0.001 ? (u.x - v.x) / d : Math.random() - 0.5;
       const ny = d > 0.001 ? (u.y - v.y) / d : Math.random() - 0.5;
       // A survivor (u) meeting a shambler (v): the shambler gives way, if it has room to
-      const shove = a < nf && b >= nf;
-      const pu = shove ? 0 : (want - d) / 2;
-      let pv = shove ? want - d : (want - d) / 2;
+      // Nobody shoves a brute: it shoves you
+      const brute = 'kind' in v && (v as Shambler).kind === 'brute';
+      const shove = a < nf && b >= nf && !brute;
+      const pu = shove ? 0 : brute ? want - d : (want - d) / 2;
+      let pv = shove ? want - d : brute ? 0 : (want - d) / 2;
       if (shove && !walkable(z, v.x - nx * pv, v.y - ny * pv)) pv = 0;
       const rest = shove && !pv ? want - d : pu;
       if (rest && walkable(z, u.x + nx * rest, u.y + ny * rest)) {
@@ -499,7 +516,9 @@ function strike(z: ZoneState, f: Fighter, zb: Foe): void {
   f.fy = zb.y - f.y;
   z.fx.push({ kind: 'slash', x: zb.x, y: zb.y, x2: f.x, y2: f.y, r: 0, t: 0, life: 0.25 });
   noise(z, f.x, f.y, Z.NOISE_MELEE);
-  hurt(z, zb, Z.MELEE_DMG, f);
+  // A blow they didn't see coming hits twice as hard
+  const sneak = isRaider(zb) ? zb.state === 'guard' : zb.state !== 'chase';
+  hurt(z, zb, Z.MELEE_DMG * (sneak ? Z.SNEAK_MULT : 1), f);
 }
 
 function shoot(z: ZoneState, f: Fighter, zb: Foe): void {
@@ -531,7 +550,7 @@ function hurt(z: ZoneState, foe: Foe, dmg: number, by: Unit): void {
   if (zb.state !== 'chase') startChase(z, zb, by);
   if (zb.hp > 0) return;
   z.zombies = z.zombies.filter((x) => x !== zb);
-  z.corpses.push({ x: zb.x, y: zb.y, zombie: true, flip: zb.fx < 0 });
+  z.corpses.push({ x: zb.x, y: zb.y, zombie: true, kind: zb.kind, flip: zb.fx < 0 });
   z.fx.push({ kind: 'blood', x: zb.x, y: zb.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.5 });
   if (isFighter(by)) z.kills++;
 }
@@ -540,8 +559,9 @@ function bite(z: ZoneState, zb: Shambler, h: Fighter | Raider): void {
   zb.cool = Z.BITE_COOLDOWN;
   zb.fx = h.x - zb.x;
   zb.fy = h.y - zb.y;
-  if (isRaider(h)) hurtRaider(z, h, Z.BITE_DMG);
-  else damageFighter(z, h, Z.BITE_DMG);
+  const dmg = UNDEAD[zb.kind].bite;
+  if (isRaider(h)) hurtRaider(z, h, dmg);
+  else damageFighter(z, h, dmg);
 }
 
 function damageFighter(z: ZoneState, f: Fighter, dmg: number): void {
@@ -584,17 +604,27 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
   zb.cool -= dt;
   zb.hit -= dt;
   zb.repath -= dt;
+  zb.screamT -= dt;
+  zb.flockT -= dt;
   zb.bash = -1;
 
   // Look for survivors
   let seen: Fighter | Raider | null = null;
-  let best = Z.SIGHT;
+  let best = UNDEAD[zb.kind].sight + (z.night ? Z.NIGHT_SIGHT : 0);
   for (const f of [...z.squad, ...z.people]) {
     const d = dist(zb.x, zb.y, f.x, f.y);
     if (d <= best && canSee(z, zb.x, zb.y, f.x, f.y)) {
       best = d;
       seen = f;
     }
+  }
+  if (seen && zb.kind === 'screamer' && zb.screamT <= 0 && zb.windup < 0) zb.windup = Z.SCREAM_WINDUP;
+  // Drawing breath: it stands still, then screams at whoever it saw
+  if (zb.windup >= 0) {
+    zb.windup -= dt;
+    if (seen) [zb.fx, zb.fy] = [seen.x - zb.x, seen.y - zb.y];
+    if (zb.windup < 0) scream(z, zb, seen ?? zb);
+    else return;
   }
   if (seen) startChase(z, zb, seen);
   else if (zb.state === 'chase') {
@@ -624,7 +654,7 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
     }
     if (d < 1.8 && seen === f) {
       zb.path = [];
-      stepToward(z, zb, f.x, f.y, Z.ZOMBIE_SPEED, dt, Z.BITE_REACH * 0.9);
+      stepToward(z, zb, f.x, f.y, pace(z, zb, 'speed'), dt, Z.BITE_REACH * 0.9);
       return;
     }
     if (zb.repath <= 0 || !zb.path.length) {
@@ -632,7 +662,7 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
       const goal = seen === f ? tileOf(f) : zb.lastSeen!;
       zb.path = findPath(z, tileOf(zb), (x, y) => x === goal.x && y === goal.y, goal, 'zombie') ?? [];
     }
-    follow(z, zb, Z.ZOMBIE_SPEED, dt, 'zombie');
+    follow(z, zb, pace(z, zb, 'speed'), dt, 'zombie');
   } else if (zb.state === 'search') {
     const goal = zb.goal!;
     const here = tileOf(zb);
@@ -654,34 +684,105 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
       zb.path = findPath(z, here, (x, y) => x === goal.x && y === goal.y, goal, 'zombie') ?? [];
       if (!zb.path.length) zb.goal = here; // can't get there: search where it stands
     }
-    follow(z, zb, Z.ZOMBIE_SEARCH_SPEED, dt, 'zombie');
+    follow(z, zb, pace(z, zb, 'search'), dt, 'zombie');
     if (!zb.path.length && (here.x !== goal.x || here.y !== goal.y)) zb.searchLeft -= dt;
+    // Flocking: one on the move pulls the idle ones near it along
+    if (zb.moving && zb.flockT <= 0) {
+      zb.flockT = Z.RECRUIT_EVERY;
+      for (const o of z.zombies) {
+        if (o === zb || o.state !== 'idle' || dist(o.x, o.y, zb.x, zb.y) > Z.FOLLOW_RADIUS) continue;
+        o.state = 'search';
+        o.goal = goal;
+        o.searchLeft = Z.SEARCH_TIME;
+        o.path = [];
+        o.repath = 0.2 + Math.random() * 0.5;
+      }
+    }
   } else {
     zb.idleT -= dt;
     if (zb.idleT <= 0) {
       zb.idleT = 3 + Math.random() * 5;
-      const p = randomGroundNear(z, tileOf(zb), 1);
+      const p = flockStep(z, zb) ?? randomGroundNear(z, tileOf(zb), 1);
       if (p) zb.path = [p];
     }
-    follow(z, zb, Z.ZOMBIE_IDLE_SPEED, dt, 'zombie');
+    follow(z, zb, pace(z, zb, 'idle'), dt, 'zombie');
   }
 
-  // Bashing a door or barricade in the way
+  // Bashing a door or barricade in the way makes noise (the damage is done in bashPass)
   if (zb.bash >= 0) {
-    const left = (z.hp.get(zb.bash) ?? 0) - Z.BASH_DPS * dt;
-    z.hp.set(zb.bash, left);
     zb.noiseT -= dt;
     if (zb.noiseT <= 0) {
       zb.noiseT = 2;
       noise(z, zb.x, zb.y, Z.NOISE_BASH, true);
     }
+  }
+}
+
+/**
+ * Doors and barricades take damage from everyone bashing them at once. A crowd pushes
+ * harder than the same number one at a time: each extra one adds to every one's damage.
+ */
+function bashPass(z: ZoneState, dt: number): void {
+  const at = new Map<number, Shambler[]>();
+  for (const zb of z.zombies) if (zb.bash >= 0) at.set(zb.bash, [...(at.get(zb.bash) ?? []), zb]);
+  for (const [i, list] of at) {
+    const n = list.length;
+    const dmg = list.reduce((a, zb) => a + UNDEAD[zb.kind].bash, 0) * (1 + Z.PUSH_BONUS * (n - 1)) * dt;
+    const left = (z.hp.get(i) ?? 0) - dmg;
+    z.hp.set(i, left);
+    const what = z.tiles[i] === 'B' ? 'barricade' : 'door';
+    if (n >= 3 && !z.pushWarned.has(i)) {
+      z.pushWarned.add(i);
+      z.log.push(`${n} of them are pushing on the ${what}. It won't hold long!`);
+    } else if (list.some((zb) => zb.kind === 'brute') && !z.pushWarned.has(-i - 1)) {
+      z.pushWarned.add(-i - 1);
+      z.log.push(`A brute is smashing the ${what}!`);
+    }
     if (left <= 0) {
-      const was = z.tiles[zb.bash];
-      z.tiles[zb.bash] = was === '+' ? '-' : z.under[zb.bash];
-      z.hp.delete(zb.bash);
+      const was = z.tiles[i];
+      z.tiles[i] = was === '+' ? '-' : z.under[i];
+      z.hp.delete(i);
       z.log.push(was === '+' ? 'The undead broke a door down!' : 'A barricade gave way!');
     }
   }
+}
+
+/** Idle undead drift toward the others close by, so they gather in clumps. */
+function flockStep(z: ZoneState, zb: Shambler): P | null {
+  if (Math.random() < 0.4) return null;
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  for (const o of z.zombies) {
+    if (o === zb || o.state === 'chase') continue;
+    const d = dist(o.x, o.y, zb.x, zb.y);
+    if (d > Z.FLOCK_RADIUS || d < 1.3) continue;
+    sx += o.x;
+    sy += o.y;
+    n++;
+  }
+  if (!n) return null;
+  const here = tileOf(zb);
+  const step = { x: here.x + Math.sign(Math.round(sx / n - zb.x)), y: here.y + Math.sign(Math.round(sy / n - zb.y)) };
+  if (step.x === here.x && step.y === here.y) return null;
+  return isGround(z, step.x, step.y) && isGround(z, step.x, here.y) && isGround(z, here.x, step.y) ? step : null;
+}
+
+/** A screamer has seen someone: it shrieks, and every undead in earshot comes for them. */
+function scream(z: ZoneState, zb: Shambler, f: Unit): void {
+  zb.screamT = Z.SCREAM_COOLDOWN;
+  z.fx.push({ kind: 'scream', x: zb.x, y: zb.y, x2: zb.x, y2: zb.y, r: Z.SCREAM_RADIUS, t: 0, life: 1.4 });
+  const goal = tileOf(f);
+  for (const o of z.zombies) {
+    if (o === zb || o.state === 'chase' || dist(o.x, o.y, zb.x, zb.y) > Z.SCREAM_RADIUS) continue;
+    o.state = 'search';
+    o.goal = goal;
+    o.searchLeft = Z.SEARCH_TIME * 1.5;
+    o.path = [];
+    o.repath = Math.random() * 0.4;
+  }
+  for (const p of z.people) if (p.state === 'guard' && dist(p.x, p.y, zb.x, zb.y) <= Z.SCREAM_RADIUS * 0.6) alertPeople(z, p);
+  z.log.push('A screamer shrieks! Every Hollow nearby is coming. Kill screamers first, and quietly.');
 }
 
 function randomGroundNear(z: ZoneState, c: P, r: number): P | null {
@@ -910,11 +1011,11 @@ function gunfire(z: ZoneState): void {
   const p = edge[Math.floor(Math.random() * edge.length)];
   if (!p) return;
   const loud = [...z.squad, ...z.people].reduce<Unit | null>((a, u) => (!a || u.x > a.x ? u : a), null);
-  z.zombies.push({
-    id: z.nextId++, x: p.x + 0.5, y: p.y + 0.5, hp: Z.ZOMBIE_HP, path: [], cool: 0, hit: 0, moving: false, fx: -1, fy: 0,
-    state: 'search', goal: loud ? tileOf(loud) : { x: Math.floor(z.w / 2), y: p.y }, lastSeen: null, seenAgo: 0,
-    searchLeft: Z.SEARCH_TIME, target: null, repath: 0, idleT: 2, bash: -1, noiseT: 0,
-  });
+  const zb = makeShambler(z, p, rollKind(z.mix));
+  zb.state = 'search';
+  zb.goal = loud ? tileOf(loud) : { x: Math.floor(z.w / 2), y: p.y };
+  zb.searchLeft = Z.SEARCH_TIME;
+  z.zombies.push(zb);
   if (z.gunfire === Z.SHOTS_PER_WANDERER) z.log.push('The gunfire is drawing Hollows in from the road.');
 }
 
@@ -991,7 +1092,7 @@ function updatePerson(z: ZoneState, r: Raider, dt: number): void {
   }
   // What they can see: survivors, and Hollows coming for them
   let enemy: Fighter | null = null;
-  let ed = Z.RAIDER_SIGHT;
+  let ed = z.night ? Z.NIGHT_PEOPLE_SIGHT : Z.RAIDER_SIGHT;
   for (const f of z.squad) {
     const d = dist(r.x, r.y, f.x, f.y);
     if (d <= ed && canSee(z, r.x, r.y, f.x, f.y)) [enemy, ed] = [f, d];
@@ -1079,6 +1180,7 @@ export function tickZone(z: ZoneState, dt: number): void {
     z.log.push(`${cap(z.factionName)} are gone. Nobody holds this place now.`);
   }
   for (const zb of [...z.zombies]) if (z.zombies.includes(zb)) updateShambler(z, zb, dt);
+  bashPass(z, dt);
   separate(z);
   if (z.alarm) {
     z.alarm.t -= dt;

@@ -81,6 +81,60 @@ export function rollLoot(kind: 'L' | 'S', rnd: () => number, bias: LootBias = 'm
 }
 
 /** Fight numbers. Distances are in tiles, times in seconds. */
+/** The kinds of undead, and how they differ. Speeds are tiles per second. */
+export type UndeadKind = 'shambler' | 'runner' | 'brute' | 'screamer';
+export interface UndeadStats {
+  name: string;
+  hp: number;
+  speed: number; // chasing
+  search: number; // walking to a noise
+  idle: number;
+  bite: number;
+  bash: number; // damage per second to a door or barricade
+  sight: number;
+}
+export const UNDEAD: Record<UndeadKind, UndeadStats> = {
+  shambler: { name: 'shambler', hp: 8, speed: 1.0, search: 0.6, idle: 0.35, bite: 2, bash: 1, sight: 5 },
+  runner: { name: 'runner', hp: 4, speed: 2.1, search: 1.3, idle: 0.5, bite: 1, bash: 0.5, sight: 6 },
+  brute: { name: 'brute', hp: 26, speed: 0.75, search: 0.5, idle: 0.3, bite: 4, bash: 4, sight: 4 },
+  screamer: { name: 'screamer', hp: 6, speed: 1.0, search: 0.6, idle: 0.35, bite: 1, bash: 0.5, sight: 6 },
+};
+
+/**
+ * What share of a zone's undead are each new kind. They appear as the days go by:
+ * runners from day 3, screamers from day 5, brutes from day 7. Dangerous zones get them
+ * a day or two sooner.
+ */
+export function undeadMix(day: number, danger: number): Record<UndeadKind, number> {
+  const d = day + (danger - 1);
+  const runner = d >= 3 ? Math.min(0.3, 0.06 + 0.02 * (d - 3)) : 0;
+  const screamer = d >= 5 ? Math.min(0.12, 0.05 + 0.01 * (d - 5)) : 0;
+  const brute = d >= 7 ? Math.min(0.14, 0.04 + 0.01 * (d - 7)) : 0;
+  return { shambler: 1 - runner - screamer - brute, runner, brute, screamer };
+}
+
+export function rollKind(mix: Record<UndeadKind, number>, rnd: () => number = Math.random): UndeadKind {
+  let r = rnd();
+  for (const k of ['runner', 'brute', 'screamer'] as UndeadKind[]) {
+    if (r < mix[k]) return k;
+    r -= mix[k];
+  }
+  return 'shambler';
+}
+
+/** True when this game hour (any number of hours since the start) is at night. */
+export function isNight(time: number): boolean {
+  const h = ((time % 24) + 24) % 24;
+  return h >= Z.NIGHT_FROM || h < Z.NIGHT_TO;
+}
+
+/** "runners and screamers": the new kinds that can turn up on this day in a zone this dangerous. */
+export function newKindsText(day: number, danger: number): string {
+  const m = undeadMix(day, danger);
+  const kinds = (['runner', 'screamer', 'brute'] as UndeadKind[]).filter((k) => m[k] > 0).map((k) => `${k}s`);
+  return kinds.length <= 1 ? kinds.join('') : `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`;
+}
+
 export const Z = {
   MAX_SQUAD: 4,
   AMMO_PACK: 6, // rounds each survivor takes from the base
@@ -119,6 +173,24 @@ export const Z = {
   BARRICADE_COST: 5,
   BARRICADE_TIME: 4,
   LOOT_TIME: 3,
+
+  // Hordes and screamers
+  FLOCK_RADIUS: 4, // idle undead drift toward others this close
+  RECRUIT_EVERY: 1, // seconds: a moving undead pulls in idle ones nearby this often
+  PUSH_BONUS: 0.3, // each extra undead bashing the same door adds this much to every one's damage
+  SCREAM_RADIUS: 14, // every undead this close comes running
+  SCREAM_COOLDOWN: 10,
+  SCREAM_WINDUP: 1.2, // seconds a screamer stands drawing breath: kill it now and it never screams
+  SNEAK_MULT: 2, // melee on undead that aren't chasing you, or people still on guard
+
+  // Night
+  NIGHT_FROM: 20, // hours
+  NIGHT_TO: 6,
+  NIGHT_SPEED: 1.2, // the undead move faster in the dark
+  NIGHT_HEARING: 1.25, // and hear further
+  NIGHT_SIGHT: -1.5, // but see less (tiles)
+  NIGHT_PEOPLE_SIGHT: 4.5, // faction people's sight at night
+  LIGHT_RADIUS: 4.5, // tiles lit around each survivor at night
 
   // Faction people defending a zone they hold
   RAIDER_HP: 14,

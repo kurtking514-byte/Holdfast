@@ -6,7 +6,7 @@ import { Camera, TILE, Viewport, viewport } from './view';
 import { Corpse, Fighter, Raider, Shambler, ZoneState, canLeave, idx, tileAt } from './zone';
 import { FACTIONS, FactionId } from './factions';
 import { personFrame, personSprites } from './people';
-import { Z } from './zones';
+import { UNDEAD, UndeadKind, Z } from './zones';
 
 const A16 = 16;
 let ctx: CanvasRenderingContext2D;
@@ -18,11 +18,11 @@ let clockT = 0; // seconds, for idle breathing and work motions
 const sx = (x: number) => Math.round(vp.ox + x * S);
 const sy = (y: number) => Math.round(vp.oy + y * S);
 
-function sprite(im: Img, x: number, y: number, flip = false, alpha = 1): void {
+function sprite(im: Img, x: number, y: number, flip = false, alpha = 1, scale = 1): void {
   const dx = sx(x);
   const dy = sy(y);
-  const w = im.width * S;
-  const h = im.height * S;
+  const w = Math.round(im.width * scale) * S;
+  const h = Math.round(im.height * scale) * S;
   if (dx > vp.DW || dy > vp.DH || dx + w < 0 || dy + h < 0) return;
   if (alpha !== 1) ctx.globalAlpha = alpha;
   if (flip) {
@@ -50,6 +50,35 @@ function white(im: Img): HTMLCanvasElement {
 }
 
 // ---------- The ground, made once per zone (blood gets painted onto it as the fight goes) ----------
+
+/**
+ * Each kind of undead gets its own look from the same tileset frames: runners are pale and
+ * gaunt, screamers a bruised purple with a white face, brutes use the big zombie.
+ */
+const TINT: Partial<Record<UndeadKind, string>> = {
+  runner: 'saturate(0.25) brightness(1.45) contrast(1.15)',
+  screamer: 'hue-rotate(215deg) saturate(1.5) brightness(1.1)',
+};
+const tints = new Map<string, WeakMap<Img, HTMLCanvasElement>>();
+function tinted(im: Img, kind: UndeadKind): Img {
+  const f = TINT[kind];
+  if (!f) return im;
+  let m = tints.get(kind);
+  if (!m) tints.set(kind, (m = new WeakMap()));
+  let c = m.get(im);
+  if (!c) {
+    const [cc, x] = canvasOf(im.width, im.height);
+    x.filter = f;
+    x.drawImage(im, 0, 0);
+    m.set(im, (c = cc));
+  }
+  return c;
+}
+function undeadFrames(kind: UndeadKind, hit: boolean): Img[] {
+  if (!art) return [];
+  if (kind === 'brute') return art.A.big ?? art.A.skinny;
+  return hit && art.A.zhit ? art.A.zhit : art.A.skinny;
+}
 
 const grounds = new WeakMap<ZoneState, HTMLCanvasElement>();
 
@@ -247,7 +276,11 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
       bar(f.x * TILE - 7, f.y * TILE - 25, 14, (f.work * (f.order.kind === 'barricade' && f.skill === 'builder' ? 0.5 : 1)) / need, '#e8c24a');
     }
   }
-  for (const zb of z.zombies) if (zb.hp < Z.ZOMBIE_HP) bar(zb.x * TILE - 6, zb.y * TILE - 19, 12, zb.hp / Z.ZOMBIE_HP, '#c0392b');
+  for (const zb of z.zombies) {
+    const max = UNDEAD[zb.kind].hp;
+    const w = zb.kind === 'brute' ? 18 : 12;
+    if (zb.hp < max) bar(zb.x * TILE - w / 2, zb.y * TILE - (zb.kind === 'brute' ? 25 : 19), w, zb.hp / max, '#c0392b');
+  }
   for (const p of z.people) {
     const col = FACTIONS[p.faction as FactionId]?.color ?? '#c0392b';
     if (p.hp < Z.RAIDER_HP) bar(p.x * TILE - 6, p.y * TILE - 22, 12, p.hp / Z.RAIDER_HP, col);
@@ -259,7 +292,10 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
     rect(mx - 1, my + 1, 2, 1, p.state === 'guard' ? 'rgba(200,196,180,0.8)' : col);
   }
 
+  if (z.night) drawNight(z);
   drawFx(z);
+  if (z.night) drawEyes(z);
+  drawWindups(z);
 
   // Mood: a grey overcast grade and a vignette
   ctx.fillStyle = 'rgba(40,46,44,0.16)';
@@ -452,12 +488,20 @@ function drawShambler(zb: Shambler, dt: number): void {
     return;
   }
   const a = animOf(`z${zb.id}`, zb, dt);
-  const frames = zb.hit > 0 && art.A.zhit ? art.A.zhit : art.A.skinny;
-  const im = frameOf(frames, a);
-  rect(x - 5, y - 1, 10, 2, 'rgba(0,0,0,0.35)');
-  // A lurch: the body dips and rises with each dragging step, so they don't glide
-  const lurch = a.moving > 0 ? [0, -1, 0, -1][Math.floor(a.step) % 4] : 0;
-  sprite(im, x - im.width / 2, y - im.height + lurch, a.dir === 'side' && a.flip);
+  const brute = zb.kind === 'brute';
+  let im = frameOf(undeadFrames(zb.kind, zb.hit > 0), a);
+  if (brute && zb.hit > 0) im = white(im);
+  else if (zb.hit <= 0 || !art.A.zhit) im = tinted(im, zb.kind);
+  rect(x - (brute ? 8 : 5), y - 1, brute ? 16 : 10, 2, 'rgba(0,0,0,0.35)');
+  // A lurch: the body dips and rises with each dragging step, so they don't glide.
+  // Runners bound along, brutes stomp.
+  const lurch = a.moving > 0 ? (zb.kind === 'runner' ? [0, -2, 0, -1] : [0, -1, 0, -1])[Math.floor(a.step) % 4] : 0;
+  // A screamer drawing breath shakes on the spot
+  const shake = zb.windup >= 0 ? Math.round(Math.sin(clockT * 60)) : 0;
+  const sc = brute ? 1.3 : 1;
+  const w = Math.round(im.width * sc);
+  const h = Math.round(im.height * sc);
+  sprite(im, x - w / 2 + shake, y - h + lurch, a.dir === 'side' && a.flip, 1, sc);
   // Red eyes on the ones that have seen you
   if (zb.state === 'chase' && a.dir !== 'up') {
     const ex = Math.round(x - im.width / 2 + (a.dir === 'side' ? (a.flip ? im.width - 4 : 2) : 3));
@@ -474,7 +518,8 @@ function drawCorpse(cp: Corpse): void {
     rect(wx - 6, wy - 2, 12, 4, cp.zombie ? '#2a2e22' : '#6a3030');
     return;
   }
-  const im = cp.zombie || !cp.look ? art.A.skinny[3] : personSprites(cp.look, cp.skill ?? 'scout').side.idle[0];
+  const kind = cp.kind ?? 'shambler';
+  const im = cp.zombie || !cp.look ? tinted(kind === 'brute' ? (art.A.big ?? art.A.skinny)[3] : art.A.skinny[3], kind) : personSprites(cp.look, cp.skill ?? 'scout').side.idle[0];
   // Lying on its side: turned a quarter, darker
   ctx.save();
   ctx.translate(sx(wx), sy(wy - 3));
@@ -482,6 +527,77 @@ function drawCorpse(cp: Corpse): void {
   ctx.filter = 'brightness(0.6)';
   ctx.drawImage(im, (-im.width / 2) * S, (-im.height / 2) * S, im.width * S, im.height * S);
   ctx.restore();
+}
+
+/**
+ * Night: the zone goes dark except for a pool of torchlight around each of your people,
+ * and the flash of every gunshot.
+ */
+let dark: HTMLCanvasElement | null = null;
+function drawNight(z: ZoneState): void {
+  if (!dark || dark.width !== vp.DW || dark.height !== vp.DH) [dark] = canvasOf(vp.DW, vp.DH);
+  const d = dark.getContext('2d')!;
+  d.globalCompositeOperation = 'source-over';
+  d.clearRect(0, 0, vp.DW, vp.DH);
+  d.fillStyle = 'rgba(4,7,16,0.84)';
+  d.fillRect(0, 0, vp.DW, vp.DH);
+  d.globalCompositeOperation = 'destination-out';
+  const hole = (x: number, y: number, r: number, a: number) => {
+    const g = d.createRadialGradient(sx(x), sy(y), 0, sx(x), sy(y), r * S);
+    g.addColorStop(0, `rgba(0,0,0,${a})`);
+    g.addColorStop(0.6, `rgba(0,0,0,${a * 0.75})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    d.fillStyle = g;
+    d.fillRect(sx(x) - r * S, sy(y) - r * S, r * 2 * S, r * 2 * S);
+  };
+  const flick = 0.95 + 0.05 * Math.sin(clockT * 9);
+  for (const f of z.squad) hole(f.x * TILE, f.y * TILE - 6, Z.LIGHT_RADIUS * TILE * flick, 1);
+  for (const e of z.fx) if (e.kind === 'shot') hole(e.x * TILE, e.y * TILE - 8, 3 * TILE * (1 - e.t / e.life), 0.9);
+  // The way out, so you can always find it
+  hole(TILE, (z.h / 2) * TILE, 1.5 * TILE, 0.5);
+  ctx.drawImage(dark, 0, 0);
+  // A warm tint inside the light
+  ctx.save();
+  ctx.globalCompositeOperation = 'soft-light';
+  for (const f of z.squad) {
+    const g = ctx.createRadialGradient(sx(f.x * TILE), sy(f.y * TILE - 6), 0, sx(f.x * TILE), sy(f.y * TILE - 6), Z.LIGHT_RADIUS * TILE * S);
+    g.addColorStop(0, 'rgba(255,200,120,0.3)');
+    g.addColorStop(1, 'rgba(255,200,120,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(sx(f.x * TILE) - Z.LIGHT_RADIUS * TILE * S, sy(f.y * TILE - 6) - Z.LIGHT_RADIUS * TILE * S, Z.LIGHT_RADIUS * TILE * S * 2, Z.LIGHT_RADIUS * TILE * S * 2);
+  }
+  ctx.restore();
+}
+
+/** A screamer drawing breath: sound lines from its mouth, growing until the shriek. Drawn over the dark. */
+function drawWindups(z: ZoneState): void {
+  for (const zb of z.zombies) {
+    if (zb.windup < 0) continue;
+    const k = 1 - zb.windup / Z.SCREAM_WINDUP;
+    const x = zb.x * TILE;
+    const y = zb.y * TILE - 16;
+    for (let n = 0; n < 3; n++) {
+      const r = 3 + n * 3 + k * 3;
+      const col = `rgba(220,150,255,${0.5 + 0.5 * k})`;
+      rect(x - r, y - 2 - n * 2, 1, 3, col);
+      rect(x + r, y - 2 - n * 2, 1, 3, col);
+    }
+  }
+}
+
+/** In the dark, the ones hunting you still show their eyes. */
+function drawEyes(z: ZoneState): void {
+  for (const zb of z.zombies) {
+    if (zb.state !== 'chase') continue;
+    if (z.squad.some((f) => Math.hypot(f.x - zb.x, f.y - zb.y) < Z.LIGHT_RADIUS * 0.8)) continue; // already lit
+    const h = zb.kind === 'brute' ? 14 : 15;
+    const x = zb.x * TILE;
+    const y = zb.y * TILE - h + 4;
+    const blink = (clockT + zb.id * 0.7) % 3 < 0.12;
+    if (blink) continue;
+    rect(x - 2, y, 1, 1, '#ff3a2a');
+    rect(x + 1, y, 1, 1, '#ff3a2a');
+  }
 }
 
 function dot(x: number, y: number, r: number, color: string, flash: boolean): void {
@@ -519,6 +635,16 @@ function drawFx(z: ZoneState): void {
       ctx.lineTo(sx(e.x2 * TILE), sy(e.y2 * TILE - 8));
       ctx.stroke();
       rect(e.x * TILE - 2, e.y * TILE - 10, 4, 4, `rgba(255,240,180,${1 - k})`);
+    } else if (e.kind === 'scream') {
+      // The shriek: a fast purple ring out to everyone who heard it
+      for (let n = 0; n < 2; n++) {
+        const kk = clamp(k * 1.6 - n * 0.25, 0, 1);
+        ctx.strokeStyle = `rgba(200,110,255,${0.75 * (1 - kk)})`;
+        ctx.lineWidth = Math.max(2, 2 * S);
+        ctx.beginPath();
+        ctx.arc(sx(e.x * TILE), sy(e.y * TILE - 8), e.r * TILE * S * kk, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     } else if (e.kind === 'blood') {
       for (let n = 0; n < 5; n++) {
         const ang = n * 1.3 + e.x;

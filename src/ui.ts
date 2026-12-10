@@ -6,7 +6,7 @@ import {
   Building, Debris, GameState, bedsOf, buildingName, canAfford, costText, mostlyConcrete, rectOf, siteOf, totalBeds,
 } from './state';
 import { buildingRates, isHungry, netRates, siteKeyBuilding, siteKeyDebris } from './sim';
-import { Z } from './zones';
+import { Z, isNight, newKindsText } from './zones';
 import { ZoneState, canLeave } from './zone';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
@@ -282,6 +282,8 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   else if (r.scouted) state = `<p>⚠ Danger ${skulls(z.danger)} · <b>${r.undead}</b> undead inside<br>🎒 ${LOOT_TEXT[z.loot]}</p>`;
   else state = `<p>⚠ Danger: ? <small class="hint">(not scouted)</small><br>🎒 Might hold: ${z.guess}</p>`;
   const searched = r.searched.length ? `<p class="hint">${r.searched.length} crates and shelves already searched.</p>` : '';
+  const kinds = r.undead > 0 ? newKindsText(Math.floor(s.time / 24) + 1, z.danger) : '';
+  const watch = kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '';
   const claimRow = !r.claimed && !holder && r.undead === 0
     ? `<p class="hint">Claim it to get ${incomeText(z.income)}. Unclaimed zones fill up with undead again.</p>
        <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🪵)</button></div>`
@@ -293,7 +295,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const squadOk = !busy && homeIdle.length > 0 && (!r.claimed || r.undead > 0 || !!holder);
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
-    ${state}${searched}
+    ${state}${searched}${watch}
     <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.</p>
     ${claimRow}${why}
     <div class="row">
@@ -324,11 +326,22 @@ export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
   return `${head(`${attack ? 'Attack on' : 'Squad to'} ${the(z.name)}`)}
     <p><b>Who goes?</b> <small class="hint">(up to ${Z.MAX_SQUAD}; they leave their jobs)</small></p>
     <ul class="slots picks">${rows}</ul>
+    ${arrival(s, hours)}
     <p class="hint">They pack ${ammoEach} rounds each and ${mats} materials for barricades. ${hours} hour${hours > 1 ? 's' : ''} there and ${hours} back; the base keeps working meanwhile, and waits while they fight.</p>
     <div class="row">
       <button class="btn primary" data-action="set-out" ${picked.length ? '' : 'disabled'}>Set out (${picked.length})</button>
       <button class="btn" data-action="close">Cancel</button>
     </div>`;
+}
+
+/** When a squad leaving now would get there, and whether it's dark then. */
+function arrival(s: GameState, hours: number): string {
+  const at = s.time + hours;
+  const h = Math.floor(at % 24);
+  const clock = `${String(h).padStart(2, '0')}:00`;
+  return isNight(at)
+    ? `<p>🌙 They'd get there around <b>${clock}, in the dark</b>: the Hollows hear more and move faster at night, and you'll only see what's near your people.</p>`
+    : `<p class="hint">☀️ They'd get there around ${clock}, in daylight.</p>`;
 }
 
 /** Notes found and radio messages heard. */
@@ -362,7 +375,7 @@ const lootText = (r: Record<ResourceId, number>) =>
 export function fightTopHtml(z: ZoneState): string {
   const alarm = z.alarm ? ' <span class="res warn">🚨 Alarm</span>' : '';
   const armed = z.peopleStart ? ` · ${z.people.length} armed` : '';
-  return `<div class="clock">${z.def.name} · ${z.zombies.length} undead${armed}</div>
+  return `<div class="clock">${z.night ? '🌙 ' : ''}${z.def.name} · ${z.zombies.length} undead${armed}</div>
     <div class="res-row"><span class="res">🎒 ${lootText(z.found)}</span><span class="res">💀 ${z.kills}</span>${alarm}</div>`;
 }
 

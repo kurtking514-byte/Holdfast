@@ -18,7 +18,7 @@ import {
 } from './ui';
 import { FactionId, FACTIONS, afterAttack, answerEvent, completeRequest, factionAt, factionsAfterFight, guardsFor, trade } from './factions';
 import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zone';
-import { Z } from './zones';
+import { Z, isNight, undeadMix } from './zones';
 import { drawZone, resetZoneArt } from './render-zone';
 import { CLAIM_COST, cityZone, the, travelHours, zoneDef } from './city';
 import { NOTES } from './story';
@@ -437,7 +437,9 @@ function startFight(): void {
   const members = team.map((v) => ({ sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: t.ammoEach }));
   const holder = (r.holder ?? null) as FactionId | null;
   const people = holder ? guardsFor(s, holder, cz.danger) : undefined;
-  const z = makeZone(zoneDef(s.seed, cz), members, t.materials, { undead: r.undead, searched: r.searched, notes, people });
+  const night = isNight(s.time);
+  const mix = undeadMix(Math.floor(s.time / 24) + 1, cz.danger);
+  const z = makeZone(zoneDef(s.seed, cz), members, t.materials, { undead: r.undead, searched: r.searched, notes, people, night, mix });
   if (onMap) leaveMap();
   fight = { z, zone: cz.id, barricade: false, baseCam: { ...cam } };
   mode = { kind: 'none' };
@@ -450,6 +452,7 @@ function startFight(): void {
   cam.y = f.y * TILE + 1.5 * TILE;
   clampCamera();
   const left = z.zombies.length;
+  if (night) toast("It's night. The Hollows see less in the dark, but they hear more and move faster.");
   if (people) toast(`The squad reaches ${the(cz.name)}. ${z.people.length} armed people hold it. Keep to cover, and keep quiet until you're close.`);
   else toast(left ? `The squad reaches ${the(cz.name)}. ${left} undead in there. Tap the ground to move.` : `The squad reaches ${the(cz.name)}. It's quiet.`);
 }
