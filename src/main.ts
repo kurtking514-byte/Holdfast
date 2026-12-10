@@ -13,6 +13,7 @@ import { W as WB, letGo, moraleAll } from './wellbeing';
 import { drawSimple } from './render';
 import { drawPixel } from './render-pixel';
 import { Art, loadArt } from './art';
+import { advanceTutorial, tutorialGoal, tutorialHtml, TUTORIAL_DONE } from './tutorial';
 import { Sfx, play, setAmbience, setSound, soundOn, unlockSound } from './sound';
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
@@ -57,6 +58,7 @@ const toastsEl = $('toasts');
 const pausedEl = $('paused');
 const pauseBtn = $('pauseBtn');
 const speedBtn = $('speedBtn');
+const guideEl = $('guide');
 
 const saved = loadGame();
 // With no saved game, a farmstead sits behind the site picker until the player chooses.
@@ -447,6 +449,14 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     }
   },
 
+  'replay-tutorial': () => {
+    s.tutorial = 0;
+    mode = { kind: 'none' };
+  },
+  'skip-tutorial': () => {
+    s.tutorial = TUTORIAL_DONE;
+    toast('Guide off. The Menu has a short how-to if you need it.');
+  },
   sound: () => {
     setSound(!soundOn());
     lastSheet = null;
@@ -528,6 +538,7 @@ function startFight(): void {
   });
   if (onMap) leaveMap();
   fight = { z, zone: cz.id, barricade: false, baseCam: { ...cam } };
+  s.tutorialFought = true;
   mode = { kind: 'none' };
   paused = false;
   resetZoneArt();
@@ -620,6 +631,7 @@ function selectedBuilding() {
 let lastStatus: string | null = null; // null: not drawn yet, so the first draw always replaces the page's starting HTML
 let lastSheet: string | null = null;
 let lastBottom: string | null = null;
+let lastGuide: string | null = null;
 
 function renderUI(): void {
   // Drop a selection whose thing no longer exists (built over, cleared, torn down).
@@ -638,7 +650,7 @@ function renderUI(): void {
   let sheet = '';
   if (fight) {
     if (fight.z.result) sheet = resultHtml(fight.z);
-    else if (mode.kind === 'menu') sheet = menuHtml(soundOn());
+    else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE);
   } else if (mode.kind === 'build') sheet = buildMenuHtml(s);
   else if (mode.kind === 'place') {
     const chosen = mode.x !== null && mode.y !== null;
@@ -647,7 +659,7 @@ function renderUI(): void {
     sheet = placeHtml(mode.type, chosen, chosen && canPlace(s, mode.type, mode.x!, mode.y!), concrete);
   } else if (mode.kind === 'building') sheet = buildingHtml(s, selectedBuilding()!);
   else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
-  else if (mode.kind === 'menu') sheet = menuHtml(soundOn());
+  else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE);
   else if (mode.kind === 'site') sheet = siteHtml(siteThumbs, !mode.first);
   else if (mode.kind === 'zone') {
     const cz = cityZone(mode.id)!;
@@ -680,6 +692,19 @@ function renderUI(): void {
     bottomEl.classList.toggle('has-trip', !fight && !!s.trip);
     document.body.classList.toggle('fighting', !!fight);
   }
+
+  // The first-days guide: one goal at a time, and the button it wants glows
+  const tv = { onMap, fighting: !!fight };
+  if (mode.kind !== 'site' && mode.kind !== 'fallen') advanceTutorial(s, tv, toast);
+  const goal = mode.kind === 'site' || mode.kind === 'fallen' || mode.kind === 'event' || fight?.z.result ? null : tutorialGoal(s, tv);
+  const guide = goal ? tutorialHtml(goal, s.tutorial) : '';
+  if (guide !== lastGuide) {
+    guideEl.innerHTML = lastGuide = guide;
+    guideEl.hidden = !guide;
+  }
+  const want = new Set<Element>(goal?.nudge?.flatMap((sel) => [...document.querySelectorAll(sel)]) ?? []);
+  document.querySelectorAll('.nudge').forEach((el) => { if (!want.has(el)) el.classList.remove('nudge'); });
+  want.forEach((el) => el.classList.add('nudge'));
 
   pausedEl.classList.toggle('show', paused);
   pauseBtn.textContent = paused ? '▶' : '⏸';

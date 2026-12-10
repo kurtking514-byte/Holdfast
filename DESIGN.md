@@ -977,6 +977,22 @@ The undead also lurch: their body dips and rises as they shuffle, so they don't 
 - **Buzz:** phones buzz briefly when someone falls or a door breaks (only with sound on).
 - **Opening the game:** a saved game starts paused, so no time passes before you're looking.
 
+### The first-days guide (9c)
+
+- A new game shows **one goal at a time** in a small card near the top, and the button it
+  wants glows (also inside the panels: the Farm card, Build here, Add worker, Scout...).
+- Each goal checks itself off as soon as it's done, in order:
+  1. Build a Farm.
+  2. Put a worker on it.
+  3. Build a Radio Tower.
+  4. Open the Map.
+  5. Scout a zone.
+  6. Send a squad.
+  7. In the first fight: select, move, attack, search, then Leave.
+  8. Claim a cleared zone.
+- **✕** skips the rest. The Menu has **Show the guide again**.
+- Games saved before the guide existed don't get it.
+
 ---
 
 ## 10. Phone controls
@@ -1045,6 +1061,7 @@ We build in small slices so there's always something you can play and test.
      (section 7.6). Step 8 is done.*
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
    - *9a done: sounds, gun smoke, splinters, screen shake and the night Hum (section 9b).*
+   - *9c done: the first-days guide (section 9b).*
 
 ---
 

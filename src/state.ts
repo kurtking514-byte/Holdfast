@@ -91,6 +91,8 @@ export interface GameState {
   broadcastTimer: number; // radio work-hours toward the next one
   factions: Record<FactionId, FactionRecord>;
   truces: { a: FactionId; b: FactionId; until: number }[]; // peace talks you hosted: no fighting between them till then
+  tutorial: number; // which first-days goal is showing; -1 once they're all done or skipped
+  tutorialFought: boolean; // has the guide seen a fight yet
   event: FactionEvent | null; // a meeting or a demand waiting for your answer
   rumours: Rumour[]; // signs of others and city news, for the Journal
   director: Director; // what the Hollows have learned about how you fight
@@ -197,6 +199,8 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     broadcastTimer: 0,
     factions: newFactions(),
     truces: [],
+    tutorial: 0,
+    tutorialFought: false,
     event: null,
     rumours: [],
     director: newDirector(),
@@ -319,6 +323,8 @@ export function loadGame(): GameState | null {
       game.broadcastTimer ??= 0;
       game.factions ??= newFactions();
       game.truces ??= [];
+      game.tutorial ??= -1; // games from before the guide existed don't get it
+      game.tutorialFought ??= false;
       game.event ??= null;
       game.rumours ??= [];
       game.director ??= newDirector();
