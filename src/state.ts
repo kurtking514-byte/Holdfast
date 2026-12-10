@@ -90,6 +90,7 @@ export interface GameState {
   broadcasts: number; // radio messages heard so far
   broadcastTimer: number; // radio work-hours toward the next one
   factions: Record<FactionId, FactionRecord>;
+  truces: { a: FactionId; b: FactionId; until: number }[]; // peace talks you hosted: no fighting between them till then
   event: FactionEvent | null; // a meeting or a demand waiting for your answer
   rumours: Rumour[]; // signs of others and city news, for the Journal
   director: Director; // what the Hollows have learned about how you fight
@@ -195,6 +196,7 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     broadcasts: 0,
     broadcastTimer: 0,
     factions: newFactions(),
+    truces: [],
     event: null,
     rumours: [],
     director: newDirector(),
@@ -316,6 +318,7 @@ export function loadGame(): GameState | null {
       game.broadcasts ??= 0;
       game.broadcastTimer ??= 0;
       game.factions ??= newFactions();
+      game.truces ??= [];
       game.event ??= null;
       game.rumours ??= [];
       game.director ??= newDirector();

@@ -675,6 +675,27 @@ designer's view, not what the player sees.
 - **First test:** a squad of four going in loud wins most fights but loses about one
   survivor every two attacks. The Tollmen and anyone holding the Police Station hurt most.
 
+**8d: faction moments.** From day 5, there is a 30% chance each day of one of these. Each
+kind is as likely as the others, if it can happen at all. Each is a panel you answer:
+
+| Moment | When | Kind answer | Hard answer |
+|---|---|---|---|
+| **Someone wants out** | any faction you've met that isn't Allied | **Take them in** (needs a free bed): they join with their faction's skill and gear, and that faction likes you 12 less | **Send them back:** +5 |
+| **A supply run** | one faction you've met has a rival you've met (Mercy Ward never raids) | **Tell the rival:** they like you 8 more, hit the run, and send you a cut of 12 food and 5 ammo. The ones robbed like you 6 less, and 12 less again if they find out who talked (40%). | **Warn the ones carrying it:** +8 |
+| **A call for help** | a faction attacks one you've met that's at least Neutral, in the city war | **Send 10 ammo:** they hold 80% of the time (instead of 45%). They like you 10 more, the attackers 8 less. | **Stay out of it:** they like you 4 less, and the fight goes as usual |
+| **A chance for peace** | two enemies you've met both at least Neutral, with no peace already | **Host the talks (15 food):** both like you 7 more, and they don't attack each other for 4 days | **Stay out of it:** nothing changes |
+
+- **Who walks in:**
+  - A young Tollman with a shotgun (Shooter).
+  - A Choir runaway in a hood (Scout).
+  - A Mercy Ward nurse in scrubs (Medic).
+  - A Grid worker in overalls and a bike helmet (Builder).
+- **First test:** 6 games of 40 days with every faction met:
+  - The four moments came up 17 to 25 times each.
+  - Mercy Ward was never offered a tip.
+  - No truce was ever broken.
+  - Sending ammo held the zone 17 times out of 25.
+
 ---
 
 ## 8. Survivors
@@ -983,6 +1004,8 @@ We build in small slices so there's always something you can play and test.
      note (section 3, "More zones").*
    - *8c done: the Common Room, Training Hall, Watchtower and Gunsmith (section 2, "More
      buildings").*
+   - *8d done: faction moments: defectors, supply-run tips, calls for help and peace talks
+     (section 7.6). Step 8 is done.*
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
 
 ---

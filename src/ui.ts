@@ -645,11 +645,12 @@ export function contactsHtml(s: GameState): string {
 /** A meeting or a demand: you have to answer before time goes on. */
 export function eventHtml(s: GameState): string {
   const e = s.event!;
-  const title = e.kind === 'meet' ? 'You\'re not alone' : `${FACTIONS[e.faction].icon} Toll's due`;
+  const icon = FACTIONS[e.faction].icon;
+  const title = { meet: "You're not alone", demand: `${icon} Toll's due`, defector: `${icon} Someone wants out`, tip: '👁 A supply run', plea: `${icon} A call for help`, truce: '🕊 A chance for peace' }[e.kind];
   const choices = eventChoices(s, e);
   return `<div class="sheet-head"><b>${title}</b></div>
-    <p>${eventText(e)}</p>
+    <p>${eventText(s, e)}</p>
     <div class="row">${choices.map((c, i) => `<button class="btn${i === 0 ? ' primary' : ''}" data-action="answer" data-choice="${i}" ${c.ok ? '' : 'disabled'}>${c.label}</button>`).join('')}</div>
-    ${choices[0].ok ? '' : '<p class="hint">You don\'t have enough for that.</p>'}`;
+    ${choices[0].ok ? '' : `<p class="hint">${e.kind === 'defector' ? 'You have no free bed. Build a Shelter to take people in.' : "You don't have enough for that."}</p>`}`;
 }
 

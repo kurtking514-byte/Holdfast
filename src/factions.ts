@@ -2,9 +2,10 @@
 // and everything they do: clues before you meet them, the first meeting, requests, trade,
 // demands, raids and gifts. All of it works on the saved GameState.
 
-import { ResourceId } from './data';
+import { ResourceId, SkillId } from './data';
 import { CITY, cityZone, the, zonesFor } from './city';
-import type { GameState } from './state';
+import { GameState, makeSurvivor, totalBeds } from './state';
+import { W, moraleAll } from './wellbeing';
 import { Look, Outfit, factionLook } from './people';
 
 export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
@@ -162,10 +163,13 @@ export interface FactionRecord {
 
 export interface FactionEvent {
   faction: FactionId;
-  kind: 'meet' | 'demand';
+  kind: 'meet' | 'demand' | 'defector' | 'tip' | 'plea' | 'truce';
   where: string;
   res?: ResourceId;
   amount?: number;
+  other?: FactionId; // tip: whose supply run; plea: who attacks; truce: the other side
+  zone?: string; // tip, plea, truce: where
+  name?: string; // defector: who
 }
 
 export interface Rumour { day: number; text: string; faction?: FactionId }
@@ -303,7 +307,76 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
     // A new request, a day after the last one
     if (!f.request && s.time >= f.nextRequest && mood !== 'Hostile') f.request = newRequest(s, id);
   }
+  s.truces = s.truces.filter((t) => t.until > s.time);
+  if (day >= 5 && !s.event && Math.random() < MOMENT_CHANCE) factionMoment(s);
   if (day >= 4 && Math.random() < CITY_WAR_CHANCE) cityWar(s, log);
+}
+
+// ---------- Moments: people switching sides, supply runs, peace talks ----------
+
+const MOMENT_CHANCE = 0.3; // per day, from day 5
+const TRUCE_DAYS = 4;
+const TRUCE_COST = 15; // food, to host the talks
+const PLEA_AMMO = 10;
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+export const truced = (s: GameState, a: FactionId, b: FactionId) =>
+  s.truces.some((t) => ((t.a === a && t.b === b) || (t.a === b && t.b === a)) && t.until > s.time);
+
+/** Someone who leaves each faction, what they bring, and what they say at your gate. */
+const DEFECTOR: Record<FactionId, { skill: SkillId; gear: Partial<Look>; text: string }> = {
+  tollmen: {
+    skill: 'shooter', gear: { gun: 'shotgun' },
+    text: '{name}, a young Tollman, walks up to your gate with their hands up. "I\'m done taking food off scared people. Let me in and I\'ll work. I brought my own gun."',
+  },
+  choir: {
+    skill: 'scout', gear: { head: 'hood' },
+    text: '{name} slipped away from the Lantern Choir in the night and waits at your gate, lantern out. "I can\'t keep ringing bells for the dead. I want to live."',
+  },
+  mercy: {
+    skill: 'medic', gear: { body: 'scrubs' },
+    text: '{name}, a Mercy Ward nurse, stands at your gate in torn scrubs. "I\'ve seen what they keep in Ward 3. I\'m not going back. I can patch your people up."',
+  },
+  grid: {
+    skill: 'builder', gear: { body: 'overalls', head: 'bikehelmet' },
+    text: '{name} is at your gate in work overalls with a Grid patch, a tool bag on one shoulder. "They\'ll light up the plant whatever it brings down on us. I\'d rather fix things here."',
+  },
+};
+
+/** Picks one moment that makes sense right now, if any. */
+function factionMoment(s: GameState): void {
+  const met = FACTION_IDS.filter((id) => s.factions[id].met);
+  const options: Record<'defector' | 'tip' | 'truce', (() => void)[]> = { defector: [], tip: [], truce: [] };
+  const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+  const near = (id: FactionId) => zonesFor(s.site).filter((z) => homeDist(id, z.id) < EXPAND_RANGE).map((z) => z.id);
+  for (const id of met) {
+    if (moodOf(s.factions[id].score) !== 'Allied') {
+      options.defector.push(() => {
+        const name = makeSurvivor(s).name;
+        s.event = { faction: id, kind: 'defector', where: 'at your gate', name };
+      });
+    }
+  }
+  for (const a of met) {
+    for (const b of met) {
+      if (a === b || relation(a, b) >= 0) continue;
+      // b's supply run: tell a about it, or warn b (Mercy Ward doesn't raid anyone)
+      if (a !== 'mercy' && moodOf(s.factions[a].score) !== 'Hostile' && near(b).length) {
+        options.tip.push(() => { s.event = { faction: a, kind: 'tip', other: b, zone: pick(near(b)), where: '' }; });
+      }
+      // Talks between two enemies who both trust you
+      const ok = (f: FactionId) => rank(moodOf(s.factions[f].score)) >= rank('Neutral');
+      if (a < b && ok(a) && ok(b) && !truced(s, a, b)) {
+        const contested = [...heldBy(s, a), ...heldBy(s, b), ...near(a).filter((z) => near(b).includes(z))];
+        const zone = contested.length ? pick(contested) : homeZone(b).id;
+        options.truce.push(() => { s.event = { faction: a, kind: 'truce', other: b, zone, where: '' }; });
+      }
+    }
+  }
+  // Each kind of moment as likely as the others, whatever the number of ways it could happen
+  const kinds = Object.values(options).filter((list) => list.length);
+  if (kinds.length) pick(pick(kinds))();
 }
 
 // ---------- The city war: factions take zones and fight each other ----------
@@ -362,10 +435,10 @@ function cityWar(s: GameState, log: Log): void {
     }
     // Attack a zone an enemy holds
     for (const enemy of FACTION_IDS) {
-      if (enemy === id || relation(id, enemy) >= 0) continue;
+      if (enemy === id || relation(id, enemy) >= 0 || truced(s, id, enemy)) continue;
       for (const zone of heldBy(s, enemy)) {
         if (zone === busy || homeDist(id, zone) > ATTACK_RANGE || heldBy(s, id).length >= MAX_HELD + 1) continue;
-        moves.push({ w: AGGRESSION[id], go: () => fightOver(s, id, enemy, zone, log) });
+        moves.push({ w: AGGRESSION[id], go: () => attackOrPlea(s, id, enemy, zone, log) });
       }
     }
   }
@@ -380,11 +453,20 @@ function cityWar(s: GameState, log: Log): void {
   }
 }
 
+/** An attack on a faction that trusts you: they ask you for help first. */
+function attackOrPlea(s: GameState, attacker: FactionId, defender: FactionId, zone: string, log: Log): void {
+  if (!s.event && s.factions[defender].met && rank(moodOf(s.factions[defender].score)) >= rank('Neutral')) {
+    s.event = { faction: defender, kind: 'plea', other: attacker, zone, where: '' };
+    return;
+  }
+  fightOver(s, attacker, defender, zone, log);
+}
+
 /** A faction attacks a zone its enemy holds. The noise brings Hollows to the zones around it. */
-function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone: string, log: Log): void {
+function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone: string, log: Log, wins = ATTACK_WINS): void {
   const r = s.city[zone];
   const z = cityZone(zone)!;
-  const won = Math.random() < ATTACK_WINS;
+  const won = Math.random() < wins;
   if (won) {
     r.holder = attacker;
     cancelClears(s, zone);
@@ -452,13 +534,35 @@ export function factionsTrip(s: GameState, zone: string, log: Log): void {
 }
 
 /** The text of an event panel. */
-export function eventText(e: FactionEvent): string {
+export function eventText(s: GameState, e: FactionEvent): string {
   const d = FACTIONS[e.faction];
+  const place = e.zone ? the(cityZone(e.zone)?.name ?? '') : '';
+  const other = e.other ? who(s, e.other) : '';
   if (e.kind === 'meet') return d.meet.replace('{where}', e.where);
+  if (e.kind === 'defector') return `${DEFECTOR[e.faction].text.replace('{name}', e.name ?? 'Someone')} Taking them in will anger ${nameIn(e.faction)}.`;
+  if (e.kind === 'tip') return `Your people spotted a supply run near ${place}: ${FACTIONS[e.other!].name}, two carts, lightly guarded. ${d.name} would pay to know about it. Or you could warn ${nameIn(e.other!)} instead.`;
+  if (e.kind === 'plea') return `A runner from ${nameIn(e.faction)} reaches your gate out of breath. "${cap(other)} ${s.factions[e.other!].met ? 'are' : 'is'} hitting us at ${place}. Send ammo and we'll hold." Sending ${PLEA_AMMO} ammo makes it very likely they hold${s.factions[e.other!].met ? `, and ${nameIn(e.other!)} won't like it` : ''}.`;
+  if (e.kind === 'truce') return `${d.name} and ${nameIn(e.other!)} are about to go to war over ${place}. Both trust you enough to sit at your table. Hosting the talks costs ${TRUCE_COST} food, wins you friends on both sides, and keeps the peace between them for ${TRUCE_DAYS} days.`;
   return `A Tollmen truck pulls up ${e.where}. "Toll's due. ${e.amount} ${e.res}, and the roads stay friendly."`;
 }
 
 export function eventChoices(s: GameState, e: FactionEvent): { label: string; ok: boolean }[] {
+  if (e.kind === 'defector') return [
+    { label: totalBeds(s) > s.survivors.length ? 'Take them in' : 'Take them in (no free bed)', ok: totalBeds(s) > s.survivors.length },
+    { label: 'Send them back', ok: true },
+  ];
+  if (e.kind === 'tip') return [
+    { label: `Tell ${nameIn(e.faction)}`, ok: true },
+    { label: `Warn ${nameIn(e.other!)}`, ok: true },
+  ];
+  if (e.kind === 'plea') return [
+    { label: `Send ${PLEA_AMMO} ammo`, ok: s.res.ammo >= PLEA_AMMO },
+    { label: 'Stay out of it', ok: true },
+  ];
+  if (e.kind === 'truce') return [
+    { label: `Host the talks (${TRUCE_COST} food)`, ok: s.res.food >= TRUCE_COST },
+    { label: 'Stay out of it', ok: true },
+  ];
   if (e.kind === 'demand') return [
     { label: `Pay ${e.amount} ${e.res}`, ok: s.res[e.res!] >= e.amount! },
     { label: 'Refuse', ok: true },
@@ -484,6 +588,69 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
   s.event = null;
   const d = FACTIONS[e.faction];
   const f = s.factions[e.faction];
+  if (e.kind === 'defector') {
+    if (choice === 0 && totalBeds(s) > s.survivors.length) {
+      const def = DEFECTOR[e.faction];
+      const v = makeSurvivor(s, def.skill);
+      if (e.name) v.name = e.name;
+      Object.assign(v.look, def.gear);
+      v.morale = 72; // grateful
+      s.survivors.push(v);
+      moraleAll(s, W.JOINED);
+      moodChange(s, e.faction, -12, log);
+      log(`${d.icon} ${v.name} joins you, and brings what they had. ${d.name} will hear about it.`);
+    } else {
+      moodChange(s, e.faction, 5, log);
+      log(`${d.icon} You sent ${e.name ?? 'them'} back. ${d.name} take note.`);
+    }
+    return;
+  }
+  if (e.kind === 'tip') {
+    const b = e.other!;
+    if (choice === 0) {
+      const cut = { food: 12, ammo: 5 };
+      s.res.food += cut.food;
+      s.res.ammo += cut.ammo;
+      moodChange(s, e.faction, 8, log);
+      moodChange(s, b, -6, null, false);
+      news(s, `${d.name} hit ${who(s, b)}'s supply run near ${the(cityZone(e.zone!)!.name)}. They sent you a cut: ${resText(cut)}.`, log);
+      if (Math.random() < 0.4) {
+        moodChange(s, b, -12, null, false);
+        log(`${FACTIONS[b].icon} ${FACTIONS[b].name} found out who talked.`);
+      }
+    } else {
+      moodChange(s, b, 8, log);
+      log(`${FACTIONS[b].icon} You warned ${nameIn(b)}. Their carts took the long way round. They won't forget it.`);
+    }
+    return;
+  }
+  if (e.kind === 'plea') {
+    const attacker = e.other!;
+    if (choice === 0 && s.res.ammo >= PLEA_AMMO) {
+      s.res.ammo -= PLEA_AMMO;
+      moodChange(s, e.faction, 10, log);
+      moodChange(s, attacker, -8, null, false);
+      fightOver(s, attacker, e.faction, e.zone!, log, 0.2);
+    } else {
+      moodChange(s, e.faction, -4, log);
+      fightOver(s, attacker, e.faction, e.zone!, log);
+    }
+    return;
+  }
+  if (e.kind === 'truce') {
+    const b = e.other!;
+    if (choice === 0 && s.res.food >= TRUCE_COST) {
+      s.res.food -= TRUCE_COST;
+      // Both sides like you for it, and neither side's friends mind
+      moodChange(s, e.faction, 7, null, false);
+      moodChange(s, b, 7, null, false);
+      s.truces.push({ a: e.faction, b, until: s.time + TRUCE_DAYS * 24 });
+      news(s, `${d.name} and ${nameIn(b)} talked at your table, and agreed to hold their fire for ${TRUCE_DAYS} days.`, log);
+    } else {
+      log(`🕊 You stayed out of it. ${d.name} and ${nameIn(b)} will settle it their own way.`);
+    }
+    return;
+  }
   if (e.kind === 'demand') {
     if (choice === 0 && s.res[e.res!] >= e.amount!) {
       s.res[e.res!] -= e.amount!;
