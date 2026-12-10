@@ -60,6 +60,21 @@ function recolor(src: Img, fn: (r: number, g: number, b: number) => [number, num
   return c;
 }
 
+/**
+ * The gritty color grade: drain about 40% of the color, darken a little,
+ * and push toward a sickly cold green. Applied once to every sprite at load.
+ */
+function grade(r: number, g: number, b: number, k = 0.4, dim = 1): [number, number, number] {
+  const lum = 0.3 * r + 0.59 * g + 0.11 * b;
+  const dr = lerp(r, lum, k) * 0.84 * dim;
+  const dg = lerp(g, lum, k) * 0.88 * dim;
+  const db = lerp(b, lum, k) * 0.82 * dim;
+  return [Math.round(Math.min(255, dr)), Math.round(Math.min(255, dg)), Math.round(Math.min(255, db))];
+}
+
+/** Survivors get a lighter grade so they stay easy to spot against the dirt and the undead. */
+const gradeSurvivor = (r: number, g: number, b: number) => grade(r, g, b, 0.12, 1.12);
+
 function hexRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -85,6 +100,9 @@ async function loadArt(): Promise<void> {
     x.clearRect(0, 0, 16, 16);
     B[name] = c;
   }
+  // Grade everything except the survivors' frames, which get their shirt colors first.
+  for (const key of Object.keys(A)) if (key !== 'player') A[key] = A[key].map((f) => recolor(f, grade));
+  for (const key of Object.keys(B)) B[key] = recolor(B[key], grade);
 }
 
 // ---------- Screen and camera ----------
@@ -203,10 +221,17 @@ function buildWorld(): void {
   }
 
   // Old blood outside the fence
-  for (let i = 0; i < 14; i++) {
-    const x = rand(7, 12.5) * T;
+  for (let i = 0; i < 34; i++) {
+    // Most of it pooled along the outside of the fence, where the dead press
+    const nearFence = i % 3 !== 0;
+    const x = (nearFence ? rand(11.6, 12.8) : rand(6, 12)) * T;
     const y = rand(3, 27) * T;
-    g.drawImage(A.blood[i % A.blood.length], x, y);
+    g.drawImage(A.blood[i % A.blood.length], Math.round(x), Math.round(y));
+  }
+  // A drag trail across the road
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = i % 4 === 0 ? '#5e1a12' : '#4a1410';
+    g.fillRect(Math.round(2 * T + i * 1.6), Math.round(24 * T + Math.sin(i * 0.4) * 2 + rand(-1, 1)), 1, 1);
   }
 
   // Fence
@@ -315,9 +340,9 @@ function survivorFrames(shirt: string): Img[] {
   const [r, g, b] = hexRgb(shirt);
   return A.player.map((f) =>
     recolor(f, (pr, pg, pb) => {
-      if (pr > 225 && pg > 225 && pb > 225) return [r, g, b];
-      if (pr > 170 && pg > 170 && pb > 170) return [Math.round(r * 0.72), Math.round(g * 0.72), Math.round(b * 0.72)];
-      return [pr, pg, pb];
+      if (pr > 225 && pg > 225 && pb > 225) return gradeSurvivor(r, g, b);
+      if (pr > 170 && pg > 170 && pb > 170) return gradeSurvivor(Math.round(r * 0.72), Math.round(g * 0.72), Math.round(b * 0.72));
+      return gradeSurvivor(pr, pg, pb);
     }),
   );
 }
@@ -436,6 +461,16 @@ function updateChar(c: Char, dt: number, t: number): void {
       c.pressing! -= dt;
       c.moving = Math.sin(t * 9 + c.phase) > 0.2; // shuffling against the fence
       if (c.moving) c.anim += dt * 6;
+      // Clawing at the fence: wood splinters fly, blood drips into the dirt
+      if (Math.random() < dt * 0.5) {
+        const fx = c.top ? c.x : FENCE.x0 * T + 7;
+        const fy = c.top ? FENCE.y0 * T + 12 : c.y - 3;
+        particles.push({ x: fx, y: fy, z: 4, vx: rand(-14, 14), vy: rand(-6, 6), vz: rand(10, 30), life: 0, max: rand(0.6, 1.1), size: 1, kind: 'debris' });
+      }
+      if (Math.random() < dt * 0.25) {
+        groundCtx.fillStyle = Math.random() < 0.5 ? '#4a1410' : '#5e1a12';
+        groundCtx.fillRect(Math.round(c.x + rand(-3, 3)), Math.round(c.y + rand(-1, 2)), 1, 1);
+      }
       if (c.pressing! <= 0) pickFenceTarget(c);
       return;
     }
@@ -494,11 +529,22 @@ function drawChar(c: Char, t: number): void {
   ctx.ellipse(sx(c.x), sy(c.y) - S, im.width * 0.42 * S, 1.6 * S, 0, 0, Math.PI * 2);
   ctx.fill();
   drawSprite(im, c.x - im.width / 2, c.y - im.height + breathe, c.flip);
+  // Red eyes on the undead (none from behind). Remembered so they can glow at night.
+  if (c.undead && c.dir !== 'up' && !(c.hit! > 0)) {
+    const ey = c.y - im.height + (im.height > 13 ? 4 : 3);
+    const pts = c.dir === 'down' ? [[c.x - 2, ey], [c.x + 1, ey]] : [[c.x + (c.flip ? 1 : -2), ey]];
+    for (const [x, y] of pts) {
+      px(x, y, 1, '#c8241a');
+      eyes.push({ x, y });
+    }
+  }
 }
+
+const eyes: { x: number; y: number }[] = [];
 
 // ---------- Effects ----------
 
-interface Particle { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; kind: 'fire' | 'ember' | 'smoke' | 'debris' | 'fly' }
+interface Particle { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; kind: 'fire' | 'ember' | 'smoke' | 'debris' | 'gib' }
 const particles: Particle[] = [];
 const explosions: { x: number; y: number; age: number }[] = [];
 const flashes: { x: number; y: number; age: number }[] = [];
@@ -506,7 +552,8 @@ const fireflies: { x: number; y: number; phase: number }[] = [];
 const crows: { cx: number; cy: number; r: number; a: number; speed: number; h: number }[] = [];
 
 function spawnEffects(): void {
-  for (let i = 0; i < 26; i++) fireflies.push({ x: rand(14, 46) * T, y: rand(5, 27) * T, phase: rand(0, 10) });
+  for (let i = 0; i < 70; i++) fireflies.push({ x: rand(0, COLS) * T, y: rand(0, ROWS) * T, phase: rand(0, 10) });
+  for (let i = 0; i < 9; i++) fog.push({ x: rand(0, WORLD_W), y: rand(2, 28) * T, r: rand(40, 90), v: rand(3, 7) });
   crows.push({ cx: 21 * T, cy: 9 * T, r: 60, a: 0, speed: 0.7, h: 34 });
   crows.push({ cx: 21 * T, cy: 9 * T, r: 44, a: 2.2, speed: 0.85, h: 40 });
   crows.push({ cx: 9 * T, cy: 22 * T, r: 30, a: 4, speed: 1.1, h: 26 });
@@ -533,7 +580,7 @@ function updateEffects(dt: number): void {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.z += p.vz * dt;
-    if (p.kind === 'debris') {
+    if (p.kind === 'debris' || p.kind === 'gib') {
       p.vz -= 120 * dt;
       if (p.z < 0) { p.z = 0; p.vz *= -0.3; p.vx *= 0.6; p.vy *= 0.6; }
     }
@@ -551,7 +598,7 @@ function updateEffects(dt: number): void {
 function explode(x: number, y: number): void {
   explosions.push({ x, y, age: 0 });
   flashes.push({ x, y, age: 0 });
-  shake = 0.45;
+  shake = 0.6;
   for (let i = 0; i < 26; i++) {
     const a = rand(0, Math.PI * 2);
     const v = rand(20, 70);
@@ -575,7 +622,14 @@ function explode(x: number, y: number): void {
     c.kvy = (dy / (d || 1)) * k;
     c.hit = 0.4;
     c.pressing = 0;
-    groundCtx.drawImage(A.blood[Math.floor(Math.random() * A.blood.length)], Math.round(c.x - 4), Math.round(c.y - 4));
+    for (let i = 0; i < 3; i++) {
+      groundCtx.drawImage(A.blood[Math.floor(Math.random() * A.blood.length)], Math.round(c.x - 6 + rand(-4, 4)), Math.round(c.y - 5 + rand(-3, 3)));
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = Math.atan2(dy, dx) + rand(-0.8, 0.8);
+      const v = rand(25, 60);
+      particles.push({ x: c.x, y: c.y - 4, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: rand(20, 50), life: 0, max: rand(0.7, 1.2), size: Math.random() < 0.3 ? 2 : 1, kind: 'gib' });
+    }
     setTimeout(() => pickFenceTarget(c), 900);
   }
 }
@@ -587,16 +641,21 @@ let autoTime = true;
 let dayCount = 4;
 
 const SKY: [number, [number, number, number]][] = [
-  [0, [64, 68, 116]],
-  [4.8, [64, 68, 116]],
-  [6.4, [196, 140, 150]],
-  [8, [255, 248, 236]],
-  [16.8, [255, 248, 236]],
-  [18.4, [238, 150, 104]],
-  [19.8, [70, 62, 112]],
-  [21, [64, 68, 116]],
-  [24, [64, 68, 116]],
+  // Gritty light: a washed-out day, a blood-orange dusk, a cold dark night
+  [0, [66, 72, 104]],
+  [4.8, [66, 72, 104]],
+  [6.4, [170, 120, 118]],
+  [8, [232, 228, 208]],
+  [16.8, [232, 228, 208]],
+  [18.4, [212, 112, 80]],
+  [19.8, [62, 52, 88]],
+  [21, [66, 72, 104]],
+  [24, [66, 72, 104]],
 ];
+
+function darkness(h: number): number {
+  return clamp((255 - ambient(h)[1]) / 190, 0, 1);
+}
 
 function ambient(h: number): [number, number, number] {
   for (let i = 0; i < SKY.length - 1; i++) {
@@ -633,7 +692,9 @@ function drawLighting(t: number): number {
     const flick = 0.9 + 0.06 * Math.sin(t * 13) + 0.04 * Math.sin(t * 29 + 1);
     glow(FIRE.x, FIRE.y - 2, 78 * flick, '255,150,70', 0.95 * dark);
     glow(FIRE.x, FIRE.y - 2, 30 * flick, '255,210,140', 0.8 * dark);
-    const lampOn = Math.sin(t * 0.7) > -0.92 || Math.sin(t * 40) > 0;
+    // A failing lamp: steady for a while, then it stutters
+    const failing = Math.sin(t * 0.55) < -0.35;
+    const lampOn = !failing || Math.sin(t * 47) * Math.sin(t * 13) > 0.15;
     if (lampOn) glow(lamp.x + 20, lamp.y + 8, 56, '255,226,160', 0.75 * dark);
     glow(barnRed.x + 40, barnRed.y + 58, 26, '255,196,110', 0.8 * dark);
     glow(barnBrown.x + 40, barnBrown.y + 58, 22, '255,196,110', 0.6 * dark);
@@ -694,6 +755,7 @@ function render(t: number): void {
   ctx.fillRect(sx(FIRE.x - 1), sy(FIRE.y - 2), 2 * S, 5 * S);
 
   // Everything that stands up, drawn back to front
+  eyes.length = 0;
   const list: { y: number; draw: () => void }[] = [];
   for (const p of props) list.push({ y: p.sortY!, draw: () => drawSprite(p.im, p.x, p.y, p.flip) });
   for (const c of chars) list.push({ y: c.y, draw: () => drawChar(c, t) });
@@ -709,6 +771,8 @@ function render(t: number): void {
       drawSprite(frame, p.x - frame.width / 2, p.y - p.z - frame.height / 2, false, 0.55 * (1 - k));
     } else if (p.kind === 'debris') {
       px(p.x, p.y - p.z, p.size, '#4a3a2c');
+    } else if (p.kind === 'gib') {
+      px(p.x, p.y - p.z, p.size, '#6e1812');
     }
   }
   for (const e of explosions) {
@@ -726,6 +790,27 @@ function render(t: number): void {
     drawSprite(f, x - f.width / 2, y - c.h, Math.cos(c.a + Math.PI / 2) < 0);
   }
 
+  // Ash drifting down
+  for (const f of fireflies) {
+    const x = f.x + Math.sin(t * 0.5 + f.phase) * 10 + t * 3;
+    const y = ((f.y + t * 7 + f.phase * 40) % (WORLD_H + 20)) - 10;
+    px(((x % WORLD_W) + WORLD_W) % WORLD_W, y, 1, f.phase > 5 ? '#8c887c' : '#6e6b62');
+  }
+
+  // Low fog rolling across the ground, thicker after dark
+  const dk = darkness(hour);
+  for (const f of fog) {
+    const x = ((f.x + t * f.v) % (WORLD_W + 200)) - 100;
+    const pxx = sx(x);
+    const pyy = sy(f.y);
+    const pr = f.r * S;
+    const g = ctx.createRadialGradient(pxx, pyy, 0, pxx, pyy, pr);
+    g.addColorStop(0, `rgba(150,158,148,${0.1 + dk * 0.12})`);
+    g.addColorStop(1, 'rgba(150,158,148,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(pxx - pr, pyy - pr, pr * 2, pr * 2);
+  }
+
   const dark = drawLighting(t);
 
   // Bright things drawn after the lighting, so night doesn't dim them
@@ -739,27 +824,52 @@ function render(t: number): void {
       if (Math.sin(p.life * 30) > -0.3) px(p.x, p.y - p.z, 1, '#ff9a3a');
     }
   }
-  if (dark > 0.3) {
-    for (const f of fireflies) {
-      const x = f.x + Math.sin(t * 0.6 + f.phase) * 14;
-      const y = f.y + Math.cos(t * 0.45 + f.phase * 1.3) * 9;
-      const on = 0.5 + 0.5 * Math.sin(t * 2.4 + f.phase * 3);
-      if (on > 0.35) {
-        ctx.globalAlpha = on * (dark - 0.3) * 1.4;
-        px(x, y, 1, '#e8ff9a');
-        ctx.globalAlpha = 1;
-      }
+  // Undead eyes glow in the dark
+  if (dark > 0.15) {
+    for (const e of eyes) {
+      ctx.globalAlpha = Math.min(1, dark * 1.2);
+      px(e.x, e.y, 1, '#ff2a18');
+      const gx = sx(e.x + 0.5);
+      const gy = sy(e.y + 0.5);
+      const gr = 4 * S;
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+      g.addColorStop(0, `rgba(255,40,20,${0.35 * dark})`);
+      g.addColorStop(1, 'rgba(255,40,20,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
     }
+    ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = 'source-over';
 
-  // Vignette
-  const vg = ctx.createRadialGradient(DW / 2, DH / 2, Math.min(DW, DH) * 0.35, DW / 2, DH / 2, Math.max(DW, DH) * 0.75);
+  // Heavy vignette
+  const vg = ctx.createRadialGradient(DW / 2, DH / 2, Math.min(DW, DH) * 0.3, DW / 2, DH / 2, Math.max(DW, DH) * 0.72);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, `rgba(0,0,0,${0.35 + dark * 0.25})`);
+  vg.addColorStop(1, `rgba(4,6,4,${0.5 + dark * 0.3})`);
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, DW, DH);
+
+  // Film grain, one grain per art pixel, shifting every frame
+  ctx.globalAlpha = 0.055;
+  const ox = -Math.floor(Math.random() * 64) * S;
+  const oy = -Math.floor(Math.random() * 64) * S;
+  const gw = grain.width * S;
+  for (let y = oy; y < DH; y += gw) for (let x = ox; x < DW; x += gw) ctx.drawImage(grain, x, y, gw, gw);
+  ctx.globalAlpha = 1;
 }
+
+const fog: { x: number; y: number; r: number; v: number }[] = [];
+const grain = (() => {
+  const [c, x] = canvasOf(128, 128);
+  const d = x.createImageData(128, 128);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const v = Math.random() < 0.5 ? 0 : 255;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+    d.data[i + 3] = Math.random() < 0.35 ? 255 : 0;
+  }
+  x.putImageData(d, 0, 0);
+  return c;
+})();
 
 function drawWindmill(t: number): void {
   const { x, y } = windmill;
