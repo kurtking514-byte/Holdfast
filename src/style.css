@@ -324,3 +324,10 @@ body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 140px); }
 .xpbar { height: 6px; background: #2a2923; border-radius: 3px; overflow: hidden; margin: 4px 0; }
 .xpbar i { display: block; height: 100%; background: #e0b04a; }
 .xpbar.mood i { background: linear-gradient(90deg, #c0392b, #e0b04a 40%, #8fd16a); }
+
+/* Gear */
+.slots.gear li { gap: 8px; align-items: center; }
+.slots.gear .slot-name { flex: none; width: 54px; font-size: 12px; opacity: 0.6; }
+.slots.gear .slot-what { flex: 1; min-width: 0; }
+.slots.gear .slot-what small { display: block; }
+.btn.small { padding: 6px 10px; font-size: 13px; flex: none; }

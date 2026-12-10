@@ -4,6 +4,7 @@
 
 import { SKILLS, SkillId } from './data';
 import { Img, Rgb, canvasOf, gradeSurvivor } from './art';
+import type { BackId, BodyId, GunId, HeadId } from './gear';
 
 export type Melee = 'knife' | 'bat' | 'pipe' | 'machete' | 'crowbar';
 
@@ -18,6 +19,11 @@ export interface Look {
   pants: number;
   weapon: Melee;
   outfit?: Outfit; // a faction's uniform, worn over everything else
+  // Gear (see gear.ts)
+  gun?: GunId;
+  head?: HeadId | null;
+  body?: BodyId | null;
+  back?: BackId | null;
 }
 
 /** Faction uniforms: Tollmen scrap armour, Choir robes, Mercy Ward scrubs, Grid hi-vis and hard hats. */
@@ -158,7 +164,8 @@ const SIDE_LEGS = {
 };
 
 type Arm = 'rest' | 'fwd' | 'back' | 'raise' | 'strike' | 'aim' | 'recoil' | 'workUp' | 'workDown';
-type Weapon = Melee | 'pistol';
+type Weapon = Melee | GunId;
+const isGun = (w: Weapon) => w === 'pistol' || w === 'shotgun' || w === 'rifle';
 interface Spec { by: number; headBy?: number; legs: string[]; main: Arm; off: Arm; weapon: Weapon | null }
 
 const OUTLINE = '#0e0d0b';
@@ -186,6 +193,9 @@ interface Palette {
   skin: string; hair: string; torso: string; sleeve: string; pants: string; hat: string; skill: string;
   top: (typeof TOPS)[number]; hairStyle: (typeof HAIR)[number]; face: (typeof FACE)[number]; topCol: string; under: string;
   outfit?: Outfit;
+  head?: HeadId | null;
+  body?: BodyId | null;
+  back?: BackId | null;
 }
 
 function paletteOf(l: Look, skill: SkillId, band?: string): Palette {
@@ -204,7 +214,16 @@ function paletteOf(l: Look, skill: SkillId, band?: string): Palette {
     hairStyle: HAIR[l.hair % HAIR.length],
     face: FACE[l.face % FACE.length],
     outfit: l.outfit,
+    head: l.outfit ? null : l.head,
+    body: l.outfit ? null : l.body,
+    back: l.outfit ? null : l.back,
   };
+  // Clothes from gear
+  if (p.body === 'hoodie') Object.assign(p, { top: 'hoodie', torso: '#2c2e32', topCol: '#2c2e32', sleeve: '#2c2e32', under: '#2c2e32' });
+  if (p.body === 'overalls') Object.assign(p, { top: 'overalls', topCol: '#3c5a7a', torso: shade('#3c5a7a', 0.85), pants: shade('#3c5a7a', 0.85), under: '#b8b0a0', sleeve: '#b8b0a0' });
+  if (p.body === 'policevest') Object.assign(p, { top: 'vest', torso: '#262c40', topCol: '#262c40' });
+  if (p.body === 'riotarmour') Object.assign(p, { top: 'jacket', torso: '#24262a', topCol: '#24262a', sleeve: '#2e3034', under: '#2e3034', pants: '#232427' });
+  if (p.body === 'scrubs') Object.assign(p, { top: 'jacket', torso: '#3f8a82', topCol: '#3f8a82', sleeve: '#3f8a82', pants: '#3a7a72', under: '#3f8a82' });
   // Uniforms replace the everyday clothes
   if (l.outfit === 'scrap') Object.assign(p, { top: 'vest', torso: '#5e5446', topCol: '#7a6a54', sleeve: '#4a4038', pants: '#3a3530' });
   if (l.outfit === 'robe') Object.assign(p, { top: 'hoodie', torso: '#77766c', topCol: '#77766c', sleeve: '#77766c', pants: '#6a695f', under: '#77766c' });
@@ -283,6 +302,26 @@ function headOf(dir: Dir, p: Palette): Px {
     const hood = shade(torso, 0.9);
     for (let y = 1; y <= 5; y++) for (let x = 0; x < 14; x++) if (g[y][x] === p.hair || (y <= 2 && g[y][x] === skin)) set(x, y, hood);
   }
+  // Gear on the head
+  if (p.head === 'hood') {
+    const hood = '#26262a';
+    for (let y = 1; y <= 5; y++) for (let x = 0; x < 14; x++) if (g[y][x] === p.hair || g[y][x] === p.hat || ((y <= 2 || dir === 'up') && g[y][x] === skin)) set(x, y, hood);
+  }
+  if (p.head === 'bikehelmet' || p.head === 'riothelmet') {
+    const shell = p.head === 'bikehelmet' ? '#b8402a' : '#2a2c30';
+    for (const y of [1, 2]) for (let x = 0; x < 14; x++) {
+      const c = get(x, y);
+      if (c && c !== OUTLINE && c !== EYE) set(x, y, shell);
+    }
+    for (let x = 0; x < 14; x++) if (get(x, 1) === shell) { set(x, 1, shade(shell, 1.35)); break; } // a glint
+    if (p.head === 'bikehelmet') for (let x = 0; x < 14; x++) if (get(x, 2) === shell && x % 3 === 0) set(x, 2, '#1c1a18'); // vents
+    if (p.head === 'riothelmet' && dir !== 'up') {
+      // The visor over the eyes
+      const visor = '#7a98a8';
+      for (let x = 0; x < 14; x++) if (get(x, 3) === skin || get(x, 3) === p.hair) set(x, 3, visor);
+      for (let x = 0; x < 14; x++) if (get(x, 4) === EYE) set(x, 4, shade(visor, 0.6));
+    }
+  }
   if (p.outfit === 'scrubs') {
     const mask = '#d4e2de';
     if (dir === 'down') for (let x = 4; x <= 9; x++) set(x, 5, mask);
@@ -327,6 +366,13 @@ function torsoOf(dir: Dir, p: Palette, build: number): Px {
   if (p.outfit === 'hivis') for (const y of [2, 3]) for (let x = x0; x <= x1; x++) if (isT(x, y) && y === 2) set(x, y, '#ece27a');
   if (p.outfit === 'robe') for (let x = x0; x <= x1; x++) if (isT(x, 4)) set(x, 4, '#b8a070'); // a rope belt
   if (p.outfit === 'scrubs' && dir === 'down') { set(6, 0, p.skin); set(7, 0, p.skin); }
+  // Gear on the body
+  if (p.body === 'policevest') for (let x = x0; x <= x1; x++) if (isT(x, 1) && (dir === 'up' || x % 2)) set(x, 1, '#c8c49a');
+  if (p.body === 'riotarmour') {
+    for (let y = 0; y < 4; y++) for (let x = x0; x <= x1; x++) if (isT(x, y) && (x + y) % 3 === 0) set(x, y, '#3e4248');
+    if (dir !== 'side') { set(x0, 0, '#4a4e54'); set(x1, 0, '#4a4e54'); }
+  }
+  if (p.body === 'scrubs' && dir === 'down') { set(6, 0, p.skin); set(7, 0, p.skin); }
   return g;
 }
 
@@ -337,8 +383,8 @@ function weaponLine(x: number, y: number, dx: number, dy: number, n: number): [n
   return pts;
 }
 
-const WEAPON_LEN: Record<Weapon, number> = { knife: 2, machete: 3, crowbar: 3, pipe: 4, bat: 4, pistol: 2 };
-const WEAPON_COL: Record<Weapon, string> = { knife: STEEL, machete: STEEL, crowbar: RED_BAR, pipe: STEEL_DARK, bat: WOOD, pistol: GUN };
+const WEAPON_LEN: Record<Weapon, number> = { knife: 2, machete: 3, crowbar: 3, pipe: 4, bat: 4, pistol: 2, shotgun: 4, rifle: 5 };
+const WEAPON_COL: Record<Weapon, string> = { knife: STEEL, machete: STEEL, crowbar: RED_BAR, pipe: STEEL_DARK, bat: WOOD, pistol: GUN, shotgun: GUN, rifle: GUN };
 
 /** Draws one full frame. */
 function frame(dir: Dir, spec: Spec, p: Palette, build: number): Px {
@@ -357,6 +403,24 @@ function frame(dir: Dir, spec: Spec, p: Palette, build: number): Px {
   const torso = torsoOf(dir, p, build);
   stamp(torso, 7 + by);
   if (by < 0) stamp([torso[5]], 12); // fill the gap at the hips
+  // A backpack: the whole pack from behind, a bump from the side, straps from the front
+  if (p.back === 'backpack') {
+    const bag = '#5e4a2e';
+    const y0 = 8 + by;
+    if (dir === 'up') {
+      for (let y = y0 - 1; y <= y0 + 3; y++) for (let x = 4; x <= 9; x++) set(x, y, x === 4 || x === 9 || y === y0 - 1 || y === y0 + 3 ? OUTLINE : bag);
+      set(5, y0 + 1, shade(bag, 1.3));
+      set(8, y0 + 1, shade(bag, 1.3));
+    } else if (dir === 'side') {
+      for (let y = y0 - 1; y <= y0 + 3; y++) { set(9, y, bag); set(10, y, OUTLINE); }
+      set(9, y0 - 1, OUTLINE);
+    } else {
+      set(4, y0 - 1, '#3e301e');
+      set(9, y0 - 1, '#3e301e');
+      set(4, y0, '#3e301e');
+      set(9, y0, '#3e301e');
+    }
+  }
   if (spec.legs === FRONT_LEGS.crouch) { set(1, 14, OUTLINE); set(2, 14, p.pants); set(11, 14, p.pants); set(12, 14, OUTLINE); }
   if (spec.legs === SIDE_LEGS.crouch) { set(1, 14, OUTLINE); set(2, 14, p.pants); set(3, 14, p.pants); }
 
@@ -448,13 +512,13 @@ function frame(dir: Dir, spec: Spec, p: Palette, build: number): Px {
     if (front) {
       if (arm === 'raise') pts = weaponLine(hx, hy - 1, 0, -1, n);
       else if (arm === 'strike') pts = weaponLine(hx + out, hy + 1, out, 1, n);
-      else if (w === 'pistol') pts = weaponLine(hx, hy + 1, 0, 1, 2);
+      else if (isGun(w)) pts = weaponLine(hx, hy + 1, 0, 1, Math.min(n, 3));
       else if (long) pts = weaponLine(hx + out, hy + 1, 0, -1, n + 1);
       else pts = weaponLine(hx, hy + 1, 0, 1, n);
     } else if (arm === 'raise') pts = weaponLine(hx + 1, hy - 1, 1, -1, n);
-    else if (arm === 'strike' || arm === 'aim' || arm === 'recoil' || w === 'pistol' || !long) pts = weaponLine(hx - 1, hy, -1, 0, n);
+    else if (arm === 'strike' || arm === 'aim' || arm === 'recoil' || isGun(w) || !long) pts = weaponLine(hx - 1, hy, -1, 0, n);
     else pts = weaponLine(hx - 1, hy - 1, -1, -1, n - 1);
-    pts.forEach(([x, y]) => set(x, y, WEAPON_COL[w]));
+    pts.forEach(([x, y], i) => set(x, y, w === 'rifle' && i < 2 ? WOOD : WEAPON_COL[w]));
     if (w === 'bat' && pts.length > 1) {
       // The thick end of the bat
       const [x, y] = pts[pts.length - 1];
@@ -481,7 +545,8 @@ function frame(dir: Dir, spec: Spec, p: Palette, build: number): Px {
 function poses(dir: Dir, l: Look, p: Palette, gun: boolean): Record<Pose, Px[]> {
   const L = dir === 'side' ? SIDE_LEGS : FRONT_LEGS;
   const side = dir === 'side';
-  const carry: Weapon = gun ? 'pistol' : l.weapon;
+  const firearm: Weapon = l.outfit ? 'pistol' : l.gun ?? 'pistol';
+  const carry: Weapon = gun ? firearm : l.weapon;
   const walkLegs = side ? [SIDE_LEGS.apart, SIDE_LEGS.pass, SIDE_LEGS.apart, SIDE_LEGS.pass] : [FRONT_LEGS.liftR, FRONT_LEGS.stand, FRONT_LEGS.liftL, FRONT_LEGS.stand];
   const swing: [Arm, Arm][] = [['fwd', 'back'], ['rest', 'rest'], ['back', 'fwd'], ['rest', 'rest']];
   const f = (s: Spec) => frame(dir, s, p, l.build);
@@ -496,8 +561,8 @@ function poses(dir: Dir, l: Look, p: Palette, gun: boolean): Record<Pose, Px[]> 
       f({ by: 1, legs: L.stand, main: 'strike', off: 'back', weapon: l.weapon }),
     ],
     shoot: [
-      f({ by: 0, legs: L.stand, main: 'aim', off: 'rest', weapon: 'pistol' }),
-      f({ by: 0, legs: L.stand, main: 'recoil', off: 'rest', weapon: 'pistol' }),
+      f({ by: 0, legs: L.stand, main: 'aim', off: 'rest', weapon: firearm }),
+      f({ by: 0, legs: L.stand, main: 'recoil', off: 'rest', weapon: firearm }),
     ],
     work: [
       f({ by: 2, legs: L.crouch, main: 'workUp', off: 'workDown', weapon: null }),
@@ -510,7 +575,7 @@ const cache = new Map<string, PersonSprites>();
 
 /** All of someone's frames, graded like the rest of the game's people. `gun`: carrying a pistol. */
 export function personSprites(l: Look, skill: SkillId, gun = false, band?: string): PersonSprites {
-  const key = `${l.build}.${l.skin}.${l.hair}.${l.hairColor}.${l.face}.${l.top}.${l.topColor}.${l.pants}.${l.weapon}.${l.outfit ?? ''}|${skill}|${gun}|${band ?? ''}`;
+  const key = `${l.build}.${l.skin}.${l.hair}.${l.hairColor}.${l.face}.${l.top}.${l.topColor}.${l.pants}.${l.weapon}.${l.outfit ?? ''}.${l.gun ?? ''}.${l.head ?? ''}.${l.body ?? ''}.${l.back ?? ''}|${skill}|${gun}|${band ?? ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const p = paletteOf(l, skill, band);

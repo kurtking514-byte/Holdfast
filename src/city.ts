@@ -125,6 +125,7 @@ export interface ZoneRecord {
   claimed: boolean;
   found: string[]; // ids of notes already taken from here
   holder?: string | null; // a faction that has moved in (a FactionId)
+  dropped?: string[]; // gear the fallen left here (GearIds)
 }
 
 export const cityZone = (id: string) => CITY.find((z) => z.id === id);

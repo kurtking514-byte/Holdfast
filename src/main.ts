@@ -8,6 +8,7 @@ import {
 } from './state';
 import { gainXp, removeSurvivor, tick } from './sim';
 import { XP } from './traits';
+import { GEAR, GearId, GearSlot, equip, unequip } from './gear';
 import { W as WB, letGo, moraleAll } from './wellbeing';
 import { drawSimple } from './render';
 import { drawPixel } from './render-pixel';
@@ -15,7 +16,7 @@ import { Art, loadArt } from './art';
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
 import {
-  bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml, survivorHtml,
+  bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml, survivorHtml, gearPickHtml,
   fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml,
 } from './ui';
 import { FactionId, FACTIONS, afterAttack, answerEvent, completeRequest, factionAt, factionsAfterFight, guardsFor, trade } from './factions';
@@ -38,6 +39,7 @@ type Mode =
   | { kind: 'squad'; zone: string; picked: number[] } // choosing who goes out
   | { kind: 'journal' }
   | { kind: 'survivor'; id: number; back: Mode } // one person's card; closing goes back to where you were
+  | { kind: 'gear'; id: number; slot: GearSlot; back: Mode } // choosing gear for one slot
   | { kind: 'fallen' } // nobody is left: the game is lost
   | { kind: 'faction'; id: FactionId }
   | { kind: 'contacts' }
@@ -187,6 +189,46 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'survivor-back': () => {
     if (mode.kind === 'survivor') mode = mode.back;
+  },
+  'gear-slot': (el) => {
+    if (mode.kind !== 'survivor') return;
+    mode = { kind: 'gear', id: mode.id, slot: el.dataset.slot as GearSlot, back: mode.back };
+  },
+  equip: (el) => {
+    if (mode.kind !== 'gear') return;
+    const id = mode.id;
+    const v = s.survivors.find((x) => x.id === id);
+    const item = el.dataset.gear as GearId;
+    const at = s.gear.indexOf(item);
+    if (!v || v.away || at < 0) return;
+    s.gear.splice(at, 1);
+    const old = equip(v.look, item);
+    if (old) s.gear.push(old);
+    mode = { kind: 'survivor', id, back: mode.back };
+    saveNow();
+  },
+  unequip: () => {
+    if (mode.kind !== 'gear') return;
+    const id = mode.id;
+    const v = s.survivors.find((x) => x.id === id);
+    if (!v || v.away) return;
+    const old = unequip(v.look, mode.slot);
+    if (old) s.gear.push(old);
+    mode = { kind: 'survivor', id, back: mode.back };
+    saveNow();
+  },
+  'gear-back': () => {
+    if (mode.kind === 'gear') mode = { kind: 'survivor', id: mode.id, back: mode.back };
+  },
+  'make-gear': (el) => {
+    const item = el.dataset.gear as GearId;
+    const cost = GEAR[item]?.make;
+    const shop = s.buildings.some((b) => b.built && b.type === 'workshop' && b.workers.length);
+    if (!cost || !shop || s.res.materials < cost) return;
+    s.res.materials -= cost;
+    s.gear.push(item);
+    toast(`The Workshop made a ${GEAR[item].name.toLowerCase()}. It's in the stash.`);
+    saveNow();
   },
   contacts: () => { mode = { kind: 'contacts' }; },
   'open-faction': (el) => {
@@ -459,6 +501,7 @@ function startFight(): void {
   const plan = planFight(s, r.undead, undeadMix(Math.floor(s.time / 24) + 1, cz.danger), !!holder);
   const z = makeZone(zoneDef(s.seed, cz), members, t.materials, {
     undead: plan.undead, searched: r.searched, notes, people, night, mix: plan.mix, sightBonus: plan.sightBonus, horde: plan.horde,
+    gearKind: cz.kind, dropped: (r.dropped ?? []) as GearId[],
   });
   if (onMap) leaveMap();
   fight = { z, zone: cz.id, barricade: false, baseCam: { ...cam } };
@@ -473,6 +516,7 @@ function startFight(): void {
   clampCamera();
   const left = z.zombies.length;
   if (night) toast("It's night. The Hollows see less in the dark, but they hear more and move faster.");
+  if (r.dropped?.length) toast('What your fallen carried is still in here somewhere, in one of the crates or shelves.');
   if (people) toast(`The squad reaches ${the(cz.name)}. ${z.people.length} armed people hold it. Keep to cover, and keep quiet until you're close.`);
   else toast(left ? `The squad reaches ${the(cz.name)}. ${left} undead in there. Tap the ground to move.` : `The squad reaches ${the(cz.name)}. It's quiet.`);
 }
@@ -487,6 +531,8 @@ function endFight(): void {
     r.undead = z.zombies.length;
     r.scouted = true;
     r.searched = [...z.loot.entries()].filter(([, v]) => v === null).map(([i]) => i);
+    // Gear stays where it fell; a wiped squad leaves what it found too
+    r.dropped = [...z.leftover, ...z.dropped, ...(z.result === 'wiped' ? z.foundGear : [])];
     if (z.result === 'left') r.found.push(...z.notesFound);
     if (z.faction) afterAttack(s, z.faction as FactionId, fight.zone, z.peopleAlerted || z.peopleKilled > 0, z.peopleKilled, z.peopleGone, toast);
     factionsAfterFight(s, fight.zone, z.shots, z.kills, r.undead === 0 && !r.holder, toast);
@@ -526,6 +572,7 @@ function endFight(): void {
       ammo: z.found.ammo + z.squad.reduce((n, f) => n + f.ammo, 0),
     };
     t.notes = [...z.notesFound];
+    t.gear = [...z.foundGear];
   } else s.trip = null;
   Object.assign(cam, fight.baseCam);
   fight = null;
@@ -587,10 +634,10 @@ function renderUI(): void {
   else if (mode.kind === 'event') sheet = eventHtml(s);
   else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked);
   else if (mode.kind === 'journal') sheet = journalHtml(s);
-  else if (mode.kind === 'survivor') {
+  else if (mode.kind === 'survivor' || mode.kind === 'gear') {
     const id = mode.id;
     const v = s.survivors.find((x) => x.id === id);
-    sheet = v ? survivorHtml(s, v) : '';
+    sheet = !v ? '' : mode.kind === 'gear' ? gearPickHtml(s, v, mode.slot) : survivorHtml(s, v);
   }
   else if (mode.kind === 'fallen') sheet = fallenHtml(s);
   if (sheet !== lastSheet) {

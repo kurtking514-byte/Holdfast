@@ -13,6 +13,7 @@ import {
 import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './story';
 import { factionsDay, factionsTrip } from './factions';
 import { directorDay } from './director';
+import { GEAR } from './gear';
 import { isNight } from './zones';
 import { RANKS, TRAITS, XP, eatMult, rankOf, workMult } from './traits';
 import { W, hurtWork, moraleAll, moraleWork, wellbeingTick } from './wellbeing';
@@ -327,6 +328,10 @@ function travel(s: GameState, dt: number, log: Log): void {
     for (const v of people) v.away = false;
     for (const k of Object.keys(t.carry) as ResourceId[]) s.res[k] += t.carry[k];
     for (const id of t.notes) if (!s.notes.includes(id)) s.notes.push(id);
+    if (t.gear?.length) {
+      s.gear.push(...t.gear);
+      log(`New gear in the stash: ${t.gear.map((g) => `${GEAR[g].icon} ${GEAR[g].name}`).join(', ')}. Tap someone in the Barn to put it on.`);
+    }
     s.trip = null;
     const got = (Object.keys(t.carry) as ResourceId[]).filter((k) => t.carry[k] > 0).map((k) => `${Math.floor(t.carry[k])} ${k}`).join(', ');
     log(`The squad is home from ${the(name)}${got ? ` with ${got}` : ''}.`);

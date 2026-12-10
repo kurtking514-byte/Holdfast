@@ -10,6 +10,7 @@ import { Z, isNight, newKindsText } from './zones';
 import { expectText } from './director';
 import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
 import { W as WB, moodName, moraleTarget } from './wellbeing';
+import { GEAR, GearId, GearSlot, MAKEABLE, SLOTS, SLOT_NAME, slotItem } from './gear';
 import { ZoneState, canLeave } from './zone';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
@@ -155,6 +156,8 @@ export function buildingHtml(s: GameState, b: Building): string {
     html += `<p>${status}</p>`;
   }
 
+  if (b.type === 'workshop' && b.built) html += makeHtml(s, b);
+
   if (b.type === 'hq') {
     const list = s.survivors
       .map((v) => {
@@ -284,7 +287,7 @@ export function survivorHtml(s: GameState, v: Survivor): string {
        <p class="hint">${Math.floor(v.xp)} / ${next.at} experience to ${next.icon} ${next.name}. They learn from working a job that suits them (about ${Math.round(XP.JOB_MATCHED * 24 * 10) / 10} a day), from other work more slowly, and most from fights: ${XP.FIGHT} for coming home, plus ${XP.KILL} for each kill.</p>`
     : '<p class="hint">As good as they get.</p>';
   const job = v.away ? 'Out on a trip' : v.job !== null ? `Works at the ${buildingName(s, s.buildings.find((b) => b.id === v.job)!)}` : v.site ? 'Building' : 'Idle';
-  const st = fightStats(v.skill, v.trait, v.xp);
+  const st = fightStats(v.skill, v.trait, v.xp, v.look);
   const rankLine = r ? `<p>${RANKS[r].icon} <b>${RANKS[r].name}</b>: works ${r === 2 ? '25' : '10'}% faster, +${r} health in fights, and shoots ${r * 4}% straighter.</p>` : '<p><b>Rookie</b></p>';
   return `${head(v.name)}
     <div class="who"><img class="portrait" src="${portraitUrl(v.look, v.skill)}" alt="">
@@ -292,8 +295,48 @@ export function survivorHtml(s: GameState, v: Survivor): string {
       <p>${tr.icon} <b>${tr.name}</b>${tr.flaw ? ' <small class="bad">(a flaw)</small>' : ''}<br><small class="hint">${tr.desc}</small></p></div></div>
     ${rankLine}${bar}
     ${healthHtml(s, v, st.maxHp)}
+    ${gearHtml(s, v)}
     <p class="hint">${job}</p>
     <div class="row"><button class="btn" data-action="survivor-back">Back</button></div>`;
+}
+
+/** The gear section of a survivor's card: one row per slot. */
+function gearHtml(s: GameState, v: Survivor): string {
+  const rows = SLOTS.map((slot) => {
+    const g = slotItem(v.look, slot);
+    const spare = s.gear.some((x) => GEAR[x].slot === slot);
+    const can = !v.away && (spare || (g && slot !== 'melee' && g !== 'pistol'));
+    const what = g ? `${GEAR[g].icon} <b>${GEAR[g].name}</b> <small class="hint">${GEAR[g].desc}</small>` : '<small class="hint">nothing</small>';
+    return `<li><span class="slot-name">${SLOT_NAME[slot]}</span><span class="slot-what">${what}</span>
+      ${can ? `<button class="btn small" data-action="gear-slot" data-slot="${slot}">Change</button>` : ''}</li>`;
+  }).join('');
+  return `<p><b>Gear</b>${v.away ? ' <small class="hint">(they can change gear once home)</small>' : ''}</p><ul class="slots gear">${rows}</ul>`;
+}
+
+/** Choosing what goes in one slot, from the stash. */
+export function gearPickHtml(s: GameState, v: Survivor, slot: GearSlot): string {
+  const now = slotItem(v.look, slot);
+  const counts = new Map<GearId, number>();
+  for (const g of s.gear) if (GEAR[g].slot === slot) counts.set(g, (counts.get(g) ?? 0) + 1);
+  const rows = [...counts.entries()].map(([g, n]) => `<li><span class="slot-what">${GEAR[g].icon} <b>${GEAR[g].name}</b>${n > 1 ? ` ×${n}` : ''} <small class="hint">${GEAR[g].desc}</small></span>
+      <button class="btn small primary" data-action="equip" data-gear="${g}">Put on</button></li>`).join('');
+  const off = now && slot !== 'melee' && now !== 'pistol'
+    ? `<div class="row"><button class="btn" data-action="unequip">Take off the ${GEAR[now].name.toLowerCase()}</button></div>` : '';
+  return `${head(`${v.name}: ${SLOT_NAME[slot].toLowerCase()}`)}
+    <p>Now: ${now ? `${GEAR[now].icon} <b>${GEAR[now].name}</b>` : 'nothing'}</p>
+    ${rows ? `<ul class="slots gear">${rows}</ul>` : '<p class="hint">Nothing for this slot in the stash. Search crates in zones, or make something at a staffed Workshop.</p>'}
+    ${off}
+    <div class="row"><button class="btn" data-action="gear-back">Back</button></div>`;
+}
+
+/** The Workshop's list of gear it can make. */
+function makeHtml(s: GameState, b: Building): string {
+  const staffed = b.workers.length > 0;
+  const rows = MAKEABLE.map((g) => `<li><span class="slot-what">${GEAR[g].icon} <b>${GEAR[g].name}</b> <small class="hint">${GEAR[g].desc}</small></span>
+      <button class="btn small" data-action="make-gear" data-gear="${g}" ${staffed && s.res.materials >= GEAR[g].make! ? '' : 'disabled'}>🪵 ${GEAR[g].make}</button></li>`).join('');
+  const stash = s.gear.length ? s.gear.map((g) => GEAR[g].icon).join(' ') : 'empty';
+  return `<p><b>Make gear</b> <small class="hint">${staffed ? '(goes to the stash)' : '(needs a worker)'}</small></p><ul class="slots gear">${rows}</ul>
+    <p class="hint">Stash: ${stash}. Tap someone in the Barn to put gear on them.</p>`;
 }
 
 /** Where the trip is, in a few words, or '' when nobody is out. */
@@ -371,7 +414,7 @@ export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
       const doing = job ? `works at the ${buildingName(s, job)}` : 'idle';
       const full = !on && picked.length >= Z.MAX_SQUAD;
       return `<li><button class="pick-row${on ? ' on' : ''}" data-action="squad-toggle" data-id="${v.id}" ${full ? 'disabled' : ''}>
-        <span class="check">${on ? '✓' : ''}</span>${face(v)}<b>${v.name}${tags(v)}</b><small>${SKILLS[v.skill].name} · ❤${Math.max(1, Math.round(fightStats(v.skill, v.trait, v.xp).maxHp - v.injury))}</small>
+        <span class="check">${on ? '✓' : ''}</span>${face(v)}<b>${v.name}${tags(v)}</b><small>${SKILLS[v.skill].name} · ❤${Math.max(1, Math.round(fightStats(v.skill, v.trait, v.xp, v.look).maxHp - v.injury))}</small>
         <span class="job">${doing}</span></button></li>`;
     })
     .join('');
@@ -485,6 +528,8 @@ export function resultHtml(z: ZoneState): string {
     ${wiped ? '' : `<p>Found: ${lootText(z.found)}</p><p class="hint">Also carrying home: 🎯 ${ammo} unused rounds, 🪵 ${z.materials} materials.</p>`}
     <p>💀 Undead put down: ${z.kills}</p>
     ${z.peopleStart ? `<p>⚔ ${z.factionName.charAt(0).toUpperCase() + z.factionName.slice(1)}: ${z.peopleKilled} down, ${z.peopleFled} ran off${z.people.length ? `, ${z.people.length} still there` : ''}.${z.peopleGone ? ' <b class="good">The zone is free.</b>' : ''}</p>` : ''}
+    ${!wiped && z.foundGear.length ? `<p>Gear: ${z.foundGear.map((g) => `${GEAR[g].icon} ${GEAR[g].name}`).join(', ')}</p>` : ''}
+    ${z.dropped.length ? `<p class="hint">What the fallen carried stays here: ${z.dropped.map((g) => GEAR[g].icon).join(' ')}. Come back for it if you dare.</p>` : ''}
     ${!wiped && z.notesFound.length ? `<p>📓 Notes: ${z.notesFound.map((id) => `"${noteById(id)?.title}"`).join(', ')}</p>` : ''}
     ${!wiped ? '<p class="hint">They head home now. The loot arrives when they do.</p>' : ''}
     ${z.zombies.length === 0 ? `<p class="good">✓ ${the(z.def.name, true)} is cleared. Claim it from the map.</p>` : `<p class="hint">${z.zombies.length} undead are still in there. They'll still be there next time.</p>`}

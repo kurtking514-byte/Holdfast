@@ -763,6 +763,63 @@ The undead also lurch: their body dips and rises as they shuffle, so they don't 
     panicked 4 times. Low and hurt, 26 times, and they lost 1.25 survivors per fight.
   - **The Clinic:** with a medic, it cleaned a bite in 4 hours.
 
+**7c: gear.**
+- **Five slots:** in hand (melee), gun, head, body and back.
+  - **Always kept:** everyone has a melee weapon and a pistol, and keeps them.
+  - **The stash:** everything else waits there until you put it on someone.
+- **What it does:**
+
+| Slot | Gear | What it does |
+|---|---|---|
+| In hand | 🔪 Knife | 3 damage, 20% quicker, 30% quieter |
+| | 🔩 Pipe | 3 damage |
+| | 🪝 Crowbar | 3.5 damage |
+| | 🏏 Bat | 4 damage, 15% slower, a little louder |
+| | 🗡 Machete | 5 damage, a little quieter |
+| Gun | 🔫 Pistol | 6 damage (everyone has one) |
+| | 💥 Shotgun | 11 damage, +10% to hit, 2 tiles less range, 60% slower, 35% louder |
+| | 🔭 Rifle | 9 damage, +5% to hit, 3 tiles more range, 70% slower, 20% louder |
+| Head | ⛑ Bike helmet | +1 health |
+| | 🪖 Riot helmet | +2 health, 5% slower |
+| | 🧣 Dark hood | 15% quieter in melee |
+| Body | 🧥 Dark hoodie | 30% quieter in melee, no protection |
+| | 👖 Work overalls | searches a quarter faster |
+| | 🦺 Police vest | gunshots do 2 less damage |
+| | 🛡 Riot armour | every hit does 1 less (never below 1), bites infect 60% less often, 15% slower, 20% louder |
+| | 🥼 Scrubs | bites infect half as often; a medic in scrubs patches people up 50% faster |
+| Back | 🎒 Backpack | 40% more from crates, 5% slower |
+
+- **You can see it on them:**
+  - **Heads:** a red bike helmet with vents, a dark riot helmet with a visor, or a hood
+    over the hair.
+  - **Bodies:** navy with a light stripe for the police vest, dark plates for riot armour,
+    teal for scrubs, a dark hoodie, or blue overalls.
+  - **Backs:** a pack seen from behind, a bump from the side, straps from the front.
+  - **Guns:** shotguns and rifles are longer, and the rifle has a wooden stock.
+- **Where it comes from:**
+  - **Crates and shelves in zones:** each has a 5% chance of a piece (about one per fully
+    searched zone), and each kind of zone has its own list.
+    - Police station: vests, riot gear, shotguns and rifles.
+    - Hardware store: overalls, machetes, crowbars.
+    - School: backpacks, bats, hoodies.
+    - And so on for the other zones.
+  - **The Workshop:** a staffed one makes gear for materials, straight into the stash:
+    - pipe and dark hood: 6
+    - knife: 8
+    - bike helmet, hoodie and overalls: 12
+    - backpack: 20
+    - machete: 30
+  - **Not yet:** trading guns with the Tollmen.
+- **Putting it on:** open someone's card and tap **Change** on a slot. Pick from the stash
+  or take it off. People can only change gear while they're home.
+- **The fallen keep it:** when someone falls, what they carried stays in the zone, and so
+  does anything a wiped squad had found.
+  - **Next time:** a message says it's in one of the crates or shelves. Search the right
+    one and it's yours again.
+- **First test:**
+  - **Plain gear:** squads lost 0.11 survivors per fight.
+  - **Riot armour, a riot helmet, a shotgun and a machete:** none in 18 fights.
+
 ---
 
 ## 9. Winning and losing
@@ -846,6 +903,8 @@ We build in small slices so there's always something you can play and test.
    - *7a done: Medic and Shooter skills, nine traits, experience and ranks, and the survivor
      card (section 8.3).*
    - *7b done: lasting wounds, infected bites, the Clinic, morale, panic, and the Leader trait.*
+   - *7c done: gear in five slots that shows on people and changes how they fight, found in
+     crates, made at the Workshop, and left where the fallen dropped it. Step 7 is done.*
 8. **More content:** more buildings, zones and undead types, and more faction events.
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
 

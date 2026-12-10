@@ -4,6 +4,7 @@
 import { ResourceId, SkillId } from './data';
 import { UNDEAD, UndeadKind, Z, ZoneDef, rollKind, rollLoot } from './zones';
 import { FightStats, TraitId, fightStats, rankOf } from './traits';
+import { GEAR, GearId, rollGear, slotItem, SLOTS } from './gear';
 import { Look } from './people';
 import { noteById } from './story';
 
@@ -147,6 +148,11 @@ export interface ZoneState {
   chokeKills: number; // undead killed while bashing at a door or barricade
   sightBonus: number; // tiles added to every undead's sight
   horde: { every: number; size: number }; // gunfire brings this many in from the street every N shots
+  gearAt: Map<number, GearId[]>; // gear waiting in crates and shelves
+  foundGear: GearId[]; // picked up this trip
+  dropped: GearId[]; // left behind by the fallen on this trip
+  leftover: GearId[]; // left by the fallen on an earlier trip and not found yet
+  dropBox: number; // the crate where the leftover gear lies (-1: none)
 }
 
 // ---------- The map ----------
@@ -253,6 +259,8 @@ export interface ZoneMemory {
   mix?: Record<UndeadKind, number>; // see undeadMix
   sightBonus?: number;
   horde?: { every: number; size: number };
+  gearKind?: string; // which kind of zone, for the gear that can turn up
+  dropped?: GearId[]; // gear the fallen left here on earlier trips
 }
 
 export function makeZone(def: ZoneDef, members: Member[], materials: number, mem: ZoneMemory = {}): ZoneState {
@@ -270,6 +278,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     night: mem.night ?? false, mix: mem.mix ?? { shambler: 1, runner: 0, brute: 0, screamer: 0 }, pushWarned: new Set(),
     melees: 0, sneaks: 0, chokeKills: 0, sightBonus: mem.sightBonus ?? 0,
     horde: mem.horde ?? { every: mem.people ? Z.SHOTS_PER_WANDERER : 0, size: 1 },
+    gearAt: new Map(), foundGear: [], dropped: [], leftover: [], dropBox: -1,
   };
   const raw = def.map.join('');
   const spawns: P[] = [];
@@ -290,13 +299,27 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     if (t === 'L' || t === 'S') z.loot.set(i, rollLoot(t, Math.random, def.loot));
   }
   for (const i of mem.searched ?? []) if (z.loot.has(i)) z.loot.set(i, null);
+  // Some crates hold gear; anything the fallen left lies in one of them, searched or not
+  const boxes = [...z.loot.keys()];
+  for (const i of boxes) {
+    if (z.loot.get(i) === null) continue;
+    const g = rollGear(mem.gearKind ?? 'corner');
+    if (g) z.gearAt.set(i, [g]);
+  }
+  if (mem.dropped?.length && boxes.length) {
+    const i = boxes[Math.floor(Math.random() * boxes.length)];
+    if (z.loot.get(i) === null) z.loot.set(i, {});
+    z.gearAt.set(i, [...(z.gearAt.get(i) ?? []), ...mem.dropped]);
+    z.leftover = [...mem.dropped];
+    z.dropBox = i;
+  }
   // The squad arrives on the way-in tiles, spread out
   const entry: P[] = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (z.tiles[idx(z, x, y)] === 'E') entry.push({ x, y });
   entry.sort((a, b) => b.x - a.x || Math.abs(a.y - h / 2) - Math.abs(b.y - h / 2));
   members.forEach((m, k) => {
     const p = entry[k % entry.length];
-    const st = fightStats(m.skill, m.trait, m.xp);
+    const st = fightStats(m.skill, m.trait, m.xp, m.look);
     z.squad.push({
       id: z.nextId++, sid: m.sid, name: m.name, skill: m.skill, look: m.look, ammo: m.ammo,
       trait: m.trait, xp: m.xp, st, maxHp: st.maxHp, kills: 0, healT: 2,
@@ -533,7 +556,7 @@ function canShoot(z: ZoneState, f: Fighter, zb: Foe): boolean {
 }
 
 function strike(z: ZoneState, f: Fighter, zb: Foe): void {
-  f.cool = Z.MELEE_COOLDOWN;
+  f.cool = Z.MELEE_COOLDOWN * f.st.meleeCd;
   f.act = 0;
   f.actKind = 'melee';
   f.fx = zb.x - f.x;
@@ -544,11 +567,11 @@ function strike(z: ZoneState, f: Fighter, zb: Foe): void {
   const sneak = isRaider(zb) ? zb.state === 'guard' : zb.state !== 'chase';
   z.melees++;
   if (sneak) z.sneaks++;
-  hurt(z, zb, Z.MELEE_DMG * f.st.meleeDmg * (sneak ? Z.SNEAK_MULT : 1), f);
+  hurt(z, zb, f.st.meleeDmg * (sneak ? Z.SNEAK_MULT : 1), f);
 }
 
 function shoot(z: ZoneState, f: Fighter, zb: Foe): void {
-  f.cool = Z.SHOT_COOLDOWN;
+  f.cool = Z.SHOT_COOLDOWN * f.st.shotCd;
   f.act = 0;
   f.actKind = 'shot';
   z.shots++;
@@ -558,9 +581,9 @@ function shoot(z: ZoneState, f: Fighter, zb: Foe): void {
   const hit = Math.random() < Math.min(0.97, f.st.aim + (!isRaider(zb) ? 0.85 : inCover(z, zb, f) ? Z.SURVIVOR_COVER_HIT : Z.SURVIVOR_HIT_PERSON));
   const miss = hit ? 0 : 0.6;
   z.fx.push({ kind: 'shot', x: f.x, y: f.y, x2: zb.x + miss, y2: zb.y - miss, r: 0, t: 0, life: 0.12 });
-  noise(z, f.x, f.y, Z.NOISE_SHOT);
+  noise(z, f.x, f.y, Z.NOISE_SHOT * f.st.shotNoise);
   gunfire(z);
-  if (hit) hurt(z, zb, Z.SHOT_DMG, f);
+  if (hit) hurt(z, zb, f.st.shotDmg, f);
   if (f.ammo === 0) z.log.push(`${f.name} is out of ammo.`);
 }
 
@@ -593,7 +616,7 @@ function bite(z: ZoneState, zb: Shambler, h: Fighter | Raider): void {
   const dmg = UNDEAD[zb.kind].bite;
   if (isRaider(h)) hurtRaider(z, h, dmg);
   else {
-    if (!h.bitten && Math.random() < UNDEAD[zb.kind].infect) {
+    if (!h.bitten && Math.random() < UNDEAD[zb.kind].infect * h.st.infect) {
       h.bitten = true;
       z.log.push(`${h.name} was bitten! It's in the blood. They'll need a Clinic once home.`);
     }
@@ -601,8 +624,8 @@ function bite(z: ZoneState, zb: Shambler, h: Fighter | Raider): void {
   }
 }
 
-function damageFighter(z: ZoneState, f: Fighter, dmg: number): void {
-  f.hp -= dmg;
+function damageFighter(z: ZoneState, f: Fighter, dmg: number, bullet = false): void {
+  f.hp -= Math.max(1, dmg - f.st.armour - (bullet ? f.st.bulletArmour : 0));
   f.hit = 0.15;
   z.fx.push({ kind: 'blood', x: f.x, y: f.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.4 });
   if (f.hp > 0) {
@@ -615,6 +638,11 @@ function damageFighter(z: ZoneState, f: Fighter, dmg: number): void {
   z.squad = z.squad.filter((x) => x !== f);
   z.selected.delete(f.id);
   z.fallen.push({ name: f.name, skill: f.skill, sid: f.sid });
+  // What they carried stays here with them
+  for (const slot of SLOTS) {
+    const g = slotItem(f.look, slot);
+    if (g && g !== 'pistol') z.dropped.push(g);
+  }
   z.corpses.push({ x: f.x, y: f.y, zombie: false, skill: f.skill, look: f.look, flip: f.fx < 0 });
   z.log.push(rankOf(f.xp) === 2 ? `${f.name}, one of your veterans, has fallen.` : `${f.name} has fallen.`);
   if (!z.squad.length) z.result = 'wiped';
@@ -967,7 +995,7 @@ function patchUp(z: ZoneState, f: Fighter, dt: number): void {
     f.healT = 0.5;
     return;
   }
-  f.healT = Z.HEAL_EVERY;
+  f.healT = Z.HEAL_EVERY / f.st.healRate;
   hurt.hp = Math.min(hurt.maxHp, hurt.hp + 1);
   z.fx.push({ kind: 'heal', x: hurt.x, y: hurt.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.8 });
 }
@@ -993,12 +1021,21 @@ function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
       f.order = null;
       return;
     }
+    const gear = z.gearAt.get(i) ?? [];
     f.work += dt;
     if (f.work < Z.LOOT_TIME * f.st.searchTime) return;
     const got = Object.entries(loot).filter(([, n]) => n).map(([r, n]) => [r, Math.round(n! * f.st.loot)] as const);
     for (const [r, n] of got) z.found[r as ResourceId] += n!;
     z.loot.set(i, null);
-    z.log.push(got.length ? `${f.name} found ${got.map(([r, n]) => `${n} ${r}`).join(' and ')}.` : `${f.name} found nothing. Picked clean.`);
+    z.gearAt.delete(i);
+    z.foundGear.push(...gear);
+    const things = [...got.map(([r, n]) => `${n} ${r}`), ...gear.map((g) => `${GEAR[g].icon} a ${GEAR[g].name.toLowerCase()}`)];
+    z.log.push(things.length ? `${f.name} found ${things.join(' and ')}.` : `${f.name} found nothing. Picked clean.`);
+    if (i === z.dropBox) {
+      z.leftover = [];
+      z.dropBox = -1;
+      z.log.push('That was what the fallen left behind.');
+    }
     // Sometimes there's a note in there too. The last full container always has one left here.
     const full = [...z.loot.values()].filter((v) => v !== null).length;
     if (z.notesLeft.length && (Math.random() < 0.35 || full < z.notesLeft.length + 1)) {
@@ -1152,8 +1189,8 @@ function flee(z: ZoneState, r: Raider): void {
 }
 
 /** A hit on a survivor or a Hollow from one of them. */
-function hitUnit(z: ZoneState, t: Unit, dmg: number, by: Raider): void {
-  if (isFighter(t)) damageFighter(z, t, dmg);
+function hitUnit(z: ZoneState, t: Unit, dmg: number, by: Raider, bullet = false): void {
+  if (isFighter(t)) damageFighter(z, t, dmg, bullet);
   else if (!isRaider(t)) hurt(z, t as Shambler, dmg, by);
 }
 
@@ -1167,7 +1204,7 @@ function personShoot(z: ZoneState, r: Raider, t: Unit): void {
   z.fx.push({ kind: 'shot', x: r.x, y: r.y, x2: t.x + miss, y2: t.y - miss, r: 0, t: 0, life: 0.12 });
   noise(z, r.x, r.y, Z.NOISE_SHOT);
   gunfire(z);
-  if (hit) hitUnit(z, t, Z.RAIDER_SHOT_DMG, r);
+  if (hit) hitUnit(z, t, Z.RAIDER_SHOT_DMG, r, true);
 }
 
 function personStrike(z: ZoneState, r: Raider, t: Unit): void {

@@ -3,6 +3,8 @@
 // so the base and the fights ask this file instead of checking traits themselves.
 
 import type { SkillId } from './data';
+import type { Look } from './people';
+import { GEAR, wornDefs } from './gear';
 
 export type TraitId =
   | 'tough' | 'quick' | 'quiet' | 'brave' | 'nightowl' | 'hardworker' | 'lucky' | 'leader'
@@ -75,20 +77,34 @@ export function workMult(v: WorkerLike, night: boolean): number {
 
 export const eatMult = (v: { trait: TraitId }) => (v.trait === 'glutton' ? 1.5 : 1);
 
-/** In a fight. */
-export function fightStats(skill: SkillId, trait: TraitId, xp: number) {
+/** In a fight: skill, trait, rank and gear all together. */
+export function fightStats(skill: SkillId, trait: TraitId, xp: number, look?: Look) {
   const rank = rankOf(xp);
+  const worn = look ? wornDefs(look) : [];
+  const clothes = worn.filter((g) => g.slot !== 'melee' && g.slot !== 'gun');
+  const melee = look ? GEAR[look.weapon] : GEAR.pipe;
+  const gun = GEAR[look?.gun ?? 'pistol'];
+  const prod = (list: typeof worn, k: 'speed' | 'noise' | 'search' | 'loot' | 'infect' | 'heal') => list.reduce((n, g) => n * (g[k] ?? 1), 1);
+  const sum = (k: 'hp' | 'armour' | 'bulletArmour') => worn.reduce((n, g) => n + (g[k] ?? 0), 0);
   return {
-    maxHp: 10 + (trait === 'tough' ? 3 : 0) + rank,
-    speed: (trait === 'quick' ? 1.15 : 1) * (skill === 'scout' ? 1.15 : 1),
-    meleeNoise: (trait === 'quiet' ? 0.5 : trait === 'clumsy' ? 1.5 : 1) * (skill === 'scout' ? 0.75 : 1),
-    meleeDmg: trait === 'brave' ? 1.25 : 1,
-    aim: (skill === 'shooter' ? 0.1 : 0) + 0.04 * rank, // added to the chance to hit
-    range: skill === 'shooter' ? 1.5 : 0, // extra tiles of shooting range
-    searchTime: trait === 'clumsy' ? 1.4 : 1,
-    loot: trait === 'lucky' ? 1.35 : 1,
+    maxHp: 10 + (trait === 'tough' ? 3 : 0) + rank + sum('hp'),
+    speed: (trait === 'quick' ? 1.15 : 1) * (skill === 'scout' ? 1.15 : 1) * prod(worn, 'speed'),
+    meleeNoise: (trait === 'quiet' ? 0.5 : trait === 'clumsy' ? 1.5 : 1) * (skill === 'scout' ? 0.75 : 1) * (melee.noise ?? 1) * prod(clothes, 'noise'),
+    meleeDmg: (melee.dmg ?? 3) * (trait === 'brave' ? 1.25 : 1),
+    meleeCd: melee.cd ?? 1,
+    shotDmg: gun.dmg ?? 6,
+    shotCd: gun.cd ?? 1,
+    shotNoise: gun.noise ?? 1,
+    aim: (skill === 'shooter' ? 0.1 : 0) + 0.04 * rank + (gun.hit ?? 0), // added to the chance to hit
+    range: (skill === 'shooter' ? 1.5 : 0) + (gun.range ?? 0), // extra tiles of shooting range
+    armour: sum('armour'),
+    bulletArmour: sum('bulletArmour'),
+    infect: prod(worn, 'infect'),
+    searchTime: (trait === 'clumsy' ? 1.4 : 1) * prod(worn, 'search'),
+    loot: (trait === 'lucky' ? 1.35 : 1) * prod(worn, 'loot'),
     light: trait === 'nightowl' ? 1.35 : 1,
     heals: skill === 'medic',
+    healRate: prod(worn, 'heal'),
   };
 }
 export type FightStats = ReturnType<typeof fightStats>;
