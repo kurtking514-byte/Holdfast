@@ -376,6 +376,11 @@ designer's view, not what the player sees.
 ### 7.5 Fighting people
 - In a zone, faction members are dots too. Unlike the Hollows, they **take cover, shoot back
   and retreat** when losing.
+- Each faction has its **own look** (section 8.1), so you can tell them apart mid-fight:
+  - **Tollmen:** scrap armour made from road signs and tyres.
+  - **Lantern Choir:** grey robes, lanterns and bells.
+  - **Mercy Ward:** scrubs and face masks.
+  - **The Grid:** orange work vests and hard hats.
 - Their gunfire makes noise like yours does, so a fight between people can bring a horde
   down on both sides. You can use that.
 
@@ -391,6 +396,44 @@ Every dot is a person with:
 - **Injuries and infection:** they need clinic time, and bites must be treated fast.
 
 Losing a veteran should hurt. That's what makes risky orders feel tense.
+
+### 8.1 Every person looks different
+No two survivors look alike, so you recognise your favourite medic at a glance. The idea (not
+the art) comes from games like Soul Knight: chunky pixel characters, each with their own look
+and a weapon you can see in their hands.
+
+- **Built from parts, like a paper doll.** Picked at random when someone joins:
+  - **Body:** build (skinny, average, broad) and skin tone.
+  - **Hair:** style (buzz, long, ponytail, bald, mohawk...) and colour, including grey for
+    older survivors.
+  - **Face details:** beard, glasses, scar, eye patch, bandage, face paint.
+- **Gear you can see**, in four slots:
+  - **Weapon (in hand):** knife, bat, pipe, machete, pistol, shotgun, rifle. It points at
+    whatever they are fighting.
+  - **Head:** cap, beanie, bandana, hood, bike helmet, riot helmet, gas mask.
+  - **Outfit:** hoodie, work overalls, police vest, riot armour, hazmat suit, scrubs, raincoat.
+  - **Back:** a backpack lets them carry more loot home.
+- **Skill still shows.** A small colour mark (armband or badge) keeps the skill readable
+  at a glance, since the shirt colour no longer does that job.
+- **Drawn by our own code.** The parts are drawn by the game itself in the same gritty pixel
+  style as the tileset, at the same size. So people always show up, even without the tileset
+  art, and the most important sprites don't depend on that art's licence.
+
+### 8.2 Gear does something
+| Gear | Good | Bad |
+|---|---|---|
+| **Riot armour** | Fewer bites get through | Slower and louder |
+| **Dark hoodie** | Quieter, better for sneaking | No protection |
+| **Hazmat suit** | Safe in the Bloater's toxic cloud | Hot: tires faster |
+| **Gas mask** | Safe in smoke | Smaller sight range |
+| **Backpack** | Carries more loot | A little slower |
+| **Guns** | Kill from range | Need ammo, and loud (section 5.1) |
+| **Melee weapons** | Quiet, no ammo | You have to get close |
+
+- **Where gear comes from:** found in zones (riot gear at the police station, scrubs and
+  masks at the hospital, overalls at the warehouse), made at the workshop, or traded from
+  factions (the Tollmen sell guns).
+- Gear that's lost with a fallen survivor stays in the zone. Go back for it if you dare.
 
 ---
 
@@ -454,12 +497,15 @@ We build in small slices so there's always something you can play and test.
    noise, doors and barricades. *(Done: the Corner Store zone, reached with the Scavenge button.)*
 3. **Connect them:** a simple city map where clearing a zone gives resources back home. The
    first story notes turn up in crates, and the Radio Tower picks up the North Light voice.
+   Survivors get their own looks: random body, hair and face parts and a visible weapon
+   (section 8.1).
 4. **Factions:** the four groups and their home zones, clues and first meetings, mood,
    requests and trade, their rivalries and fights on the city map, and human dots that take
    cover and shoot back.
 5. **Smarter undead:** flocking, horde push, runners, brutes and screamers, and day/night.
 6. **The director:** adapting spawns to the player's habits.
-7. **Survivor depth:** skills, traits, morale, injuries and infection.
+7. **Survivor depth:** skills, traits, morale, injuries and infection, plus gear slots and
+   what outfits do (section 8.2).
 8. **More content:** more buildings, zones and undead types, and more faction events.
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
 
