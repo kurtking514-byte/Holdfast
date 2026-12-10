@@ -106,7 +106,63 @@ export const SKILL_BONUS = 0.5;
 export const SITE_BUILDERS = 2; // idle survivors per construction site
 export const RADIO_HOURS = 12;
 export const CLEAR_HOURS = 2;
-export const CLEAR_REWARD = 8; // materials from clearing one rubble tile
 export const WALK_SPEED = 4; // tiles per game hour
+export const CONCRETE_FARM_MULT = 0.6; // farms on concrete use raised beds: 40% less food
 
-export const START_RESOURCES: Record<ResourceId, number> = { food: 30, materials: 60, ammo: 0 };
+// ---------- Starting sites ----------
+
+export type SiteId = 'farmstead' | 'warehouse' | 'gasstation';
+
+export interface SiteDef {
+  id: SiteId;
+  name: string;
+  difficulty: 'Easy' | 'Medium' | 'Hard';
+  tagline: string;
+  pros: string[]; // what it does now
+  cons: string[];
+  later: string[]; // what it will mean once the undead attack
+  hq: { name: string; desc: string; w: number; h: number; beds: number };
+  start: Record<ResourceId, number>;
+  rubble: number; // rubble piles on the map at the start
+  clearReward: number; // materials from clearing one pile
+  farmMult: number; // every farm's output
+  radioMult: number; // how fast the radio tower finds survivors
+  ground: 'soil' | 'yard' | 'forecourt'; // soil everywhere / concrete yard with a soil strip / concrete around the HQ
+  crew: SkillId[]; // the survivors you start with, one per skill listed
+}
+
+export const SITES: Record<SiteId, SiteDef> = {
+  farmstead: {
+    id: 'farmstead', name: 'Farmstead', difficulty: 'Easy',
+    tagline: 'An old farm out past the edge of town. Quiet, with good soil.',
+    pros: ['Rich soil: farms make 25% more food', 'Soil everywhere: farm anywhere', 'Light rubble'],
+    cons: ['Few materials to start'],
+    later: ['Only a wooden fence', 'Far from town: small early hordes, less loot nearby'],
+    hq: { name: 'Barn', desc: 'Your home and command post: a big old barn with 4 beds. If it falls, the game is over.', w: 3, h: 3, beds: 4 },
+    start: { food: 40, materials: 50, ammo: 0 },
+    rubble: 24, clearReward: 8, farmMult: 1.25, radioMult: 1, ground: 'soil',
+    crew: ['farmer', 'mechanic', 'scout', 'builder'],
+  },
+  warehouse: {
+    id: 'warehouse', name: 'Warehouse', difficulty: 'Medium',
+    tagline: 'A loading yard on the industrial side of town. Big, solid, all concrete.',
+    pros: ['6 beds: the most room', '110 materials to start', 'Rubble is pallets and crates: 12 materials each'],
+    cons: ['Concrete yard: farms grow 40% slower', 'Only one strip of soil, along the south fence', 'Little food to start'],
+    later: ['Thick walls, few openings: easy choke points', 'Close to town: more undead, bigger hordes'],
+    hq: { name: 'Warehouse', desc: 'Your home and command post: a concrete warehouse with 6 beds. If it falls, the game is over.', w: 4, h: 3, beds: 6 },
+    start: { food: 20, materials: 110, ammo: 0 },
+    rubble: 34, clearReward: 12, farmMult: 1, radioMult: 1, ground: 'yard',
+    crew: ['farmer', 'mechanic', 'scout', 'builder'],
+  },
+  gasstation: {
+    id: 'gasstation', name: 'Gas Station', difficulty: 'Hard',
+    tagline: 'A roadside station on the main highway. Food on the shelves, people passing by.',
+    pros: ['60 canned food from the store shelves', 'On the main road: the radio finds survivors 50% faster'],
+    cons: ['Only 3 beds, and 3 survivors (no farmer)', 'Concrete forecourt slows farms near the station', 'Few materials'],
+    later: ['Fuel from day one: generators, fire traps, a vehicle', 'Hordes wander along the road, and noise carries'],
+    hq: { name: 'Gas Station', desc: 'Your home and command post: a roadside station and its pumps, with 3 beds. If it falls, the game is over.', w: 3, h: 4, beds: 3 },
+    start: { food: 60, materials: 40, ammo: 0 },
+    rubble: 28, clearReward: 8, farmMult: 1, radioMult: 1.5, ground: 'forecourt',
+    crew: ['mechanic', 'scout', 'builder'],
+  },
+};

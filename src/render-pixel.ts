@@ -1,16 +1,17 @@
 // Draws the base in pixel art: ground and scenery, buildings, survivors, rubble, smoke,
 // day and night lighting, fog and ash. Nothing here changes the game state.
 
-import { BUILDINGS, BuildingId, CLEAR_HOURS } from './data';
-import { Building, GameState, Rect, Survivor, rectOf } from './state';
+import { BUILDINGS, BuildingId, CLEAR_HOURS, MAP_SIZE, SiteId } from './data';
+import { Building, GameState, Rect, Survivor, buildingName, isConcrete, rectOf } from './state';
 import { siteKeyBuilding, siteKeyDebris } from './sim';
-import { Art, HOUSE_SPOTS, HouseId, Img, canvasOf, clamp, lerp, seeded } from './art';
+import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, canvasOf, clamp, lerp, seeded } from './art';
 import { Camera, TILE, View, Viewport, WORLD, viewport } from './view';
 
 const MARGIN = 12 * TILE; // scenery drawn around the walled map
 const A16 = 16; // one tileset tile
 
 let art: Art;
+let site: SiteId = 'farmstead';
 let ctx: CanvasRenderingContext2D;
 let vp: Viewport;
 let S = 1;
@@ -57,14 +58,15 @@ interface World {
   crows: { cx: number; cy: number; r: number; a: number; speed: number; h: number }[];
   fog: { x: number; y: number; r: number; v: number }[];
   ash: { x: number; y: number; phase: number }[];
-  lamp: { x: number; y: number };
+  lamp: { x: number; y: number } | null; // the roadside station's lamp (not there when you live in it)
   windmill: { x: number; y: number };
 }
 
 let world: World | null = null;
-let worldFor: Art | null = null;
+let worldFor = '';
+let worldArt: Art | null = null;
 
-function buildWorld(): World {
+function buildWorld(s: GameState): World {
   const A = art.A;
   const rnd = seeded(20261210);
   const r = (a: number, b: number) => a + rnd() * (b - a);
@@ -80,6 +82,30 @@ function buildWorld(): World {
       g.drawImage(v < 0.55 ? A.terrain[0] : v < 0.85 ? A.terrain[1] : v < 0.93 ? A.terrain[2] : A.terrain[3], tx * A16, ty * A16);
       if (rnd() < 0.04 && !inMap(tx * A16 - MARGIN, ty * A16 - MARGIN, 8)) g.drawImage(A.flowers[rnd() < 0.5 ? 0 : 1], tx * A16, ty * A16);
     }
+  }
+
+  // Concrete inside the fence where the site has it, in slabs with dark seams
+  for (let ty = 0; ty < MAP_SIZE * 2; ty++) {
+    for (let tx = 0; tx < MAP_SIZE * 2; tx++) {
+      const mx = tx >> 1;
+      const my = ty >> 1;
+      if (!isConcrete(s, mx, my)) continue;
+      const v = rnd();
+      const kind = v < 0.8 ? Math.floor(rnd() * 3) : v < 0.9 ? 3 + Math.floor(rnd() * 2) : v < 0.96 ? 5 : 6;
+      g.drawImage(art.concrete[kind], at(tx * A16), at(ty * A16));
+      g.fillStyle = 'rgba(20,18,16,0.32)';
+      if (tx % 2 === 0) g.fillRect(at(tx * A16), at(ty * A16), 1, A16);
+      if (ty % 2 === 0) g.fillRect(at(tx * A16), at(ty * A16), A16, 1);
+      // A hard edge where concrete meets soil
+      g.fillStyle = 'rgba(12,10,8,0.7)';
+      if (tx % 2 === 1 && mx + 1 < MAP_SIZE && !isConcrete(s, mx + 1, my)) g.fillRect(at(tx * A16 + 15), at(ty * A16), 1, A16);
+      if (ty % 2 === 1 && my + 1 < MAP_SIZE && !isConcrete(s, mx, my + 1)) g.fillRect(at(tx * A16), at(ty * A16 + 15), A16, 1);
+    }
+  }
+  // Faded parking lines on the warehouse yard
+  if (s.site === 'warehouse') {
+    g.fillStyle = 'rgba(200,190,140,0.35)';
+    for (let i = 0; i < 6; i++) g.fillRect(at(3 * TILE + i * 40), at(2 * TILE), 2, 40);
   }
 
   // An old road west of the camp
@@ -120,12 +146,13 @@ function buildWorld(): World {
     add(side, WORLD - TILE / 2 - side.width / 2, y - side.height + A16);
   }
 
-  // A gas station and its lamp across the road
+  // A gas station across the road, unless that's where you live
   const gas = { x: roadX + 80, y: -9 * TILE };
-  add(art.gasStation, gas.x, gas.y);
-  const lampIm = A.gas[2];
-  const lamp = { x: gas.x - 14, y: gas.y + art.gasStation.height - lampIm.height + 2 };
-  add(lampIm, lamp.x, lamp.y);
+  let lamp: { x: number; y: number } | null = null;
+  if (s.site !== 'gasstation') {
+    add(A.gas[2], gas.x, gas.y);
+    lamp = { x: gas.x + 96, y: gas.y + 19 };
+  }
 
   // Wrecks on the road
   add(A.car[3], roadX + 8, 3 * TILE);
@@ -150,7 +177,7 @@ function buildWorld(): World {
   const busy = (x: number, y: number) =>
     inMap(x, y, 40) ||
     (x > roadX - 20 && x < roadX + 80) ||
-    (x > gas.x - 30 && x < gas.x + 110 && y > gas.y - 20 && y < gas.y + 70) ||
+    (x > gas.x - 30 && x < gas.x + 115 && y > gas.y - 20 && y < gas.y + 100) ||
     (x > WORLD + 3 * TILE && x < WORLD + 8 * TILE && y < -2 * TILE) ||
     (x > WORLD + TILE && x < WORLD + 4 * TILE && y > 3 * TILE && y < 7 * TILE) ||
     (x > WORLD + 2 * TILE && x < WORLD + 6.5 * TILE && y > WORLD - 6 * TILE && y < WORLD - 1 * TILE);
@@ -263,7 +290,11 @@ function updateParticles(s: GameState, dt: number): void {
   const working = new Set(s.survivors.map((v) => v.site).filter(Boolean));
   for (const b of s.buildings) {
     const r = rectOf(b);
-    if (b.type === 'hq') emit(`hq${b.id}`, 0.7, dt, () => smoke(r.x * TILE + 8 + 69, r.y * TILE + 6 + 4));
+    const chimney = HQ_SPOTS[site].chimney;
+    if (b.type === 'hq' && chimney) {
+      const p = spritePosOf(b);
+      emit(`hq${b.id}`, 0.7, dt, () => smoke(p.x + chimney.x, p.y + chimney.y));
+    }
     else if (b.built && b.type === 'kitchen' && b.workers.length) {
       const c = HOUSE_SPOTS.kitchen.chimney!;
       const p = spritePos('kitchen', b.x, b.y);
@@ -311,24 +342,28 @@ function farmTiles(b: Building, s: GameState, t: number, frac: number, ghost = f
 }
 
 function houseOf(type: BuildingId): Img | null {
-  if (type === 'hq') return art.barn;
+  if (type === 'hq') return art.hqs[site];
   if (type === 'farm') return null;
   return art.houses[type as HouseId];
 }
 
 /** Where a building's sprite goes, from its top-left tile. */
-function spritePos(type: BuildingId, x: number, y: number): { x: number; y: number } {
-  const d = BUILDINGS[type];
+function spritePos(type: BuildingId, x: number, y: number, w = BUILDINGS[type].w, h = BUILDINGS[type].h): { x: number; y: number } {
   const im = houseOf(type)!;
-  return { x: x * TILE + Math.round((d.w * TILE - im.width) / 2), y: (y + d.h) * TILE - im.height - (type === 'hq' ? 1 : 0) };
+  return { x: x * TILE + Math.round((w * TILE - im.width) / 2), y: (y + h) * TILE - im.height - (type === 'hq' ? 1 : 0) };
+}
+
+function spritePosOf(b: Building): { x: number; y: number } {
+  const r = rectOf(b);
+  return spritePos(b.type, b.x, b.y, r.w, r.h);
 }
 
 function drawFoundation(b: Building): void {
-  const d = BUILDINGS[b.type];
-  const x = b.x * TILE;
-  const y = b.y * TILE;
-  const w = d.w * TILE;
-  const h = d.h * TILE;
+  const r = rectOf(b);
+  const x = r.x * TILE;
+  const y = r.y * TILE;
+  const w = r.w * TILE;
+  const h = r.h * TILE;
   rect(x + 2, y + 2, w - 4, h - 4, 'rgba(26,20,14,0.45)');
   // Planks around the edge, and stakes at the corners
   rect(x + 2, y + 2, w - 4, 1, '#5a4430');
@@ -345,7 +380,7 @@ function drawBuilding(b: Building, t: number): void {
   const d = BUILDINGS[b.type];
   const im = houseOf(b.type);
   if (!im) return; // farms are drawn flat on the ground
-  const p = spritePos(b.type, b.x, b.y);
+  const p = spritePosOf(b);
   if (b.built) {
     sprite(im, p.x, p.y);
     if (b.type === 'radio' && b.workers.length && Math.sin(t * 4) > 0.3) {
@@ -437,9 +472,10 @@ function drawLighting(s: GameState, t: number): number {
       const fx = bd.x * TILE;
       const fy = bd.y * TILE;
       if (bd.type === 'hq') {
-        const p = spritePos('hq', bd.x, bd.y);
-        glow(p.x + 40, p.y + 58, 34 * flick, '255,196,110', 0.85 * dark);
-        glow(p.x + 40, p.y + 80, 46, '255,170,90', 0.4 * dark);
+        const p = spritePosOf(bd);
+        const spots = HQ_SPOTS[site];
+        spots.glows.forEach((gl, i) => glow(p.x + gl.x, p.y + gl.y, gl.r * flick, i === 0 ? '255,196,110' : '255,170,90', (i === 0 ? 0.85 : 0.5) * dark));
+        if (spots.lamp) glow(p.x + spots.lamp.x, p.y + spots.lamp.y + 10, 60, '255,226,160', 0.8 * dark);
       } else if (bd.built && bd.type !== 'farm') {
         const lit = bd.workers.length > 0 || bd.type === 'shelter';
         const p = spritePos(bd.type, bd.x, bd.y);
@@ -458,7 +494,7 @@ function drawLighting(s: GameState, t: number): number {
     // A failing lamp at the gas station: steady for a while, then it stutters
     const w = world!;
     const failing = Math.sin(t * 0.55) < -0.35;
-    if (!failing || Math.sin(t * 47) * Math.sin(t * 13) > 0.15) glow(w.lamp.x + 20, w.lamp.y + 8, 56, '255,226,160', 0.75 * dark);
+    if (w.lamp && (!failing || Math.sin(t * 47) * Math.sin(t * 13) > 0.15)) glow(w.lamp.x, w.lamp.y + 10, 56, '255,226,160', 0.75 * dark);
     // Survivors carry a small lantern after dark
     for (const v of s.survivors) {
       const wk = walkers.get(v.id);
@@ -545,16 +581,17 @@ function drawMarks(s: GameState, view: View): void {
   }
   for (const b of s.buildings) {
     const d = BUILDINGS[b.type];
-    const x = b.x * TILE;
-    const y = b.y * TILE;
-    const w = d.w * TILE;
-    const h = d.h * TILE;
+    const r = rectOf(b);
+    const x = r.x * TILE;
+    const y = r.y * TILE;
+    const w = r.w * TILE;
+    const h = r.h * TILE;
     if (!b.built) bar(x + 5, y + h - 6, w - 10, b.progress / d.buildHours);
     // Inside the building's own base, so it never sits on the building in front
     else if (d.workers) pill(`${b.workers.length}/${d.workers}`, x + w / 2, y + h - 1, b.workers.length ? '#f0e8d4' : '#ffb3a0', true);
     if (view.selectedBuilding === b.id) {
       brackets(x, y, w, h, '#ffffff');
-      pill(d.name, x + w / 2, spritePosTop(b) - 14, '#ffffff');
+      pill(buildingName(s, b), x + w / 2, spritePosTop(b) - 14, '#ffffff');
     }
   }
   if (view.ghost) {
@@ -573,7 +610,7 @@ function drawMarks(s: GameState, view: View): void {
 
 function spritePosTop(b: Building): number {
   if (b.type === 'farm') return b.y * TILE;
-  const p = spritePos(b.type, b.x, b.y);
+  const p = spritePosOf(b);
   // Small houses have empty space above the roof unless they have a chimney or mast
   return b.type === 'hq' || b.type === 'kitchen' || b.type === 'radio' ? p.y : p.y + 11;
 }
@@ -587,9 +624,12 @@ export function drawPixel(
   art = a;
   vp = viewport(cam, W, H);
   S = vp.S;
-  if (worldFor !== a) {
-    world = buildWorld();
-    worldFor = a;
+  site = s.site;
+  const key = `${s.site}:${s.ground}`;
+  if (worldArt !== a || worldFor !== key) {
+    world = buildWorld(s);
+    worldArt = a;
+    worldFor = key;
   }
   const w = world!;
   const t = performance.now() / 1000;
@@ -608,7 +648,10 @@ export function drawPixel(
   for (const b of s.buildings) {
     if (!b.built) drawFoundation(b);
     if (b.type === 'farm') farmTiles(b, s, t, b.built ? 1 : clamp(b.progress / BUILDINGS.farm.buildHours, 0, 1));
-    else if (b.built) rect(b.x * TILE + 1, (b.y + BUILDINGS[b.type].h) * TILE - 2, BUILDINGS[b.type].w * TILE - 2, 3, 'rgba(0,0,0,0.3)');
+    else if (b.built) {
+      const r = rectOf(b);
+      rect(r.x * TILE + 1, (r.y + r.h) * TILE - 2, r.w * TILE - 2, 3, 'rgba(0,0,0,0.3)');
+    }
   }
 
   // Everything that stands up, drawn back to front
@@ -620,7 +663,7 @@ export function drawPixel(
         const sc = art.A.scarecrow[0];
         list.push({ y: b.y * TILE + 2 + sc.height, draw: () => sprite(sc, b.x * TILE + 3, b.y * TILE + 2) });
       }
-    } else list.push({ y: (b.y + BUILDINGS[b.type].h) * TILE, draw: () => drawBuilding(b, t) });
+    } else list.push({ y: (b.y + rectOf(b).h) * TILE, draw: () => drawBuilding(b, t) });
   }
   for (const deb of s.debris) {
     const im = art.rubble[(deb.x * 7 + deb.y * 13) % art.rubble.length];

@@ -1,7 +1,7 @@
 // The game's saved state, plus small helpers to ask questions about it.
 
 import {
-  BUILDINGS, BuildingId, Cost, MAP_SIZE, ResourceId, SkillId, START_HOUR, START_RESOURCES,
+  BUILDINGS, BuildingId, Cost, MAP_SIZE, ResourceId, SITES, SiteDef, SiteId, SkillId, START_HOUR,
 } from './data';
 
 export interface Building {
@@ -12,6 +12,8 @@ export interface Building {
   built: boolean;
   progress: number; // hours of construction done
   workers: number[]; // survivor ids
+  w?: number; // own size, when it differs from the building type's (the HQ: each site's is different)
+  h?: number;
 }
 
 export interface Survivor {
@@ -46,6 +48,8 @@ export interface GameState {
   hungryWarned: boolean;
   radioTimer: number;
   bedWarned: boolean;
+  site: SiteId; // where this game started
+  ground: string; // one letter per tile, row by row: 'd' soil (dirt), 'c' concrete
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -70,17 +74,40 @@ export function hq(s: GameState): Building {
 
 export function rectOf(b: Building): Rect {
   const d = BUILDINGS[b.type];
-  return { x: b.x, y: b.y, w: d.w, h: d.h };
+  return { x: b.x, y: b.y, w: b.w ?? d.w, h: b.h ?? d.h };
+}
+
+export function siteOf(s: GameState): SiteDef {
+  return SITES[s.site] ?? SITES.farmstead;
+}
+
+/** The name shown for a building: the HQ is named after the site (Barn, Warehouse...). */
+export function buildingName(s: GameState, b: Building): string {
+  return b.type === 'hq' ? siteOf(s).hq.name : BUILDINGS[b.type].name;
+}
+
+export function bedsOf(s: GameState, b: Building): number {
+  return b.type === 'hq' ? siteOf(s).hq.beds : BUILDINGS[b.type].beds ?? 0;
+}
+
+export function isConcrete(s: GameState, x: number, y: number): boolean {
+  return s.ground[y * MAP_SIZE + x] === 'c';
+}
+
+/** True when more than half of the rectangle's tiles are concrete. */
+export function mostlyConcrete(s: GameState, r: Rect): boolean {
+  let n = 0;
+  for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (isConcrete(s, x, y)) n++;
+  return n * 2 > r.w * r.h;
 }
 
 export function makeSurvivor(s: GameState, skill?: SkillId): Survivor {
   const used = new Set(s.survivors.map((v) => v.name));
   const free = NAMES.filter((n) => !used.has(n));
   const name = free.length ? free[Math.floor(Math.random() * free.length)] : `Survivor ${s.nextId}`;
-  const h = hq(s);
-  const d = BUILDINGS.hq;
-  const x = h.x + d.w / 2 + (Math.random() - 0.5);
-  const y = h.y + d.h + 0.4;
+  const h = rectOf(hq(s));
+  const x = h.x + h.w / 2 + (Math.random() - 0.5);
+  const y = h.y + h.h + 0.4;
   return {
     id: newId(s),
     name,
@@ -92,11 +119,12 @@ export function makeSurvivor(s: GameState, skill?: SkillId): Survivor {
   };
 }
 
-export function newGame(): GameState {
+export function newGame(siteId: SiteId = 'farmstead'): GameState {
+  const site = SITES[siteId];
   const s: GameState = {
     version: 2,
     time: START_HOUR,
-    res: { ...START_RESOURCES },
+    res: { ...site.start },
     buildings: [],
     survivors: [],
     debris: [],
@@ -105,23 +133,43 @@ export function newGame(): GameState {
     hungryWarned: false,
     radioTimer: 0,
     bedWarned: false,
+    site: siteId,
+    ground: '',
   };
-  const mid = Math.floor(MAP_SIZE / 2) - 1;
-  s.buildings.push({ id: newId(s), type: 'hq', x: mid, y: mid, built: true, progress: 0, workers: [] });
+  const { w, h } = site.hq;
+  const hx = Math.floor((MAP_SIZE - w) / 2);
+  const hy = Math.floor((MAP_SIZE - h) / 2);
+  s.buildings.push({ id: newId(s), type: 'hq', x: hx, y: hy, w, h, built: true, progress: 0, workers: [] });
+  s.ground = makeGround(site, { x: hx, y: hy, w, h });
 
-  // Scatter rubble, keeping the area around the HQ clear.
+  // Scatter rubble, keeping two tiles around the HQ clear.
   let tries = 0;
-  while (s.debris.length < 28 && tries++ < 1000) {
+  while (s.debris.length < site.rubble && tries++ < 2000) {
     const x = 1 + Math.floor(Math.random() * (MAP_SIZE - 2));
     const y = 1 + Math.floor(Math.random() * (MAP_SIZE - 2));
-    const c = mid + (BUILDINGS.hq.w - 1) / 2; // the HQ's center tile
-    if (Math.abs(x - c) < 4 && Math.abs(y - c) < 4) continue;
+    if (x >= hx - 2 && x < hx + w + 2 && y >= hy - 2 && y < hy + h + 2) continue;
     if (debrisAt(s, x, y)) continue;
     s.debris.push({ x, y, marked: false, progress: 0 });
   }
 
-  for (const skill of ALL_SKILLS) s.survivors.push(makeSurvivor(s, skill));
+  for (const skill of site.crew) s.survivors.push(makeSurvivor(s, skill));
   return s;
+}
+
+/** Which tiles are soil and which are concrete, for each kind of site. */
+function makeGround(site: SiteDef, hqRect: Rect): string {
+  let g = '';
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      let concrete = false;
+      if (site.ground === 'yard') concrete = y < MAP_SIZE - 5; // a strip of soil along the south fence
+      else if (site.ground === 'forecourt') {
+        concrete = x >= hqRect.x - 2 && x < hqRect.x + hqRect.w + 2 && y >= hqRect.y - 2 && y < hqRect.y + hqRect.h + 2;
+      }
+      g += concrete ? 'c' : 'd';
+    }
+  }
+  return g;
 }
 
 export function buildingAt(s: GameState, x: number, y: number): Building | undefined {
@@ -156,7 +204,7 @@ export function touches(a: Rect, b: Rect): boolean {
 }
 
 export function totalBeds(s: GameState): number {
-  return s.buildings.reduce((n, b) => n + (b.built ? BUILDINGS[b.type].beds ?? 0 : 0), 0);
+  return s.buildings.reduce((n, b) => n + (b.built ? bedsOf(s, b) : 0), 0);
 }
 
 export function canAfford(s: GameState, cost: Cost): boolean {
@@ -190,8 +238,11 @@ export function loadGame(): GameState | null {
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState | (Omit<GameState, 'version'> & { version: 1 });
     if (!Array.isArray(s.buildings) || !s.buildings.some((b) => b.type === 'hq')) return null;
-    if (s.version === 1) return upgradeFrom1(s);
-    return s.version === 2 ? s : null;
+    const game = s.version === 1 ? upgradeFrom1(s) : s.version === 2 ? (s as GameState) : null;
+    // Saves from before starting sites existed began at the farmstead, on soil.
+    if (game && !game.site) game.site = 'farmstead';
+    if (game && game.ground?.length !== MAP_SIZE * MAP_SIZE) game.ground = 'd'.repeat(MAP_SIZE * MAP_SIZE);
+    return game;
   } catch {
     return null;
   }
@@ -204,7 +255,7 @@ export function loadGame(): GameState | null {
 function upgradeFrom1(old: Omit<GameState, 'version'>): GameState | null {
   const s = { ...old, version: 2 } as GameState;
   const h = hq(s);
-  const grown = { x: h.x, y: h.y, w: BUILDINGS.hq.w, h: BUILDINGS.hq.h };
+  const grown = { x: h.x, y: h.y, w: SITES.farmstead.hq.w, h: SITES.farmstead.hq.h };
   const inGrown = (x: number, y: number) => x >= grown.x && x < grown.x + grown.w && y >= grown.y && y < grown.y + grown.h;
   if (grown.x + grown.w > MAP_SIZE - 1 || grown.y + grown.h > MAP_SIZE - 1) return null;
   for (const b of s.buildings) {
@@ -213,6 +264,8 @@ function upgradeFrom1(old: Omit<GameState, 'version'>): GameState | null {
     for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (inGrown(x, y)) return null;
   }
   s.debris = s.debris.filter((d) => !inGrown(d.x, d.y));
+  h.w = grown.w;
+  h.h = grown.h;
   return s;
 }
 

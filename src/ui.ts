@@ -1,9 +1,13 @@
 // Builds the HTML for the panels on top of the map. These functions only
 // produce text; main.ts puts it on the page and handles the button taps.
 
-import { BUILDINGS, BuildingId, CLEAR_HOURS, CLEAR_REWARD, RADIO_HOURS, RESOURCES, SKILLS } from './data';
-import { Building, Debris, GameState, canAfford, costText, totalBeds } from './state';
+import { BUILDINGS, BuildingId, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_HOURS, RESOURCES, SITES, SKILLS, SiteId } from './data';
+import {
+  Building, Debris, GameState, bedsOf, buildingName, canAfford, costText, mostlyConcrete, rectOf, siteOf, totalBeds,
+} from './state';
 import { buildingRates, isHungry, netRates, siteKeyBuilding, siteKeyDebris } from './sim';
+
+const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
 
 const rate = (r: number) => `${r >= 0 ? '+' : ''}${r.toFixed(1)}/h`;
 const dot = (color: string) => `<span class="dot" style="background:${color}"></span>`;
@@ -49,15 +53,21 @@ export function buildMenuHtml(s: GameState): string {
   return `${head('Build')}<div class="cards">${cards}</div>`;
 }
 
-export function placeHtml(type: BuildingId, chosen: boolean, ok: boolean): string {
+/** onConcrete: for a farm at the chosen spot, whether it would sit mostly on concrete. */
+export function placeHtml(type: BuildingId, chosen: boolean, ok: boolean, onConcrete = false): string {
   const d = BUILDINGS[type];
   const msg = !chosen
     ? 'Tap the map where you want it.'
     : ok
       ? 'Looks good. Tap elsewhere to move it.'
       : 'Can\'t build there: something is in the way.';
+  const ground = chosen && ok && type === 'farm'
+    ? onConcrete
+      ? `<p class="bad">On concrete: raised beds, ${pct(CONCRETE_FARM_MULT)} less food. Soil is better.</p>`
+      : '<p class="good">✓ On soil.</p>'
+    : '';
   return `${head(`Place ${d.name} (${d.w}×${d.h})`)}
-    <p class="hint">${msg}</p>
+    <p class="hint">${msg}</p>${ground}
     <div class="row">
       <button class="btn primary" data-action="place-ok" ${chosen && ok ? '' : 'disabled'}>✓ Build here</button>
       <button class="btn" data-action="close">Cancel</button>
@@ -66,7 +76,7 @@ export function placeHtml(type: BuildingId, chosen: boolean, ok: boolean): strin
 
 export function buildingHtml(s: GameState, b: Building): string {
   const d = BUILDINGS[b.type];
-  let html = head(d.name);
+  let html = head(buildingName(s, b));
 
   if (!b.built) {
     const builders = s.survivors.filter((v) => v.site === siteKeyBuilding(b)).length;
@@ -77,8 +87,8 @@ export function buildingHtml(s: GameState, b: Building): string {
     return html;
   }
 
-  html += `<p class="hint">${d.desc}</p>`;
-  if (d.beds) html += `<p>🛏 Beds: <b>${d.beds}</b></p>`;
+  html += `<p class="hint">${b.type === 'hq' ? siteOf(s).hq.desc : d.desc}</p>`;
+  if (bedsOf(s, b)) html += `<p>🛏 Beds: <b>${bedsOf(s, b)}</b></p>`;
 
   if (d.workers > 0) {
     const slots: string[] = [];
@@ -118,6 +128,11 @@ export function buildingHtml(s: GameState, b: Building): string {
     html += hasBonusLine(buildingRates(s, b).bonus, d.bonus.text);
   }
 
+  if (b.type === 'farm') {
+    if (siteOf(s).farmMult > 1) html += `<p class="good">✓ Rich soil: +${pct(siteOf(s).farmMult)}</p>`;
+    if (mostlyConcrete(s, rectOf(b))) html += `<p class="bad">On concrete (raised beds): −${pct(CONCRETE_FARM_MULT)}</p>`;
+  }
+
   if (d.recruit) {
     const free = totalBeds(s) > s.survivors.length;
     let status: string;
@@ -147,7 +162,7 @@ function hasBonusLine(active: boolean, text: string): string {
 
 export function debrisHtml(s: GameState, deb: Debris): string {
   let html = head('Rubble');
-  html += `<p class="hint">Blocks building. Idle survivors can clear it in about ${CLEAR_HOURS} hours, and you get ${CLEAR_REWARD} materials back.</p>`;
+  html += `<p class="hint">Blocks building. Idle survivors can clear it in about ${CLEAR_HOURS} hours, and you get ${siteOf(s).clearReward} materials back.</p>`;
   if (deb.marked) {
     const working = s.survivors.some((v) => v.site === siteKeyDebris(deb.x, deb.y));
     html += `<p>Clearing: <b>${Math.floor((deb.progress / CLEAR_HOURS) * 100)}%</b> ${working ? '' : '<span class="hint">(waiting for an idle survivor)</span>'}</p>
@@ -156,6 +171,28 @@ export function debrisHtml(s: GameState, deb: Debris): string {
     html += `<div class="row"><button class="btn primary" data-action="clear">⛏ Clear rubble</button></div>`;
   }
   return html;
+}
+
+/** The starting-site picker. thumbs: pictures of each site's main building, when the art is loaded. */
+export function siteHtml(thumbs: Partial<Record<SiteId, string>>, canClose: boolean): string {
+  const list = (cls: string, items: string[]) => (items.length ? `<ul class="${cls}">${items.map((i) => `<li>${i}</li>`).join('')}</ul>` : '');
+  const cards = Object.values(SITES)
+    .map((site) => {
+      const pic = thumbs[site.id] ? `<img class="site-thumb" src="${thumbs[site.id]}" alt="">` : '<span class="site-thumb"></span>';
+      return `<button class="site-card" data-action="pick-site" data-site="${site.id}">
+        ${pic}
+        <span class="site-body">
+          <span class="site-title"><b>${site.name}</b><span class="tag ${site.difficulty.toLowerCase()}">${site.difficulty}</span></span>
+          <span class="desc">${site.tagline}</span>
+          ${list('pros', site.pros)}${list('cons', site.cons)}
+          <span class="later-head">When the undead come</span>${list('later', site.later)}
+        </span>
+      </button>`;
+    })
+    .join('');
+  const title = canClose ? head('Choose a new holdout') : '<div class="sheet-head"><b>Choose your holdout</b></div>';
+  return `${title}<p class="hint">The world has ended. Where will your survivors make their stand? Each place plays differently.</p>
+    <div class="sites">${cards}</div>`;
 }
 
 export function menuHtml(): string {

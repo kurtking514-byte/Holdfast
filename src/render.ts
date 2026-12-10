@@ -2,7 +2,7 @@
 // computer (its files aren't in the repository). Nothing here changes the game state.
 
 import { BUILDINGS, CLEAR_HOURS, MAP_SIZE, SKILLS } from './data';
-import { GameState } from './state';
+import { GameState, isConcrete, rectOf } from './state';
 import { Camera, TILE, View, WORLD, viewport } from './view';
 
 /** 0 in daytime, up to 0.55 at night, with fades at dawn and dusk. */
@@ -55,6 +55,10 @@ export function drawSimple(ctx: CanvasRenderingContext2D, W: number, H: number, 
     }
   }
 
+  // Concrete
+  ctx.fillStyle = '#55554f';
+  for (let y = 1; y < MAP_SIZE - 1; y++) for (let x = 1; x < MAP_SIZE - 1; x++) if (isConcrete(s, x, y)) ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+
   // Rubble
   for (const d of s.debris) {
     const px = d.x * TILE;
@@ -78,10 +82,11 @@ export function drawSimple(ctx: CanvasRenderingContext2D, W: number, H: number, 
   // Buildings
   for (const b of s.buildings) {
     const d = BUILDINGS[b.type];
+    const r = rectOf(b);
     const px = b.x * TILE;
     const py = b.y * TILE;
-    const w = d.w * TILE;
-    const h = d.h * TILE;
+    const w = r.w * TILE;
+    const h = r.h * TILE;
     ctx.globalAlpha = b.built ? 1 : 0.45;
     ctx.fillStyle = d.color;
     ctx.beginPath();
@@ -145,8 +150,7 @@ export function drawSimple(ctx: CanvasRenderingContext2D, W: number, H: number, 
     ctx.fillStyle = `rgba(255,200,110,${dark * 1.4})`;
     for (const b of s.buildings) {
       if (!b.built || (b.type !== 'hq' && b.workers.length === 0)) continue;
-      const d = BUILDINGS[b.type];
-      ctx.fillRect(b.x * TILE + d.w * TILE - 12, b.y * TILE + 7, 5, 5);
+      ctx.fillRect((b.x + rectOf(b).w) * TILE - 12, b.y * TILE + 7, 5, 5);
     }
     ctx.restore();
   }

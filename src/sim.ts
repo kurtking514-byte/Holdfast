@@ -1,11 +1,11 @@
 // The simulation: everything that happens as game time passes.
 
 import {
-  BUILDINGS, BuildingDef, CLEAR_HOURS, CLEAR_REWARD, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
+  BUILDINGS, BuildingDef, CLEAR_HOURS, CONCRETE_FARM_MULT, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
   HUNGRY_MULT, MAP_SIZE, RADIO_HOURS, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED,
 } from './data';
 import {
-  Building, GameState, Rect, Survivor, hq, makeSurvivor, rectOf, totalBeds, touches,
+  Building, GameState, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
 } from './state';
 
 export type Log = (msg: string) => void;
@@ -25,6 +25,12 @@ export function hasBonus(s: GameState, b: Building): boolean {
   return s.buildings.some((o) => o.built && o.type === bonus.near && touches(r, rectOf(o)));
 }
 
+/** How the ground changes a farm's output: rich soil (Farmstead) and raised beds on concrete. */
+export function groundMult(s: GameState, b: Building): number {
+  if (b.type !== 'farm') return 1;
+  return siteOf(s).farmMult * (mostlyConcrete(s, rectOf(b)) ? CONCRETE_FARM_MULT : 1);
+}
+
 export interface Rates { out: number; inp: number; bonus: boolean }
 
 /** How much a building makes (and uses) per game hour right now. */
@@ -37,7 +43,7 @@ export function buildingRates(s: GameState, b: Building): Rates {
     const v = s.survivors.find((x) => x.id === id);
     if (v) power += workerPower(v, d);
   }
-  const mult = (bonus ? d.bonus!.mult : 1) * (isHungry(s) ? HUNGRY_MULT : 1);
+  const mult = (bonus ? d.bonus!.mult : 1) * (isHungry(s) ? HUNGRY_MULT : 1) * groundMult(s, b);
   return {
     out: power * d.produces.perWorker * mult,
     inp: d.consumes ? power * d.consumes.perWorker * mult : 0,
@@ -142,7 +148,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
         deb.progress += amount;
         if (deb.progress >= CLEAR_HOURS) {
           s.debris = s.debris.filter((o) => o !== deb);
-          s.res.materials += CLEAR_REWARD;
+          s.res.materials += siteOf(s).clearReward;
         }
       },
     });
@@ -168,7 +174,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }, 0);
     if (totalBeds(s) > s.survivors.length) {
       s.bedWarned = false;
-      s.radioTimer += power * hungerMult * dt;
+      s.radioTimer += power * hungerMult * siteOf(s).radioMult * dt;
       if (s.radioTimer >= RADIO_HOURS) {
         s.radioTimer = 0;
         const v = makeSurvivor(s);

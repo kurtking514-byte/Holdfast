@@ -1,10 +1,10 @@
 // Starts the game, runs the main loop, and handles taps on the map and buttons.
 
 import './style.css';
-import { BUILDINGS, BuildingId, HOUR_SECONDS } from './data';
+import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId } from './data';
 import {
-  GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, newGame,
-  newId, pay, refund, saveGame,
+  GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, mostlyConcrete, newGame,
+  newId, pay, rectOf, refund, saveGame,
 } from './state';
 import { tick } from './sim';
 import { drawSimple } from './render';
@@ -12,7 +12,7 @@ import { drawPixel } from './render-pixel';
 import { Art, loadArt } from './art';
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
-import { buildMenuHtml, buildingHtml, debrisHtml, menuHtml, placeHtml, topBarHtml } from './ui';
+import { buildMenuHtml, buildingHtml, debrisHtml, menuHtml, placeHtml, siteHtml, topBarHtml } from './ui';
 
 type Mode =
   | { kind: 'none' }
@@ -20,7 +20,8 @@ type Mode =
   | { kind: 'place'; type: BuildingId; x: number | null; y: number | null }
   | { kind: 'building'; id: number }
   | { kind: 'debris'; x: number; y: number }
-  | { kind: 'menu' };
+  | { kind: 'menu' }
+  | { kind: 'site'; first: boolean }; // choosing where to start: first = no game yet, can't back out
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
@@ -33,14 +34,17 @@ const pausedEl = $('paused');
 const pauseBtn = $('pauseBtn');
 const speedBtn = $('speedBtn');
 
-let s: GameState = loadGame() ?? newGame();
-let mode: Mode = { kind: 'none' };
+const saved = loadGame();
+// With no saved game, a farmstead sits behind the site picker until the player chooses.
+let s: GameState = saved ?? newGame();
+let mode: Mode = saved ? { kind: 'none' } : { kind: 'site', first: true };
 let paused = false;
 let speed = 1;
 let W = 0;
 let H = 0;
 const cam: Camera = { x: 0, y: 0, zoom: 1 };
 let art: Art | null = null;
+let siteThumbs: Partial<Record<SiteId, string>> = {};
 
 // ---------- Screen size and camera ----------
 
@@ -60,10 +64,9 @@ function clampCamera(): void {
 }
 
 function centerOnHq(): void {
-  const h = hq(s);
-  const d = BUILDINGS.hq;
-  cam.x = (h.x + d.w / 2) * TILE;
-  cam.y = (h.y + d.h / 2) * TILE;
+  const h = rectOf(hq(s));
+  cam.x = (h.x + h.w / 2) * TILE;
+  cam.y = (h.y + h.h / 2) * TILE;
   // About 9 tiles across the short side of the screen
   cam.zoom = Math.max(0.6, Math.min(3, Math.min(W, H) / (9 * TILE)));
   clampCamera();
@@ -104,7 +107,10 @@ function onTap(sx: number, sy: number): void {
 // ---------- Buttons ----------
 
 const actions: Record<string, (el: HTMLElement) => void> = {
-  close: () => { mode = { kind: 'none' }; },
+  close: () => {
+    if (mode.kind === 'site' && mode.first) return; // a site must be picked to start
+    mode = { kind: 'none' };
+  },
   'open-build': () => { mode = { kind: 'build' }; },
   menu: () => { mode = mode.kind === 'menu' ? { kind: 'none' } : { kind: 'menu' }; },
   pause: () => { paused = !paused; },
@@ -191,11 +197,19 @@ const actions: Record<string, (el: HTMLElement) => void> = {
 
   'new-game': () => {
     if (!confirm('Start over? Your current base will be lost.')) return;
+    mode = { kind: 'site', first: false };
+  },
+
+  'pick-site': (el) => {
+    const id = el.dataset.site as SiteId;
+    if (!SITES[id]) return;
     clearSave();
-    s = newGame();
+    s = newGame(id);
+    saveGame(s);
     mode = { kind: 'none' };
     paused = false;
     centerOnHq();
+    toast(`Your survivors settle in at the ${SITES[id].name}.`);
   },
 };
 
@@ -231,14 +245,18 @@ function renderUI(): void {
   if (mode.kind === 'build') sheet = buildMenuHtml(s);
   else if (mode.kind === 'place') {
     const chosen = mode.x !== null && mode.y !== null;
-    sheet = placeHtml(mode.type, chosen, chosen && canPlace(s, mode.type, mode.x!, mode.y!));
+    const d = BUILDINGS[mode.type];
+    const concrete = chosen && mostlyConcrete(s, { x: mode.x!, y: mode.y!, w: d.w, h: d.h });
+    sheet = placeHtml(mode.type, chosen, chosen && canPlace(s, mode.type, mode.x!, mode.y!), concrete);
   } else if (mode.kind === 'building') sheet = buildingHtml(s, selectedBuilding()!);
   else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
   else if (mode.kind === 'menu') sheet = menuHtml();
+  else if (mode.kind === 'site') sheet = siteHtml(siteThumbs, !mode.first);
   if (sheet !== lastSheet) {
     sheetEl.innerHTML = lastSheet = sheet;
     sheetEl.hidden = !sheet;
     bottomEl.hidden = !!sheet;
+    sheetEl.classList.toggle('tall', mode.kind === 'site');
   }
 
   pausedEl.classList.toggle('show', paused);
@@ -269,7 +287,8 @@ function frame(now: number): void {
   // jump the game ahead, and simulated in small steps so slow phones keep correct time.
   const dt = Math.min(1, (now - last) / 1000);
   last = now;
-  if (!paused) {
+  // Time stands still while the player is choosing a starting site.
+  if (!paused && mode.kind !== 'site') {
     for (let left = dt; left > 0; left -= 0.1) tick(s, (Math.min(0.1, left) * speed) / HOUR_SECONDS, toast);
   }
   if (art) drawPixel(ctx, W, H, s, cam, viewState(), art, dt);
@@ -300,6 +319,10 @@ renderUI();
 requestAnimationFrame(frame);
 loadArt().then((a) => {
   art = a;
+  if (a) {
+    for (const id of Object.keys(SITES) as SiteId[]) siteThumbs[id] = a.hqs[id].toDataURL();
+    renderUI();
+  }
   if (!a) console.info('Holdfast: pixel art not set up on this computer, using simple graphics. See ART_PLAN.md.');
 });
 

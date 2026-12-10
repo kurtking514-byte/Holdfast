@@ -2,7 +2,7 @@
 // game draws: the gritty color grade, survivor shirts by skill, small buildings put
 // together from the tileset's house pieces, and rubble piles.
 
-import { BuildingId, SKILLS, SkillId } from './data';
+import { BuildingId, SKILLS, SiteId, SkillId } from './data';
 
 const ART = '/art-local/zat/';
 
@@ -16,11 +16,20 @@ export interface HouseSpots {
   beacon?: { x: number; y: number };
 }
 
+/** Where each site's main building glows at night and smokes, in its own pixels. */
+export interface HqSpots { glows: { x: number; y: number; r: number }[]; chimney?: { x: number; y: number }; lamp?: { x: number; y: number } }
+
+export const HQ_SPOTS: Record<SiteId, HqSpots> = {
+  farmstead: { glows: [{ x: 40, y: 58, r: 34 }, { x: 40, y: 80, r: 46 }], chimney: { x: 69, y: 4 } },
+  warehouse: { glows: [{ x: 64, y: 72, r: 44 }, { x: 104, y: 72, r: 24 }, { x: 24, y: 60, r: 18 }] },
+  gasstation: { glows: [{ x: 47, y: 84, r: 30 }, { x: 72, y: 82, r: 26 }, { x: 50, y: 116, r: 30 }], lamp: { x: 96, y: 23 } },
+};
+
 export interface Art {
   A: Record<string, Img[]>; // graded tileset sprites by name, as listed in manifest.json
-  barn: Img; // the Command Post
   barnBrown: Img;
-  gasStation: Img;
+  hqs: Record<SiteId, HTMLCanvasElement>; // each site's main building
+  concrete: Img[]; // 16x16 concrete ground tiles
   houses: Record<HouseId, Img>; // HOUSE_CANVAS big: the house fills the bottom, chimneys and masts stick up
   survivors: Record<SkillId, Img[]>; // 9 walking frames each
   rubble: Img[];
@@ -129,9 +138,7 @@ export async function loadArt(): Promise<Art | null> {
       }),
     );
     if (!raw.bighouse || !raw.player || !raw.crop) return null; // made by an older version of the setup script
-    const [barnRaw, barnBrownRaw, gasRaw] = await Promise.all(
-      ['barn_red', 'barn_brown', 'gas_station'].map((n) => loadImage(`${ART}${n}.png`)),
-    );
+    const [barnRaw, barnBrownRaw] = await Promise.all(['barn_red', 'barn_brown'].map((n) => loadImage(`${ART}${n}.png`)));
 
     const A: Record<string, Img[]> = {};
     for (const key of Object.keys(raw)) if (key !== 'player' && key !== 'bighouse') A[key] = raw[key].map((f) => recolor(f, grade));
@@ -145,11 +152,19 @@ export async function loadArt(): Promise<Art | null> {
     const rubble: Img[] = [];
     for (let i = 0; i < 8; i++) rubble.push(makeRubble(i, A));
 
+    const hqs: Record<SiteId, HTMLCanvasElement> = {
+      farmstead: recolor(cleanBarn(barnRaw), grade),
+      warehouse: makeWarehouse(raw.bighouse, A),
+      gasstation: makeStation(A),
+    };
+    const concrete: Img[] = [];
+    for (let i = 0; i < CONCRETE_KINDS; i++) concrete.push(makeConcrete(i));
+
     return {
       A,
-      barn: recolor(cleanBarn(barnRaw), grade),
       barnBrown: recolor(cleanBarn(barnBrownRaw), grade),
-      gasStation: recolor(gasRaw, grade),
+      hqs,
+      concrete,
       houses,
       survivors,
       rubble,
@@ -278,6 +293,134 @@ function makeHouse(id: HouseId, pieces: Img[], A: Record<string, Img[]>): HTMLCa
     px('#1c1a18', 5, roofY + 7, 12, 6);
     px('#4a5a70', 6, roofY + 8, 10, 4);
     px('#5c6e86', 6, roofY + 8, 10, 1);
+  }
+  return recolor(c, grade);
+}
+
+// ---------- The main buildings of the other sites ----------
+
+/** A long concrete warehouse with a half-open loading door, 128 x 80. */
+function makeWarehouse(pieces: Img[], A: Record<string, Img[]>): HTMLCanvasElement {
+  const W = 128;
+  const H = 80;
+  const [c, x] = canvasOf(W, H);
+  const rows: { ids: number[]; h: number }[] = [
+    { ids: [0, 5, 24], h: 7 }, // curved top of the roof
+    { ids: [1, 6, 25], h: 16 }, // corrugated roof
+    { ids: [1, 6, 25], h: 16 },
+    { ids: [2, 7, 26], h: 16 }, // roof edge, top of the wall
+    { ids: [3, 8, 27], h: 16 }, // wall
+    { ids: [4, 9, 28], h: 9 }, // bottom of the wall
+  ];
+  let y = 0;
+  for (const row of rows) {
+    x.drawImage(pieces[row.ids[0]], 0, 0, 16, row.h, 0, y, 16, row.h);
+    for (let i = 1; i < 7; i++) x.drawImage(pieces[row.ids[1]], 0, 0, 16, row.h, i * 16, y, 16, row.h);
+    x.drawImage(pieces[row.ids[2]], 0, 0, 16, row.h, 112, y, 16, row.h);
+    y += row.h;
+  }
+  // A small side door
+  x.drawImage(pieces[13], 96, 55);
+  x.drawImage(pieces[14], 96, 71);
+  // Tint the walls a cold concrete grey
+  const d = x.getImageData(0, 0, W, H);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const r = d.data[i], g = d.data[i + 1], b = d.data[i + 2];
+    if (d.data[i + 3] && r > 120 && Math.abs(r - g) < 24 && Math.abs(g - b) < 24) {
+      d.data[i] = r * 0.78;
+      d.data[i + 1] = g * 0.8;
+      d.data[i + 2] = b * 0.8;
+    }
+  }
+  x.putImageData(d, 0, 0);
+  const px = (color: string, x0: number, y0: number, w: number, h: number) => {
+    x.fillStyle = color;
+    x.fillRect(x0, y0, w, h);
+  };
+  // The loading door: a roller shutter jammed half open, dark inside
+  px('#141210', 42, 46, 44, 34);
+  for (let yy = 48; yy < 64; yy += 2) {
+    px('#8c8f88', 44, yy, 40, 1);
+    px('#6a6d66', 44, yy + 1, 40, 1);
+  }
+  px('#3a3c38', 44, 64, 40, 2);
+  px('#060505', 44, 66, 40, 14);
+  // Rust streaks, a warning poster and crates by the wall
+  for (const sx0 of [20, 30, 90]) px('#6a4a32', sx0, 46, 1, 6 + (sx0 % 7));
+  x.drawImage(A.urban[13], 18, 56);
+  const out = recolor(c, grade);
+  const ox = out.getContext('2d')!;
+  ox.drawImage(A.box[4], 2, 66);
+  ox.drawImage(A.box[4], 112, 66);
+  ox.drawImage(A.box[4], 5, 53);
+  return out;
+}
+
+/** The roadside gas station with a pump island in front, 99 x 128. */
+function makeStation(A: Record<string, Img[]>): HTMLCanvasElement {
+  const [c, x] = canvasOf(99, 128);
+  x.drawImage(A.gas[2], 0, 4); // the station with its lamp post, already graded
+  // The pump island: a concrete curb with two pumps and a cooler
+  x.fillStyle = '#1c1b19';
+  x.fillRect(8, 112, 82, 8);
+  x.fillStyle = '#6e6c66';
+  x.fillRect(9, 113, 80, 5);
+  x.fillStyle = '#8a8880';
+  x.fillRect(9, 113, 80, 1);
+  x.drawImage(A.gas[0], 14, 100);
+  x.drawImage(A.gas[0], 66, 100);
+  x.drawImage(A.gas[1], 41, 103);
+  return c;
+}
+
+// ---------- Concrete ground ----------
+
+/**
+ * Concrete tiles. 0-2 are plain, 3-4 cracked, 5 has weeds, 6 an oil stain. The world
+ * picks plain ones most of the time, so cracks and stains stay rare and irregular.
+ */
+export const CONCRETE_KINDS = 7;
+
+function makeConcrete(n: number): HTMLCanvasElement {
+  const rnd = seeded(4242 + n * 31);
+  const [c, x] = canvasOf(16, 16);
+  const d = x.createImageData(16, 16);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const v = 92 + Math.floor(rnd() * 9) + (rnd() < 0.04 ? -14 : 0); // grain, with a few dark pits
+    d.data[i] = v;
+    d.data[i + 1] = v - 2;
+    d.data[i + 2] = v - 7;
+    d.data[i + 3] = 255;
+  }
+  x.putImageData(d, 0, 0);
+  if (n === 3 || n === 4) {
+    // A crack wandering across
+    let cx = Math.floor(rnd() * 16);
+    let cy = n === 3 ? 0 : Math.floor(rnd() * 6);
+    const len = n === 3 ? 16 : 7 + Math.floor(rnd() * 6);
+    x.fillStyle = '#3e3b36';
+    for (let i = 0; i < len && cy < 16; i++) {
+      x.fillRect(cx, cy, 1, 1);
+      cx = Math.max(0, Math.min(15, cx + Math.floor(rnd() * 3) - 1));
+      cy++;
+    }
+  } else if (n === 5) {
+    // Weeds pushing through
+    x.fillStyle = '#4a5a32';
+    x.fillRect(9, 10, 1, 2);
+    x.fillRect(10, 9, 1, 3);
+    x.fillRect(11, 11, 1, 1);
+    x.fillRect(4, 4, 1, 2);
+  } else if (n === 6) {
+    // An oil stain: an irregular blot
+    x.fillStyle = 'rgba(24,20,16,0.4)';
+    let sx0 = 6;
+    let sy0 = 6;
+    for (let i = 0; i < 26; i++) {
+      x.fillRect(sx0, sy0, 2, 2);
+      sx0 = Math.max(1, Math.min(13, sx0 + Math.floor(rnd() * 3) - 1));
+      sy0 = Math.max(1, Math.min(13, sy0 + Math.floor(rnd() * 3) - 1));
+    }
   }
   return recolor(c, grade);
 }

@@ -57,6 +57,34 @@ build.
   skills (see section 6).
 - **Damage is real.** Breaches damage buildings, and fires can spread between neighbors.
 
+### Choosing your holdout (where you start)
+Every new game starts by picking an abandoned place to hold out in. Each site has its own main
+building, ground, starting supplies, strengths and weaknesses, so the first choice is a real
+strategy decision and every run feels different.
+
+| | **Farmstead** | **Warehouse** | **Gas Station** |
+|---|---|---|---|
+| Difficulty | Easy | Medium | Hard |
+| Main building | Barn (3×3), 4 beds | Warehouse (4×3), 6 beds | Gas station with its pump island (3×4), 3 beds |
+| Ground | Soil everywhere | Concrete yard, one strip of soil along the south fence | Concrete forecourt around the station, soil beyond |
+| Starting supplies | 40 food, 50 materials | 20 food, 110 materials | 60 food (store shelves), 40 materials |
+| Rubble | Light (24 piles) | Heavy (34 piles of pallets and crates, worth 12 materials each instead of 8) | Medium (28 piles) |
+| Strength now | **Rich soil:** farms make 25% more | **Big and well stocked:** most beds, most materials, rubble worth more | **On the main road:** people pass by, so the Radio Tower finds survivors 50% faster |
+| Weakness now | Few materials to start | Farms on concrete need raised beds and grow 40% slower | Fewest beds, only 3 survivors (no farmer), and the forecourt's concrete slows farms near the station |
+| Later, with the undead | Only a wooden fence, but far from town: small early hordes, less loot nearby | Thick concrete walls with few openings (easy choke points), but close to town: more undead and bigger hordes | Fuel from day one (generators, fire traps, a vehicle), but hordes wander along the road and noise carries |
+
+**Concrete and farming:** a farm counts as being on concrete when more than half of its tiles
+are concrete. It then uses raised beds in crates and makes 40% less food. Soil is where you
+want your farms, so on the Warehouse map that southern strip becomes valuable land.
+
+**The sites you didn't pick still exist.** On the city map (section 3) they show up as zones
+you can clear and claim later as outposts. Your first pick is where you start, not the only
+place you'll ever hold.
+
+**More sites later**, unlocked as you play: police station (ammo, cells for a jail), school
+(lots of beds, big yard, many windows to defend), hospital (medicine, but the most infected
+start), prison (the strongest walls, far from everything).
+
 ---
 
 ## 3. The city map
@@ -212,7 +240,7 @@ Losing a veteran should hurt. That's what makes risky orders feel tense.
 We build in small slices so there's always something you can play and test.
 
 1. **Base prototype:** a grid, placing a few buildings, resources ticking up, survivors assigned
-   to jobs, and pause.
+   to jobs, and pause. *(Done, plus pixel art and the three starting sites.)*
 2. **Combat prototype:** one zone map, dots that move on command, shamblers that hear and chase
    noise, doors and barricades.
 3. **Connect them:** a simple city map where clearing a zone gives resources back home.
