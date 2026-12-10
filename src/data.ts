@@ -3,7 +3,7 @@
 
 export type ResourceId = 'food' | 'materials' | 'ammo';
 export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder' | 'medic' | 'shooter';
-export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic';
+export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith';
 export type Cost = Partial<Record<ResourceId, number>>;
 
 export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
@@ -15,7 +15,7 @@ export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
 export const SKILLS: Record<SkillId, { name: string; color: string; desc: string }> = {
   farmer: { name: 'Farmer', color: '#9be36a', desc: '+50% in Farms and Kitchens' },
   mechanic: { name: 'Mechanic', color: '#f0b54a', desc: '+50% in Workshops and Armories' },
-  scout: { name: 'Scout', color: '#6ad1e3', desc: '+50% at the Radio Tower. In fights: 15% faster, and quieter in melee' },
+  scout: { name: 'Scout', color: '#6ad1e3', desc: '+50% at the Radio Tower and Watchtower. In fights: 15% faster, and quieter in melee' },
   builder: { name: 'Builder', color: '#e3836a', desc: 'Builds and clears rubble twice as fast. In fights: barricades twice as fast' },
   medic: { name: 'Medic', color: '#eeeeee', desc: 'In fights: patches up hurt squad mates close by' },
   shooter: { name: 'Shooter', color: '#b07ae0', desc: 'In fights: hits more often, from further away' },
@@ -38,6 +38,8 @@ export interface BuildingDef {
   bonus?: { near: BuildingId; mult: number; text: string };
   recruit?: boolean; // radio tower: brings new survivors
   heals?: boolean; // clinic: treats wounds and bites
+  trains?: boolean; // training hall: workers gain experience fast, and make nothing
+  watches?: boolean; // watchtower: a lookout counts the undead in zones nearby
   color: string;
   buildable: boolean;
 }
@@ -98,7 +100,35 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     w: 1, h: 1, cost: { materials: 35 }, buildHours: 4, workers: 1, skill: 'medic', heals: true,
     color: '#c8c6bc', buildable: true,
   },
+  commons: {
+    id: 'commons', name: 'Common Room', label: 'COMMON',
+    desc: "Somewhere to sit together at night: cards, a radio, a string of lights. Everyone's morale heads 8 higher. One is enough.",
+    w: 1, h: 1, cost: { materials: 30 }, buildHours: 3, workers: 0,
+    color: '#b89a6e', buildable: true,
+  },
+  training: {
+    id: 'training', name: 'Training Hall', label: 'TRAIN',
+    desc: 'Workers practise fighting all day instead of making anything. They gain experience 3 times as fast as at any other job.',
+    w: 1, h: 1, cost: { materials: 30 }, buildHours: 4, workers: 2, trains: true,
+    color: '#8a9a80', buildable: true,
+  },
+  tower: {
+    id: 'tower', name: 'Watchtower', label: 'TOWER',
+    desc: 'A lookout counts the Hollows in zones close to your base, so you know what is there without sending a scout.',
+    w: 1, h: 1, cost: { materials: 35 }, buildHours: 4, workers: 1, skill: 'scout', watches: true,
+    color: '#8c7e66', buildable: true,
+  },
+  gunsmith: {
+    id: 'gunsmith', name: 'Gunsmith', label: 'GUNS',
+    desc: 'With a worker, makes shotguns and rifles from materials and ammo.',
+    w: 1, h: 1, cost: { materials: 45 }, buildHours: 5, workers: 1,
+    color: '#6e7a84', buildable: true,
+  },
 };
+
+// The Watchtower
+export const WATCH_RANGE = 4; // map cells from your base
+export const WATCH_HOURS = 4; // lookout hours (per point of worker power) to count one zone
 
 // World and timing
 export const MAP_SIZE = 20; // tiles per side, including the wall ring

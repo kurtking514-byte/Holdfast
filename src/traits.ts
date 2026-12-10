@@ -56,6 +56,7 @@ export function rankOf(xp: number): Rank {
 export const XP = {
   JOB_MATCHED: 0.1, // per hour working at a job that suits their skill
   JOB_OTHER: 0.04, // per hour at any other job, building included
+  TRAIN: 0.3, // per hour at the Training Hall
   KILL: 1,
   FIGHT: 3, // for coming home from a fight
 };

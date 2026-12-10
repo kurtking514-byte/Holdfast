@@ -40,6 +40,7 @@ export interface GearDef {
   loot?: number; // multiplies what they find
   heal?: number; // multiplies how often a medic patches someone up
   gas?: number; // multiplies the harm from a bloater's gas
+  forge?: { materials: number; ammo: number }; // made at the Gunsmith
 }
 
 export const GEAR: Record<GearId, GearDef> = {
@@ -51,8 +52,8 @@ export const GEAR: Record<GearId, GearDef> = {
   machete: { slot: 'melee', name: 'Machete', icon: '🗡', desc: '5 damage. The best blade there is.', dmg: 5, cd: 1, noise: 0.9, make: 30 },
   // Guns: kill from range, but loud, and they need ammo
   pistol: { slot: 'gun', name: 'Pistol', icon: '🔫', desc: 'Everyone has one. 6 damage.', dmg: 6 },
-  shotgun: { slot: 'gun', name: 'Shotgun', icon: '💥', desc: '11 damage and easy to hit with, but short range, slow and very loud.', dmg: 11, range: -2, cd: 1.6, hit: 0.1, noise: 1.35 },
-  rifle: { slot: 'gun', name: 'Rifle', icon: '🔭', desc: '9 damage from 3 tiles further, slow and loud.', dmg: 9, range: 3, cd: 1.7, hit: 0.05, noise: 1.2 },
+  shotgun: { slot: 'gun', name: 'Shotgun', icon: '💥', desc: '11 damage and easy to hit with, but short range, slow and very loud.', dmg: 11, range: -2, cd: 1.6, hit: 0.1, noise: 1.35 , forge: { materials: 40, ammo: 12 } },
+  rifle: { slot: 'gun', name: 'Rifle', icon: '🔭', desc: '9 damage from 3 tiles further, slow and loud.', dmg: 9, range: 3, cd: 1.7, hit: 0.05, noise: 1.2 , forge: { materials: 55, ammo: 12 } },
   // Head
   bikehelmet: { slot: 'head', name: 'Bike helmet', icon: '⛑', desc: '+1 health.', hp: 1, make: 12 },
   riothelmet: { slot: 'head', name: 'Riot helmet', icon: '🪖', desc: '+2 health, but 5% slower.', hp: 2, speed: 0.95 },
@@ -135,4 +136,6 @@ export function rollGear(kind: string, rnd: () => number = Math.random): GearId 
 }
 
 /** What the Workshop can make, cheapest first. */
+/** What the Gunsmith can make. */
+export const FORGEABLE = (Object.keys(GEAR) as GearId[]).filter((g) => GEAR[g].forge);
 export const MAKEABLE = (Object.keys(GEAR) as GearId[]).filter((g) => GEAR[g].make).sort((a, b) => GEAR[a].make! - GEAR[b].make!);

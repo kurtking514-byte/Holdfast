@@ -49,6 +49,23 @@ build.
 - **Radio tower:** finds new zones and survivors, and warns you before hordes arrive.
 - **Research bench:** unlocks blueprints found out on the map.
 
+### More buildings (build step 8c)
+The base isn't attacked yet, so these four work with what the game already has:
+
+| Building | Cost | Workers | What it does | Looks like |
+|---|---|---|---|---|
+| **Common Room** | 30 materials, 3 h | none | Everyone's morale heads 8 higher. One is enough. | warm walls, a string of lights along the roof, a bench |
+| **Training Hall** | 30 materials, 4 h | 2 | Workers practise instead of making anything, and gain experience 3× as fast as at any other job (0.3 an hour): about 2 days to Seasoned. | a target painted on the wall, a punching bag |
+| **Watchtower** | 35 materials, 4 h | 1 (Scouts +50%) | The lookout counts the Hollows in zones within 4 map squares of the base, one zone about every 4 hours, as if you had scouted them. It can't see into zones a faction holds. | a lookout platform on stilts above the roof, with a lantern |
+| **Gunsmith** | 45 materials, 5 h | 1 | Makes guns for the stash: a **shotgun** for 40 materials and 12 ammo, a **rifle** for 55 materials and 12 ammo. | a rack of long guns, a crate |
+
+- **Still to come:** the Watchtower's night sight and height bonus wait until the undead
+  attack the base.
+- **First test (2 days):**
+  - The Common Room took morale from 60 to 68.
+  - Training gave 14.4 experience, almost Seasoned.
+  - The Watchtower counted 4 nearby zones at each starting site.
+
 ### What makes building interesting
 - **Neighbors matter.** A kitchen next to a farm works faster. A clinic next to the generator
   makes patients unhappy. A workshop next to the walls repairs them faster.
@@ -137,7 +154,7 @@ The first version of the map, kept small so it can be tested. Numbers are first 
   lockers in the police station, small rooms at the motel). Each zone always gets the same
   map in the same game.
 
-### More zones (build step 8a-b)
+### More zones (build step 8b)
 Four more places on the map, each with its own map pieces, gear and a story note:
 
 | Zone | Danger | Where | The map | Claimed, it sends | Gear found there |
@@ -964,6 +981,8 @@ We build in small slices so there's always something you can play and test.
    - *8a done: crawlers, bloaters, climbers and alphas, and the hazmat suit (section 5.7b).*
    - *8b done: four new zones (Pharmacy, Outdoor Store, Mall, Sawmill), each with a story
      note (section 3, "More zones").*
+   - *8c done: the Common Room, Training Hall, Watchtower and Gunsmith (section 2, "More
+     buildings").*
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
 
 ---

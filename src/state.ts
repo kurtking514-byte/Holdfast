@@ -79,6 +79,7 @@ export interface GameState {
   hungerHours: number;
   hungryWarned: boolean;
   radioTimer: number;
+  watch: number; // Watchtower: lookout hours toward counting the next zone
   bedWarned: boolean;
   site: SiteId; // where this game started
   ground: string; // one letter per tile, row by row: 'd' soil (dirt), 'c' concrete
@@ -183,6 +184,7 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     hungerHours: 0,
     hungryWarned: false,
     radioTimer: 0,
+    watch: 0,
     bedWarned: false,
     site: siteId,
     ground: '',
@@ -318,6 +320,7 @@ export function loadGame(): GameState | null {
       game.rumours ??= [];
       game.director ??= newDirector();
       game.gear ??= [];
+      game.watch ??= 0;
       for (const v of game.survivors) {
         v.look ??= randomLook(seeded(game.seed + v.id * 7919));
         v.trait ??= randomTrait(seeded(game.seed + v.id * 104729));

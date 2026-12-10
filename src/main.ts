@@ -222,12 +222,16 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'make-gear': (el) => {
     const item = el.dataset.gear as GearId;
-    const cost = GEAR[item]?.make;
-    const shop = s.buildings.some((b) => b.built && b.type === 'workshop' && b.workers.length);
-    if (!cost || !shop || s.res.materials < cost) return;
-    s.res.materials -= cost;
+    const g = GEAR[item];
+    if (!g) return;
+    const where = g.forge ? 'gunsmith' : 'workshop';
+    const cost = g.forge ?? (g.make ? { materials: g.make, ammo: 0 } : null);
+    const shop = s.buildings.some((b) => b.built && b.type === where && b.workers.length);
+    if (!cost || !shop || s.res.materials < cost.materials || s.res.ammo < cost.ammo) return;
+    s.res.materials -= cost.materials;
+    s.res.ammo -= cost.ammo;
     s.gear.push(item);
-    toast(`The Workshop made a ${GEAR[item].name.toLowerCase()}. It's in the stash.`);
+    toast(`The ${where === 'gunsmith' ? 'Gunsmith' : 'Workshop'} made a ${g.name.toLowerCase()}. It's in the stash.`);
     saveNow();
   },
   contacts: () => { mode = { kind: 'contacts' }; },

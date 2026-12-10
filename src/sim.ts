@@ -2,13 +2,13 @@
 
 import {
   BUILDINGS, BuildingDef, CLEAR_HOURS, CONCRETE_FARM_MULT, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
-  HUNGRY_MULT, MAP_SIZE, RADIO_HOURS, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED,
+  HUNGRY_MULT, MAP_SIZE, RADIO_HOURS, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED, WATCH_HOURS, WATCH_RANGE,
 } from './data';
 import {
   Building, GameState, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
 } from './state';
 import {
-  REGROW_CAP, REGROW_CLEARED_DAYS, REGROW_UNCLEARED_DAYS, cityZone, the, zonesFor,
+  CityZone, REGROW_CAP, REGROW_CLEARED_DAYS, REGROW_UNCLEARED_DAYS, SITE_POS, cityZone, the, zonesFor,
 } from './city';
 import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './story';
 import { factionsDay, factionsTrip } from './factions';
@@ -34,6 +34,15 @@ export function gainXp(v: Survivor, amount: number, log: Log): void {
   v.xp += amount;
   const now = rankOf(v.xp);
   if (now > was) log(`${RANKS[now].icon} ${v.name} is now ${RANKS[now].name.toLowerCase()}: better at their work, and tougher in a fight.`);
+}
+
+/** Zones the Watchtower can see and hasn't counted yet, nearest first (not ones a faction holds). */
+export function watchable(s: GameState): CityZone[] {
+  const me = SITE_POS[s.site];
+  const d = (z: CityZone) => Math.hypot(z.x - me.x, z.y - me.y);
+  return zonesFor(s.site)
+    .filter((z) => d(z) <= WATCH_RANGE && s.city[z.id] && !s.city[z.id].scouted && !s.city[z.id].holder)
+    .sort((a, b) => d(a) - d(b));
 }
 
 export function hasBonus(s: GameState, b: Building): boolean {
@@ -134,7 +143,25 @@ export function tick(s: GameState, dt: number, log: Log): void {
     const d = BUILDINGS[b.type];
     for (const id of b.workers) {
       const v = s.survivors.find((x) => x.id === id);
-      if (v) gainXp(v, dt * (d.skill === v.skill ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
+      if (v) gainXp(v, dt * (d.trains ? XP.TRAIN : d.skill === v.skill ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
+    }
+  }
+
+  // 1c. The Watchtower: the lookout counts the Hollows in zones near the base
+  const tower = s.buildings.find((b) => b.built && BUILDINGS[b.type].watches && b.workers.length);
+  const near = tower ? watchable(s) : [];
+  if (tower && near.length) {
+    const d = BUILDINGS[tower.type];
+    s.watch += dt * tower.workers.reduce((n, id) => {
+      const v = s.survivors.find((x) => x.id === id);
+      return n + (v ? workerPower(v, d, isNight(s.time)) : 0);
+    }, 0) * (isHungry(s) ? HUNGRY_MULT : 1);
+    if (s.watch >= WATCH_HOURS) {
+      s.watch = 0;
+      const z = near[0];
+      s.city[z.id].scouted = true;
+      const who = s.survivors.find((x) => x.id === tower.workers[0]);
+      log(`🔭 From the Watchtower, ${who?.name ?? 'the lookout'} counted ${s.city[z.id].undead} Hollows at ${the(z.name)}.`);
     }
   }
 

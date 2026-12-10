@@ -42,6 +42,10 @@ export const HOUSE_SPOTS: Record<HouseId, HouseSpots> = {
   armory: { door: { x: 16, y: 49 } },
   radio: { door: { x: 16, y: 49 }, beacon: { x: 25, y: 1 } },
   clinic: { door: { x: 16, y: 49 } },
+  commons: { door: { x: 16, y: 49 } },
+  training: { door: { x: 16, y: 49 } },
+  tower: { door: { x: 16, y: 49 } },
+  gunsmith: { door: { x: 16, y: 49 } },
 };
 
 // ---------- Small helpers ----------
@@ -205,6 +209,10 @@ const WALL_TINT: Record<HouseId, string> = {
   armory: '#94a079', // olive
   radio: '#b0b0b0', // plain grey
   clinic: '#ecebe4', // whitewashed
+  commons: '#dcbc8e', // warm sand
+  training: '#a7b49c', // army green-grey
+  tower: '#a8977a', // weathered wood
+  gunsmith: '#8e98a2', // steel grey
 };
 
 /** House sprites are this big; the house itself fills the bottom HOUSE_H rows. */
@@ -294,6 +302,48 @@ function makeHouse(id: HouseId, pieces: Img[], A: Record<string, Img[]>): HTMLCa
     px('#6a7a6a', 22, H - 5, 8, 1);
     px('#3a3a34', 22, H - 3, 1, 2);
     px('#3a3a34', 29, H - 3, 1, 2);
+  } else if (id === 'commons') {
+    // A string of lights along the roof edge, and a bench by the wall
+    for (let i = 0; i < 7; i++) {
+      px('#1c1a18', 2 + i * 4, roofY + 13 + (i % 2), 1, 1);
+      px(i % 3 ? '#f2d16a' : '#e88a4a', 3 + i * 4, roofY + 14 + (i % 2), 2, 2);
+    }
+    px('#1c1a18', 20, H - 6, 11, 4);
+    px('#8a6644', 21, H - 6, 9, 1);
+    px('#5e4630', 21, H - 4, 1, 2);
+    px('#5e4630', 29, H - 4, 1, 2);
+  } else if (id === 'training') {
+    // A target painted on the wall, and a punching bag hanging from a beam
+    px('#1c1a18', 2, roofY + 17, 9, 9);
+    px('#e8e4d8', 3, roofY + 18, 7, 7);
+    px('#a8241c', 4, roofY + 19, 5, 5);
+    px('#e8e4d8', 5, roofY + 20, 3, 3);
+    px('#a8241c', 6, roofY + 21, 1, 1);
+    px('#1c1a18', 22, H - 13, 9, 1);
+    px('#3a3632', 26, H - 12, 1, 2);
+    px('#1c1a18', 24, H - 10, 5, 9);
+    px('#6a2a22', 25, H - 9, 3, 7);
+    px('#8a3a2e', 25, H - 9, 1, 7);
+  } else if (id === 'tower') {
+    // A lookout platform on stilts above the roof, with a lantern
+    for (const sx of [4, 13]) px('#1c1a18', sx, 3, 2, roofY + 8);
+    for (const sx of [4, 13]) px('#6a5a44', sx, 4, 1, roofY + 6);
+    px('#1c1a18', 2, 1, 15, 4);
+    px('#7a6a50', 3, 2, 13, 2);
+    px('#1c1a18', 2, 0, 1, 2);
+    px('#1c1a18', 16, 0, 1, 2);
+    px('#1c1a18', 8, 0, 3, 2);
+    px('#f2c45a', 9, 0, 1, 1);
+    for (let yy = 7; yy < roofY + 6; yy += 4) px('#4a3e2e', 5, yy, 8, 1); // cross braces
+  } else if (id === 'gunsmith') {
+    // A rack of long guns by the wall, and a crate
+    px('#1c1a18', 20, H - 14, 11, 13);
+    px('#4a4440', 21, H - 13, 9, 11);
+    for (let i = 0; i < 3; i++) {
+      px('#1a1a1a', 22 + i * 3, H - 12, 1, 6);
+      px('#7a5230', 22 + i * 3, H - 6, 1, 3);
+    }
+    x.drawImage(A.box[4], 2, H - 13);
   } else if (id === 'shelter') {
     // Two rolled-up sleeping bags by the door, and a patched tarp on the roof
     for (const bx of [2, 22]) {

@@ -1,16 +1,16 @@
 // Builds the HTML for the panels on top of the map. These functions only
 // produce text; main.ts puts it on the page and handles the button taps.
 
-import { BUILDINGS, BuildingId, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_HOURS, RESOURCES, ResourceId, SITES, SKILLS, SiteId } from './data';
+import { BUILDINGS, BuildingId, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_HOURS, RESOURCES, ResourceId, SITES, SKILLS, SiteId, WATCH_HOURS, WATCH_RANGE } from './data';
 import {
   Building, Debris, GameState, bedsOf, buildingName, canAfford, costText, mostlyConcrete, rectOf, siteOf, totalBeds,
 } from './state';
-import { buildingRates, isHungry, netRates, siteKeyBuilding, siteKeyDebris } from './sim';
+import { buildingRates, isHungry, netRates, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
 import { Z, isNight, newKindsText } from './zones';
 import { expectText } from './director';
 import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
 import { W as WB, moodName, moraleTarget } from './wellbeing';
-import { GEAR, GearId, GearSlot, MAKEABLE, SLOTS, SLOT_NAME, slotItem } from './gear';
+import { FORGEABLE, GEAR, GearId, GearSlot, MAKEABLE, SLOTS, SLOT_NAME, slotItem } from './gear';
 import { ZoneState, canLeave } from './zone';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
@@ -157,6 +157,15 @@ export function buildingHtml(s: GameState, b: Building): string {
   }
 
   if (b.type === 'workshop' && b.built) html += makeHtml(s, b);
+  if (b.type === 'gunsmith' && b.built) html += forgeHtml(s, b);
+  if (d.trains) html += `<p>${b.workers.length ? `Training: <b>${b.workers.length}</b> ${b.workers.length > 1 ? 'people' : 'person'}, gaining experience 3× as fast.` : 'Nobody is training.'}</p>`;
+  if (d.watches) {
+    const left = watchable(s);
+    const status = !b.workers.length ? 'Needs a lookout.'
+      : left.length ? `Counting the Hollows at ${the(left[0].name)}: <b>${Math.floor((s.watch / WATCH_HOURS) * 100)}%</b>`
+      : 'Every zone in sight has been counted. Their numbers stay up to date.';
+    html += `<p>🔭 ${status}</p><p class="hint">Sees zones within ${WATCH_RANGE} map squares of your base. Zones a faction holds can't be seen into.</p>`;
+  }
 
   if (b.type === 'hq') {
     const list = s.survivors
@@ -337,6 +346,19 @@ function makeHtml(s: GameState, b: Building): string {
   const stash = s.gear.length ? s.gear.map((g) => GEAR[g].icon).join(' ') : 'empty';
   return `<p><b>Make gear</b> <small class="hint">${staffed ? '(goes to the stash)' : '(needs a worker)'}</small></p><ul class="slots gear">${rows}</ul>
     <p class="hint">Stash: ${stash}. Tap someone in the Barn to put gear on them.</p>`;
+}
+
+/** The Gunsmith's list of guns it can make. */
+function forgeHtml(s: GameState, b: Building): string {
+  const staffed = b.workers.length > 0;
+  const rows = FORGEABLE.map((g) => {
+    const c = GEAR[g].forge!;
+    const ok = staffed && s.res.materials >= c.materials && s.res.ammo >= c.ammo;
+    return `<li><span class="slot-what">${GEAR[g].icon} <b>${GEAR[g].name}</b> <small class="hint">${GEAR[g].desc}</small></span>
+      <button class="btn small" data-action="make-gear" data-gear="${g}" ${ok ? '' : 'disabled'}>🪵 ${c.materials} 🎯 ${c.ammo}</button></li>`;
+  }).join('');
+  return `<p><b>Make guns</b> <small class="hint">${staffed ? '(goes to the stash)' : '(needs a worker)'}</small></p><ul class="slots gear">${rows}</ul>
+    <p class="hint">Tap someone in the Barn to give them a gun from the stash.</p>`;
 }
 
 /** Where the trip is, in a few words, or '' when nobody is out. */

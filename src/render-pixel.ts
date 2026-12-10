@@ -617,7 +617,7 @@ function spritePosTop(b: Building): number {
   if (b.type === 'farm') return b.y * TILE;
   const p = spritePosOf(b);
   // Small houses have empty space above the roof unless they have a chimney or mast
-  return b.type === 'hq' || b.type === 'kitchen' || b.type === 'radio' ? p.y : p.y + 11;
+  return b.type === 'hq' || b.type === 'kitchen' || b.type === 'radio' || b.type === 'tower' ? p.y : p.y + 11;
 }
 
 // ---------- The frame ----------

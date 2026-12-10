@@ -19,6 +19,7 @@ export const W = {
   MORALE_BASE: 60,
   MORALE_DRIFT: 0.04, // share of the gap to the target closed per hour
   KITCHEN: 10, // a staffed Kitchen: hot meals
+  COMMONS: 8, // a Common Room
   LEADER: 8, // a leader at the base
   HUNGRY: -30,
   HURT: -10,
@@ -59,6 +60,10 @@ export function moraleTarget(s: GameState, v: Survivor): { target: number; why: 
   if (kitchen) {
     t += W.KITCHEN;
     why.push(`+${W.KITCHEN} hot meals from the Kitchen`);
+  }
+  if (s.buildings.some((b) => b.built && b.type === 'commons')) {
+    t += W.COMMONS;
+    why.push(`+${W.COMMONS} evenings in the Common Room`);
   }
   const leader = s.survivors.find((o) => o !== v && o.trait === 'leader' && !o.away);
   if (leader) {
