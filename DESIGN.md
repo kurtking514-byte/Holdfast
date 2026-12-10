@@ -251,7 +251,7 @@ has, so the story and the play make sense together.
   who you can."*
 - Nobody knows whether North Light is real, a trap, or something stranger, or whether the
   voice has something to do with the Hum.
-- Reaching and securing that radio station is the **story goal** (section 9).
+- Answering North Light is **one way** the story can end, not the only one (section 9).
 
 ### How you learn it
 No long cutscenes. Short pieces of story turn up while you play:
@@ -267,7 +267,8 @@ No long cutscenes. Short pieces of story turn up while you play:
    Hum.
 2. **Meet the others:** find out you're not alone. Follow the clues, meet the factions one by
    one, pick friends and enemies, and learn what each one knows.
-3. **Go north:** push across the city to the radio station and find out what North Light is.
+3. **Decide what to fight for:** rebuild the town, end the Hum, answer North Light, or take
+   the city by force. How you played so far opens some of these roads and closes others.
 
 ---
 
@@ -396,9 +397,25 @@ Losing a veteran should hurt. That's what makes risky orders feel tense.
 ## 9. Winning and losing
 
 - **Lose:** your base falls (no survivors left, or the main building is destroyed).
-- **Win (story mode):** reach and secure the radio station that broadcasts "North Light"
-  (section 6) with enough survivors, and find out what North Light really is. Factions can
-  help or block the way there.
+- **Win (story mode):** there are **several endings**. You don't pick one at the start; the
+  way you play leads you toward one. Factions can help or block each road.
+
+| Ending | What you have to do | How it feels |
+|---|---|---|
+| **Rebuild Kestrel Falls** | Turn the town back into a real home (see below). The biggest and hardest ending. | The best one: people living, not just surviving. |
+| **Silence the Hum** | With Mercy Ward's research (and maybe the Grid's power), find where the Hum comes from and shut it off. The Hollows stop gathering and the world can start to heal. | Solving the mystery. |
+| **Answer North Light** | Secure the radio station and lead your people north. What you find there may tie into the Hum. | Leaving, with hope (or a twist). |
+| **Rule the city** | Crush every faction by force and run Kestrel Falls like a warlord. | A win, but a grim one. The Tollmen would approve. |
+
+- **Rebuilding the town** is tracked on a **town screen** with a few bars, so you can always
+  see how close you are:
+  - **Land:** you claim and hold most of the city.
+  - **Self-sufficient:** enough food, power and medicine without scavenging.
+  - **People:** a big, healthy population with good morale.
+  - **Peace:** no faction is at war with you. They are allied, have joined you, or are gone.
+  - **Safe:** your walls can hold off the biggest hordes.
+- **Endings can stack.** Reaching one doesn't have to end the game right away, and the best
+  possible finish combines them, for example rebuilding the town *and* silencing the Hum.
 - **Endless mode (later):** survive as many days as you can while the director keeps
   escalating.
 
@@ -456,4 +473,5 @@ We build in small slices so there's always something you can play and test.
   fights?
 - How long is one full game: a few hours, or many days of short sessions?
 - What is North Light really? (A real safe zone, a trap, or tied to the Hum.)
+- After an ending, does the game stop, or can you keep playing in the same town?
 - Final name.
