@@ -50,6 +50,9 @@ $map = [ordered]@{
   'bighouse'  = 'Modular Big Building'
   'item'      = 'Pickable Items and Weapons'
   'box'       = 'Spawning Item Box Animation Frames + Broken Box Pieces'
+  'zhit'      = 'Damaged Skinny Zombie Animation Frames'
+  'knife'     = 'Knife Attack Animation Frames'
+  'pistol'    = 'Pistol Shooting Animation Frames'
 }
 $manifest = [ordered]@{}
 foreach ($key in $map.Keys) {

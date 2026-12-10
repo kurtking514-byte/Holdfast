@@ -127,6 +127,49 @@ colored dots and the undead are darker dots.
 - **Light and darkness:** at night you see less. Flashlights help you but also give you away.
 - **Water and fences:** slow the undead down.
 
+### The first zone (combat prototype, build step 2)
+The first playable fight, before the city map exists. Numbers are starting values to tune.
+
+- **Getting there:** a **Scavenge** button next to Build opens the trip screen. You pick 1 to 4
+  survivors (they leave their jobs). Each packs up to **6 rounds** from the base's ammo and the
+  squad shares up to **15 materials** for barricades. The base's clock stops while the squad is
+  out. (Step 3 turns this into real travel time on the city map.)
+- **The zone:** one hand-made block, "Corner Store": a street with wrecked cars, a corner store
+  and a house with doors, a back alley, and about **14 shamblers** spread around. The squad
+  arrives at the road on one edge, and that edge is also the way out.
+- **Loot:** crates and shelves inside the buildings. A survivor stands at one for 3 seconds to
+  search it. Finds are food, materials and ammo, carried home only if the squad leaves alive.
+- **Orders (all work while paused):**
+  - Tap a survivor to select them, or tap their card in the squad bar; **All** selects everyone.
+  - Tap the ground: move. Tap a shambler: attack it first.
+  - Tap a door: the nearest selected survivor goes to open or close it.
+  - Tap a crate: search it. Tap the alarm car: set the alarm off on purpose (a lure).
+  - **Barricade** button, then tap a tile: build a barricade there (5 materials, 4 seconds, half
+    that for a Builder).
+  - **Stance** button: **Quiet** (melee only, small noise) or **Loud** (pistols, uses ammo,
+    big noise).
+  - **Leave** when every living squad member stands in the exit area.
+- **Fighting:** survivors hit any shambler in reach, even while running (a move order never
+  stops to fight, which is how you fall back). Standing still in Loud stance, they also shoot
+  any they can see within 6 tiles. Survivors shove shamblers aside, so one can't pin them. A survivor has 10 health, a shambler 8. A melee
+  hit does 3, a bullet 6. A survivor who drops to 0 is dead for good. Injuries heal on the way
+  home for now (bites and infection come in step 6).
+- **Shamblers:** slow (less than half a survivor's speed) but they never stop.
+  - **Hearing:** every noise is a circle: footsteps none, melee 3 tiles, a gunshot 12 tiles,
+    a door being bashed 5 tiles, the car alarm 16 tiles. Every shambler in it walks to the
+    sound and searches around for a while. Noise the undead make (bashing) only stirs the idle
+    ones, so a shambler at a door keeps at it.
+  - **Sight:** 5 tiles, blocked by walls and closed doors. A shambler that sees a survivor
+    chases them, and the ones close to it follow (the start of flocking).
+  - **Doors and barricades:** they block shamblers, which bash them down (door 20 health,
+    barricade 30). Each shambler bashing adds damage, so a crowd breaks through much faster.
+    Survivors can fight across a barricade, which makes it a real choke point.
+- **The result:** a summary of who came back, who didn't, what was found and how many undead
+  fell. If everyone dies, the squad and its gear are lost.
+- **Not yet:** night, other undead types, the director, infection, fire, and saving in the
+  middle of a fight (closing the game mid-fight cancels the trip and the squad walks home
+  empty-handed).
+
 ### Squad limits that force choices
 - Each dot carries a small amount of ammo, materials and medicine. Packing is a decision.
 - Dots get **tired** and **scared**. Morale drops when friends fall or a big horde shows up.
@@ -242,7 +285,7 @@ We build in small slices so there's always something you can play and test.
 1. **Base prototype:** a grid, placing a few buildings, resources ticking up, survivors assigned
    to jobs, and pause. *(Done, plus pixel art and the three starting sites.)*
 2. **Combat prototype:** one zone map, dots that move on command, shamblers that hear and chase
-   noise, doors and barricades.
+   noise, doors and barricades. *(Done: the Corner Store zone, reached with the Scavenge button.)*
 3. **Connect them:** a simple city map where clearing a zone gives resources back home.
 4. **Smarter undead:** flocking, horde push, runners, brutes and screamers, and day/night.
 5. **The director:** adapting spawns to the player's habits.

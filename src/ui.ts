@@ -1,11 +1,13 @@
 // Builds the HTML for the panels on top of the map. These functions only
 // produce text; main.ts puts it on the page and handles the button taps.
 
-import { BUILDINGS, BuildingId, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_HOURS, RESOURCES, SITES, SKILLS, SiteId } from './data';
+import { BUILDINGS, BuildingId, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_HOURS, RESOURCES, ResourceId, SITES, SKILLS, SiteId } from './data';
 import {
   Building, Debris, GameState, bedsOf, buildingName, canAfford, costText, mostlyConcrete, rectOf, siteOf, totalBeds,
 } from './state';
 import { buildingRates, isHungry, netRates, siteKeyBuilding, siteKeyDebris } from './sim';
+import { CORNER_STORE, Z } from './zones';
+import { ZoneState, canLeave } from './zone';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
 
@@ -205,11 +207,102 @@ export function menuHtml(): string {
         <li>Tap a finished building and <b>Add worker</b> to make it produce.</li>
         <li>Each survivor eats 6 food a day. With no food, everyone slows down, and people leave.</li>
         <li>Matching skills work 50% better. Some buildings get a bonus next to others.</li>
-        <li>Drag to move the map, pinch to zoom. ⏸ pauses the game.</li>
+        <li><b>Scavenge</b> sends up to 4 survivors into the Corner Store block for supplies.</li>
+        <li>In a fight: tap a survivor (or <b>All</b>), then tap the ground to move, a shambler to attack, a door to open or close it, a crate or shelf to search it.</li>
+        <li>Shamblers follow noise. <b>Quiet</b> means knives only; <b>Loud</b> means guns, which every shambler nearby hears.</li>
+        <li>Drag to move the map, pinch to zoom. ⏸ pauses the game, and you can give orders while paused.</li>
       </ul>
     </div>
     <div class="row">
       <button class="btn danger" data-action="new-game">Start a new game</button>
       <button class="btn" data-action="close">Back</button>
     </div>`;
+}
+
+// ---------- Scavenging ----------
+
+/** Choosing who goes on a scavenging trip. */
+export function scavengeHtml(s: GameState, picked: number[]): string {
+  const zone = CORNER_STORE;
+  const rows = s.survivors
+    .map((v) => {
+      const on = picked.includes(v.id);
+      const job = v.job !== null ? s.buildings.find((b) => b.id === v.job) : undefined;
+      const doing = job ? `works at the ${buildingName(s, job)}` : 'idle';
+      const full = !on && picked.length >= Z.MAX_SQUAD;
+      return `<li><button class="pick-row${on ? ' on' : ''}" data-action="squad-toggle" data-id="${v.id}" ${full ? 'disabled' : ''}>
+        <span class="check">${on ? '✓' : ''}</span>${dot(SKILLS[v.skill].color)}<b>${v.name}</b><small>${SKILLS[v.skill].name}</small>
+        <span class="job">${doing}</span></button></li>`;
+    })
+    .join('');
+  const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / Math.max(1, picked.length)));
+  const mats = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
+  return `${head(`Scavenge: ${zone.name}`)}
+    <p class="hint">${zone.desc}</p>
+    <p>⚠ ${zone.danger}<br>🎒 ${zone.holds}</p>
+    <p><b>Who goes?</b> <small class="hint">(up to ${Z.MAX_SQUAD}; they leave their jobs)</small></p>
+    <ul class="slots picks">${rows}</ul>
+    <p class="hint">They pack ${ammoEach} rounds each and ${mats} materials for barricades. The base waits while they're out.</p>
+    <div class="row">
+      <button class="btn primary" data-action="set-out" ${picked.length ? '' : 'disabled'}>Set out (${picked.length})</button>
+      <button class="btn" data-action="close">Cancel</button>
+    </div>`;
+}
+
+const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯' };
+const lootText = (r: Record<ResourceId, number>) =>
+  (Object.keys(r) as ResourceId[]).filter((k) => r[k]).map((k) => `${ICON[k]} ${r[k]}`).join('  ') || 'nothing yet';
+
+/** The top bar during a fight. */
+export function fightTopHtml(z: ZoneState): string {
+  const alarm = z.alarm ? ' <span class="res warn">🚨 Alarm</span>' : '';
+  return `<div class="clock">${z.def.name} · ${z.zombies.length} undead left</div>
+    <div class="res-row"><span class="res">🎒 ${lootText(z.found)}</span><span class="res">💀 ${z.kills}</span>${alarm}</div>`;
+}
+
+/** The squad cards and order buttons at the bottom during a fight. */
+export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
+  const cards = z.squad
+    .map((f) => {
+      const on = z.selected.has(f.id);
+      const hp = Math.max(0, f.hp / Z.SURVIVOR_HP);
+      const doing = f.order ? ORDER_WORD[f.order.kind] : '';
+      return `<button class="unit${on ? ' on' : ''}" data-action="sel" data-id="${f.id}">
+        <span class="unit-name">${dot(SKILLS[f.skill].color)}${f.name}</span>
+        <span class="hp"><span style="width:${Math.round(hp * 100)}%;background:${hp > 0.4 ? '#8fd16a' : '#e6463c'}"></span></span>
+        <small>🎯${f.ammo}${doing ? ` · ${doing}` : ''}</small>
+      </button>`;
+    })
+    .join('');
+  const quiet = z.stance === 'quiet';
+  const leave = canLeave(z);
+  const tip = barricadeMode ? `<div class="fight-tip">Tap a doorway or open ground to barricade it (${Z.BARRICADE_COST} 🪵).</div>` : '';
+  return `${tip}<div class="fight">
+    <div class="units">${cards}</div>
+    <div class="orders">
+      <button class="btn" data-action="sel-all">All</button>
+      <button class="btn${quiet ? '' : ' loud'}" data-action="stance">${quiet ? '🔪 Quiet' : '🔫 Loud'}</button>
+      <button class="btn${barricadeMode ? ' primary' : ''}" data-action="barricade" ${z.materials >= Z.BARRICADE_COST || barricadeMode ? '' : 'disabled'}>🧱 ${z.materials}</button>
+      <button class="btn" data-action="fall-back">↩ Fall back</button>
+      <button class="btn${leave ? ' primary' : ''}" data-action="leave" ${leave ? '' : 'disabled'}>Leave</button>
+    </div>
+  </div>`;
+}
+
+const ORDER_WORD: Record<string, string> = {
+  move: 'moving', attack: 'attacking', door: 'to the door', search: 'searching', alarm: 'to the car', barricade: 'building',
+};
+
+/** What happened, shown when the fight ends. */
+export function resultHtml(z: ZoneState): string {
+  const wiped = z.result === 'wiped';
+  const back = z.squad.map((f) => f.name).join(', ');
+  const lost = z.fallen.map((f) => f.name).join(', ');
+  const ammo = z.squad.reduce((n, f) => n + f.ammo, 0);
+  return `<div class="sheet-head"><b>${wiped ? 'The squad is lost' : 'Back from the ' + z.def.name}</b></div>
+    ${wiped ? '<p class="bad">Nobody made it out. Everything they carried is gone.</p>' : `<p class="good">Made it home: ${back}</p>`}
+    ${lost ? `<p class="bad">Fallen: ${lost}</p>` : ''}
+    ${wiped ? '' : `<p>Found: ${lootText(z.found)}</p><p class="hint">Also brought back: 🎯 ${ammo} unused rounds, 🪵 ${z.materials} materials.</p>`}
+    <p>💀 Undead put down: ${z.kills}</p>
+    <div class="row"><button class="btn primary" data-action="fight-done">Back to base</button></div>`;
 }

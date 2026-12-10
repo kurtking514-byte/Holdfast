@@ -1,0 +1,493 @@
+// Draws a zone fight: the street, buildings with their roofs off, doors and barricades, the squad,
+// the shamblers, noise rings, slashes and shots. With no pixel art it draws plain dots instead.
+
+import { SKILLS } from './data';
+import { Art, Img, canvasOf, clamp, seeded, whiteOf } from './art';
+import { Camera, TILE, Viewport, viewport } from './view';
+import { Fighter, Shambler, ZoneState, canLeave, idx, tileAt } from './zone';
+import { Z } from './zones';
+
+const A16 = 16;
+let ctx: CanvasRenderingContext2D;
+let vp: Viewport;
+let S = 1;
+let art: Art | null = null;
+
+const sx = (x: number) => Math.round(vp.ox + x * S);
+const sy = (y: number) => Math.round(vp.oy + y * S);
+
+function sprite(im: Img, x: number, y: number, flip = false, alpha = 1): void {
+  const dx = sx(x);
+  const dy = sy(y);
+  const w = im.width * S;
+  const h = im.height * S;
+  if (dx > vp.DW || dy > vp.DH || dx + w < 0 || dy + h < 0) return;
+  if (alpha !== 1) ctx.globalAlpha = alpha;
+  if (flip) {
+    ctx.save();
+    ctx.translate(dx + w, dy);
+    ctx.scale(-1, 1);
+    ctx.drawImage(im, 0, 0, w, h);
+    ctx.restore();
+  } else ctx.drawImage(im, dx, dy, w, h);
+  if (alpha !== 1) ctx.globalAlpha = 1;
+}
+
+function rect(x: number, y: number, w: number, h: number, color: string): void {
+  ctx.fillStyle = color;
+  const x0 = sx(x);
+  const y0 = sy(y);
+  ctx.fillRect(x0, y0, Math.max(1, sx(x + w) - x0), Math.max(1, sy(y + h) - y0));
+}
+
+const whites = new WeakMap<Img, HTMLCanvasElement>();
+function white(im: Img): HTMLCanvasElement {
+  let w = whites.get(im);
+  if (!w) whites.set(im, (w = whiteOf(im)));
+  return w;
+}
+
+// ---------- The ground, made once per zone (blood gets painted onto it as the fight goes) ----------
+
+const grounds = new WeakMap<ZoneState, HTMLCanvasElement>();
+
+function px(g: CanvasRenderingContext2D, color: string, x: number, y: number, w = 1, h = 1): void {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+}
+
+function noiseTile(g: CanvasRenderingContext2D, x0: number, y0: number, base: [number, number, number], spread: number, rnd: () => number): void {
+  for (let y = 0; y < TILE; y++) {
+    for (let x = 0; x < TILE; x++) {
+      const v = Math.floor(rnd() * spread) - (rnd() < 0.03 ? 10 : 0);
+      px(g, `rgb(${base[0] + v},${base[1] + v},${base[2] + v})`, x0 + x, y0 + y);
+    }
+  }
+}
+
+function buildGround(z: ZoneState, a: Art): HTMLCanvasElement {
+  const rnd = seeded(77);
+  const [c, g] = canvasOf(z.w * TILE, z.h * TILE);
+  for (let ty = 0; ty < z.h; ty++) {
+    for (let tx = 0; tx < z.w; tx++) {
+      const t = z.under[idx(z, tx, ty)];
+      const x0 = tx * TILE;
+      const y0 = ty * TILE;
+      if (t === '.' || t === 'E') {
+        noiseTile(g, x0, y0, [52, 53, 50], 7, rnd);
+        if (rnd() < 0.15) px(g, 'rgba(20,20,18,0.5)', x0 + Math.floor(rnd() * 20), y0 + Math.floor(rnd() * 20), 6 + Math.floor(rnd() * 8), 1);
+      } else if (t === ',') {
+        for (let k = 0; k < 4; k++) g.drawImage(a.concrete[rnd() < 0.85 ? Math.floor(rnd() * 3) : 3 + Math.floor(rnd() * 4)], x0 + (k % 2) * A16, y0 + Math.floor(k / 2) * A16);
+        px(g, 'rgba(20,18,16,0.35)', x0, y0, TILE, 1);
+        px(g, 'rgba(20,18,16,0.35)', x0, y0, 1, TILE);
+      } else if (t === '_' || t === '/' || t === '+') {
+        // Floorboards
+        for (let row = 0; row < 4; row++) {
+          const v = Math.floor(rnd() * 10);
+          px(g, `rgb(${82 + v},${64 + v},${46 + v})`, x0, y0 + row * 8, TILE, 8);
+          px(g, '#3a2c20', x0, y0 + row * 8 + 7, TILE, 1);
+          px(g, '#3a2c20', x0 + ((row * 13 + tx * 7) % 28) + 2, y0 + row * 8, 1, 7);
+        }
+      } else if (t === '#') {
+        px(g, '#24211d', x0, y0, TILE, TILE);
+      } else {
+        // Dirt and weeds (also under fences, trees and props)
+        for (let k = 0; k < 4; k++) {
+          const v = rnd();
+          g.drawImage(a.A.terrain[v < 0.55 ? 0 : v < 0.85 ? 1 : v < 0.93 ? 2 : 3], x0 + (k % 2) * A16, y0 + Math.floor(k / 2) * A16);
+        }
+      }
+    }
+  }
+  // The road's center line, worn away in places
+  const roadRows: number[] = [];
+  for (let ty = 0; ty < z.h; ty++) if (z.under[idx(z, 5, ty)] === '.') roadRows.push(ty);
+  if (roadRows.length >= 2) {
+    const ly = Math.round(((roadRows[0] + roadRows[roadRows.length - 1] + 1) / 2) * TILE);
+    for (let x = 0; x < z.w * TILE; x += 24) if (rnd() < 0.8) px(g, 'rgba(196,168,72,0.55)', x, ly - 1, 12, 2);
+  }
+  // Walls: dark tops, and a brick face where the wall meets open floor below
+  for (let ty = 0; ty < z.h; ty++) {
+    for (let tx = 0; tx < z.w; tx++) {
+      if (z.under[idx(z, tx, ty)] !== '#') continue;
+      const x0 = tx * TILE;
+      const y0 = ty * TILE;
+      px(g, '#3b3630', x0, y0, TILE, TILE);
+      px(g, '#4c463e', x0, y0, TILE, 2);
+      if (tileAt(z, tx, ty + 1) !== '#') {
+        const fy = y0 + TILE - 12;
+        px(g, '#6a4636', x0, fy, TILE, 12);
+        for (let r = 0; r < 3; r++) {
+          px(g, '#4a2e24', x0, fy + r * 4 + 3, TILE, 1);
+          for (let b = (r % 2) * 4; b < TILE; b += 8) px(g, '#4a2e24', x0 + b, fy + r * 4, 1, 3);
+        }
+        px(g, '#1a1612', x0, y0 + TILE - 1, TILE, 1);
+      }
+      if (tileAt(z, tx - 1, ty) !== '#') px(g, '#1a1612', x0, y0, 1, TILE);
+      if (tileAt(z, tx + 1, ty) !== '#') px(g, '#1a1612', x0 + TILE - 1, y0, 1, TILE);
+      if (tileAt(z, tx, ty - 1) !== '#') px(g, '#1a1612', x0, y0, TILE, 1);
+    }
+  }
+  // Old stains
+  for (let k = 0; k < 18; k++) {
+    const tx = Math.floor(rnd() * z.w);
+    const ty = Math.floor(rnd() * z.h);
+    if (z.under[idx(z, tx, ty)] === '#') continue;
+    g.drawImage(a.A.blood[k % a.A.blood.length], tx * TILE + Math.floor(rnd() * 16), ty * TILE + Math.floor(rnd() * 16));
+  }
+  return c;
+}
+
+/** Paints a blood stain onto the ground for good. */
+function stain(z: ZoneState, x: number, y: number): void {
+  const g = grounds.get(z);
+  if (!g || !art) return;
+  const b = art.A.blood[Math.floor(Math.random() * art.A.blood.length)];
+  g.getContext('2d')!.drawImage(b, Math.round(x * TILE - b.width / 2), Math.round(y * TILE - b.height / 2));
+}
+
+// ---------- Walk animation, kept per unit ----------
+
+interface Anim { dir: 'down' | 'side' | 'up'; flip: boolean; step: number; lastX: number; lastY: number; moving: number }
+const anims = new Map<string, Anim>();
+const WALK = [0, 1, 0, 2];
+
+function animOf(key: string, u: { x: number; y: number; fx: number; fy: number; moving: boolean }, dt: number): Anim {
+  let a = anims.get(key);
+  if (!a) anims.set(key, (a = { dir: 'down', flip: false, step: 0, lastX: u.x, lastY: u.y, moving: 0 }));
+  const d = Math.hypot(u.x - a.lastX, u.y - a.lastY) * TILE;
+  a.step += d / 5;
+  a.moving = d > 0.05 ? 0.15 : Math.max(0, a.moving - dt);
+  if (Math.abs(u.fx) > Math.abs(u.fy) * 1.1) {
+    a.dir = 'side';
+    a.flip = u.fx > 0;
+  } else if (u.fy || u.fx) a.dir = u.fy > 0 ? 'down' : 'up';
+  a.lastX = u.x;
+  a.lastY = u.y;
+  return a;
+}
+
+function frameOf(frames: Img[], a: Anim): Img {
+  const base = a.dir === 'down' ? 0 : a.dir === 'side' ? 3 : 6;
+  return frames[base + (a.moving > 0 ? WALK[Math.floor(a.step) % 4] : 0)];
+}
+
+// ---------- The frame ----------
+
+export interface ZoneView { barricadeMode: boolean }
+
+let seenFx = new WeakSet<object>();
+
+export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: ZoneState, cam: Camera, a: Art | null, dt: number, view: ZoneView): void {
+  ctx = c;
+  art = a;
+  vp = viewport(cam, W, H);
+  S = vp.S;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#0c0b09';
+  ctx.fillRect(0, 0, vp.DW, vp.DH);
+  const t = performance.now() / 1000;
+
+  // New blood goes onto the ground for good
+  for (const e of z.fx) {
+    if (e.kind === 'blood' && !seenFx.has(e)) {
+      seenFx.add(e);
+      stain(z, e.x, e.y);
+    }
+  }
+
+  if (a) {
+    let g = grounds.get(z);
+    if (!g) grounds.set(z, (g = buildGround(z, a)));
+    ctx.drawImage(g, sx(0), sy(0), g.width * S, g.height * S);
+  } else drawFlatGround(z);
+
+  drawExit(z, t);
+  if (view.barricadeMode) drawBarricadeSpots(z);
+
+  // Corpses lie flat, under everyone
+  for (const cp of z.corpses) drawCorpse(cp.x, cp.y, cp.zombie ? 'zombie' : cp.skill!, cp.flip);
+
+  // Selection rings and where they're headed
+  for (const f of z.squad) {
+    if (!z.selected.has(f.id)) continue;
+    ring(f.x * TILE, f.y * TILE, 9, 3, '#f2d36b');
+    const end = f.path[f.path.length - 1];
+    if (end && f.order?.kind === 'move') {
+      const ex = (end.x + 0.5) * TILE;
+      const ey = (end.y + 0.5) * TILE;
+      rect(ex - 3, ey, 7, 1, 'rgba(242,211,107,0.7)');
+      rect(ex, ey - 3, 1, 7, 'rgba(242,211,107,0.7)');
+    }
+  }
+
+  // Everything standing, back to front
+  const list: { y: number; draw: () => void }[] = [];
+  for (let ty = 0; ty < z.h; ty++) {
+    for (let tx = 0; tx < z.w; tx++) {
+      const tile = z.tiles[idx(z, tx, ty)];
+      if ('fTbcaLS+/-B'.includes(tile)) list.push({ y: (ty + 1) * TILE - (tile === '/' || tile === '-' ? 30 : 1), draw: () => drawThing(z, tile, tx, ty, t) });
+    }
+  }
+  for (const f of z.squad) list.push({ y: f.y * TILE, draw: () => drawFighter(z, f, dt) });
+  for (const zb of z.zombies) list.push({ y: zb.y * TILE, draw: () => drawShambler(zb, dt) });
+  list.sort((p, q) => p.y - q.y);
+  for (const item of list) item.draw();
+
+  // Bars over heads
+  for (const f of z.squad) {
+    bar(f.x * TILE - 7, f.y * TILE - 21, 14, f.hp / Z.SURVIVOR_HP, f.hp > 4 ? '#8fd16a' : '#e6463c');
+    if (f.work > 0 && f.order && (f.order.kind === 'search' || f.order.kind === 'barricade')) {
+      const need = f.order.kind === 'search' ? Z.LOOT_TIME : Z.BARRICADE_TIME / (f.skill === 'builder' ? 2 : 1);
+      bar(f.x * TILE - 7, f.y * TILE - 25, 14, (f.work * (f.order.kind === 'barricade' && f.skill === 'builder' ? 0.5 : 1)) / need, '#e8c24a');
+    }
+  }
+  for (const zb of z.zombies) if (zb.hp < Z.ZOMBIE_HP) bar(zb.x * TILE - 6, zb.y * TILE - 19, 12, zb.hp / Z.ZOMBIE_HP, '#c0392b');
+
+  drawFx(z);
+
+  // Mood: a grey overcast grade and a vignette
+  ctx.fillStyle = 'rgba(40,46,44,0.16)';
+  ctx.fillRect(0, 0, vp.DW, vp.DH);
+  const vg = ctx.createRadialGradient(vp.DW / 2, vp.DH / 2, Math.min(vp.DW, vp.DH) * 0.32, vp.DW / 2, vp.DH / 2, Math.max(vp.DW, vp.DH) * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(4,6,4,0.5)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, vp.DW, vp.DH);
+}
+
+/** Forget a finished zone's leftovers. */
+export function resetZoneArt(): void {
+  anims.clear();
+  seenFx = new WeakSet();
+}
+
+// ---------- Pieces ----------
+
+function bar(x: number, y: number, w: number, frac: number, color: string): void {
+  rect(x - 1, y - 1, w + 2, 4, 'rgba(0,0,0,0.75)');
+  rect(x, y, w * clamp(frac, 0, 1), 2, color);
+}
+
+function ring(x: number, y: number, rx: number, ry: number, color: string): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1, S);
+  ctx.beginPath();
+  ctx.ellipse(sx(x), sy(y), rx * S, ry * S, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function drawFlatGround(z: ZoneState): void {
+  const colors: Record<string, string> = { '.': '#3a3b38', E: '#3a3b38', ',': '#6b6a64', _: '#5e4a36', '#': '#2a2622', '"': '#4a4232' };
+  for (let ty = 0; ty < z.h; ty++) {
+    for (let tx = 0; tx < z.w; tx++) {
+      rect(tx * TILE, ty * TILE, TILE, TILE, colors[z.under[idx(z, tx, ty)]] ?? '#4a4232');
+    }
+  }
+}
+
+function drawExit(z: ZoneState, t: number): void {
+  const ok = canLeave(z);
+  const pulse = 0.12 + 0.08 * Math.sin(t * 3);
+  for (let ty = 0; ty < z.h; ty++) {
+    for (let tx = 0; tx < z.w; tx++) {
+      if (z.tiles[idx(z, tx, ty)] !== 'E') continue;
+      rect(tx * TILE, ty * TILE, TILE, TILE, ok ? `rgba(120,230,120,${pulse + 0.1})` : `rgba(120,200,120,${pulse})`);
+      if (tx === 0) {
+        // Chevrons pointing out
+        for (let k = 0; k < 3; k++) {
+          rect(tx * TILE + 12 + k, ty * TILE + 12 + k, 1, 1, 'rgba(200,255,200,0.6)');
+          rect(tx * TILE + 12 + k, ty * TILE + 20 - k, 1, 1, 'rgba(200,255,200,0.6)');
+        }
+      }
+    }
+  }
+}
+
+function drawBarricadeSpots(z: ZoneState): void {
+  for (let ty = 0; ty < z.h; ty++) {
+    for (let tx = 0; tx < z.w; tx++) {
+      const t = z.tiles[idx(z, tx, ty)];
+      if (t === '/' || t === '-') rect(tx * TILE + 2, ty * TILE + 2, TILE - 4, TILE - 4, 'rgba(232,194,74,0.35)');
+    }
+  }
+}
+
+function drawThing(z: ZoneState, t: string, tx: number, ty: number, time: number): void {
+  const x0 = tx * TILE;
+  const y0 = ty * TILE;
+  const A = art?.A;
+  const i = idx(z, tx, ty);
+  if (!A) {
+    const col: Record<string, string> = { f: '#6b5a40', T: '#2f4a28', b: '#7a3a2a', c: '#6a6660', a: '#8a4a3a', L: '#8a6a3a', S: '#5a4430', '+': '#7a5a34', B: '#a07a40' };
+    if (col[t]) rect(x0 + 3, y0 + 3, TILE - 6, TILE - 6, col[t]);
+    if (t === '/' || t === '-') rect(x0, y0, 4, TILE, '#7a5a34');
+    return;
+  }
+  if (t === 'f') {
+    const vertical = tileAt(z, tx, ty - 1) === 'f' || tileAt(z, tx, ty + 1) === 'f';
+    const horizontal = tileAt(z, tx - 1, ty) === 'f' || tileAt(z, tx + 1, ty) === 'f';
+    if (horizontal || !vertical) for (let k = 0; k < 2; k++) sprite(A.fence[9], x0 + k * A16, y0 + TILE - A.fence[9].height - 4);
+    else sprite(A.fence[11], x0 + 16 - A.fence[11].width / 2, y0 + TILE - A.fence[11].height);
+  } else if (t === 'T') {
+    const tr = A.tree[(tx * 3) % 2 ? 0 : 2];
+    sprite(tr, x0 + 8, y0 + TILE - tr.height - 6);
+    sprite(A.tree[(tx * 3) % 2 ? 2 : 0], x0, y0 + TILE - tr.height - 14);
+  } else if (t === 'b') {
+    sprite(A.barrel[0], x0 + 10, y0 + 12);
+  } else if (t === 'c' || t === 'a') {
+    const im = t === 'a' ? A.car[0] : A.car[[4, 8, 1, 5, 9][(tx + ty * 3) % 5]];
+    sprite(im, x0, y0 + TILE - im.height - 4, (tx + ty) % 2 === 1);
+    if (t === 'a' && z.alarm && Math.floor(time * 4) % 2) {
+      rect(x0 + 3, y0 + TILE - im.height + 2, 3, 2, '#ffd25a');
+      rect(x0 + im.width - 6, y0 + TILE - im.height + 2, 3, 2, '#ffd25a');
+    }
+  } else if (t === 'L') {
+    const searched = z.loot.get(i) === null;
+    sprite(A.box[searched ? 5 : 4], x0 + 9, y0 + 12, false, searched ? 0.6 : 1);
+  } else if (t === 'S') {
+    const searched = z.loot.get(i) === null;
+    rect(x0 + 2, y0 + 6, TILE - 4, 22, '#2e2218');
+    rect(x0 + 3, y0 + 7, TILE - 6, 20, '#5a4030');
+    for (let r = 0; r < 3; r++) {
+      rect(x0 + 3, y0 + 13 + r * 6, TILE - 6, 1, '#2e2218');
+      if (searched) continue;
+      for (let k = 0; k < 6; k++) {
+        if ((tx * 5 + ty * 3 + r * 7 + k) % 4 === 0) continue;
+        const col = ['#8a3a2a', '#c8b060', '#5a7a8a', '#9a9a8a'][(k + r + tx) % 4];
+        rect(x0 + 5 + k * 4, y0 + 9 + r * 6, 3, 4, col);
+      }
+    }
+  } else if (t === '+') {
+    // A closed door: planks across the doorway
+    const vertical = tileAt(z, tx - 1, ty) !== '#';
+    const hp = z.hp.get(i) ?? Z.DOOR_HP;
+    if (vertical) {
+      rect(x0 + 12, y0, 8, TILE, '#3a2a1a');
+      rect(x0 + 13, y0 + 1, 6, TILE - 2, '#7a5634');
+      rect(x0 + 17, y0 + 15, 2, 2, '#c8b060');
+    } else {
+      rect(x0, y0 + 14, TILE, 12, '#3a2a1a');
+      rect(x0 + 1, y0 + 15, TILE - 2, 10, '#7a5634');
+      for (let k = 6; k < TILE; k += 7) rect(x0 + k, y0 + 15, 1, 10, '#5a3e24');
+      rect(x0 + 24, y0 + 19, 2, 2, '#c8b060');
+    }
+    if (hp < Z.DOOR_HP) {
+      for (let k = 0; k < Math.ceil((1 - hp / Z.DOOR_HP) * 6); k++) rect(x0 + 4 + k * 4, y0 + 17 + (k % 2) * 3, 2, 2, '#1a120a');
+      bar(x0 + 6, y0 + 4, 20, hp / Z.DOOR_HP, '#e8c24a');
+    }
+  } else if (t === '/') {
+    // Open: the door swung against the frame
+    rect(x0, y0 + 2, 4, TILE - 4, '#3a2a1a');
+    rect(x0 + 1, y0 + 3, 2, TILE - 6, '#7a5634');
+  } else if (t === '-') {
+    // Broken: splinters on the floor
+    for (let k = 0; k < 5; k++) rect(x0 + 3 + k * 6, y0 + 18 + ((k * 7) % 9), 5, 2, k % 2 ? '#7a5634' : '#5a3e24');
+  } else if (t === 'B') {
+    const hp = z.hp.get(i) ?? Z.BARRICADE_HP;
+    for (let k = 0; k < 3; k++) {
+      rect(x0 + 1, y0 + 8 + k * 7, TILE - 2, 5, '#3a2a1a');
+      rect(x0 + 2, y0 + 9 + k * 7, TILE - 4, 3, k === 1 ? '#8a6a44' : '#a07a4a');
+    }
+    rect(x0 + 6, y0 + 4, 3, 26, '#5a3e24');
+    rect(x0 + 23, y0 + 4, 3, 26, '#5a3e24');
+    if (hp < Z.BARRICADE_HP) bar(x0 + 6, y0 + 1, 20, hp / Z.BARRICADE_HP, '#e8c24a');
+  }
+}
+
+function drawFighter(z: ZoneState, f: Fighter, dt: number): void {
+  const x = f.x * TILE;
+  const y = f.y * TILE;
+  if (!art) {
+    dot(x, y, 6, SKILLS[f.skill].color, f.hit > 0);
+    return;
+  }
+  const a = animOf(`f${f.id}`, f, dt);
+  const im = frameOf(art.survivors[f.skill], a);
+  rect(x - 5, y - 1, 10, 2, 'rgba(0,0,0,0.35)');
+  sprite(f.hit > 0 ? white(im) : im, x - im.width / 2, y - im.height, a.dir === 'side' && a.flip);
+  // A small light on loud survivors: their gun
+  if (z.stance === 'loud' && f.ammo > 0) rect(x + (a.flip ? 3 : -4), y - 7, 2, 1, '#2a2a2a');
+}
+
+function drawShambler(zb: Shambler, dt: number): void {
+  const x = zb.x * TILE;
+  const y = zb.y * TILE;
+  if (!art) {
+    dot(x, y, 6, zb.state === 'chase' ? '#5a6a3a' : '#3e4630', zb.hit > 0);
+    return;
+  }
+  const a = animOf(`z${zb.id}`, zb, dt);
+  const frames = zb.hit > 0 && art.A.zhit ? art.A.zhit : art.A.skinny;
+  const im = frameOf(frames, a);
+  rect(x - 5, y - 1, 10, 2, 'rgba(0,0,0,0.35)');
+  sprite(im, x - im.width / 2, y - im.height, a.dir === 'side' && a.flip);
+  // Red eyes on the ones that have seen you
+  if (zb.state === 'chase' && a.dir !== 'up') {
+    const ex = Math.round(x - im.width / 2 + (a.dir === 'side' ? (a.flip ? im.width - 4 : 2) : 3));
+    rect(ex, y - im.height + 4, 1, 1, '#ff3a2a');
+    if (a.dir === 'down') rect(ex + 3, y - im.height + 4, 1, 1, '#ff3a2a');
+  }
+}
+
+function drawCorpse(x: number, y: number, kind: string, flip: boolean): void {
+  const wx = x * TILE;
+  const wy = y * TILE;
+  if (!art) {
+    rect(wx - 6, wy - 2, 12, 4, kind === 'zombie' ? '#2a2e22' : '#6a3030');
+    return;
+  }
+  const im = kind === 'zombie' ? art.A.skinny[3] : art.survivors[kind as keyof typeof SKILLS][3];
+  // Lying on its side: turned a quarter, darker
+  ctx.save();
+  ctx.translate(sx(wx), sy(wy - 3));
+  ctx.rotate(flip ? Math.PI / 2 : -Math.PI / 2);
+  ctx.filter = 'brightness(0.6)';
+  ctx.drawImage(im, (-im.width / 2) * S, (-im.height / 2) * S, im.width * S, im.height * S);
+  ctx.restore();
+}
+
+function dot(x: number, y: number, r: number, color: string, flash: boolean): void {
+  ctx.fillStyle = flash ? '#ffffff' : color;
+  ctx.strokeStyle = '#0a0a08';
+  ctx.lineWidth = Math.max(1, S);
+  ctx.beginPath();
+  ctx.arc(sx(x), sy(y - r), r * S, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawFx(z: ZoneState): void {
+  for (const e of z.fx) {
+    const k = e.t / e.life;
+    if (e.kind === 'noise') {
+      // A sound ring: how far the undead can hear it
+      const color = e.r >= Z.NOISE_ALARM ? '255,90,70' : e.r >= Z.NOISE_SHOT ? '255,190,90' : '235,235,225';
+      ctx.strokeStyle = `rgba(${color},${0.55 * (1 - k)})`;
+      ctx.lineWidth = Math.max(1, S);
+      ctx.beginPath();
+      ctx.arc(sx(e.x * TILE), sy(e.y * TILE), e.r * TILE * S * (0.25 + 0.75 * k), 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (e.kind === 'slash') {
+      const frames = art?.A.knife;
+      if (frames) {
+        const im = frames[Math.min(frames.length - 1, Math.floor(k * frames.length))];
+        sprite(im, e.x * TILE - im.width / 2, e.y * TILE - 14, e.x < e.x2, 0.9);
+      } else rect(e.x * TILE - 5, e.y * TILE - 9, 10, 2, 'rgba(255,255,255,0.8)');
+    } else if (e.kind === 'shot') {
+      ctx.strokeStyle = `rgba(255,226,140,${1 - k})`;
+      ctx.lineWidth = Math.max(1, S);
+      ctx.beginPath();
+      ctx.moveTo(sx(e.x * TILE), sy(e.y * TILE - 8));
+      ctx.lineTo(sx(e.x2 * TILE), sy(e.y2 * TILE - 8));
+      ctx.stroke();
+      rect(e.x * TILE - 2, e.y * TILE - 10, 4, 4, `rgba(255,240,180,${1 - k})`);
+    } else if (e.kind === 'blood') {
+      for (let n = 0; n < 5; n++) {
+        const ang = n * 1.3 + e.x;
+        rect(e.x * TILE + Math.cos(ang) * k * 9, e.y * TILE - 8 + Math.sin(ang) * k * 6 + k * k * 6, 1, 1, '#8a1a12');
+      }
+    }
+  }
+}

@@ -12,7 +12,13 @@ import { drawPixel } from './render-pixel';
 import { Art, loadArt } from './art';
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
-import { buildMenuHtml, buildingHtml, debrisHtml, menuHtml, placeHtml, siteHtml, topBarHtml } from './ui';
+import {
+  buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, menuHtml, placeHtml, resultHtml, scavengeHtml, siteHtml,
+  topBarHtml,
+} from './ui';
+import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zone';
+import { CORNER_STORE, Z } from './zones';
+import { drawZone, resetZoneArt } from './render-zone';
 
 type Mode =
   | { kind: 'none' }
@@ -21,6 +27,7 @@ type Mode =
   | { kind: 'building'; id: number }
   | { kind: 'debris'; x: number; y: number }
   | { kind: 'menu' }
+  | { kind: 'scavenge'; picked: number[] } // choosing who goes out
   | { kind: 'site'; first: boolean }; // choosing where to start: first = no game yet, can't back out
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -46,6 +53,15 @@ const cam: Camera = { x: 0, y: 0, zoom: 1 };
 let art: Art | null = null;
 let siteThumbs: Partial<Record<SiteId, string>> = {};
 
+/** A squad out scavenging. The base waits (its clock stops) until they're back. */
+interface Fight {
+  z: ZoneState;
+  barricade: boolean; // the next tap places a barricade
+  packed: { ammo: number; materials: number }; // taken from the base
+  baseCam: Camera;
+}
+let fight: Fight | null = null;
+
 // ---------- Screen size and camera ----------
 
 function resize(): void {
@@ -59,8 +75,10 @@ function resize(): void {
 }
 
 function clampCamera(): void {
-  cam.x = Math.max(0, Math.min(WORLD, cam.x));
-  cam.y = Math.max(0, Math.min(WORLD, cam.y));
+  const w = fight ? fight.z.w * TILE : WORLD;
+  const h = fight ? fight.z.h * TILE : WORLD;
+  cam.x = Math.max(0, Math.min(w, cam.x));
+  cam.y = Math.max(0, Math.min(h, cam.y));
 }
 
 function centerOnHq(): void {
@@ -88,6 +106,14 @@ function toast(msg: string): void {
 
 function onTap(sx: number, sy: number): void {
   const w = screenToWorld(cam, W, H, sx, sy);
+  if (fight) {
+    if (fight.z.result || mode.kind === 'menu') return;
+    const msg = tapZone(fight.z, w.x / TILE, w.y / TILE, fight.barricade);
+    if (!msg) fight.barricade = false;
+    if (msg) toast(msg);
+    renderUI();
+    return;
+  }
   if (mode.kind === 'place') {
     const d = BUILDINGS[mode.type];
     mode.x = Math.round(w.x / TILE - d.w / 2);
@@ -111,6 +137,77 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (mode.kind === 'site' && mode.first) return; // a site must be picked to start
     mode = { kind: 'none' };
   },
+
+  // ----- Scavenging -----
+  'open-scavenge': () => {
+    // Idle people first: they're the easiest to spare
+    const idle = s.survivors.filter((v) => v.job === null).slice(0, Z.MAX_SQUAD).map((v) => v.id);
+    mode = { kind: 'scavenge', picked: idle };
+  },
+  'squad-toggle': (el) => {
+    if (mode.kind !== 'scavenge') return;
+    const id = Number(el.dataset.id);
+    const i = mode.picked.indexOf(id);
+    if (i >= 0) mode.picked.splice(i, 1);
+    else if (mode.picked.length < Z.MAX_SQUAD) mode.picked.push(id);
+  },
+  'set-out': () => {
+    if (mode.kind !== 'scavenge' || !mode.picked.length) return;
+    const ids = mode.picked;
+    const team = s.survivors.filter((v) => ids.includes(v.id));
+    const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / team.length));
+    const materials = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
+    s.res.ammo -= ammoEach * team.length;
+    s.res.materials -= materials;
+    for (const v of team) {
+      for (const b of s.buildings) b.workers = b.workers.filter((w) => w !== v.id);
+      v.job = null;
+      v.site = null;
+    }
+    const z = makeZone(CORNER_STORE, team.map((v) => ({ sid: v.id, name: v.name, skill: v.skill, ammo: ammoEach })), materials);
+    fight = { z, barricade: false, packed: { ammo: ammoEach * team.length, materials }, baseCam: { ...cam } };
+    mode = { kind: 'none' };
+    paused = false;
+    resetZoneArt();
+    const f = z.squad[0];
+    // About 11 tiles across the short side, the squad left of center, a little room for the bar below
+    cam.zoom = Math.max(0.6, Math.min(3, Math.min(W, H) / (11 * TILE)));
+    cam.x = f.x * TILE + (W / cam.zoom) * 0.3;
+    cam.y = f.y * TILE + 1.5 * TILE;
+    clampCamera();
+    toast(`The squad reaches the ${z.def.name}. Shamblers ahead. Tap the ground to move.`);
+  },
+  sel: (el) => {
+    if (!fight) return;
+    const id = Number(el.dataset.id);
+    fight.z.selected = new Set([id]);
+    const f = fight.z.squad.find((x) => x.id === id);
+    if (f) {
+      cam.x = f.x * TILE;
+      cam.y = f.y * TILE;
+      clampCamera();
+    }
+  },
+  'sel-all': () => {
+    if (fight) fight.z.selected = new Set(fight.z.squad.map((f) => f.id));
+  },
+  stance: () => {
+    if (!fight) return;
+    const z = fight.z;
+    z.stance = z.stance === 'quiet' ? 'loud' : 'quiet';
+    const rounds = z.squad.reduce((n, f) => n + f.ammo, 0);
+    if (z.stance === 'loud') toast(rounds ? 'Guns out. Every shot will be heard far away.' : 'Nobody has any ammo left.');
+  },
+  barricade: () => {
+    if (fight) fight.barricade = !fight.barricade;
+  },
+  'fall-back': () => {
+    if (fight) fallBack(fight.z);
+  },
+  leave: () => {
+    if (fight && canLeave(fight.z)) fight.z.result = 'left';
+  },
+  'fight-done': () => endFight(),
   'open-build': () => { mode = { kind: 'build' }; },
   menu: () => { mode = mode.kind === 'menu' ? { kind: 'none' } : { kind: 'menu' }; },
   pause: () => { paused = !paused; },
@@ -197,6 +294,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
 
   'new-game': () => {
     if (!confirm('Start over? Your current base will be lost.')) return;
+    fight = null; // a squad out in the field is abandoned with the old base
     mode = { kind: 'site', first: false };
   },
 
@@ -204,6 +302,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const id = el.dataset.site as SiteId;
     if (!SITES[id]) return;
     clearSave();
+    fight = null;
     s = newGame(id);
     saveGame(s);
     mode = { kind: 'none' };
@@ -222,6 +321,34 @@ document.addEventListener('click', (e) => {
   renderUI();
 });
 
+/** The squad comes home: the fallen are gone for good, and what they found goes into the stores. */
+function endFight(): void {
+  if (!fight) return;
+  const z = fight.z;
+  const lost = new Set(z.fallen.map((f) => f.sid));
+  s.survivors = s.survivors.filter((v) => !lost.has(v.id));
+  for (const b of s.buildings) b.workers = b.workers.filter((w) => !lost.has(w));
+  if (z.result === 'left') {
+    s.res.food += z.found.food;
+    s.res.materials += z.found.materials + z.materials;
+    s.res.ammo += z.found.ammo + z.squad.reduce((n, f) => n + f.ammo, 0);
+  }
+  Object.assign(cam, fight.baseCam);
+  fight = null;
+  mode = { kind: 'none' };
+  clampCamera();
+  saveNow();
+}
+
+/** Saves the base. Mid-fight, the save is as if the trip never happened (minus any loot). */
+function saveNow(): void {
+  if (!fight) return saveGame(s);
+  const copy: GameState = structuredClone(s);
+  copy.res.ammo += fight.packed.ammo;
+  copy.res.materials += fight.packed.materials;
+  saveGame(copy);
+}
+
 function selectedBuilding() {
   if (mode.kind !== 'building') return undefined;
   const id = mode.id;
@@ -232,17 +359,21 @@ function selectedBuilding() {
 
 let lastStatus = '';
 let lastSheet = '';
+let lastBottom = '';
 
 function renderUI(): void {
   // Drop a selection whose thing no longer exists (built over, cleared, torn down).
   if (mode.kind === 'building' && !selectedBuilding()) mode = { kind: 'none' };
   if (mode.kind === 'debris' && !debrisAt(s, mode.x, mode.y)) mode = { kind: 'none' };
 
-  const status = topBarHtml(s);
+  const status = fight ? fightTopHtml(fight.z) : topBarHtml(s);
   if (status !== lastStatus) statusEl.innerHTML = lastStatus = status;
 
   let sheet = '';
-  if (mode.kind === 'build') sheet = buildMenuHtml(s);
+  if (fight) {
+    if (fight.z.result) sheet = resultHtml(fight.z);
+    else if (mode.kind === 'menu') sheet = menuHtml();
+  } else if (mode.kind === 'build') sheet = buildMenuHtml(s);
   else if (mode.kind === 'place') {
     const chosen = mode.x !== null && mode.y !== null;
     const d = BUILDINGS[mode.type];
@@ -252,11 +383,22 @@ function renderUI(): void {
   else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
   else if (mode.kind === 'menu') sheet = menuHtml();
   else if (mode.kind === 'site') sheet = siteHtml(siteThumbs, !mode.first);
+  else if (mode.kind === 'scavenge') sheet = scavengeHtml(s, mode.picked);
   if (sheet !== lastSheet) {
     sheetEl.innerHTML = lastSheet = sheet;
     sheetEl.hidden = !sheet;
-    bottomEl.hidden = !!sheet;
     sheetEl.classList.toggle('tall', mode.kind === 'site');
+  }
+  const bottom = sheet
+    ? ''
+    : fight
+      ? fightBarHtml(fight.z, fight.barricade)
+      : '<button class="btn primary big" data-action="open-build">🔨 Build</button><button class="btn big" data-action="open-scavenge">🧭 Scavenge</button>';
+  if (bottom !== lastBottom) {
+    bottomEl.innerHTML = lastBottom = bottom;
+    bottomEl.hidden = !bottom;
+    bottomEl.classList.toggle('in-fight', !!fight);
+    document.body.classList.toggle('fighting', !!fight);
   }
 
   pausedEl.classList.toggle('show', paused);
@@ -287,12 +429,22 @@ function frame(now: number): void {
   // jump the game ahead, and simulated in small steps so slow phones keep correct time.
   const dt = Math.min(1, (now - last) / 1000);
   last = now;
-  // Time stands still while the player is choosing a starting site.
-  if (!paused && mode.kind !== 'site') {
-    for (let left = dt; left > 0; left -= 0.1) tick(s, (Math.min(0.1, left) * speed) / HOUR_SECONDS, toast);
+  if (fight) {
+    // In a fight the base's clock stops; the fight runs in seconds
+    const z = fight.z;
+    if (!paused && !z.result && mode.kind !== 'menu') {
+      for (let left = dt * speed; left > 0; left -= 0.05) tickZone(z, Math.min(0.05, left));
+    }
+    while (z.log.length) toast(z.log.shift()!);
+    drawZone(ctx, W, H, z, cam, art, dt, { barricadeMode: fight.barricade });
+  } else {
+    // Time stands still while the player is choosing a starting site.
+    if (!paused && mode.kind !== 'site') {
+      for (let left = dt; left > 0; left -= 0.1) tick(s, (Math.min(0.1, left) * speed) / HOUR_SECONDS, toast);
+    }
+    if (art) drawPixel(ctx, W, H, s, cam, viewState(), art, dt);
+    else drawSimple(ctx, W, H, s, cam, viewState());
   }
-  if (art) drawPixel(ctx, W, H, s, cam, viewState(), art, dt);
-  else drawSimple(ctx, W, H, s, cam, viewState());
   uiTimer += dt;
   if (uiTimer > 0.2) {
     uiTimer = 0;
@@ -301,16 +453,16 @@ function frame(now: number): void {
   saveTimer += dt;
   if (saveTimer > 10) {
     saveTimer = 0;
-    saveGame(s);
+    saveNow();
   }
   requestAnimationFrame(frame);
 }
 
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) saveGame(s);
+  if (document.hidden) saveNow();
 });
-window.addEventListener('pagehide', () => saveGame(s));
+window.addEventListener('pagehide', () => saveNow());
 
 resize();
 centerOnHq();
@@ -327,4 +479,5 @@ loadArt().then((a) => {
 });
 
 // Handy for testing from the browser console.
-(window as unknown as { game: () => GameState }).game = () => s;
+(window as unknown as { game: () => GameState; zone: () => ZoneState | undefined }).game = () => s;
+(window as unknown as { zone: () => ZoneState | undefined }).zone = () => fight?.z;
