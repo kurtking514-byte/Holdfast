@@ -1,7 +1,8 @@
 // The simple renderer: boxes and dots. Used when the pixel art isn't set up on this
 // computer (its files aren't in the repository). Nothing here changes the game state.
 
-import { BUILDINGS, CLEAR_HOURS, MAP_SIZE, SKILLS } from './data';
+import { BUILDINGS, CLEAR_HOURS, MAP_SIZE } from './data';
+import { personFrames } from './people';
 import { GameState, isConcrete, rectOf } from './state';
 import { Camera, TILE, View, WORLD, viewport } from './view';
 
@@ -112,15 +113,11 @@ export function drawSimple(ctx: CanvasRenderingContext2D, W: number, H: number, 
     if (view.selectedBuilding === b.id) outline(ctx, px, py, w, h, cam.zoom);
   }
 
-  // Survivors: the dots
-  for (const v of s.survivors) {
-    ctx.beginPath();
-    ctx.arc(v.x * TILE, v.y * TILE, 5, 0, Math.PI * 2);
-    ctx.fillStyle = SKILLS[v.skill].color;
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#111';
-    ctx.stroke();
+  // Survivors: their own little figures (drawn by the game, so they show even without the tileset)
+  ctx.imageSmoothingEnabled = false;
+  for (const v of s.survivors.filter((x) => !x.away)) {
+    const im = personFrames(v.look, v.skill)[0];
+    ctx.drawImage(im, v.x * TILE - im.width / 2, v.y * TILE - im.height + 2);
   }
 
   // Placement preview

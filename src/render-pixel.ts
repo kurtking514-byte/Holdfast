@@ -6,6 +6,7 @@ import { Building, GameState, Rect, Survivor, buildingName, isConcrete, rectOf }
 import { siteKeyBuilding, siteKeyDebris } from './sim';
 import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, canvasOf, clamp, lerp, seeded } from './art';
 import { Camera, TILE, View, Viewport, WORLD, viewport } from './view';
+import { personFrames } from './people';
 
 const MARGIN = 12 * TILE; // scenery drawn around the walled map
 const A16 = 16; // one tileset tile
@@ -222,7 +223,7 @@ function indoors(s: GameState, v: Survivor): boolean {
 
 function updateWalkers(s: GameState, dt: number): void {
   const seen = new Set<number>();
-  for (const v of s.survivors) {
+  for (const v of s.survivors.filter((x) => !x.away)) {
     seen.add(v.id);
     const x = v.x * TILE;
     const y = v.y * TILE;
@@ -253,7 +254,7 @@ function updateWalkers(s: GameState, dt: number): void {
 function drawSurvivor(v: Survivor): void {
   const w = walkers.get(v.id);
   if (!w || w.alpha <= 0) return;
-  const frames = art.survivors[v.skill];
+  const frames = personFrames(v.look, v.skill);
   const base = w.dir === 'down' ? 0 : w.dir === 'side' ? 3 : 6;
   const im = frames[base + (w.moving > 0 ? WALK[Math.floor(w.anim) % 4] : 0)];
   ctx.globalAlpha = w.alpha;
@@ -669,7 +670,7 @@ export function drawPixel(
     const im = art.rubble[(deb.x * 7 + deb.y * 13) % art.rubble.length];
     list.push({ y: deb.y * TILE + 26, draw: () => sprite(im, deb.x * TILE, deb.y * TILE) });
   }
-  for (const v of s.survivors) list.push({ y: v.y * TILE, draw: () => drawSurvivor(v) });
+  for (const v of s.survivors) if (!v.away) list.push({ y: v.y * TILE, draw: () => drawSurvivor(v) });
   list.push({ y: w.windmill.y, draw: () => drawWindmill(t) });
   list.sort((a2, b2) => a2.y - b2.y);
   for (const item of list) item.draw();

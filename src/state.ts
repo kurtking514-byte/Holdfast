@@ -3,6 +3,9 @@
 import {
   BUILDINGS, BuildingId, Cost, MAP_SIZE, ResourceId, SITES, SiteDef, SiteId, SkillId, START_HOUR,
 } from './data';
+import { Look, randomLook } from './people';
+import { ZoneRecord, newRecord, zonesFor } from './city';
+import { seeded } from './art';
 
 export interface Building {
   id: number;
@@ -27,6 +30,8 @@ export interface Survivor {
   tx: number; // walk target
   ty: number;
   wait: number; // hours to linger before picking a new spot
+  look: Look;
+  away?: boolean; // out on a trip: not at the base, can't work
 }
 
 export interface Debris {
@@ -34,6 +39,20 @@ export interface Debris {
   y: number;
   marked: boolean; // ordered to be cleared
   progress: number;
+}
+
+/** A squad or a scout out in the city. */
+export interface Trip {
+  kind: 'squad' | 'scout';
+  zone: string; // city zone id
+  ids: number[]; // survivors on the trip
+  phase: 'out' | 'back';
+  hours: number; // left on this leg
+  leg: number; // hours one leg takes
+  ammoEach: number; // packed for the fight
+  materials: number;
+  carry: Record<ResourceId, number>; // coming home with them
+  notes: string[]; // story notes coming home
 }
 
 export interface GameState {
@@ -50,6 +69,12 @@ export interface GameState {
   bedWarned: boolean;
   site: SiteId; // where this game started
   ground: string; // one letter per tile, row by row: 'd' soil (dirt), 'c' concrete
+  seed: number; // makes this game's zone maps
+  city: Record<string, ZoneRecord>;
+  trip: Trip | null;
+  notes: string[]; // ids of story notes found, oldest first
+  broadcasts: number; // radio messages heard so far
+  broadcastTimer: number; // radio work-hours toward the next one
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -116,6 +141,7 @@ export function makeSurvivor(s: GameState, skill?: SkillId): Survivor {
     site: null,
     x, y, tx: x, ty: y,
     wait: 0,
+    look: randomLook(),
   };
 }
 
@@ -135,7 +161,14 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     bedWarned: false,
     site: siteId,
     ground: '',
+    seed: Math.floor(Math.random() * 2 ** 31),
+    city: {},
+    trip: null,
+    notes: [],
+    broadcasts: 0,
+    broadcastTimer: 0,
   };
+  fillCity(s);
   const { w, h } = site.hq;
   const hx = Math.floor((MAP_SIZE - w) / 2);
   const hy = Math.floor((MAP_SIZE - h) / 2);
@@ -242,6 +275,18 @@ export function loadGame(): GameState | null {
     // Saves from before starting sites existed began at the farmstead, on soil.
     if (game && !game.site) game.site = 'farmstead';
     if (game && game.ground?.length !== MAP_SIZE * MAP_SIZE) game.ground = 'd'.repeat(MAP_SIZE * MAP_SIZE);
+    if (game) {
+      // Saves from before the city map existed
+      game.seed ??= Math.floor(Math.random() * 2 ** 31);
+      game.city ??= {};
+      game.trip ??= null;
+      game.notes ??= [];
+      game.broadcasts ??= 0;
+      game.broadcastTimer ??= 0;
+      for (const v of game.survivors) v.look ??= randomLook(seeded(game.seed + v.id * 7919));
+      if (!game.trip) for (const v of game.survivors) v.away = false;
+      fillCity(game);
+    }
     return game;
   } catch {
     return null;
@@ -268,6 +313,14 @@ function upgradeFrom1(old: Omit<GameState, 'version'>): GameState | null {
   h.h = grown.h;
   return s;
 }
+
+/** Gives every zone on this game's map a record, if it doesn't have one yet. */
+export function fillCity(s: GameState): void {
+  for (const z of zonesFor(s.site)) s.city[z.id] ??= newRecord(s.seed, z);
+}
+
+/** The survivors at the base right now (not out on a trip). */
+export const home = (s: GameState) => s.survivors.filter((v) => !v.away);
 
 export function clearSave(): void {
   localStorage.removeItem(SAVE_KEY);

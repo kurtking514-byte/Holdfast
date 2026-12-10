@@ -1,0 +1,223 @@
+// Draws the city map of Kestrel Falls: the river, the roads, your base, the zones and any
+// trip on the road. Drawn small in pixels, then scaled up whole, with the labels on top.
+
+import { canvasOf, seeded } from './art';
+import { CITY_H, CITY_W, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
+import { SITES } from './data';
+import { GameState } from './state';
+
+const CELL = 16; // art pixels per map cell
+const MW = CITY_W * CELL;
+const MH = CITY_H * CELL;
+
+/** The map's place on screen: art pixel (0,0) is at (x,y), each art pixel is k screen pixels. */
+export interface CityFit { x: number; y: number; k: number }
+
+export function cityFit(W: number, H: number, top: number, bottom: number): CityFit {
+  const k = Math.max(1, Math.min(W / MW, (H - top - bottom) / MH));
+  return { k, x: (W - MW * k) / 2, y: top + (H - top - bottom - MH * k) / 2 };
+}
+
+const riverY = (x: number) => 3.55 * CELL + Math.sin(x / 23) * 5 + Math.sin(x / 9) * 1.5;
+
+let base: { key: string; c: HTMLCanvasElement } | null = null;
+
+/** The parts that never change: ground, river, roads, blocks of buildings. */
+function baseMap(s: GameState): HTMLCanvasElement {
+  const key = `${s.site}:${s.seed}`;
+  if (base?.key === key) return base.c;
+  const [c, x] = canvasOf(MW, MH);
+  const rnd = seeded(s.seed ^ 0x51f3);
+  const px = (a: number, b: number, w: number, h: number, col: string) => {
+    x.fillStyle = col;
+    x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h));
+  };
+  // Ground: farmland west, town in the middle, concrete east, woods north of the river
+  px(0, 0, MW, MH, '#2b2f27');
+  for (let i = 0; i < 900; i++) px(rnd() * MW, rnd() * MH, 1, 1, rnd() < 0.5 ? '#262a22' : '#30352b');
+  for (let y = 4 * CELL + 8; y < MH; y += 4) px(0, y, 2.6 * CELL, 2, (y / 4) % 2 ? '#3a3822' : '#33361f'); // fields
+  px(9.3 * CELL, 8.6 * CELL, MW - 9.3 * CELL, MH - 8.6 * CELL, '#34352f'); // industrial concrete
+  for (let i = 0; i < 140; i++) {
+    const tx = rnd() * MW;
+    const ty = rnd() * riverY(tx) - 6;
+    if (Math.hypot(tx - RADIO_STATION.x * CELL, ty - RADIO_STATION.y * CELL) < 12) continue;
+    px(tx, ty, 3, 3, rnd() < 0.5 ? '#1e2a1c' : '#243020'); // the woods to the north
+  }
+  // Roads: a main street east-west, side streets, the highway north-south on the east side
+  const road = '#4a4a44';
+  const roadLine = '#6a6858';
+  px(0, 7.5 * CELL, MW, 4, road);
+  for (let a = 0; a < MW; a += 8) px(a, 7.5 * CELL + 2, 4, 1, roadLine);
+  px(0, 11.1 * CELL, MW, 3, road);
+  for (const rx of [2.7, 6.1, 8.9]) px(rx * CELL, 4.2 * CELL, 3, MH - 4.2 * CELL, road);
+  px(11.0 * CELL, 0, 5, MH, '#504e46'); // the highway
+  for (let b = 0; b < MH; b += 8) px(11.0 * CELL + 2, b, 1, 4, '#8a7a50');
+  px(2.7 * CELL, 1.5 * CELL, 3, 3 * CELL, road); // the back road north
+  // The river, then the bridges over it
+  for (let a = 0; a < MW; a++) {
+    const ry = riverY(a);
+    px(a, ry - 5, 1, 10, '#28393f');
+    if ((a * 7) % 11 < 2) px(a, ry - 1 + ((a * 3) % 4) - 2, 1, 1, '#3e555c');
+  }
+  for (const bx of [2.7 * CELL - 1, 11.0 * CELL - 1]) {
+    const ry = riverY(bx);
+    px(bx - 1, ry - 7, bx > 100 ? 9 : 7, 14, '#5a564c');
+    px(bx, ry - 7, bx > 100 ? 7 : 5, 14, bx > 100 ? '#6a665a' : '#645e50');
+  }
+  // Blocks of town: small dark roofs along the streets
+  for (let i = 0; i < 110; i++) {
+    const bx = 2.6 * CELL + rnd() * 7 * CELL;
+    const by = 4.4 * CELL + rnd() * 7.2 * CELL;
+    const w = 4 + Math.floor(rnd() * 6);
+    const h = 3 + Math.floor(rnd() * 4);
+    if (Math.abs(by - 7.5 * CELL) < 6 || Math.abs(by - 11.1 * CELL) < 5) continue;
+    if ([2.7, 6.1, 8.9].some((rx) => bx + w > rx * CELL - 1 && bx < rx * CELL + 4)) continue;
+    px(bx, by, w, h, rnd() < 0.3 ? '#3a2e2a' : '#383830');
+    px(bx, by, w, 1, '#4a4840');
+  }
+  // Warehouses in the east, barns in the west
+  for (let i = 0; i < 9; i++) px(9.5 * CELL + rnd() * 1.2 * CELL, 9 * CELL + rnd() * 2.6 * CELL, 9, 5, '#45463e');
+  for (let i = 0; i < 4; i++) px(0.4 * CELL + rnd() * 1.8 * CELL, 5 * CELL + rnd() * 6 * CELL, 5, 4, '#4a2e26');
+  base = { key, c };
+  return c;
+}
+
+const DANGER_COL = ['#888', '#d8c060', '#e0903a', '#e0503a'];
+
+/** Draws the whole map. `selected` is the zone whose panel is open. */
+export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s: GameState, fit: CityFit, time: number, selected: string | null): void {
+  const dpr = ctx.canvas.width / W;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#141612';
+  ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(baseMap(s), fit.x, fit.y, MW * fit.k, MH * fit.k);
+  const sx = (cx: number) => fit.x + cx * CELL * fit.k;
+  const sy = (cy: number) => fit.y + cy * CELL * fit.k;
+  const k = fit.k;
+
+  // Mood: darker at the edges
+  const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.55)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  const label = (text: string, x: number, y: number, size: number, color: string) => {
+    ctx.font = `600 ${size}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  };
+  const fontBig = Math.max(11, Math.min(14, k * 4.2));
+  const fontSmall = fontBig - 2;
+
+  // The radio station, far to the north, with its blinking light
+  const rx = sx(RADIO_STATION.x);
+  const ry = sy(RADIO_STATION.y);
+  ctx.fillStyle = '#5a5a54';
+  ctx.fillRect(rx - k, ry - 10 * k, 2 * k, 12 * k);
+  ctx.fillRect(rx - 4 * k, ry + 2 * k, 8 * k, 4 * k);
+  if (Math.floor(time * 1.5) % 2) {
+    ctx.fillStyle = '#ff4a3a';
+    ctx.fillRect(rx - k, ry - 11 * k, 2 * k, 2 * k);
+  }
+  label('Radio station', rx, ry + 7 * k, fontSmall, '#b8b4a4');
+  label('too far, for now', rx, ry + 7 * k + fontSmall + 1, fontSmall - 1, '#7a786c');
+
+  // Zones
+  for (const z of zonesFor(s.site)) {
+    const r = s.city[z.id];
+    if (!r) continue;
+    const x = sx(z.x);
+    const y = sy(z.y);
+    const size = 9 * k;
+    if (selected === z.id) {
+      ctx.strokeStyle = '#ffe08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, size * 0.95, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    const color = r.claimed ? '#7ac25a' : r.undead === 0 ? '#a8d890' : r.scouted ? DANGER_COL[z.danger] : '#9a988c';
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(x - size / 2 - k, y - size / 2 - k, size + 2 * k, size + 2 * k);
+    ctx.fillStyle = r.claimed ? '#2e4a26' : '#2a2824';
+    ctx.fillRect(x - size / 2, y - size / 2, size, size);
+    ctx.fillStyle = color;
+    ctx.fillRect(x - size / 2, y - size / 2, size, k);
+    ctx.font = `${Math.round(size * 0.62)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(r.claimed ? '⚑' : r.undead === 0 ? '✓' : r.scouted ? '☠' : '?', x, y + k * 0.5);
+    label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
+    const status = r.claimed ? 'Claimed' : r.undead === 0 ? 'Cleared' : r.scouted ? `${r.undead} undead` : 'Not scouted';
+    label(status, x, y + size / 2 + 4 + fontBig, fontSmall, color);
+  }
+
+  // Your base
+  const b = SITE_POS[s.site];
+  const bx = sx(b.x);
+  const by = sy(b.y);
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(bx - 6 * k, by - 6 * k, 12 * k, 11 * k);
+  ctx.fillStyle = '#c8a050';
+  ctx.beginPath();
+  ctx.moveTo(bx - 5 * k, by - k);
+  ctx.lineTo(bx, by - 5.5 * k);
+  ctx.lineTo(bx + 5 * k, by - k);
+  ctx.fill();
+  ctx.fillRect(bx - 4 * k, by - k, 8 * k, 5 * k);
+  ctx.fillStyle = Math.floor(time * 2) % 2 ? '#ffd88a' : '#e0b060';
+  ctx.fillRect(bx - k, by + k, 2 * k, 3 * k);
+  label('Your base', bx, by + 6 * k, fontBig, '#ffe08a');
+  label(SITES[s.site].name, bx, by + 6 * k + fontBig + 1, fontSmall, '#c8b890');
+
+  // A trip on the road: a dot walking between the base and the zone
+  const t = s.trip;
+  const tz = t ? cityZone(t.zone) : undefined;
+  if (t && tz) {
+    let p: number;
+    if (t.kind === 'scout') {
+      const done = 1 - t.hours / (t.leg * 2);
+      p = done < 0.5 ? done * 2 : (1 - done) * 2;
+    } else p = t.phase === 'out' ? 1 - t.hours / t.leg : t.hours / t.leg;
+    p = Math.max(0, Math.min(1, p));
+    ctx.strokeStyle = 'rgba(255,224,138,0.35)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(sx(tz.x), sy(tz.y));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const dx = bx + (sx(tz.x) - bx) * p;
+    const dy = by + (sy(tz.y) - by) * p;
+    ctx.fillStyle = '#0e0d0b';
+    ctx.beginPath();
+    ctx.arc(dx, dy, 3 * k + 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = t.kind === 'scout' ? '#6ad1e3' : '#ffe08a';
+    ctx.beginPath();
+    ctx.arc(dx, dy, 3 * k, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** The zone under a tap, if any. */
+export function cityZoneAt(s: GameState, fit: CityFit, x: number, y: number): string | null {
+  let best: string | null = null;
+  let bestD = 14 * fit.k;
+  for (const z of zonesFor(s.site)) {
+    const d = Math.hypot(x - (fit.x + z.x * CELL * fit.k), y - (fit.y + z.y * CELL * fit.k));
+    if (d < bestD) {
+      bestD = d;
+      best = z.id;
+    }
+  }
+  return best;
+}

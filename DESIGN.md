@@ -104,6 +104,53 @@ a gas station, a school, a factory, and so on.
 - **Infestation spreads.** Zones you ignore slowly get worse: more undead, nests, stronger
   types. You can't clear everything, so you choose what to give up.
 
+### The first city map (build step 3)
+The first version of the map, kept small so it can be tested. Numbers are first guesses.
+
+- **The map:** a drawing of Kestrel Falls. The river runs across the middle, the farms are on
+  the west side, warehouses and the highway on the east, and the radio station's mast is
+  visible far to the north (it can't be reached yet). Your holdout is drawn where your site
+  is. The **Map** button at the base opens it; **Base** goes back. The base keeps running
+  while you look at the map.
+- **Zones (10):** Corner Store, Maple Row (houses), Diner, Hardware Store, Motel, School,
+  Supermarket, Police Station, plus the two starting sites you didn't pick. Each has a danger
+  level (1 to 3 skulls) and a kind of loot.
+- **Scouting:** at first you only know what kind of place a zone is, so you can guess what it
+  holds. **Scout** sends one idle survivor there and back with no fight (a Scout is twice as
+  fast). Then the zone shows how many undead are inside and what it holds for sure.
+- **Travel:** every zone is some hours away (1 hour for each step of distance on the map). A
+  squad travels there while the base keeps running, the fight starts when they arrive (the
+  base waits during the fight, as before), and they walk home afterwards. The loot arrives
+  with them. Only one squad or scout can be out at a time for now.
+- **Zones remember:** the undead you killed stay dead, and searched crates stay empty. Leave
+  halfway and come back later to finish the job.
+- **Clearing:** a zone with no undead left is **cleared**.
+- **Claiming:** a cleared zone can be **claimed** for 10 materials (a lookout and a few
+  boards). A claimed zone sends resources home every day, depending on what it is: houses and
+  the diner send food, the hardware store and warehouse send materials, the police station
+  sends ammo, the supermarket sends a lot of food, and so on.
+- **The undead come back:** a cleared zone you don't claim gets 1 new shambler each day. A
+  zone you haven't cleared gets 1 more every two days, up to one and a half times what it
+  started with. Claimed zones are safe for now; hordes that attack them come in step 5.
+- **Zone maps:** the Corner Store is hand-made. The other zones are put together by the game
+  from building pieces that fit the kind of place (rows of shelves in the supermarket,
+  lockers in the police station, small rooms at the motel). Each zone always gets the same
+  map in the same game.
+
+### Story notes and the radio (build step 3)
+- Searching crates and shelves sometimes turns up a **note**. Each zone hides one or two.
+  Notes go into the **Journal** (in the menu) once the squad makes it home. If the squad is
+  lost, the note stays where it was.
+- A staffed **Radio Tower** picks up the **North Light** broadcast a few hours after it
+  starts working, then a new message every couple of days. Each one goes into the Journal.
+- Some notes are early **clues** about the factions (section 7.1), such as a toll price
+  painted on a bridge, before you know who wrote it.
+
+### Survivor looks (build step 3)
+Every survivor gets their own look (section 8.1), drawn by the game: build, skin tone, hair
+style and colour, a face detail, an outfit and its colour, trousers, a skill armband, and a
+melee weapon in hand. In a fight on Loud, survivors with ammo hold a pistol instead.
+
 ---
 
 ## 4. Fighting: dots, orders and the environment
@@ -494,11 +541,12 @@ We build in small slices so there's always something you can play and test.
 1. **Base prototype:** a grid, placing a few buildings, resources ticking up, survivors assigned
    to jobs, and pause. *(Done, plus pixel art and the three starting sites.)*
 2. **Combat prototype:** one zone map, dots that move on command, shamblers that hear and chase
-   noise, doors and barricades. *(Done: the Corner Store zone, reached with the Scavenge button.)*
+   noise, doors and barricades. *(Done: the Corner Store zone, now one of the zones on the city map.)*
 3. **Connect them:** a simple city map where clearing a zone gives resources back home. The
    first story notes turn up in crates, and the Radio Tower picks up the North Light voice.
    Survivors get their own looks: random body, hair and face parts and a visible weapon
-   (section 8.1).
+   (section 8.1). *(Done: the Map button, 10 zones, scouting, trips, claiming, notes, the
+   Journal, North Light on the radio, and every survivor drawn from parts.)*
 4. **Factions:** the four groups and their home zones, clues and first meetings, mood,
    requests and trade, their rivalries and fights on the city map, and human dots that take
    cover and shoot back.

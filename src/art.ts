@@ -78,7 +78,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 
 /** Copy an image, changing each visible pixel with fn. */
 export function recolor(src: Img, fn: (r: number, g: number, b: number) => Rgb): HTMLCanvasElement {
@@ -110,7 +110,7 @@ export function grade(r: number, g: number, b: number, k = 0.4, dim = 1): Rgb {
 }
 
 /** Survivors get a lighter grade so they stay easy to spot against the dirt and the undead. */
-const gradeSurvivor = (r: number, g: number, b: number) => grade(r, g, b, 0.12, 1.12);
+export const gradeSurvivor = (r: number, g: number, b: number) => grade(r, g, b, 0.12, 1.12);
 
 function hexRgb(hex: string): Rgb {
   const n = parseInt(hex.slice(1), 16);

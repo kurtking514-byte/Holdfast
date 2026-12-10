@@ -1,0 +1,173 @@
+// The city map of Kestrel Falls: where the zones are, what they hold, how far away they are,
+// and what each one sends home once it's claimed.
+
+import { Cost, ResourceId, SiteId } from './data';
+import { ZoneKind, generateZone } from './zonegen';
+import { CORNER_STORE, LootBias, ZoneDef } from './zones';
+
+export interface CityZone {
+  id: string;
+  name: string;
+  kind: ZoneKind | 'corner';
+  x: number; // position on the city map, in map cells (the map is CITY_W x CITY_H)
+  y: number;
+  danger: 1 | 2 | 3;
+  desc: string;
+  guess: string; // what it might hold, judging by what kind of place it is
+  loot: LootBias;
+  income: Cost; // per day, once claimed
+  site?: SiteId; // a starting site: not on the map when it's your base
+}
+
+export const CITY_W = 12;
+export const CITY_H = 12;
+
+/** Where each starting site sits on the map. */
+export const SITE_POS: Record<SiteId, { x: number; y: number }> = {
+  farmstead: { x: 1.6, y: 8.6 },
+  warehouse: { x: 10.1, y: 9.8 },
+  gasstation: { x: 10.4, y: 6.2 },
+};
+
+export const RADIO_STATION = { x: 6.2, y: 0.9 };
+
+export const CITY: CityZone[] = [
+  {
+    id: 'corner-store', name: 'Corner Store', kind: 'corner', x: 5.2, y: 8.2, danger: 1,
+    desc: CORNER_STORE.desc, guess: 'A shop: food on the shelves, maybe odds and ends in the back.',
+    loot: 'mixed', income: { food: 4, materials: 3 },
+  },
+  {
+    id: 'maple-row', name: 'Maple Row', kind: 'houses', x: 3.2, y: 6.2, danger: 1,
+    desc: 'A street of family houses with fenced yards.', guess: 'Houses: food in the kitchens, materials in the garages.',
+    loot: 'mixed', income: { food: 6 },
+  },
+  {
+    id: 'diner', name: 'Diner', kind: 'diner', x: 7.4, y: 6.6, danger: 1,
+    desc: 'A roadside diner with a parking lot.', guess: 'A diner: food in the kitchen.',
+    loot: 'food', income: { food: 6 },
+  },
+  {
+    id: 'hardware', name: 'Hardware Store', kind: 'hardware', x: 7.8, y: 9.6, danger: 2,
+    desc: 'A hardware store with a fenced lumber yard behind it.', guess: 'Tools and building supplies: materials.',
+    loot: 'materials', income: { materials: 12 },
+  },
+  {
+    id: 'school', name: 'High School', kind: 'school', x: 4.4, y: 10.6, danger: 2,
+    desc: 'Kestrel Falls High: classrooms, lockers and a playground.', guess: 'Lockers and classrooms: a bit of everything.',
+    loot: 'mixed', income: { materials: 6, food: 3 },
+  },
+  {
+    id: 'police', name: 'Police Station', kind: 'police', x: 4.2, y: 4.6, danger: 3,
+    desc: 'The police station. The gun lockers might still be full.', guess: 'Gun lockers: ammo, if nobody emptied them.',
+    loot: 'ammo', income: { ammo: 6 },
+  },
+  {
+    id: 'supermarket', name: 'Supermarket', kind: 'supermarket', x: 7.6, y: 4.6, danger: 3,
+    desc: 'The big supermarket by the river, with a huge parking lot.', guess: 'Aisles and aisles of food.',
+    loot: 'food', income: { food: 14 },
+  },
+  {
+    id: 'motel', name: 'Motel', kind: 'motel', x: 9.4, y: 2.1, danger: 2,
+    desc: 'A cheap motel on the highway, across the river.', guess: 'Rooms and an office: a bit of everything.',
+    loot: 'mixed', income: { materials: 4, food: 3 },
+  },
+  {
+    id: 'farmstead', name: 'Farmstead', kind: 'farmstead', site: 'farmstead', ...SITE_POS.farmstead, danger: 1,
+    desc: 'An old farm past the edge of town, with a barn and fields.', guess: 'A barn and a farmhouse: food.',
+    loot: 'food', income: { food: 12 },
+  },
+  {
+    id: 'warehouse', name: 'Warehouse', kind: 'warehouse', site: 'warehouse', ...SITE_POS.warehouse, danger: 2,
+    desc: 'A loading yard on the industrial side of town.', guess: 'Crates and pallets: materials.',
+    loot: 'materials', income: { materials: 14 },
+  },
+  {
+    id: 'gasstation', name: 'Gas Station', kind: 'gasstation', site: 'gasstation', ...SITE_POS.gasstation, danger: 2,
+    desc: 'A roadside gas station on the main highway.', guess: 'A little shop: snacks and canned food.',
+    loot: 'food', income: { food: 4, ammo: 3 },
+  },
+];
+
+export const CLAIM_COST = 10; // materials
+export const REGROW_CLEARED_DAYS = 1; // a cleared, unclaimed zone gets a shambler this often
+export const REGROW_UNCLEARED_DAYS = 2;
+export const REGROW_CAP = 1.5; // times the starting number
+
+/** What the game remembers about each zone. */
+export interface ZoneRecord {
+  scouted: boolean;
+  undead: number; // shamblers in it now
+  start: number; // how many it started with
+  searched: number[]; // tile indexes of crates and shelves already searched
+  claimed: boolean;
+  found: string[]; // ids of notes already taken from here
+}
+
+export const cityZone = (id: string) => CITY.find((z) => z.id === id);
+
+/** The zones on this game's map: every zone except the site you started at. */
+export function zonesFor(site: SiteId): CityZone[] {
+  return CITY.filter((z) => z.site !== site);
+}
+
+/** Travel hours from the base to a zone, one way. */
+export function travelHours(site: SiteId, z: CityZone): number {
+  const b = SITE_POS[site];
+  return Math.max(1, Math.round(Math.hypot(z.x - b.x, z.y - b.y)));
+}
+
+const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯' };
+export const incomeText = (c: Cost) =>
+  (Object.keys(c) as ResourceId[]).map((k) => `${ICON[k]} ${c[k]}`).join(' ') + ' a day';
+
+export const LOOT_TEXT: Record<LootBias, string> = {
+  food: 'Mostly food.',
+  materials: 'Mostly materials.',
+  ammo: 'Ammo in the lockers, some food.',
+  mixed: 'A bit of everything.',
+};
+
+/** A number from a string, mixed with the game's seed: each zone's map seed. */
+function hash(seed: number, text: string): number {
+  let h = seed >>> 0;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 2654435761) >>> 0;
+  return h;
+}
+
+const defs = new Map<string, ZoneDef>();
+
+/** The fight map of a zone (made once per game and kept). */
+export function zoneDef(seed: number, z: CityZone): ZoneDef {
+  const key = `${seed}:${z.id}`;
+  const hit = defs.get(key);
+  if (hit) return hit;
+  const def: ZoneDef =
+    z.kind === 'corner'
+      ? { ...CORNER_STORE, loot: z.loot }
+      : {
+          id: z.id, name: z.name, desc: z.desc, loot: z.loot,
+          danger: '', holds: LOOT_TEXT[z.loot],
+          map: generateZone(z.kind, hash(seed, z.id), z.danger),
+        };
+  defs.set(key, def);
+  return def;
+}
+
+/** How many shamblers a zone's map starts with. */
+export function startingUndead(def: ZoneDef): number {
+  let n = 0;
+  for (const row of def.map) for (const ch of row) if (ch === 'z' || ch === 'Z') n++;
+  return n;
+}
+
+export function newRecord(seed: number, z: CityZone): ZoneRecord {
+  const n = startingUndead(zoneDef(seed, z));
+  return { scouted: false, undead: n, start: n, searched: [], claimed: false, found: [] };
+}
+
+/** "the Diner", but "Maple Row": how a zone's name reads in a sentence. */
+export function the(name: string, capital = false): string {
+  if (name === 'Maple Row') return name;
+  return `${capital ? 'The' : 'the'} ${name}`;
+}

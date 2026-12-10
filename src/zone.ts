@@ -3,6 +3,8 @@
 
 import { ResourceId, SkillId } from './data';
 import { Z, ZoneDef, rollLoot } from './zones';
+import { Look } from './people';
+import { noteById } from './story';
 
 export type Stance = 'quiet' | 'loud';
 type P = { x: number; y: number };
@@ -33,6 +35,7 @@ export interface Fighter extends Unit {
   sid: number; // the survivor's id back at the base
   name: string;
   skill: SkillId;
+  look: Look;
   ammo: number;
   order: Order | null;
   work: number; // seconds spent on the current search or barricade
@@ -63,7 +66,7 @@ export interface Fx {
   life: number;
 }
 
-export interface Corpse { x: number; y: number; zombie: boolean; skill?: SkillId; flip: boolean }
+export interface Corpse { x: number; y: number; zombie: boolean; skill?: SkillId; look?: Look; flip: boolean }
 
 export interface ZoneState {
   def: ZoneDef;
@@ -87,6 +90,8 @@ export interface ZoneState {
   result: null | 'left' | 'wiped';
   log: string[]; // messages for the player, picked up by the main loop
   nextId: number;
+  notesLeft: string[]; // story notes still hidden in this zone's crates and shelves
+  notesFound: string[]; // picked up this trip
 }
 
 // ---------- The map ----------
@@ -181,9 +186,16 @@ function occupied(z: ZoneState, x: number, y: number): boolean {
 
 // ---------- Setting up ----------
 
-export interface Member { sid: number; name: string; skill: SkillId; ammo: number }
+export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number }
 
-export function makeZone(def: ZoneDef, members: Member[], materials: number): ZoneState {
+/** What the zone remembers from earlier trips. */
+export interface ZoneMemory {
+  undead?: number; // how many shamblers are in it now (default: every one on the map)
+  searched?: number[]; // crates and shelves already emptied
+  notes?: string[]; // story notes still hidden here
+}
+
+export function makeZone(def: ZoneDef, members: Member[], materials: number, mem: ZoneMemory = {}): ZoneState {
   const h = def.map.length;
   const w = def.map[0].length;
   const z: ZoneState = {
@@ -193,6 +205,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number): Zo
     squad: [], fallen: [], zombies: [], corpses: [], fx: [],
     found: { food: 0, materials: 0, ammo: 0 },
     materials, kills: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
+    notesLeft: [...(mem.notes ?? [])], notesFound: [],
   };
   const raw = def.map.join('');
   const spawns: P[] = [];
@@ -210,8 +223,9 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number): Zo
   for (let i = 0; i < z.tiles.length; i++) {
     const t = z.tiles[i];
     if (t === '+' || t === '/') z.hp.set(i, Z.DOOR_HP);
-    if (t === 'L' || t === 'S') z.loot.set(i, rollLoot(t, Math.random));
+    if (t === 'L' || t === 'S') z.loot.set(i, rollLoot(t, Math.random, def.loot));
   }
+  for (const i of mem.searched ?? []) if (z.loot.has(i)) z.loot.set(i, null);
   // The squad arrives on the way-in tiles, spread out
   const entry: P[] = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (z.tiles[idx(z, x, y)] === 'E') entry.push({ x, y });
@@ -219,11 +233,26 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number): Zo
   members.forEach((m, k) => {
     const p = entry[k % entry.length];
     z.squad.push({
-      id: z.nextId++, sid: m.sid, name: m.name, skill: m.skill, ammo: m.ammo,
+      id: z.nextId++, sid: m.sid, name: m.name, skill: m.skill, look: m.look, ammo: m.ammo,
       x: p.x + 0.5, y: p.y + 0.5, hp: Z.SURVIVOR_HP, path: [], cool: 0, hit: 0, moving: false, fx: 1, fy: 0,
       order: null, work: 0, repath: 0,
     });
   });
+  // Only as many shamblers as the zone holds now: the ones killed on earlier trips stay dead,
+  // and newcomers wander in on open ground away from the way in.
+  if (mem.undead !== undefined) {
+    for (let i = spawns.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [spawns[i], spawns[j]] = [spawns[j], spawns[i]];
+    }
+    spawns.length = Math.min(spawns.length, mem.undead);
+    for (let tries = 0; spawns.length < mem.undead && tries < 2000; tries++) {
+      const x = 6 + Math.floor(Math.random() * (w - 6));
+      const y = Math.floor(Math.random() * h);
+      const t = z.tiles[idx(z, x, y)];
+      if ((t === '"' || t === ',' || t === '.') && !spawns.some((p) => p.x === x && p.y === y)) spawns.push({ x, y });
+    }
+  }
   for (const p of spawns) {
     z.zombies.push({
       id: z.nextId++, x: p.x + 0.5, y: p.y + 0.5, hp: Z.ZOMBIE_HP, path: [], cool: 0, hit: 0, moving: false,
@@ -431,7 +460,7 @@ function bite(z: ZoneState, zb: Shambler, f: Fighter): void {
   z.squad = z.squad.filter((x) => x !== f);
   z.selected.delete(f.id);
   z.fallen.push({ name: f.name, skill: f.skill, sid: f.sid });
-  z.corpses.push({ x: f.x, y: f.y, zombie: false, skill: f.skill, flip: f.fx < 0 });
+  z.corpses.push({ x: f.x, y: f.y, zombie: false, skill: f.skill, look: f.look, flip: f.fx < 0 });
   z.log.push(`${f.name} has fallen.`);
   if (!z.squad.length) z.result = 'wiped';
 }
@@ -675,6 +704,13 @@ function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
     for (const [r, n] of got) z.found[r as ResourceId] += n!;
     z.loot.set(i, null);
     z.log.push(got.length ? `${f.name} found ${got.map(([r, n]) => `${n} ${r}`).join(' and ')}.` : `${f.name} found nothing. Picked clean.`);
+    // Sometimes there's a note in there too. The last full container always has one left here.
+    const full = [...z.loot.values()].filter((v) => v !== null).length;
+    if (z.notesLeft.length && (Math.random() < 0.35 || full < z.notesLeft.length + 1)) {
+      const id = z.notesLeft.shift()!;
+      z.notesFound.push(id);
+      z.log.push(`${f.name} found a note: "${noteById(id)?.title ?? 'a note'}". Read it in the Journal once you're home.`);
+    }
     f.order = null;
     f.work = 0;
   } else if (o.kind === 'barricade') {

@@ -1,10 +1,10 @@
 // Draws a zone fight: the street, buildings with their roofs off, doors and barricades, the squad,
 // the shamblers, noise rings, slashes and shots. With no pixel art it draws plain dots instead.
 
-import { SKILLS } from './data';
 import { Art, Img, canvasOf, clamp, seeded, whiteOf } from './art';
 import { Camera, TILE, Viewport, viewport } from './view';
-import { Fighter, Shambler, ZoneState, canLeave, idx, tileAt } from './zone';
+import { Corpse, Fighter, Shambler, ZoneState, canLeave, idx, tileAt } from './zone';
+import { personFrames } from './people';
 import { Z } from './zones';
 
 const A16 = 16;
@@ -207,7 +207,7 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
   if (view.barricadeMode) drawBarricadeSpots(z);
 
   // Corpses lie flat, under everyone
-  for (const cp of z.corpses) drawCorpse(cp.x, cp.y, cp.zombie ? 'zombie' : cp.skill!, cp.flip);
+  for (const cp of z.corpses) drawCorpse(cp);
 
   // Selection rings and where they're headed
   for (const f of z.squad) {
@@ -399,16 +399,10 @@ function drawThing(z: ZoneState, t: string, tx: number, ty: number, time: number
 function drawFighter(z: ZoneState, f: Fighter, dt: number): void {
   const x = f.x * TILE;
   const y = f.y * TILE;
-  if (!art) {
-    dot(x, y, 6, SKILLS[f.skill].color, f.hit > 0);
-    return;
-  }
   const a = animOf(`f${f.id}`, f, dt);
-  const im = frameOf(art.survivors[f.skill], a);
+  const im = frameOf(personFrames(f.look, f.skill, z.stance === 'loud' && f.ammo > 0), a);
   rect(x - 5, y - 1, 10, 2, 'rgba(0,0,0,0.35)');
   sprite(f.hit > 0 ? white(im) : im, x - im.width / 2, y - im.height, a.dir === 'side' && a.flip);
-  // A small light on loud survivors: their gun
-  if (z.stance === 'loud' && f.ammo > 0) rect(x + (a.flip ? 3 : -4), y - 7, 2, 1, '#2a2a2a');
 }
 
 function drawShambler(zb: Shambler, dt: number): void {
@@ -431,14 +425,15 @@ function drawShambler(zb: Shambler, dt: number): void {
   }
 }
 
-function drawCorpse(x: number, y: number, kind: string, flip: boolean): void {
-  const wx = x * TILE;
-  const wy = y * TILE;
+function drawCorpse(cp: Corpse): void {
+  const wx = cp.x * TILE;
+  const wy = cp.y * TILE;
+  const flip = cp.flip;
   if (!art) {
-    rect(wx - 6, wy - 2, 12, 4, kind === 'zombie' ? '#2a2e22' : '#6a3030');
+    rect(wx - 6, wy - 2, 12, 4, cp.zombie ? '#2a2e22' : '#6a3030');
     return;
   }
-  const im = kind === 'zombie' ? art.A.skinny[3] : art.survivors[kind as keyof typeof SKILLS][3];
+  const im = cp.zombie || !cp.look ? art.A.skinny[3] : personFrames(cp.look, cp.skill ?? 'scout')[3];
   // Lying on its side: turned a quarter, darker
   ctx.save();
   ctx.translate(sx(wx), sy(wy - 3));

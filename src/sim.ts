@@ -7,6 +7,10 @@ import {
 import {
   Building, GameState, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
 } from './state';
+import {
+  REGROW_CAP, REGROW_CLEARED_DAYS, REGROW_UNCLEARED_DAYS, cityZone, the, zonesFor,
+} from './city';
+import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './story';
 
 export type Log = (msg: string) => void;
 
@@ -61,6 +65,10 @@ export function netRates(s: GameState): Record<ResourceId, number> {
     net[d.produces.res] += r.out;
     if (d.consumes) net[d.consumes.res] -= r.inp;
   }
+  for (const z of zonesFor(s.site)) {
+    if (!s.city[z.id]?.claimed) continue;
+    for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += (v ?? 0) / 24;
+  }
   net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR;
   return net;
 }
@@ -75,7 +83,16 @@ export function siteKeyDebris(x: number, y: number): string {
 /** Advance the game by dt game hours. */
 export function tick(s: GameState, dt: number, log: Log): void {
   if (dt <= 0) return;
+  const dayBefore = Math.floor(s.time / 24);
   s.time += dt;
+  if (Math.floor(s.time / 24) !== dayBefore) newDay(s, Math.floor(s.time / 24));
+  travel(s, dt, log);
+
+  // Claimed zones send their share home, a little every hour
+  for (const z of zonesFor(s.site)) {
+    if (!s.city[z.id]?.claimed) continue;
+    for (const [k, v] of Object.entries(z.income)) s.res[k as ResourceId] += ((v ?? 0) / 24) * dt;
+  }
   const hungerMult = isHungry(s) ? HUNGRY_MULT : 1;
 
   // 1. Production
@@ -108,7 +125,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }
     if (s.hungerHours >= HUNGER_LEAVE_HOURS && s.survivors.length > 0) {
       s.hungerHours = HUNGER_LEAVE_HOURS / 2;
-      const leaver = s.survivors.find((v) => v.job === null) ?? s.survivors[s.survivors.length - 1];
+      const leaver = s.survivors.find((v) => v.job === null && !v.away) ?? s.survivors[s.survivors.length - 1];
       removeSurvivor(s, leaver);
       log(`${leaver.name} left to find food somewhere else.`);
     }
@@ -118,7 +135,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   const anchors = new Map<number, Rect>();
   // Builders go first: they work twice as fast.
   const idle = s.survivors
-    .filter((v) => v.job === null)
+    .filter((v) => v.job === null && !v.away)
     .sort((a, b) => (b.skill === 'builder' ? 1 : 0) - (a.skill === 'builder' ? 1 : 0));
   for (const v of s.survivors) v.site = null;
   let next = 0;
@@ -187,6 +204,19 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }
   }
 
+  // 4b. The radio picks up North Light now and then
+  if (radio) {
+    s.broadcastTimer += dt;
+    const need = s.broadcasts === 0 ? FIRST_BROADCAST_HOURS : BROADCAST_EVERY;
+    if (s.broadcastTimer >= need) {
+      s.broadcastTimer = 0;
+      s.broadcasts++;
+      log(s.broadcasts === 1
+        ? "📻 The Radio Tower picked up a voice calling itself North Light. It's in the Journal."
+        : `📻 North Light is on the radio again. Message ${Math.min(s.broadcasts, BROADCASTS.length)} is in the Journal.`);
+    }
+  }
+
   // 5. Walking: everyone drifts around the place they belong
   const h = hq(s);
   const hr = rectOf(h);
@@ -196,6 +226,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     h: Math.min(MAP_SIZE - 2, hr.y + hr.h) - Math.max(1, hr.y - 1) + 1,
   };
   for (const v of s.survivors) {
+    if (v.away) continue;
     let anchor = anchors.get(v.id);
     if (!anchor && v.job !== null) {
       const b = s.buildings.find((x) => x.id === v.job);
@@ -230,6 +261,43 @@ function walk(v: Survivor, r: Rect, dt: number): void {
       v.wait = 1 + Math.random() * 2;
       pick();
     }
+  }
+}
+
+/** Once a day: the undead drift back into zones nobody holds. */
+function newDay(s: GameState, day: number): void {
+  for (const z of zonesFor(s.site)) {
+    const r = s.city[z.id];
+    if (!r || r.claimed) continue;
+    if (s.trip?.kind === 'squad' && s.trip.zone === z.id && s.trip.phase === 'out' && s.trip.hours <= 0) continue; // a fight is on there
+    const every = r.undead === 0 ? REGROW_CLEARED_DAYS : REGROW_UNCLEARED_DAYS;
+    if (day % every === 0 && r.undead < Math.ceil(r.start * REGROW_CAP)) r.undead++;
+  }
+}
+
+/** Trips on the road. A squad that reaches its zone waits there (hours 0) for main.ts to start the fight. */
+function travel(s: GameState, dt: number, log: Log): void {
+  const t = s.trip;
+  if (!t || t.hours <= 0) return;
+  t.hours = Math.max(0, t.hours - dt);
+  if (t.hours > 0) return;
+  const z = cityZone(t.zone);
+  const name = z?.name ?? 'zone';
+  const people = s.survivors.filter((v) => t.ids.includes(v.id));
+  if (t.kind === 'scout') {
+    const r = s.city[t.zone];
+    if (r) r.scouted = true;
+    for (const v of people) v.away = false;
+    s.trip = null;
+    log(`${people[0]?.name ?? 'The scout'} is back from ${the(name)}: ${r ? `${r.undead} undead inside` : 'nothing to report'}. Tap it on the map.`);
+  } else if (t.phase === 'back') {
+    for (const v of people) v.away = false;
+    for (const k of Object.keys(t.carry) as ResourceId[]) s.res[k] += t.carry[k];
+    for (const id of t.notes) if (!s.notes.includes(id)) s.notes.push(id);
+    s.trip = null;
+    const got = (Object.keys(t.carry) as ResourceId[]).filter((k) => t.carry[k] > 0).map((k) => `${Math.floor(t.carry[k])} ${k}`).join(', ');
+    log(`The squad is home from ${the(name)}${got ? ` with ${got}` : ''}.`);
+    if (t.notes.length) log(`New in the Journal: ${t.notes.map((id) => `"${noteById(id)?.title}"`).join(', ')}.`);
   }
 }
 

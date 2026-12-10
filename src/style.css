@@ -108,7 +108,7 @@ html, body {
 }
 #bottombar { gap: 10px; }
 #bottombar .btn { pointer-events: auto; }
-#bottombar .btn.big { min-width: 0; flex: 0 1 180px; }
+#bottombar .btn.big { min-width: 0; flex: 1 1 0; max-width: 180px; }
 #bottombar[hidden], #sheet[hidden] { display: none; }
 
 #sheet {
@@ -285,3 +285,18 @@ body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 140px); }
   .orders .btn { min-height: 0; }
   body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 84px); }
 }
+
+/* The city map and trips */
+#bottombar { flex-wrap: wrap; }
+#bottombar .trip {
+  flex: 1 0 100%; text-align: center; font-size: 13px; font-weight: 600; color: #ffe08a;
+  text-shadow: 0 1px 2px #000; pointer-events: none;
+}
+#bottombar.has-trip ~ #toasts, body:has(#bottombar.has-trip) #toasts { bottom: calc(env(safe-area-inset-bottom) + 108px); }
+.face { width: 28px; height: 34px; image-rendering: pixelated; flex: none; margin-right: 6px; vertical-align: middle; }
+.unit-name .face { width: 14px; height: 17px; margin-right: 4px; vertical-align: -3px; }
+
+/* The journal */
+.note { background: #2a2a22; border-left: 3px solid #b8892f; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+.note.radio { border-left-color: #6ad1e3; }
+.note p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; opacity: 0.9; }

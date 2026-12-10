@@ -10,6 +10,8 @@ import { ResourceId } from './data';
  *   a  car with a working alarm                     L  crate (loot)  S  shelf (loot)
  *   z  a shambler outdoors Z  a shambler indoors
  */
+export type LootBias = 'food' | 'materials' | 'ammo' | 'mixed';
+
 export interface ZoneDef {
   id: string;
   name: string;
@@ -17,6 +19,7 @@ export interface ZoneDef {
   danger: string;
   holds: string;
   map: string[];
+  loot?: LootBias; // what its crates and shelves lean toward
 }
 
 export const CORNER_STORE: ZoneDef = {
@@ -52,8 +55,20 @@ export const CORNER_STORE: ZoneDef = {
 };
 
 /** What a crate or shelf holds, rolled when the squad arrives. */
-export function rollLoot(kind: 'L' | 'S', rnd: () => number): Partial<Record<ResourceId, number>> {
+export function rollLoot(kind: 'L' | 'S', rnd: () => number, bias: LootBias = 'mixed'): Partial<Record<ResourceId, number>> {
   const n = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
+  if (bias === 'food') {
+    if (rnd() < 0.15) return {};
+    return kind === 'S' ? { food: n(4, 8) } : { food: n(4, 8), ...(rnd() < 0.5 ? { materials: n(4, 8) } : {}) };
+  }
+  if (bias === 'materials') {
+    if (kind === 'S' && rnd() < 0.2) return {};
+    return kind === 'S' ? { materials: n(4, 9) } : { materials: n(10, 16), ...(rnd() < 0.25 ? { ammo: n(2, 4) } : {}) };
+  }
+  if (bias === 'ammo') {
+    if (kind === 'S') return rnd() < 0.5 ? { food: n(2, 5) } : { ammo: n(2, 4) };
+    return { ammo: n(5, 9), ...(rnd() < 0.3 ? { materials: n(4, 8) } : {}) };
+  }
   if (kind === 'S') {
     const v = rnd();
     if (v < 0.25) return {}; // already picked clean

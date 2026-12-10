@@ -6,8 +6,12 @@ import {
   Building, Debris, GameState, bedsOf, buildingName, canAfford, costText, mostlyConcrete, rectOf, siteOf, totalBeds,
 } from './state';
 import { buildingRates, isHungry, netRates, siteKeyBuilding, siteKeyDebris } from './sim';
-import { CORNER_STORE, Z } from './zones';
+import { Z } from './zones';
 import { ZoneState, canLeave } from './zone';
+import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
+import { BROADCASTS, noteById } from './story';
+import { portraitUrl } from './people';
+import { Survivor } from './state';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
 
@@ -32,7 +36,7 @@ export function topBarHtml(s: GameState): string {
     const warn = r.id === 'food' && isHungry(s) ? ' warn' : '';
     return `<span class="res${warn}" title="${r.name}">${r.icon} ${Math.floor(s.res[r.id])}<small class="${cls}">${rate(n)}</small></span>`;
   }).join('');
-  const idle = s.survivors.filter((v) => v.job === null).length;
+  const idle = s.survivors.filter((v) => v.job === null && !v.away).length;
   const people = `<span class="res" title="Survivors / beds">👥 ${s.survivors.length}/${totalBeds(s)}<small>${idle} idle</small></span>`;
   return `<div class="clock">${clockText(s)}</div><div class="res-row">${res}${people}</div>`;
 }
@@ -103,7 +107,7 @@ export function buildingHtml(s: GameState, b: Building): string {
         slots.push('<li class="empty">Empty job</li>');
       }
     }
-    const idle = s.survivors.some((v) => v.job === null);
+    const idle = s.survivors.some((v) => v.job === null && !v.away);
     const full = b.workers.length >= d.workers;
     html += `<ul class="slots">${slots.join('')}</ul>
       <div class="row">
@@ -207,46 +211,123 @@ export function menuHtml(): string {
         <li>Tap a finished building and <b>Add worker</b> to make it produce.</li>
         <li>Each survivor eats 6 food a day. With no food, everyone slows down, and people leave.</li>
         <li>Matching skills work 50% better. Some buildings get a bonus next to others.</li>
-        <li><b>Scavenge</b> sends up to 4 survivors into the Corner Store block for supplies.</li>
+        <li><b>Map</b> shows the town. Tap a zone to <b>scout</b> it (one survivor, no fight) or <b>send a squad</b> of up to 4. They travel while the base keeps working.</li>
+        <li>Zones remember: the undead you kill stay dead and searched crates stay empty. Clear a zone, then <b>claim</b> it to get supplies from it every day.</li>
         <li>In a fight: tap a survivor (or <b>All</b>), then tap the ground to move, a shambler to attack, a door to open or close it, a crate or shelf to search it.</li>
         <li>Shamblers follow noise. <b>Quiet</b> means knives only; <b>Loud</b> means guns, which every shambler nearby hears.</li>
         <li>Drag to move the map, pinch to zoom. ⏸ pauses the game, and you can give orders while paused.</li>
       </ul>
     </div>
     <div class="row">
+      <button class="btn" data-action="journal">📓 Journal</button>
       <button class="btn danger" data-action="new-game">Start a new game</button>
       <button class="btn" data-action="close">Back</button>
     </div>`;
 }
 
-// ---------- Scavenging ----------
+// ---------- The city map ----------
 
-/** Choosing who goes on a scavenging trip. */
-export function scavengeHtml(s: GameState, picked: number[]): string {
-  const zone = CORNER_STORE;
+const face = (v: { look: Survivor['look']; skill: Survivor['skill'] }) => `<img class="face" src="${portraitUrl(v.look, v.skill)}" alt="">`;
+
+/** Where the trip is, in a few words, or '' when nobody is out. */
+export function tripText(s: GameState): string {
+  const t = s.trip;
+  if (!t) return '';
+  const z = cityZone(t.zone);
+  const h = Math.ceil(t.hours);
+  if (t.kind === 'scout') return `🧭 Scouting ${the(z?.name ?? '')}: back in ${h}h`;
+  if (t.phase === 'out') return h > 0 ? `🧭 Squad on the way to ${the(z?.name ?? '')}: ${h}h` : `⚔ Squad at ${the(z?.name ?? '')}`;
+  return `🧭 Squad coming home from ${the(z?.name ?? '')}: ${h}h`;
+}
+
+/** The bottom bar at the base and on the map. */
+export function bottomBarHtml(s: GameState, onMap: boolean): string {
+  const trip = tripText(s);
+  const status = trip ? `<div class="trip">${trip}</div>` : '';
+  return onMap
+    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button><button class="btn big" data-action="journal">📓 Journal</button>`
+    : `${status}<button class="btn primary big" data-action="open-build">🔨 Build</button><button class="btn big" data-action="open-map">🗺 Map</button>`;
+}
+
+const skulls = (n: number) => '☠'.repeat(n);
+
+/** A zone's panel on the map. */
+export function zoneHtml(s: GameState, z: CityZone): string {
+  const r = s.city[z.id];
+  const hours = travelHours(s.site, z);
+  const busy = !!s.trip;
+  const homeIdle = s.survivors.filter((v) => !v.away);
+  const there = s.trip && s.trip.zone === z.id;
+  let state: string;
+  if (r.claimed) state = `<p class="good">⚑ Claimed. Sends home ${incomeText(z.income)}.</p>`;
+  else if (r.undead === 0) state = `<p class="good">✓ Cleared. No undead left, for now.</p>`;
+  else if (r.scouted) state = `<p>⚠ Danger ${skulls(z.danger)} · <b>${r.undead}</b> undead inside<br>🎒 ${LOOT_TEXT[z.loot]}</p>`;
+  else state = `<p>⚠ Danger: ? <small class="hint">(not scouted)</small><br>🎒 Might hold: ${z.guess}</p>`;
+  const searched = r.searched.length ? `<p class="hint">${r.searched.length} crates and shelves already searched.</p>` : '';
+  const claimRow = !r.claimed && r.undead === 0
+    ? `<p class="hint">Claim it to get ${incomeText(z.income)}. Unclaimed zones fill up with undead again.</p>
+       <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🪵)</button></div>`
+    : '';
+  const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>` : '';
+  const scoutOk = !busy && !r.scouted && r.undead > 0 && homeIdle.length > 0;
+  const squadOk = !busy && homeIdle.length > 0 && (!r.claimed || r.undead > 0);
+  return `${head(z.name)}
+    <p class="hint">${z.desc}</p>
+    ${state}${searched}
+    <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.</p>
+    ${claimRow}${why}
+    <div class="row">
+      ${r.scouted || r.undead === 0 ? '' : `<button class="btn" data-action="scout" data-zone="${z.id}" ${scoutOk ? '' : 'disabled'}>🔭 Scout</button>`}
+      ${r.claimed ? '' : `<button class="btn${r.undead > 0 ? ' primary' : ''}" data-action="send-squad" data-zone="${z.id}" ${squadOk ? '' : 'disabled'}>⚔ Send a squad</button>`}
+      <button class="btn" data-action="close">Close</button>
+    </div>`;
+}
+
+/** Choosing who goes on a trip to a zone. */
+export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
   const rows = s.survivors
+    .filter((v) => !v.away)
     .map((v) => {
       const on = picked.includes(v.id);
       const job = v.job !== null ? s.buildings.find((b) => b.id === v.job) : undefined;
       const doing = job ? `works at the ${buildingName(s, job)}` : 'idle';
       const full = !on && picked.length >= Z.MAX_SQUAD;
       return `<li><button class="pick-row${on ? ' on' : ''}" data-action="squad-toggle" data-id="${v.id}" ${full ? 'disabled' : ''}>
-        <span class="check">${on ? '✓' : ''}</span>${dot(SKILLS[v.skill].color)}<b>${v.name}</b><small>${SKILLS[v.skill].name}</small>
+        <span class="check">${on ? '✓' : ''}</span>${face(v)}<b>${v.name}</b><small>${SKILLS[v.skill].name}</small>
         <span class="job">${doing}</span></button></li>`;
     })
     .join('');
   const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / Math.max(1, picked.length)));
   const mats = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
-  return `${head(`Scavenge: ${zone.name}`)}
-    <p class="hint">${zone.desc}</p>
-    <p>⚠ ${zone.danger}<br>🎒 ${zone.holds}</p>
+  const hours = travelHours(s.site, z);
+  return `${head(`Squad to ${the(z.name)}`)}
     <p><b>Who goes?</b> <small class="hint">(up to ${Z.MAX_SQUAD}; they leave their jobs)</small></p>
     <ul class="slots picks">${rows}</ul>
-    <p class="hint">They pack ${ammoEach} rounds each and ${mats} materials for barricades. The base waits while they're out.</p>
+    <p class="hint">They pack ${ammoEach} rounds each and ${mats} materials for barricades. ${hours} hour${hours > 1 ? 's' : ''} there and ${hours} back; the base keeps working meanwhile, and waits while they fight.</p>
     <div class="row">
       <button class="btn primary" data-action="set-out" ${picked.length ? '' : 'disabled'}>Set out (${picked.length})</button>
       <button class="btn" data-action="close">Cancel</button>
     </div>`;
+}
+
+/** Notes found and radio messages heard. */
+export function journalHtml(s: GameState): string {
+  const notes = s.notes
+    .map((id) => noteById(id))
+    .filter(Boolean)
+    .reverse()
+    .map((n) => `<div class="note"><b>${n!.title}</b><p>${n!.text}</p></div>`)
+    .join('');
+  const heard = Math.min(s.broadcasts, BROADCASTS.length);
+  const radio = BROADCASTS.slice(0, heard)
+    .map((m, i) => `<div class="note radio"><b>📻 Radio, message ${i + 1}${i === BROADCASTS.length - 1 && s.broadcasts > heard ? ' (still repeating)' : ''}</b><p>${m}</p></div>`)
+    .reverse()
+    .join('');
+  const empty = !notes && !radio
+    ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
+    : '';
+  return `${head('Journal')}${empty}${radio}${notes}
+    <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
 const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯' };
@@ -268,7 +349,7 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
       const hp = Math.max(0, f.hp / Z.SURVIVOR_HP);
       const doing = f.order ? ORDER_WORD[f.order.kind] : '';
       return `<button class="unit${on ? ' on' : ''}" data-action="sel" data-id="${f.id}">
-        <span class="unit-name">${dot(SKILLS[f.skill].color)}${f.name}</span>
+        <span class="unit-name">${face(f)}${f.name}</span>
         <span class="hp"><span style="width:${Math.round(hp * 100)}%;background:${hp > 0.4 ? '#8fd16a' : '#e6463c'}"></span></span>
         <small>🎯${f.ammo}${doing ? ` · ${doing}` : ''}</small>
       </button>`;
@@ -299,10 +380,13 @@ export function resultHtml(z: ZoneState): string {
   const back = z.squad.map((f) => f.name).join(', ');
   const lost = z.fallen.map((f) => f.name).join(', ');
   const ammo = z.squad.reduce((n, f) => n + f.ammo, 0);
-  return `<div class="sheet-head"><b>${wiped ? 'The squad is lost' : 'Back from the ' + z.def.name}</b></div>
-    ${wiped ? '<p class="bad">Nobody made it out. Everything they carried is gone.</p>' : `<p class="good">Made it home: ${back}</p>`}
+  return `<div class="sheet-head"><b>${wiped ? "The squad is lost" : "Leaving " + the(z.def.name)}</b></div>
+    ${wiped ? '<p class="bad">Nobody made it out. Everything they carried is gone.</p>' : `<p class="good">Made it out: ${back}</p>`}
     ${lost ? `<p class="bad">Fallen: ${lost}</p>` : ''}
-    ${wiped ? '' : `<p>Found: ${lootText(z.found)}</p><p class="hint">Also brought back: 🎯 ${ammo} unused rounds, 🪵 ${z.materials} materials.</p>`}
+    ${wiped ? '' : `<p>Found: ${lootText(z.found)}</p><p class="hint">Also carrying home: 🎯 ${ammo} unused rounds, 🪵 ${z.materials} materials.</p>`}
     <p>💀 Undead put down: ${z.kills}</p>
-    <div class="row"><button class="btn primary" data-action="fight-done">Back to base</button></div>`;
+    ${!wiped && z.notesFound.length ? `<p>📓 Notes: ${z.notesFound.map((id) => `"${noteById(id)?.title}"`).join(', ')}</p>` : ''}
+    ${!wiped ? '<p class="hint">They head home now. The loot arrives when they do.</p>' : ''}
+    ${z.zombies.length === 0 ? `<p class="good">✓ ${the(z.def.name, true)} is cleared. Claim it from the map.</p>` : `<p class="hint">${z.zombies.length} undead are still in there. They'll still be there next time.</p>`}
+    <div class="row"><button class="btn primary" data-action="fight-done">Continue</button></div>`;
 }
