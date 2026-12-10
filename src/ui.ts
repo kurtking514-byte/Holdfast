@@ -229,7 +229,7 @@ export function fallenHtml(s: GameState): string {
     <div class="row"><button class="btn primary" data-action="start-over">Start again</button></div>`;
 }
 
-export function menuHtml(): string {
+export function menuHtml(sound = true): string {
   return `${head('Menu')}
     <div class="help">
       <p><b>How to play</b></p>
@@ -248,6 +248,7 @@ export function menuHtml(): string {
     </div>
     <div class="row">
       <button class="btn" data-action="journal">📓 Journal</button>
+      <button class="btn" data-action="sound">${sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
       <button class="btn danger" data-action="new-game">Start a new game</button>
       <button class="btn" data-action="close">Back</button>
     </div>`;

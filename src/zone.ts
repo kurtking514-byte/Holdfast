@@ -5,6 +5,7 @@ import { ResourceId, SkillId } from './data';
 import { UNDEAD, UndeadKind, Z, ZoneDef, rollKind, rollLoot, undeadMix } from './zones';
 import { FightStats, TraitId, fightStats, rankOf } from './traits';
 import { GEAR, GearId, rollGear, slotItem, SLOTS } from './gear';
+import type { Sfx } from './sound';
 import { Look } from './people';
 import { noteById } from './story';
 
@@ -98,7 +99,7 @@ export const isRaider = (u: object): u is Raider => 'faction' in u;
 const isFighter = (u: object): u is Fighter => 'sid' in u;
 
 export interface Fx {
-  kind: 'slash' | 'shot' | 'noise' | 'blood' | 'scream' | 'heal';
+  kind: 'slash' | 'shot' | 'noise' | 'blood' | 'scream' | 'heal' | 'smoke' | 'splinters' | 'pop';
   x: number;
   y: number;
   x2: number;
@@ -160,6 +161,13 @@ export interface ZoneState {
   dropBox: number; // the crate where the leftover gear lies (-1: none)
   gas: { x: number; y: number; t: number }[]; // bloater clouds, and seconds each has left
   told: Set<string>; // one-time tips already shown in this fight
+  sfx: { name: Sfx; x: number; y: number }[]; // sounds to play, picked up by the main loop
+  shake: number; // how hard the screen shakes right now (fades by itself)
+}
+
+/** A sound at a spot in the zone. Only a fight on screen plays them. */
+function sfx(z: ZoneState, name: Sfx, u: { x: number; y: number }): void {
+  if (z.sfx.length < 40) z.sfx.push({ name, x: u.x, y: u.y });
 }
 
 // ---------- The map ----------
@@ -288,7 +296,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     melees: 0, sneaks: 0, chokeKills: 0, sightBonus: mem.sightBonus ?? 0,
     horde: mem.horde ?? { every: mem.people ? Z.SHOTS_PER_WANDERER : 0, size: 1 },
     gearAt: new Map(), foundGear: [], dropped: [], leftover: [], dropBox: -1,
-    gas: [], told: new Set(),
+    gas: [], told: new Set(), sfx: [], shake: 0,
   };
   const raw = def.map.join('');
   const spawns: P[] = [];
@@ -482,7 +490,10 @@ function follow(z: ZoneState, u: Unit, speed: number, dt: number, who: Who): voi
     if (climbing && CLIMB.has(t)) {
       // nothing to open or bash: on it goes
     } else if (t === '+') {
-      if (who === 'survivor') z.tiles[i] = '/';
+      if (who === 'survivor') {
+        z.tiles[i] = '/';
+        sfx(z, 'door', next);
+      }
       else {
         (u as Shambler).bash = i;
         return;
@@ -590,6 +601,8 @@ function strike(z: ZoneState, f: Fighter, zb: Foe): void {
   f.fx = zb.x - f.x;
   f.fy = zb.y - f.y;
   z.fx.push({ kind: 'slash', x: zb.x, y: zb.y, x2: f.x, y2: f.y, r: 0, t: 0, life: 0.25 });
+  sfx(z, 'slash', f);
+  sfx(z, 'hit', zb);
   noise(z, f.x, f.y, Z.NOISE_MELEE * f.st.meleeNoise);
   // A blow they didn't see coming hits twice as hard
   const sneak = isRaider(zb) ? zb.state === 'guard' : zb.state !== 'chase';
@@ -610,6 +623,10 @@ function shoot(z: ZoneState, f: Fighter, zb: Foe): void {
   const miss = hit ? 0 : 0.6;
   z.fx.push({ kind: 'shot', x: f.x, y: f.y, x2: zb.x + miss, y2: zb.y - miss, r: 0, t: 0, life: 0.12 });
   noise(z, f.x, f.y, Z.NOISE_SHOT * f.st.shotNoise);
+  const gun = f.look.outfit ? 'pistol' : f.look.gun ?? 'pistol';
+  sfx(z, gun === 'shotgun' ? 'shotgun' : gun === 'rifle' ? 'rifle' : 'shot', f);
+  z.fx.push({ kind: 'smoke', x: f.x + Math.sign(zb.x - f.x) * 0.4, y: f.y, x2: 0, y2: 0, r: 0, t: 0, life: gun === 'shotgun' ? 1.3 : 0.9 });
+  if (gun === 'shotgun') z.shake = Math.max(z.shake, 0.25);
   gunfire(z);
   if (hit) hurt(z, zb, f.st.shotDmg, f);
   if (f.ammo === 0) z.log.push(`${f.name} is out of ammo.`);
@@ -649,6 +666,7 @@ function bite(z: ZoneState, zb: Shambler, h: Fighter | Raider): void {
   zb.hidden = false;
   const dmg = UNDEAD[zb.kind].bite * (ambush ? Z.AMBUSH_MULT : 1);
   if (ambush && !isRaider(h)) z.log.push(`A crawler lunges out of nowhere at ${h.name}!`);
+  sfx(z, 'bite', h);
   if (isRaider(h)) hurtRaider(z, h, dmg);
   else {
     if (!h.bitten && Math.random() < UNDEAD[zb.kind].infect * h.st.infect) {
@@ -663,6 +681,8 @@ function damageFighter(z: ZoneState, f: Fighter, dmg: number, bullet = false): v
   f.hp -= Math.max(1, dmg - f.st.armour - (bullet ? f.st.bulletArmour : 0));
   f.hit = 0.15;
   z.fx.push({ kind: 'blood', x: f.x, y: f.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.4 });
+  sfx(z, 'hurt', f);
+  z.shake = Math.max(z.shake, 0.3);
   hurtCheck(z, f);
 }
 
@@ -685,6 +705,8 @@ function hurtCheck(z: ZoneState, f: Fighter): void {
   }
   z.corpses.push({ x: f.x, y: f.y, zombie: false, skill: f.skill, look: f.look, flip: f.fx < 0 });
   z.log.push(rankOf(f.xp) === 2 ? `${f.name}, one of your veterans, has fallen.` : `${f.name} has fallen.`);
+  sfx(z, 'fall', f);
+  z.shake = Math.max(z.shake, 0.6);
   if (!z.squad.length) z.result = 'wiped';
   // Watching a friend go down tests everyone's nerve
   else for (const m of z.squad) nerve(z, m);
@@ -720,6 +742,7 @@ function startChase(z: ZoneState, zb: Shambler, f: Unit): void {
   zb.seenAgo = 0;
   zb.repath = 0;
   if (was === 'chase') return;
+  sfx(z, 'groan', zb);
   // The ones nearby turn to follow it: the start of a horde
   for (const o of z.zombies) {
     if (o === zb || o.state !== 'idle') continue;
@@ -865,6 +888,7 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
     if (zb.noiseT <= 0) {
       zb.noiseT = 2;
       noise(z, zb.x, zb.y, Z.NOISE_BASH, true);
+      sfx(z, 'bash', zb);
     }
   }
 }
@@ -894,6 +918,9 @@ function bashPass(z: ZoneState, dt: number): void {
       z.tiles[i] = was === '+' ? '-' : z.under[i];
       z.hp.delete(i);
       z.log.push(was === '+' ? 'The undead broke a door down!' : 'A barricade gave way!');
+      sfx(z, 'break', { x: i % z.w, y: Math.floor(i / z.w) });
+      z.shake = Math.max(z.shake, 0.5);
+      z.fx.push({ kind: 'splinters', x: (i % z.w) + 0.5, y: Math.floor(i / z.w) + 0.5, x2: 0, y2: 0, r: 0, t: 0, life: 0.7 });
     }
   }
 }
@@ -939,11 +966,16 @@ function alphaDown(z: ZoneState, a: Shambler): void {
     o.windup = -1;
   }
   z.log.push('The alpha is down! The Hollows it led stagger about, lost.');
+  sfx(z, 'scream', a);
+  z.shake = Math.max(z.shake, 0.5);
 }
 
 /** A bloater dies: it bursts, and the gas hangs there a while. */
 function burst(z: ZoneState, zb: Shambler): void {
   z.gas.push({ x: zb.x, y: zb.y, t: Z.GAS_TIME });
+  sfx(z, 'burst', zb);
+  z.shake = Math.max(z.shake, 0.45);
+  z.fx.push({ kind: 'pop', x: zb.x, y: zb.y, x2: 0, y2: 0, r: Z.GAS_RADIUS, t: 0, life: 0.5 });
   if (z.told.has('gas')) z.log.push('A bloater bursts!');
   else {
     z.told.add('gas');
@@ -1004,6 +1036,7 @@ function flockStep(z: ZoneState, zb: Shambler): P | null {
 function scream(z: ZoneState, zb: Shambler, f: Unit): void {
   zb.screamT = Z.SCREAM_COOLDOWN;
   z.fx.push({ kind: 'scream', x: zb.x, y: zb.y, x2: zb.x, y2: zb.y, r: Z.SCREAM_RADIUS, t: 0, life: 1.4 });
+  sfx(z, 'scream', zb);
   const goal = tileOf(f);
   for (const o of z.zombies) {
     if (o === zb || o.state === 'chase' || dist(o.x, o.y, zb.x, zb.y) > Z.SCREAM_RADIUS) continue;
@@ -1135,12 +1168,14 @@ function patchUp(z: ZoneState, f: Fighter, dt: number): void {
   f.healT = Z.HEAL_EVERY / f.st.healRate;
   hurt.hp = Math.min(hurt.maxHp, hurt.hp + 1);
   z.fx.push({ kind: 'heal', x: hurt.x, y: hurt.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.8 });
+  sfx(z, 'heal', hurt);
 }
 
 function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
   const i = idx(z, o.x, o.y);
   const t = z.tiles[i];
   if (o.kind === 'door') {
+    sfx(z, 'door', o);
     if (t === '+') z.tiles[i] = '/';
     else if (t === '/') {
       if (occupied(z, o.x, o.y)) {
@@ -1168,6 +1203,7 @@ function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
     z.foundGear.push(...gear);
     const things = [...got.map(([r, n]) => `${n} ${r}`), ...gear.map((g) => `${GEAR[g].icon} a ${GEAR[g].name.toLowerCase()}`)];
     z.log.push(things.length ? `${f.name} found ${things.join(' and ')}.` : `${f.name} found nothing. Picked clean.`);
+    sfx(z, 'search', f);
     if (i === z.dropBox) {
       z.leftover = [];
       z.dropBox = -1;
@@ -1201,6 +1237,7 @@ function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
     if (f.work < Z.BARRICADE_TIME) return;
     z.tiles[i] = 'B';
     z.hp.set(i, Z.BARRICADE_HP);
+    sfx(z, 'bash', o);
     f.order = null;
     f.work = 0;
   }
@@ -1340,6 +1377,8 @@ function personShoot(z: ZoneState, r: Raider, t: Unit): void {
   const hit = Math.random() < (inCover(z, t, r) ? Z.COVER_HIT : Z.RAIDER_HIT);
   const miss = hit ? 0 : 0.6;
   z.fx.push({ kind: 'shot', x: r.x, y: r.y, x2: t.x + miss, y2: t.y - miss, r: 0, t: 0, life: 0.12 });
+  z.fx.push({ kind: 'smoke', x: r.x + Math.sign(t.x - r.x) * 0.4, y: r.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.9 });
+  sfx(z, 'shot', r);
   noise(z, r.x, r.y, Z.NOISE_SHOT);
   gunfire(z);
   if (hit) hitUnit(z, t, Z.RAIDER_SHOT_DMG, r, true);
@@ -1468,11 +1507,13 @@ export function tickZone(z: ZoneState, dt: number): void {
     z.alarm.pulse -= dt;
     if (z.alarm.pulse <= 0) {
       z.alarm.pulse = 2;
+      sfx(z, 'alarm', z.alarm);
       noise(z, z.alarm.x, z.alarm.y, Z.NOISE_ALARM);
     }
     if (z.alarm.t <= 0) z.alarm = null;
   }
   for (const e of z.fx) e.t += dt;
+  z.shake = Math.max(0, z.shake - dt * 2.5);
   z.fx = z.fx.filter((e) => e.t < e.life);
 }
 

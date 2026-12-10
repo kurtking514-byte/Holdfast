@@ -942,6 +942,43 @@ The undead also lurch: their body dips and rises as they shuffle, so they don't 
 
 ---
 
+## 9b. Polish (build step 9)
+
+### Sounds and effects (9a)
+
+- **No sound files.** Every sound is made on the fly by the browser (tones and noise). This
+  keeps the game small and the sounds a bit raw, to match the art.
+- **Phones only allow sound after the first tap,** so the game is silent until then.
+- **Menu:** a 🔊 Sound on / 🔇 Sound off button. The game remembers the choice.
+- **In fights:**
+  - Every sound comes from where it happened: left or right, and quieter when it's off
+    screen.
+  - **Guns:** pistol, shotgun and rifle each sound different, and leave a puff of smoke.
+  - **Melee:** a knife or bat swing, then the hit.
+  - **The undead:** a groan when one starts chasing, the screamer's shriek, bites, brutes
+    banging on doors, and a wet burst from a bloater.
+  - **Your people:** a grunt when hurt, and a low falling tone when someone dies.
+  - **Doors and barricades:** creaks, knocks, and a crack with flying splinters when one gives
+    way.
+  - **Other:** searching a crate, a medic's patch-up, and the alarm.
+  - The same sound can't play again right away, so a crowd groans instead of roaring.
+- **At the base:** a click on every button, a hammering for "Build here", and a short sound
+  for messages:
+  - a chime for good news (something finished, the squad home);
+  - a ding for someone joining;
+  - a rising tune for a new rank;
+  - two low notes for bad news (bites, panic, people leaving);
+  - a soft blip for radio and faction news.
+- **Ambience:** a low wind all the time. At night the **Hum** rises, a deep throbbing tone,
+  louder in a fight.
+- **Screen shake:** a short shake when someone is hurt, when a shotgun fires, when a bloater
+  bursts, when a door gives way, and hardest when someone falls. It's off for phones set to
+  reduce motion.
+- **Buzz:** phones buzz briefly when someone falls or a door breaks (only with sound on).
+- **Opening the game:** a saved game starts paused, so no time passes before you're looking.
+
+---
+
 ## 10. Phone controls
 
 - **Tap** to select a dot or building, **drag** to box-select a squad.
@@ -1007,6 +1044,7 @@ We build in small slices so there's always something you can play and test.
    - *8d done: faction moments: defectors, supply-run tips, calls for help and peace talks
      (section 7.6). Step 8 is done.*
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
+   - *9a done: sounds, gun smoke, splinters, screen shake and the night Hum (section 9b).*
 
 ---
 

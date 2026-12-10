@@ -13,6 +13,7 @@ import { W as WB, letGo, moraleAll } from './wellbeing';
 import { drawSimple } from './render';
 import { drawPixel } from './render-pixel';
 import { Art, loadArt } from './art';
+import { Sfx, play, setAmbience, setSound, soundOn, unlockSound } from './sound';
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
 import {
@@ -61,7 +62,7 @@ const saved = loadGame();
 // With no saved game, a farmstead sits behind the site picker until the player chooses.
 let s: GameState = saved ?? newGame();
 let mode: Mode = saved ? { kind: 'none' } : { kind: 'site', first: true };
-let paused = false;
+let paused = !!saved; // opening the game never lets time run before you're looking
 let speed = 1;
 let W = 0;
 let H = 0;
@@ -113,7 +114,20 @@ function centerOnHq(): void {
 
 // ---------- Messages ----------
 
+/** Which sound goes with a message, judging by what it says. */
+function toastSound(msg: string): Sfx | null {
+  if (/^🦠|bitten|turned|panics|left to find food|leave|starving|out of ammo|gave way|broke a door|lunges/i.test(msg)) return 'warn';
+  if (/^[◆★]/.test(msg)) return 'rank';
+  if (/joined!|joins you/.test(msg)) return 'join';
+  if (/^🧠/.test(msg)) return 'omen';
+  if (/^📻|^👁|^🔭|New in the Journal|New gear/.test(msg)) return 'news';
+  if (/finished!|is home from|is back from|cleaned .* bite/.test(msg)) return 'done';
+  return null;
+}
+
 function toast(msg: string): void {
+  const snd = toastSound(msg);
+  if (snd) play(snd);
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
@@ -433,6 +447,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     }
   },
 
+  sound: () => {
+    setSound(!soundOn());
+    lastSheet = null;
+  },
   'new-game': () => {
     if (!confirm('Start over? Your current base will be lost.')) return;
     fight = null; // a squad out in the field is abandoned with the old base
@@ -465,6 +483,7 @@ document.addEventListener('click', (e) => {
   if (!el || (el as HTMLButtonElement).disabled) return;
   const fn = actions[el.dataset.action!];
   if (!fn) return;
+  play(el.dataset.action === 'place-ok' ? 'build' : 'tap');
   fn(el);
   renderUI();
 });
@@ -619,7 +638,7 @@ function renderUI(): void {
   let sheet = '';
   if (fight) {
     if (fight.z.result) sheet = resultHtml(fight.z);
-    else if (mode.kind === 'menu') sheet = menuHtml();
+    else if (mode.kind === 'menu') sheet = menuHtml(soundOn());
   } else if (mode.kind === 'build') sheet = buildMenuHtml(s);
   else if (mode.kind === 'place') {
     const chosen = mode.x !== null && mode.y !== null;
@@ -628,7 +647,7 @@ function renderUI(): void {
     sheet = placeHtml(mode.type, chosen, chosen && canPlace(s, mode.type, mode.x!, mode.y!), concrete);
   } else if (mode.kind === 'building') sheet = buildingHtml(s, selectedBuilding()!);
   else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
-  else if (mode.kind === 'menu') sheet = menuHtml();
+  else if (mode.kind === 'menu') sheet = menuHtml(soundOn());
   else if (mode.kind === 'site') sheet = siteHtml(siteThumbs, !mode.first);
   else if (mode.kind === 'zone') {
     const cz = cityZone(mode.id)!;
@@ -700,6 +719,17 @@ function frame(now: number): void {
       for (let left = dt * speed; left > 0; left -= 0.05) tickZone(z, Math.min(0.05, left));
     }
     while (z.log.length) toast(z.log.shift()!);
+    // Sounds from the fight: panned toward where they happened, quieter off screen
+    const half = W / 2 / cam.zoom;
+    for (const e of z.sfx) {
+      const dx = ((e.x + 0.5) * TILE - cam.x) / half;
+      const dy = ((e.y + 0.5) * TILE - cam.y) / (H / 2 / cam.zoom);
+      const far = Math.hypot(dx, dy);
+      play(e.name, dx * 0.7, far <= 1 ? 1 : Math.max(0.2, 1.6 - far * 0.6));
+      // A short buzz on phones for the worst moments
+      if (soundOn() && (e.name === 'fall' || e.name === 'break')) navigator.vibrate?.(e.name === 'fall' ? [80, 60, 120] : 60);
+    }
+    z.sfx.length = 0;
     drawZone(ctx, W, H, z, cam, art, dt, { barricadeMode: fight.barricade });
   } else {
     // Time stands still while the player is choosing a starting site.
@@ -717,6 +747,9 @@ function frame(now: number): void {
   uiTimer += dt;
   if (uiTimer > 0.2) {
     uiTimer = 0;
+    // Wind always, the Hum at night
+    const night = fight ? fight.z.night : isNight(s.time);
+    setAmbience(fight ? 0.6 : onMap ? 0.4 : 1, night ? (fight ? 0.8 : onMap ? 0.3 : 0.5) : 0);
     renderUI();
   }
   saveTimer += dt;
@@ -728,6 +761,8 @@ function frame(now: number): void {
 }
 
 window.addEventListener('resize', resize);
+// Phones only allow sound after a tap
+window.addEventListener('pointerdown', unlockSound);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveNow();
 });

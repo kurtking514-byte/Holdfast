@@ -16,6 +16,7 @@ let art: Art | null = null;
 let clockT = 0; // seconds, for idle breathing and work motions
 
 const sx = (x: number) => Math.round(vp.ox + x * S);
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const sy = (y: number) => Math.round(vp.oy + y * S);
 
 function sprite(im: Img, x: number, y: number, flip = false, alpha = 1, scale = 1): void {
@@ -221,6 +222,11 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
   vp = viewport(cam, W, H);
   S = vp.S;
   clockT += dt;
+  // A hard hit, a fall or a door giving way shakes the screen for a moment
+  if (z.shake > 0 && !reducedMotion) {
+    const m = z.shake * z.shake * 5 * S;
+    vp = { ...vp, ox: vp.ox + (Math.random() * 2 - 1) * m, oy: vp.oy + (Math.random() * 2 - 1) * m };
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#0c0b09';
@@ -706,6 +712,29 @@ function drawFx(z: ZoneState): void {
         ctx.arc(sx(e.x * TILE), sy(e.y * TILE - 8), e.r * TILE * S * kk, 0, Math.PI * 2);
         ctx.stroke();
       }
+    } else if (e.kind === 'smoke') {
+      // Gun smoke: a few grey puffs that rise, spread and fade
+      for (let n = 0; n < 3; n++) {
+        const a = 0.35 * (1 - k);
+        const r = 2 + k * (4 + n * 2);
+        ctx.fillStyle = `rgba(190,185,175,${a})`;
+        ctx.beginPath();
+        ctx.arc(sx(e.x * TILE + (n - 1) * 3 * k), sy(e.y * TILE - 9 - k * (6 + n * 3)), r * S, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (e.kind === 'splinters') {
+      // A door or barricade giving way: wood chips fly and drop
+      for (let n = 0; n < 9; n++) {
+        const ang = n * 0.7 + 0.3;
+        const d = k * (8 + (n % 3) * 5);
+        rect(e.x * TILE + Math.cos(ang) * d, e.y * TILE - 10 + Math.sin(ang) * d * 0.6 - 10 * k + 22 * k * k, 2, 1, `rgba(140,100,60,${1 - k * 0.6})`);
+      }
+    } else if (e.kind === 'pop') {
+      // A bloater bursting: a green flash that swells out to the edge of the gas
+      ctx.fillStyle = `rgba(150,200,90,${0.45 * (1 - k)})`;
+      ctx.beginPath();
+      ctx.arc(sx(e.x * TILE), sy(e.y * TILE - 6), e.r * TILE * S * (0.3 + 0.7 * k), 0, Math.PI * 2);
+      ctx.fill();
     } else if (e.kind === 'blood') {
       for (let n = 0; n < 5; n++) {
         const ang = n * 1.3 + e.x;
