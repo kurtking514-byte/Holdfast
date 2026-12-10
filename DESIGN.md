@@ -137,6 +137,27 @@ The first version of the map, kept small so it can be tested. Numbers are first 
   lockers in the police station, small rooms at the motel). Each zone always gets the same
   map in the same game.
 
+### More zones (build step 8a-b)
+Four more places on the map, each with its own map pieces, gear and a story note:
+
+| Zone | Danger | Where | The map | Claimed, it sends | Gear found there |
+|---|---|---|---|---|---|
+| **Pharmacy** | 2 | main street, near the Corner Store | a shop with a row of shelves, a dispensary behind the counter, a doctor's office next door, an ambulance outside | 2 food, 2 materials a day, and **medicine: your Clinic heals and cleans bites twice as fast** | scrubs, hazmat suits, knives, hoods |
+| **Outdoor Store** | 2 | the west road, past the school | racks of camping gear, a locked counter at the back, a fenced yard of boats and tents, trees | 3 ammo, 3 materials | rifles, backpacks, machetes, hoods, knives, hoodies |
+| **Mall** | 3 | by the highway, east side | five shops along a long hall with kiosks, three doors out, a huge parking lot | 6 food, 6 materials | hoodies, backpacks, bats, bike helmets, knives, overalls, scrubs |
+| **Sawmill** | 3 | across the river, up the back road in the woods | the mill shed with its saw line, a fenced log yard, the woods and a small office | 16 materials | overalls, crowbars, machetes, bike helmets, hoods |
+
+- **Old saves:** they get the new zones too, unscouted.
+- **The notes:** a pharmacy standing order from Kestrel Mercy, deer by the radio mast, people
+  in the mall facing north, and a night shift that went up the mast road.
+- **First test:**
+  - Every new map was reachable in 60 tries each.
+  - Fights in all four ran with no errors.
+  - A full search finds about:
+    - Outdoor Store: 36 food, 55 materials, 17 ammo.
+    - Mall: 18 food, 78 materials, 15 ammo.
+    - Sawmill: 131 materials.
+
 ### Story notes and the radio (build step 3)
 - Searching crates and shelves sometimes turns up a **note**. Each zone hides one or two.
   Notes go into the **Journal** (in the menu) once the squad makes it home. If the squad is
@@ -941,6 +962,8 @@ We build in small slices so there's always something you can play and test.
      crates, made at the Workshop, and left where the fallen dropped it. Step 7 is done.*
 8. **More content:** more buildings, zones and undead types, and more faction events.
    - *8a done: crawlers, bloaters, climbers and alphas, and the hazmat suit (section 5.7b).*
+   - *8b done: four new zones (Pharmacy, Outdoor Store, Mall, Sawmill), each with a story
+     note (section 3, "More zones").*
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
 
 ---

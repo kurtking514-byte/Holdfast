@@ -61,6 +61,22 @@ export const NOTES: Note[] = [
     id: 'gas-sign', zone: 'gasstation', title: 'A sign taped to a pump',
     text: 'NORTH LIGHT IS REAL. We heard it on the radio. Gone north, by the back roads. Don\'t wait for us.',
   },
+  {
+    id: 'pharmacy-pad', zone: 'pharmacy', title: 'A prescription pad',
+    text: "Standing order from Kestrel Mercy: anyone who reports the hum gets sleeping pills and a referral to Ward 3. No refills without the Ward's stamp. Scribbled under it: The pills don't stop the hum. They just stop you minding it.",
+  },
+  {
+    id: 'outdoor-tag', zone: 'outdoor', title: 'A note on the gun counter',
+    text: "Hunters quit going up north. They say the deer stand in the clearings by the radio mast, all facing the same way, and don't run when you walk right up to them. Sold my last box of earplugs today. Kept a pair for me.",
+  },
+  {
+    id: 'mall-guard', zone: 'mall', title: "A security guard's notebook",
+    text: 'Night 9. Counted fourteen people in the food court at 3 a.m. No idea how they got in. They just sat there, facing north, humming. Called Kestrel Mercy. They said keep them calm and a van will come for them. No van came.',
+  },
+  {
+    id: 'sawmill-chalk', zone: 'sawmill', title: 'Chalk on the shed door',
+    text: "The hum is quieter on this side of the river, but closer. Like it comes down off the hill. The foreman took the night shift up the mast road on Friday to see. Only he came back. He won't talk about it. He just smiles.",
+  },
 ];
 
 /** What the factions tell you once they trust you (never found in crates). */

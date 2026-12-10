@@ -8,7 +8,7 @@ import { seeded } from './art';
 
 export type ZoneKind =
   | 'houses' | 'diner' | 'hardware' | 'motel' | 'school' | 'supermarket' | 'police'
-  | 'farmstead' | 'warehouse' | 'gasstation';
+  | 'farmstead' | 'warehouse' | 'gasstation' | 'pharmacy' | 'outdoor' | 'mall' | 'sawmill';
 
 const MW = 30;
 const MH = 22;
@@ -95,11 +95,12 @@ export function allReachable(m: string[]): boolean {
 function buildZone(kind: ZoneKind, rnd: () => number, danger: number): string[] {
   const int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
   const chance = (p: number) => rnd() < p;
-  const residential = kind === 'houses' || kind === 'farmstead' || kind === 'school';
-  const m = new Map2(residential ? '"' : ',');
+  const residential = kind === 'houses' || kind === 'farmstead' || kind === 'school' || kind === 'outdoor' || kind === 'sawmill';
+  const ground = residential ? '"' : ',';
+  const m = new Map2(ground);
 
   // The frame: a fence along the top, sidewalks and the road
-  m.fill(0, 0, MW, 1, kind === 'farmstead' || kind === 'houses' || kind === 'school' ? 'f' : '"');
+  m.fill(0, 0, MW, 1, residential ? 'f' : '"');
   m.fill(0, 10, MW, 1, ',');
   m.fill(0, ROAD_TOP, MW, 4, '.');
   m.fill(0, 15, MW, 1, ',');
@@ -115,6 +116,16 @@ function buildZone(kind: ZoneKind, rnd: () => number, danger: number): string[] 
       // keep the tiles in front of doors free
       if (['+', '/'].some((d) => [m.get(i + 1, j), m.get(i - 1, j), m.get(i, j + 1), m.get(i, j - 1)].includes(d))) continue;
       m.set(i, j, t);
+      k++;
+    }
+  };
+  /** n of something on open ground (never on top of anything else) inside a rectangle. */
+  const scatter = (t: string, n: number, x0: number, x1: number, y0: number, y1: number) => {
+    for (let k = 0, tries = 0; k < n && tries < 200; tries++) {
+      const x = int(x0, x1);
+      const y = int(y0, y1);
+      if (m.get(x, y) !== ground) continue;
+      m.set(x, y, t);
       k++;
     }
   };
@@ -262,6 +273,85 @@ function buildZone(kind: ZoneKind, rnd: () => number, danger: number): string[] 
       for (let k = 0; k < 6; k++) m.set(int(3, 18), int(17, 21), chance(0.5) ? 'b' : 'L');
       m.set(int(3, 18), int(17, 21), 'c');
       m.set(int(3, 25), int(12, 14), 'c');
+      break;
+    }
+    case 'pharmacy': {
+      m.building(8, 1, 14, 9);
+      m.wallH(5, 9, 20, int(11, 18)); // the dispensary behind the counter
+      m.set(int(10, 13), 9, '+');
+      m.set(int(16, 19), 9, '+');
+      shelfRows(10, 6, 10, [1], 4);
+      inside(9, 2, 12, 3, 'L', 3); // drawers and boxes of pills
+      inside(9, 6, 12, 3, 'S', 1);
+      // The doctor's office next door
+      m.building(1, 3, 6, 7);
+      m.set(int(2, 5), 9, '+');
+      inside(2, 4, 4, 5, 'L', 1);
+      inside(2, 4, 4, 5, 'S', 1);
+      // A small parking lot with an ambulance
+      m.set(int(3, 26), int(17, 20), 'a');
+      scatter('c', 4, 3, 26, 17, 20);
+      scatter('c', 1, 3, 25, 12, 13);
+      break;
+    }
+    case 'outdoor': {
+      m.building(3, 1, 18, 9);
+      m.set(int(6, 9), 9, '+');
+      m.set(int(12, 14), 9, '+');
+      m.wallV(16, 2, 8, int(3, 7)); // the locked counter at the back
+      shelfRows(5, 3, 10, [1, 4], 4); // racks of camping gear
+      inside(17, 2, 3, 7, 'L', 3);
+      // A fenced yard of boats and tents
+      for (let y = 1; y <= 9; y++) if (y < 5 || y > 6) m.set(22, y, 'f');
+      for (let x = 23; x < MW; x++) m.set(x, 9, 'f');
+      scatter('b', 2, 23, 28, 2, 8);
+      scatter('L', 2, 23, 28, 2, 8);
+      // Trees, and a few cars on the shoulder
+      scatter('T', 7, 3, 27, 17, 21);
+      scatter('c', 2, 3, 27, 17, 20);
+      scatter('c', 1, 3, 25, 12, 13);
+      break;
+    }
+    case 'mall': {
+      m.building(1, 1, 28, 9);
+      m.wallH(5, 2, 27, -1); // shop fronts along the hall
+      // Five shops, each with its own door onto the hall
+      const shops = [[2, 6], [8, 11], [13, 16], [18, 21], [23, 27]];
+      for (const [a] of shops.slice(1)) m.wallV(a - 1, 2, 4, -1);
+      for (const [a, b] of shops) {
+        m.set(int(a, b), 5, '+');
+        inside(a, 2, b - a + 1, 3, 'S', int(1, 2));
+        inside(a, 2, b - a + 1, 3, 'L', int(1, 2));
+      }
+      // The hall: kiosks and bins
+      for (let x = 4; x < 27; x += 6) m.set(x + int(0, 1), 7, chance(0.6) ? 'S' : 'b');
+      m.set(int(4, 8), 9, '+');
+      m.set(int(13, 16), 9, '+');
+      m.set(int(21, 25), 9, '+');
+      // The huge parking lot
+      scatter('c', 11, 2, 27, 17, 21);
+      scatter('a', 2, 2, 27, 17, 21);
+      scatter('c', 1, 3, 25, 12, 13);
+      break;
+    }
+    case 'sawmill': {
+      // The mill shed: the saw line down the middle, stacked boards all round
+      m.building(3, 1, 15, 8);
+      m.set(int(5, 8), 8, '+');
+      m.set(int(12, 15), 8, '+');
+      m.set(17, int(3, 6), '+');
+      for (let x = 5; x < 16; x += 3) m.set(x, 4, 'b');
+      inside(4, 2, 13, 5, 'L', 6);
+      // The log yard behind a fence
+      for (let y = 1; y <= 9; y++) if (y < 5 || y > 6) m.set(19, y, 'f');
+      scatter('L', 4, 20, 28, 2, 8);
+      scatter('b', 3, 20, 28, 2, 8);
+      // The woods across the road, and the office
+      m.building(22, 17, 6, 4);
+      m.set(24, 17, '+');
+      inside(23, 18, 4, 2, 'S', 1);
+      scatter('T', 12, 1, 28, 16, 21);
+      scatter('c', 1, 3, 25, 12, 14);
       break;
     }
     case 'gasstation': {

@@ -91,7 +91,8 @@ export function wellbeingTick(s: GameState, dt: number, log: Log, remove: (v: Su
   for (const b of s.buildings) {
     if (!b.built || !BUILDINGS[b.type].heals || !b.workers.length) continue;
     const d = BUILDINGS[b.type];
-    const power = b.workers.reduce((n, id) => {
+    const meds = s.city.pharmacy?.claimed ? 2 : 1; // a claimed Pharmacy keeps it stocked
+    const power = meds * b.workers.reduce((n, id) => {
       const w = s.survivors.find((x) => x.id === id);
       return n + (w ? 1 + (d.skill === w.skill ? 0.5 : 0) : 0);
     }, 0);

@@ -18,6 +18,7 @@ export interface CityZone {
   income: Cost; // per day, once claimed
   site?: SiteId; // a starting site: not on the map when it's your base
   home?: boolean; // a faction's home (see factions.ts)
+  perk?: string; // what claiming it does besides sending things home
 }
 
 export const CITY_W = 12;
@@ -72,6 +73,27 @@ export const CITY: CityZone[] = [
     id: 'motel', name: 'Motel', kind: 'motel', x: 9.4, y: 2.1, danger: 2,
     desc: 'A cheap motel on the highway, across the river.', guess: 'Rooms and an office: a bit of everything.',
     loot: 'mixed', income: { materials: 4, food: 3 },
+  },
+  {
+    id: 'pharmacy', name: 'Pharmacy', kind: 'pharmacy', x: 6.5, y: 8.7, danger: 2,
+    desc: "A pharmacy on the main street, with a doctor's office next door.", guess: 'Medicine, maybe. Everyone went there first, at the end.',
+    loot: 'mixed', income: { food: 2, materials: 2 },
+    perk: 'Medicine: your Clinic heals and cleans bites twice as fast.',
+  },
+  {
+    id: 'outdoor', name: 'Outdoor Store', kind: 'outdoor', x: 2.2, y: 10.9, danger: 2,
+    desc: 'A camping and hunting store on the west road, with a yard full of boats and tents.', guess: 'Camping gear. Maybe a hunting rifle behind the counter.',
+    loot: 'mixed', income: { ammo: 3, materials: 3 },
+  },
+  {
+    id: 'mall', name: 'Mall', kind: 'mall', x: 9.7, y: 8.0, danger: 3,
+    desc: 'The mall by the highway: a long hall of shops and a huge parking lot.', guess: 'Shops of every kind: a bit of everything, and lots of it.',
+    loot: 'mixed', income: { food: 6, materials: 6 },
+  },
+  {
+    id: 'sawmill', name: 'Sawmill', kind: 'sawmill', x: 3.8, y: 2.0, danger: 3,
+    desc: 'The old sawmill in the woods north of the river.', guess: 'A lumber yard: stacks of boards and beams.',
+    loot: 'materials', income: { materials: 16 },
   },
   // The factions' homes. They look like any unscouted place until you meet who lives there.
   {

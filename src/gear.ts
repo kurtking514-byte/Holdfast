@@ -113,6 +113,10 @@ const FINDS: Record<string, GearId[]> = {
   warehouse: ['overalls', 'crowbar', 'backpack', 'machete', 'hazmat'],
   gasstation: ['overalls', 'crowbar', 'bikehelmet', 'hood'],
   farmstead: ['overalls', 'machete', 'shotgun', 'hood'],
+  pharmacy: ['scrubs', 'hazmat', 'knife', 'hood'],
+  outdoor: ['rifle', 'backpack', 'machete', 'hood', 'knife', 'hoodie'],
+  mall: ['hoodie', 'backpack', 'bat', 'bikehelmet', 'knife', 'overalls', 'scrubs'],
+  sawmill: ['overalls', 'crowbar', 'machete', 'bikehelmet', 'hood'],
 };
 export const GEAR_CHANCE = 0.05; // per crate or shelf searched: about one piece in a fully searched zone
 

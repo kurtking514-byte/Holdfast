@@ -375,7 +375,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   if (holder) state = knownHolder
     ? `<p>${FACTIONS[holder].icon} <b>Held by ${nameIn(holder)}</b> (${moodBadge(s.factions[holder].score)}). They cleared out the Hollows and moved in. You can't claim it while they hold it.</p>`
     : '<p>⚑ <b>Someone is here.</b> The Hollows are gone, and somebody has barricaded the doors. Scout it to see who.</p>';
-  else if (r.claimed) state = `<p class="good">⚑ Claimed. Sends home ${incomeText(z.income)}.</p>`;
+  else if (r.claimed) state = `<p class="good">⚑ Claimed. Sends home ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''}</p>`;
   else if (r.undead === 0) state = `<p class="good">✓ Cleared. No undead left, for now.</p>`;
   else if (r.scouted) state = `<p>⚠ Danger ${skulls(z.danger)} · <b>${r.undead}</b> undead inside<br>🎒 ${LOOT_TEXT[z.loot]}</p>`;
   else state = `<p>⚠ Danger: ? <small class="hint">(not scouted)</small><br>🎒 Might hold: ${z.guess}</p>`;
@@ -384,7 +384,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const learned = r.undead > 0 && !holder ? expectText(s, isNight(s.time + hours)) : '';
   const watch = (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '');
   const claimRow = !r.claimed && !holder && r.undead === 0
-    ? `<p class="hint">Claim it to get ${incomeText(z.income)}. Unclaimed zones fill up with undead again.</p>
+    ? `<p class="hint">Claim it to get ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''} Unclaimed zones fill up with undead again.</p>
        <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🪵)</button></div>`
     : '';
   const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>`
