@@ -265,8 +265,8 @@ No long cutscenes. Short pieces of story turn up while you play:
 ### The story in three parts
 1. **Hold on:** survive at your holdout, clear nearby zones, find the first notes about the
    Hum.
-2. **Meet the others:** run into the factions, pick friends and enemies, and learn what each
-   one knows.
+2. **Meet the others:** find out you're not alone. Follow the clues, meet the factions one by
+   one, pick friends and enemies, and learn what each one knows.
 3. **Go north:** push across the city to the radio station and find out what North Light is.
 
 ---
@@ -276,6 +276,10 @@ No long cutscenes. Short pieces of story turn up while you play:
 Not every survivor is on your side. Four groups have their own home zones on the city map,
 their own plans, and their own opinion of you. They also **hate each other**, so the city keeps
 changing even when you aren't doing anything.
+
+**At the start you don't know any of them exist.** As far as you know, it's just you and the
+Hollows. Each group is something you discover (section 7.1), and the tables below are the
+designer's view, not what the player sees.
 
 | Faction | Who they are | Home zone | They like | They hate |
 |---|---|---|---|---|
@@ -293,18 +297,47 @@ changing even when you aren't doing anything.
 | **Mercy Ward** | Medicine, healing for your wounded, and the truth about the Hum | No medicine, and your wounded are turned away |
 | **The Grid** | Power: generators, floodlights, powered alarms | They cut the power to your zones |
 
-### 7.1 Mood
-- Each faction has a **mood** toward you: **Hostile, Wary, Neutral, Friendly, Allied**.
-  Behind it is a hidden score.
-- Everyone starts at **Wary**, except a faction your starting site annoys (for example, the
-  Gas Station sits on the Tollmen's road).
+### 7.1 Finding them
+- **Before you meet a faction, it is hidden.** Its home zone looks like any other unscouted
+  zone, it has no name, and it doesn't appear in any menu.
+- **Clues come first.** Signs that someone else is out there, before you know who:
+  - a zone you were about to search has already been picked clean
+  - bodies of Hollows killed with neat headshots, or Hollows left alive and tied up
+  - smoke from a chimney, lights at night, a strange bell ringing far away
+  - notes and painted signs: a toll price painted on a bridge, a hospital poster asking for
+    blood donors
+  - radio chatter from voices that aren't the North Light broadcast
+- **The first meeting** is a small event, different for each group: a Tollmen patrol stops
+  your squad on the road and names a price, a Choir member asks you to spare a Hollow, a
+  Mercy Ward nurse is found hiding in a zone you clear, a Grid crew is caught fixing a power
+  line. Only then does the faction get its name, its home zone shows on the map, and it
+  appears in your **contacts** list.
+- **Your start decides who you're likely to meet first.** The Gas Station is on the Tollmen's
+  road, so they show up early. The Farmstead is near the old church and the Choir. The
+  Warehouse is closest to the power plant and the Grid. Mercy Ward is in the middle of town,
+  so it is met later by everyone.
+- **What you know grows.** At first you only know a faction's name and face. Their home zone,
+  what they like and hate, and who their enemies are fill in as you talk, trade and fight.
+  Rivalries can be a surprise: helping the Choir may anger a group you haven't even met yet,
+  and you find out later.
+- **They still act while you don't know them.** They take zones, fight each other and raid
+  whoever is weak. Before you meet them, you see only the results (a zone that changed, a
+  rumour on the radio).
+
+### 7.2 Mood
+- Once met, each faction has a **mood** toward you: **Hostile, Wary, Neutral, Friendly,
+  Allied**. Behind it is a hidden score.
+- They are **Wary** when you first meet. How the first meeting goes (paying the toll or
+  refusing, sparing the Hollow or not) moves the mood right away.
+- What you did before meeting them still counts: if you've been shooting lots of Hollows near
+  the church, the Choir already knows and starts lower.
 - The mood goes up when you finish their requests, trade with them, do what they like, or
   fight their enemies. It goes down when you do what they hate, refuse them, attack them, or
   help their rivals.
 - **Hostile** factions raid you. **Allied** factions send help, share their home zone's
   benefits, and tell you their part of the story.
 
-### 7.2 What they do with you
+### 7.3 What they do with you
 - **Requests:** "Bring us 20 food." "Clear the school." "Kill the Screamer near our church."
   Finishing one raises their mood and gives a reward.
 - **Trade:** swap resources at their home zone, at prices that depend on their mood.
@@ -315,7 +348,7 @@ changing even when you aren't doing anything.
 - **People switch sides:** an unhappy survivor might leave to join a faction, and a
   faction's survivor might join you if you treat them better.
 
-### 7.3 They hate each other too
+### 7.4 They hate each other too
 | Pair | How they feel | Why |
 |---|---|---|
 | **Tollmen and Mercy Ward** | Bitter enemies | The Tollmen raid the hospital's supply runs. Mercy Ward refuses to treat their wounded. |
@@ -327,8 +360,9 @@ changing even when you aren't doing anything.
 
 **How it plays out:**
 - **They fight without you.** Now and then a faction attacks a rival's zone on the city map.
-  Zones change hands, and you hear about it on the radio ("The Tollmen hit the Grid's
-  substation last night...").
+  Zones change hands. For factions you've met, you hear about it on the radio ("The Tollmen
+  hit the Grid's substation last night..."). For ones you haven't, you only hear that
+  something happened.
 - **Helping one angers its rivals.** Bring medicine to Mercy Ward and the Tollmen like you
   less. You can't be friends with everyone.
 - **Playing them against each other:** tip off the Tollmen about a Choir supply run and pick
@@ -338,7 +372,7 @@ changing even when you aren't doing anything.
 - **A faction can be wiped out.** Its home zone becomes a zone anyone can take, and its loss
   is felt: if the Grid falls, Mercy Ward goes dark without power.
 
-### 7.4 Fighting people
+### 7.5 Fighting people
 - In a zone, faction members are dots too. Unlike the Hollows, they **take cover, shoot back
   and retreat** when losing.
 - Their gunfire makes noise like yours does, so a fight between people can bring a horde
@@ -403,8 +437,9 @@ We build in small slices so there's always something you can play and test.
    noise, doors and barricades. *(Done: the Corner Store zone, reached with the Scavenge button.)*
 3. **Connect them:** a simple city map where clearing a zone gives resources back home. The
    first story notes turn up in crates, and the Radio Tower picks up the North Light voice.
-4. **Factions:** the four groups and their home zones, mood, requests and trade, their
-   rivalries and fights on the city map, and human dots that take cover and shoot back.
+4. **Factions:** the four groups and their home zones, clues and first meetings, mood,
+   requests and trade, their rivalries and fights on the city map, and human dots that take
+   cover and shoot back.
 5. **Smarter undead:** flocking, horde push, runners, brutes and screamers, and day/night.
 6. **The director:** adapting spawns to the player's habits.
 7. **Survivor depth:** skills, traits, morale, injuries and infection.
