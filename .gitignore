@@ -1,2 +1,5 @@
 node_modules
 dist
+
+# Art packs whose license doesn't allow sharing the files
+public/art-local/
