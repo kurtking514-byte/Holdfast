@@ -299,7 +299,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     tiles: [], under: [],
     hp: new Map(), loot: new Map(),
     squad: [], fallen: [], zombies: [], corpses: [], fx: [],
-    found: { food: 0, materials: 0, ammo: 0, water: 0 },
+    found: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 },
     materials, kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
     notesLeft: [...(mem.notes ?? [])], notesFound: [],
     people: [], faction: null, factionName: '', peopleStart: 0, peopleKilled: 0, peopleFled: 0, peopleShots: 0, peopleAmmoLost: 0, peopleAlerted: false, peopleGone: false, gunfire: 0,

@@ -1,7 +1,7 @@
 // Builds the HTML for the panels on top of the map. These functions only
 // produce text; main.ts puts it on the page and handles the button taps.
 
-import { BUILDINGS, BuildingId, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_EASY_UP_TO, RESOURCES, ResourceId, SITES, SKILLS, SiteId, WATCH_HOURS, WATCH_RANGE } from './data';
+import { BUILDINGS, BuildingId, CHOP_HOURS, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_EASY_UP_TO, RESOURCES, ResourceId, SITES, SKILLS, SiteId, WATCH_HOURS, WATCH_RANGE } from './data';
 import {
   Building, Debris, GameState, bedsOf, buildingName, canAfford, costText, mostlyConcrete, rectOf, siteOf, totalBeds,
 } from './state';
@@ -22,7 +22,8 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 import { portraitUrl } from './people';
 import { noiseText, streetsText } from './hollows';
 import { skyText } from './weather';
-import { Survivor } from './state';
+import { Survivor, clearHours } from './state';
+import { TREE_WOOD, woodsText } from './woods';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
 
@@ -196,14 +197,16 @@ function hasBonusLine(active: boolean, text: string): string {
 }
 
 export function debrisHtml(s: GameState, deb: Debris): string {
-  let html = head('Rubble');
-  html += `<p class="hint">Blocks building. Idle survivors can clear it in about ${CLEAR_HOURS} hours, and you get ${siteOf(s).clearReward} materials back.</p>`;
+  let html = head(deb.tree ? 'Tree' : 'Rubble');
+  html += deb.tree
+    ? `<p class="hint">An idle survivor can cut it down in about ${CHOP_HOURS} hours for ${TREE_WOOD} 🪵 wood. Trees block building, but they're cover too, and only a few come back each spring and summer.</p>`
+    : `<p class="hint">Blocks building. Idle survivors can clear it in about ${CLEAR_HOURS} hours, and you get ${siteOf(s).clearReward} materials back.</p>`;
   if (deb.marked) {
     const working = s.survivors.some((v) => v.site === siteKeyDebris(deb.x, deb.y));
-    html += `<p>Clearing: <b>${Math.floor((deb.progress / CLEAR_HOURS) * 100)}%</b> ${working ? '' : '<span class="hint">(waiting for an idle survivor)</span>'}</p>
-      <div class="row"><button class="btn" data-action="unclear">Stop clearing</button></div>`;
+    html += `<p>${deb.tree ? 'Chopping' : 'Clearing'}: <b>${Math.floor((deb.progress / clearHours(deb)) * 100)}%</b> ${working ? '' : '<span class="hint">(waiting for an idle survivor)</span>'}</p>
+      <div class="row"><button class="btn" data-action="unclear">Stop ${deb.tree ? 'chopping' : 'clearing'}</button></div>`;
   } else {
-    html += `<div class="row"><button class="btn primary" data-action="clear">⛏ Clear rubble</button></div>`;
+    html += `<div class="row"><button class="btn primary" data-action="clear">${deb.tree ? '🪓 Cut it down' : '⛏ Clear rubble'}</button></div>`;
   }
   return html;
 }
@@ -353,7 +356,7 @@ export function gearPickHtml(s: GameState, v: Survivor, slot: GearSlot): string 
 function makeHtml(s: GameState, b: Building): string {
   const staffed = b.workers.length > 0;
   const rows = MAKEABLE.map((g) => `<li><span class="slot-what">${GEAR[g].icon} <b>${GEAR[g].name}</b> <small class="hint">${GEAR[g].desc}</small></span>
-      <button class="btn small" data-action="make-gear" data-gear="${g}" ${staffed && s.res.materials >= GEAR[g].make! ? '' : 'disabled'}>🪵 ${GEAR[g].make}</button></li>`).join('');
+      <button class="btn small" data-action="make-gear" data-gear="${g}" ${staffed && s.res.materials >= GEAR[g].make! ? '' : 'disabled'}>🔩 ${GEAR[g].make}</button></li>`).join('');
   const stash = s.gear.length ? s.gear.map((g) => GEAR[g].icon).join(' ') : 'empty';
   return `<p><b>Make gear</b> <small class="hint">${staffed ? '(goes to the stash)' : '(needs a worker)'}</small></p><ul class="slots gear">${rows}</ul>
     <p class="hint">Stash: ${stash}. Tap someone in the Barn to put gear on them.</p>`;
@@ -366,7 +369,7 @@ function forgeHtml(s: GameState, b: Building): string {
     const c = GEAR[g].forge!;
     const ok = staffed && s.res.materials >= c.materials && s.res.ammo >= c.ammo;
     return `<li><span class="slot-what">${GEAR[g].icon} <b>${GEAR[g].name}</b> <small class="hint">${GEAR[g].desc}</small></span>
-      <button class="btn small" data-action="make-gear" data-gear="${g}" ${ok ? '' : 'disabled'}>🪵 ${c.materials} 🎯 ${c.ammo}</button></li>`;
+      <button class="btn small" data-action="make-gear" data-gear="${g}" ${ok ? '' : 'disabled'}>🔩 ${c.materials} 🎯 ${c.ammo}</button></li>`;
   }).join('');
   return `<p><b>Make guns</b> <small class="hint">${staffed ? '(goes to the stash)' : '(needs a worker)'}</small></p><ul class="slots gear">${rows}</ul>
     <p class="hint">Tap someone in the Barn to give them a gun from the stash.</p>`;
@@ -417,10 +420,11 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const learned = r.undead > 0 && !holder ? expectText(s, isNight(s.time + hours)) : '';
   const noisy = noiseText(s, z.id);
   const watch = (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '')
-    + (noisy && !r.claimed ? `<p class="hint warn">🔊 ${noisy}</p>` : '');
+    + (noisy && !r.claimed ? `<p class="hint warn">🔊 ${noisy}</p>` : '')
+    + (z.woods && (r.scouted || r.claimed) ? `<p class="hint">🌲 ${woodsText(s)} Everyone cuts here, the factions too.</p>` : '');
   const claimRow = !r.claimed && !holder && r.undead === 0
     ? `<p class="hint">Claim it to get ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''} Unclaimed zones fill up with undead again.</p>
-       <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🪵)</button></div>`
+       <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🔩)</button></div>`
     : '';
   const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>`
     : holder ? `<p class="hint">⚔ They will fight back from cover, and their gunfire draws Hollows. If they see you, ${knownHolder ? nameIn(holder) : 'whoever they are'} will hate you for it. Drive them all out or down, and the zone is free to claim.</p>` : '';
@@ -506,7 +510,7 @@ export function journalHtml(s: GameState): string {
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
-const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯', water: '💧' };
+const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🔩', wood: '🪵', ammo: '🎯', water: '💧' };
 const lootText = (r: Record<ResourceId, number>) =>
   (Object.keys(r) as ResourceId[]).filter((k) => r[k]).map((k) => `${ICON[k]} ${r[k]}`).join('  ') || 'nothing yet';
 
@@ -534,7 +538,7 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
     .join('');
   const quiet = z.stance === 'quiet';
   const leave = canLeave(z);
-  const tip = barricadeMode ? `<div class="fight-tip">Tap a doorway or open ground to barricade it (${Z.BARRICADE_COST} 🪵).</div>` : '';
+  const tip = barricadeMode ? `<div class="fight-tip">Tap a doorway or open ground to barricade it (${Z.BARRICADE_COST} 🔩).</div>` : '';
   return `${tip}<div class="fight">
     <div class="units">${cards}</div>
     <div class="orders">
@@ -560,7 +564,7 @@ export function resultHtml(z: ZoneState): string {
   return `<div class="sheet-head"><b>${wiped ? "The squad is lost" : "Leaving " + the(z.def.name)}</b></div>
     ${wiped ? '<p class="bad">Nobody made it out. Everything they carried is gone.</p>' : `<p class="good">Made it out: ${back}</p>`}
     ${lost ? `<p class="bad">Fallen: ${lost}</p>` : ''}
-    ${wiped ? '' : `<p>Found: ${lootText(z.found)}</p><p class="hint">Also carrying home: 🎯 ${ammo} unused rounds, 🪵 ${z.materials} materials.</p>`}
+    ${wiped ? '' : `<p>Found: ${lootText(z.found)}</p><p class="hint">Also carrying home: 🎯 ${ammo} unused rounds, 🔩 ${z.materials} materials.</p>`}
     <p>💀 Undead put down: ${z.kills}</p>
     ${z.peopleStart ? `<p>⚔ ${z.factionName.charAt(0).toUpperCase() + z.factionName.slice(1)}: ${z.peopleKilled} down, ${z.peopleFled} ran off${z.people.length ? `, ${z.people.length} still there` : ''}.${z.peopleGone ? ' <b class="good">The zone is free.</b>' : ''}</p>` : ''}
     ${!wiped && z.foundGear.length ? `<p>Gear: ${z.foundGear.map((g) => `${GEAR[g].icon} ${GEAR[g].name}`).join(', ')}</p>` : ''}

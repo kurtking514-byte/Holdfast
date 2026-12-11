@@ -1,8 +1,8 @@
 // Draws the base in pixel art: ground and scenery, buildings, survivors, rubble, smoke,
 // day and night lighting, fog and ash. Nothing here changes the game state.
 
-import { BUILDINGS, BuildingId, CLEAR_HOURS, MAP_SIZE, SiteId } from './data';
-import { Building, GameState, Rect, Survivor, buildingName, isConcrete, rectOf } from './state';
+import { BUILDINGS, BuildingId, MAP_SIZE, SiteId } from './data';
+import { Building, GameState, Rect, Survivor, buildingName, clearHours, isConcrete, rectOf } from './state';
 import { siteKeyBuilding, siteKeyDebris } from './sim';
 import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, SmallId, canvasOf, clamp, lerp, seeded } from './art';
 import { Camera, TILE, View, Viewport, WORLD, viewport } from './view';
@@ -581,7 +581,7 @@ function drawMarks(s: GameState, view: View): void {
     const y = deb.y * TILE;
     if (deb.marked) {
       brackets(x + 2, y + 2, TILE - 4, TILE - 4, '#e8c24a');
-      if (deb.progress > 0) bar(x + 5, y + TILE - 5, TILE - 10, deb.progress / CLEAR_HOURS);
+      if (deb.progress > 0) bar(x + 5, y + TILE - 5, TILE - 10, deb.progress / clearHours(deb));
     }
     if (view.selectedDebris && view.selectedDebris.x === deb.x && view.selectedDebris.y === deb.y) brackets(x, y, TILE, TILE, '#ffffff');
   }
@@ -673,6 +673,11 @@ export function drawPixel(
     } else list.push({ y: (b.y + rectOf(b).h) * TILE, draw: () => drawBuilding(b, t) });
   }
   for (const deb of s.debris) {
+    if (deb.tree) {
+      const im = art.trees[(deb.x * 5 + deb.y * 3) % art.trees.length];
+      list.push({ y: deb.y * TILE + 30, draw: () => sprite(im, deb.x * TILE, deb.y * TILE + TILE - im.height + 2, (deb.x + deb.y) % 2 === 0) });
+      continue;
+    }
     const im = art.rubble[(deb.x * 7 + deb.y * 13) % art.rubble.length];
     list.push({ y: deb.y * TILE + 26, draw: () => sprite(im, deb.x * TILE, deb.y * TILE) });
   }

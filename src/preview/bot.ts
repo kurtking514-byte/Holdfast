@@ -50,6 +50,7 @@ function decideBuild(s: GameState): void {
   if (!wells || (people > wells * 8 && s.res.water < people * 4 * 2)) { place(s, 'well'); return; }
   if (count(s, 'barrel') < Math.min(4, Math.floor(people / 3))) { place(s, 'barrel'); return; }
   if (!count(s, 'radio')) { place(s, 'radio'); return; }
+  if (!count(s, 'woodshed') && people >= 5) { place(s, 'woodshed'); return; }
   if (!count(s, 'workshop')) { place(s, 'workshop'); return; }
   if (totalBeds(s) <= people && count(s, 'radio')) { place(s, 'shelter'); return; }
   if (!count(s, 'kitchen') && count(s, 'farm')) { place(s, 'kitchen', 'farm'); return; }
@@ -93,6 +94,7 @@ function staff(s: GameState): void {
   if (s.survivors.some((v) => v.injury || v.infected)) wants.push('clinic');
   // Keep one more person free for rubble while there is a lot of it
   const spare = s.debris.length > 6 ? 1 : 0;
+  if (s.res.wood < 60) wants.push('woodshed');
   wants.push('workshop', 'armory', 'tower', 'workshop');
   for (const t of wants) {
     if (idle().length <= spare) return;

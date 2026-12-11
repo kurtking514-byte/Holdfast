@@ -64,7 +64,7 @@ export function rollLoot(kind: 'L' | 'S', rnd: () => number, bias: LootBias = 'm
   }
   if (bias === 'materials') {
     if (kind === 'S' && rnd() < 0.2) return {};
-    return kind === 'S' ? { materials: n(4, 9) } : { materials: n(10, 16), ...(rnd() < 0.25 ? { ammo: n(2, 4) } : {}) };
+    return kind === 'S' ? { materials: n(4, 9) } : { materials: n(10, 16), ...(rnd() < 0.25 ? { ammo: n(2, 4) } : {}), ...(rnd() < 0.3 ? { wood: n(4, 8) } : {}) };
   }
   if (bias === 'ammo') {
     if (kind === 'S') return rnd() < 0.5 ? { food: n(2, 5) } : { ammo: n(2, 4) };
@@ -79,6 +79,7 @@ export function rollLoot(kind: 'L' | 'S', rnd: () => number, bias: LootBias = 'm
   }
   const loot: Partial<Record<ResourceId, number>> = { materials: n(8, 14) };
   if (rnd() < 0.4) loot.ammo = n(3, 5);
+  if (rnd() < 0.35) loot.wood = n(3, 7); // planks, a broken chair, a crate to burn
   return loot;
 }
 

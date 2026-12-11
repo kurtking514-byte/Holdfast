@@ -1,11 +1,11 @@
 // The simulation: everything that happens as game time passes.
 
 import {
-  BUILDINGS, BuildingDef, CLEAR_HOURS, CONCRETE_FARM_MULT, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
+  BUILDINGS, BuildingDef, CONCRETE_FARM_MULT, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
   HUNGRY_MULT, THIRSTY_MULT, THIRST_LEAVE_HOURS, WATER_PER_SURVIVOR_HOUR, WATER_STORE, STORM_RAIN, MAP_SIZE, RADIO_HOURS, RADIO_EASY_UP_TO, FOOD_KEEP_DAYS, FOOD_SPOIL_PER_DAY, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED, WATCH_HOURS, WATCH_RANGE,
 } from './data';
 import {
-  Building, GameState, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
+  Building, GameState, clearHours, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
 } from './state';
 import {
   CityZone, SITE_POS, cityZone, the, zonesFor,
@@ -14,6 +14,7 @@ import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './
 import { factionsDay, factionsTrip } from './factions';
 import { directorDay } from './director';
 import { hollowsDay } from './hollows';
+import { TREE_WOOD, cutWoods, woodsDay } from './woods';
 import { SEASON_DAYS, SEASON_TEXT, WEATHER_TEXT, farmMult, isWet, rollWeather, seasonOf, seasonOn, spoilMult } from './weather';
 
 const SEASON_NEWS = {
@@ -143,7 +144,7 @@ export function buildingRates(s: GameState, b: Building): Rates {
 
 /** Net change per game hour for each resource, for the top bar. */
 export function netRates(s: GameState): Record<ResourceId, number> {
-  const net: Record<ResourceId, number> = { food: 0, materials: 0, ammo: 0, water: 0 };
+  const net: Record<ResourceId, number> = { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 };
   for (const b of s.buildings) {
     const d = BUILDINGS[b.type];
     if (!d.produces) continue;
@@ -153,7 +154,7 @@ export function netRates(s: GameState): Record<ResourceId, number> {
   }
   for (const z of zonesFor(s.site)) {
     if (!s.city[z.id]?.claimed) continue;
-    for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += (v ?? 0) / 24;
+    for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += (k === 'wood' && z.woods && s.woods <= 0 ? 0 : v ?? 0) / 24;
   }
   net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR;
   net.water += (s.res.water < waterCap(s) ? waterIn(s) : 0) - thirst(s);
@@ -177,6 +178,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   if (Math.floor(s.time / 24) !== dayBefore) {
     skyDay(s, Math.floor(s.time / 24), log);
     hollowsDay(s, Math.floor(s.time / 24), log);
+    woodsDay(s);
     factionsDay(s, Math.floor(s.time / 24), log);
     directorDay(s, log);
   }
@@ -185,7 +187,10 @@ export function tick(s: GameState, dt: number, log: Log): void {
   // Claimed zones send their share home, a little every hour
   for (const z of zonesFor(s.site)) {
     if (!s.city[z.id]?.claimed) continue;
-    for (const [k, v] of Object.entries(z.income)) s.res[k as ResourceId] += ((v ?? 0) / 24) * dt;
+    for (const [k, v] of Object.entries(z.income)) {
+      const n = ((v ?? 0) / 24) * dt;
+      s.res[k as ResourceId] += k === 'wood' && z.woods ? cutWoods(s, n) : n; // the Sawmill cuts from the woods everyone shares
+    }
   }
   const hungerMult = needMult(s);
 
@@ -312,9 +317,10 @@ export function tick(s: GameState, dt: number, log: Log): void {
       rect: { x: deb.x, y: deb.y, w: 1, h: 1 },
       work: (amount) => {
         deb.progress += amount;
-        if (deb.progress >= CLEAR_HOURS) {
+        if (deb.progress >= clearHours(deb)) {
           s.debris = s.debris.filter((o) => o !== deb);
-          s.res.materials += siteOf(s).clearReward;
+          if (deb.tree) s.res.wood += TREE_WOOD;
+          else s.res.materials += siteOf(s).clearReward;
         }
       },
     });

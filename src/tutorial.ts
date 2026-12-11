@@ -32,7 +32,7 @@ const GOALS: Goal[] = [
     where: 'base',
   },
   {
-    text: 'Building takes materials. Tap a pile of <b>rubble</b> and <b>⛏ Clear rubble</b>: idle people pick it apart for materials.',
+    text: 'Building takes materials. Tap a pile of <b>rubble</b> and <b>⛏ Clear rubble</b>: idle people pick it apart for materials. Some buildings need <b>wood</b> too: tap a tree and <b>🪓 Cut it down</b>.',
     nudge: ['[data-action="clear"]'],
     done: (s) => s.debris.some((d) => d.marked) || s.res.materials >= 60,
     where: 'base',

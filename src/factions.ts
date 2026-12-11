@@ -10,6 +10,7 @@ import { Look, Outfit, factionLook } from './people';
 import { fromStreets, makeNoise, theDeadRise } from './hollows';
 import { hearGuns } from './director';
 import { farmMult, isWet, seasonOf, spoilMult } from './weather';
+import { cutWoods } from './woods';
 
 export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
 export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid'];
@@ -213,26 +214,26 @@ interface LifeDef {
 /** Who each faction is in numbers. Their home gives what a claimed zone would. */
 export const LIFE: Record<FactionId, LifeDef> = {
   tollmen: {
-    people: 14, beds: 22, stock: { food: 300, materials: 30, ammo: 90, water: 120 },
-    work: { food: 0.4, materials: 0.2, ammo: 0.4, water: 0 }, home: { food: 20 },
+    people: 14, beds: 22, stock: { food: 300, materials: 30, ammo: 90, water: 120, wood: 30 },
+    work: { food: 0.4, materials: 0.2, ammo: 0.4, water: 0, wood: 0 }, home: { food: 20 },
     homeText: 'tolls from travellers on the highway',
     water: { daily: 150, text: 'buckets hauled up from the river under the bridge' },
   },
   choir: {
-    people: 16, beds: 24, stock: { food: 450, materials: 30, ammo: 6, water: 140 },
-    work: { food: 0.8, materials: 0.2, ammo: 0, water: 0 }, home: { food: 8 },
+    people: 16, beds: 24, stock: { food: 450, materials: 30, ammo: 6, water: 140, wood: 60 },
+    work: { food: 0.8, materials: 0.2, ammo: 0, water: 0, wood: 0 }, home: { food: 8 },
     homeText: 'the church gardens',
     water: { daily: 120, well: true, text: 'the old well in the churchyard' },
   },
   mercy: {
-    people: 12, beds: 28, stock: { food: 280, materials: 60, ammo: 12, water: 100 },
-    work: { food: 0.5, materials: 0.4, ammo: 0.1, water: 0 }, home: { materials: 6 }, // a little ammo, reloaded from scrap
+    people: 12, beds: 28, stock: { food: 280, materials: 60, ammo: 12, water: 100, wood: 30 },
+    work: { food: 0.5, materials: 0.4, ammo: 0.1, water: 0, wood: 0 }, home: { materials: 6 }, // a little ammo, reloaded from scrap
     homeText: 'the hospital stores',
     water: { daily: 40, wet: 120, text: 'tanks on the hospital roof, filled by the rain' },
   },
   grid: {
-    people: 13, beds: 24, stock: { food: 260, materials: 120, ammo: 25, water: 120 },
-    work: { food: 0.35, materials: 0.5, ammo: 0.15, water: 0 }, home: { materials: 10 },
+    people: 13, beds: 24, stock: { food: 260, materials: 120, ammo: 25, water: 120, wood: 40 },
+    work: { food: 0.35, materials: 0.5, ammo: 0.15, water: 0, wood: 0 }, home: { materials: 10 },
     homeText: 'scrap from the power plant',
     water: { daily: 140, text: 'the power plant\'s cooling pond' },
   },
@@ -241,6 +242,7 @@ export const LIFE: Record<FactionId, LifeDef> = {
 const EAT_PER_DAY = FOOD_PER_SURVIVOR_HOUR * 24; // the same as your people
 const DRINK_PER_DAY = WATER_PER_SURVIVOR_HOUR * 24; // and the same water
 const WATER_KEEP_DAYS = 4; // what they can store: barrels, tanks, bottles
+const WOOD_KEEP = 8; // firewood a person: what they cut and stack for the winter
 const WORK_PER_DAY = 16; // what one worker makes in a day: two thirds of yours, with no proper workshops
 const SEARCH_MULT = 1.5; // they look for newcomers on foot, a bit slower than a staffed Radio Tower
 const UPKEEP = 1; // materials a day for each person: fires, repairs, tools
@@ -257,6 +259,7 @@ export function fillLife(f: FactionRecord, id: FactionId): void {
   }
   f.hungry ??= 0;
   f.stock.water ??= LIFE[id].stock.water;
+  f.stock.wood ??= LIFE[id].stock.wood;
   f.recruit ??= 0;
   f.beds ??= LIFE[id].beds;
   f.gone ??= false;
@@ -364,6 +367,15 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   f.stock.food += make('food');
   f.stock.materials += make('materials');
   // Water from their own source, and bottles from the zones they hold. They drink like you do.
+  // Wood from the woods everyone shares, by their own hands or from a Sawmill they hold
+  // They stack what they can use and leave the rest standing: no more than half again their winter store
+  const room = () => Math.max(0, f.people * WOOD_KEEP * 1.5 - f.stock.wood);
+  f.stock.wood += cutWoods(s, Math.min(room(), make('wood')));
+  for (const z of heldBy(s, id)) {
+    const def = cityZone(z);
+    const v = Math.min(room(), def?.income.wood ?? 0);
+    f.stock.wood += def?.woods ? cutWoods(s, v) : v; // the Sawmill's wood comes out of the woods
+  }
   f.stock.water = Math.min(f.people * DRINK_PER_DAY * WATER_KEEP_DAYS + 40, f.stock.water + waterSource(s, id) + held(s, id, 'water') + make('water'));
   f.stock.water -= f.people * DRINK_PER_DAY * (s.weather.kind === 'heat' ? 1.5 : 1);
   const dry = f.stock.water < 0;
@@ -411,7 +423,7 @@ const GIVE_UP = 2; // this few left, and they give up on the place
 function workSplit(f: FactionRecord, id: FactionId, s: GameState): Record<ResourceId, number> {
   const split = workSplitDry(f, id, s);
   // Short of water: half of them carry it up from the river, whatever else needs doing
-  if (waterDays(f) < 2) return { food: split.food * 0.5, materials: split.materials * 0.5, ammo: split.ammo * 0.5, water: 0.5 };
+  if (waterDays(f) < 2) return { food: split.food * 0.5, materials: split.materials * 0.5, ammo: split.ammo * 0.5, wood: split.wood * 0.5, water: 0.5 };
   return split;
 }
 function workSplitDry(f: FactionRecord, id: FactionId, s: GameState): Record<ResourceId, number> {
@@ -420,15 +432,17 @@ function workSplitDry(f: FactionRecord, id: FactionId, s: GameState): Record<Res
   // In autumn they put food by for the winter, like anyone with sense
   const lay = seasonOf(s) === 'autumn' && d < WINTER_STORE;
   // Short of food, everything else waits
-  if (d < 3) return { food: 1, materials: 0, ammo: 0, water: 0 };
+  if (d < 3) return { food: 1, materials: 0, ammo: 0, water: 0, wood: 0 };
   const raw = {
     food: w.food * (lay ? 2.5 : d < 6 ? 1.5 : d > 9 ? 0.3 : 1),
     materials: w.materials * (f.stock.materials > f.people * 10 ? 0.25 : 1),
     ammo: w.ammo * (f.stock.ammo > f.people * 8 ? 0 : 1),
+    // Firewood for the winter, cut in the woods: more of them go out in autumn
+    wood: f.stock.wood < f.people * WOOD_KEEP ? (seasonOf(s) === 'autumn' ? 0.3 : 0.15) : 0,
   };
   // When nothing is short, the spare hands rest: the shares can add up to less than everyone
-  const sum = Math.max(1, raw.food + raw.materials + raw.ammo);
-  return { food: raw.food / sum, materials: raw.materials / sum, ammo: raw.ammo / sum, water: 0 };
+  const sum = Math.max(1, raw.food + raw.materials + raw.ammo + raw.wood);
+  return { food: raw.food / sum, materials: raw.materials / sum, ammo: raw.ammo / sum, wood: raw.wood / sum, water: 0 };
 }
 
 /**
@@ -1335,7 +1349,7 @@ export function afterAttack(s: GameState, id: FactionId, zone: string, res: Guar
 
 // ---------- Text ----------
 
-const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯', water: '💧' };
+const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🔩', wood: '🪵', ammo: '🎯', water: '💧' };
 export function resText(r: Res, k = 1): string {
   return (Object.keys(r) as ResourceId[]).map((x) => `${(r[x] ?? 0) * k} ${ICON[x]}`).join(' + ');
 }

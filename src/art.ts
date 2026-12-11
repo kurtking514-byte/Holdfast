@@ -35,6 +35,7 @@ export interface Art {
   smalls: Record<SmallId, Img>; // drawn standing on their tile
   survivors: Record<SkillId, Img[]>; // 9 walking frames each
   rubble: Img[];
+  trees: Img[]; // trees at the base, 32 wide, standing on their tile
 }
 
 export const HOUSE_SPOTS: Record<HouseId, HouseSpots> = {
@@ -48,6 +49,7 @@ export const HOUSE_SPOTS: Record<HouseId, HouseSpots> = {
   training: { door: { x: 16, y: 49 } },
   tower: { door: { x: 16, y: 49 } },
   gunsmith: { door: { x: 16, y: 49 } },
+  woodshed: { door: { x: 16, y: 49 } },
 };
 
 // ---------- Small helpers ----------
@@ -174,6 +176,7 @@ export async function loadArt(): Promise<Art | null> {
       concrete,
       houses,
       smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade) },
+      trees: [0, 1, 2, 3].map((i) => recolor(makeTree(i), grade)),
       survivors,
       rubble,
     };
@@ -201,6 +204,50 @@ function survivorFrames(frames: Img[], shirt: string): Img[] {
       return gradeSurvivor(pr, pg, pb);
     }),
   );
+}
+
+// ---------- Trees ----------
+
+/** A scruffy broadleaf tree: an outlined canopy of lumps in three greens, on a short trunk. */
+function makeTree(seed: number): HTMLCanvasElement {
+  const W = 32, H = 44;
+  const [c, x] = canvasOf(W, H);
+  const rnd = seeded(seed * 7919 + 13);
+  const img = x.createImageData(W, H);
+  const put = (px: number, py: number, [r, g, b]: number[], a = 255) => {
+    if (px < 0 || py < 0 || px >= W || py >= H) return;
+    const i = (py * W + px) * 4;
+    img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = a;
+  };
+  // Shadow and trunk
+  for (let yy = 40; yy < 43; yy++) for (let xx = 7; xx < 26; xx++) if (((xx - 16) / 9.5) ** 2 + ((yy - 41.5) / 1.8) ** 2 < 1) put(xx, yy, [0, 0, 0], 90);
+  for (let yy = 26; yy < 42; yy++) for (let xx = 13; xx < 19; xx++) {
+    const edge = xx === 13 || xx === 18;
+    put(xx, yy, edge ? [24, 18, 14] : xx < 15 ? [104, 78, 56] : xx < 17 ? [82, 60, 42] : [58, 42, 30]);
+  }
+  // Canopy: overlapping lumps, lit from the top left
+  const lumps: [number, number, number][] = [[16, 15, 10]];
+  const n = 5 + Math.floor(rnd() * 3);
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * Math.PI * 2;
+    lumps.push([16 + Math.cos(a) * (5 + rnd() * 3), 15 + Math.sin(a) * (4 + rnd() * 3), 5 + rnd() * 3]);
+  }
+  const inside = (px: number, py: number) => lumps.some(([lx, ly, lr]) => (px - lx) ** 2 + (py - ly) ** 2 < lr * lr);
+  const lit = (px: number, py: number) => lumps.reduce((best, [lx, ly, lr]) => {
+    const d = ((px - lx + lr * 0.35) ** 2 + (py - ly + lr * 0.4) ** 2) / (lr * lr);
+    return Math.min(best, d);
+  }, 9);
+  const greens = seed % 2 ? [[96, 112, 58], [64, 84, 44], [40, 56, 32]] : [[88, 110, 62], [58, 80, 46], [36, 52, 34]];
+  for (let py = 0; py < 30; py++) for (let px = 0; px < W; px++) {
+    if (!inside(px, py)) {
+      if (inside(px + 1, py) || inside(px - 1, py) || inside(px, py + 1) || inside(px, py - 1)) put(px, py, [18, 22, 14]);
+      continue;
+    }
+    const l = lit(px, py) + (rnd() - 0.5) * 0.35; // speckle for leaves
+    put(px, py, l < 0.35 ? greens[0] : l < 0.8 ? greens[1] : greens[2]);
+  }
+  x.putImageData(img, 0, 0);
+  return c;
 }
 
 // ---------- Small things: a rain barrel, a well ----------
@@ -274,6 +321,7 @@ const WALL_TINT: Record<HouseId, string> = {
   training: '#a7b49c', // army green-grey
   tower: '#a8977a', // weathered wood
   gunsmith: '#8e98a2', // steel grey
+  woodshed: '#a07a54', // raw planks
 };
 
 /** House sprites are this big; the house itself fills the bottom HOUSE_H rows. */
@@ -405,6 +453,20 @@ function makeHouse(id: HouseId, pieces: Img[], A: Record<string, Img[]>): HTMLCa
       px('#7a5230', 22 + i * 3, H - 6, 1, 3);
     }
     x.drawImage(A.box[4], 2, H - 13);
+  } else if (id === 'woodshed') {
+    // A stack of logs against the wall, and an axe in a chopping block
+    px('#1c1a18', 1, H - 13, 12, 12);
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 3 - (row === 2 ? 1 : 0); i++) {
+      const lx = 2 + i * 3.5 + (row === 2 ? 1.75 : 0), ly = H - 5 - row * 3.5;
+      px('#6a4a30', Math.round(lx), Math.round(ly), 3, 3);
+      px('#c8a070', Math.round(lx) + 1, Math.round(ly) + 1, 1, 1); // the cut end
+    }
+    px('#1c1a18', 23, H - 7, 8, 6);
+    px('#7a5a3a', 24, H - 6, 6, 4);
+    px('#a07850', 24, H - 6, 6, 1);
+    px('#4a3020', 27, H - 13, 1, 7); // handle
+    px('#1c1a18', 25, H - 9, 4, 3);
+    px('#9aa0a4', 26, H - 8, 2, 1); // blade
   } else if (id === 'shelter') {
     // Two rolled-up sleeping bags by the door, and a patched tarp on the roof
     for (const bx of [2, 22]) {

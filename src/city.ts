@@ -19,6 +19,7 @@ export interface CityZone {
   site?: SiteId; // a starting site: not on the map when it's your base
   home?: boolean; // a faction's home (see factions.ts)
   perk?: string; // what claiming it does besides sending things home
+  woods?: boolean; // its wood is cut from the woods everyone shares, so it dries up when they're stripped
 }
 
 export const CITY_W = 12;
@@ -42,7 +43,7 @@ export const CITY: CityZone[] = [
   {
     id: 'maple-row', name: 'Maple Row', kind: 'houses', x: 3.2, y: 6.2, danger: 1,
     desc: 'A street of family houses with fenced yards.', guess: 'Houses: food in the kitchens, materials in the garages.',
-    loot: 'mixed', income: { food: 12 },
+    loot: 'mixed', income: { food: 12, wood: 6 }, // broken-up furniture and fences
   },
   {
     id: 'diner', name: 'Diner', kind: 'diner', x: 7.4, y: 6.6, danger: 1,
@@ -83,7 +84,7 @@ export const CITY: CityZone[] = [
   {
     id: 'outdoor', name: 'Outdoor Store', kind: 'outdoor', x: 2.2, y: 10.9, danger: 2,
     desc: 'A camping and hunting store on the west road, with a yard full of boats and tents.', guess: 'Camping gear. Maybe a hunting rifle behind the counter.',
-    loot: 'mixed', income: { ammo: 6, materials: 6 },
+    loot: 'mixed', income: { ammo: 6, materials: 6, wood: 4 }, // bundles of camp firewood
   },
   {
     id: 'mall', name: 'Mall', kind: 'mall', x: 9.7, y: 8.0, danger: 3,
@@ -93,7 +94,7 @@ export const CITY: CityZone[] = [
   {
     id: 'sawmill', name: 'Sawmill', kind: 'sawmill', x: 3.8, y: 2.0, danger: 3,
     desc: 'The old sawmill in the woods north of the river.', guess: 'A lumber yard: stacks of boards and beams.',
-    loot: 'materials', income: { materials: 32 },
+    loot: 'materials', income: { materials: 8, wood: 30 }, woods: true,
   },
   // The factions' homes. They look like any unscouted place until you meet who lives there.
   {
@@ -167,7 +168,7 @@ export function travelHours(site: SiteId, z: CityZone): number {
   return Math.max(1, Math.round(Math.hypot(z.x - b.x, z.y - b.y)));
 }
 
-const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯', water: '💧' };
+const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🔩', wood: '🪵', ammo: '🎯', water: '💧' };
 export const incomeText = (c: Cost) =>
   (Object.keys(c) as ResourceId[]).map((k) => `${ICON[k]} ${c[k]}`).join(' ') + ' a day';
 

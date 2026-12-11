@@ -1,14 +1,15 @@
 // All the fixed numbers and definitions of the game live here,
 // so balancing the game means editing this one file.
 
-export type ResourceId = 'food' | 'materials' | 'ammo' | 'water';
+export type ResourceId = 'food' | 'materials' | 'wood' | 'ammo' | 'water';
 export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder' | 'medic' | 'shooter';
-export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well';
+export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed';
 export type Cost = Partial<Record<ResourceId, number>>;
 
 export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
   { id: 'food', name: 'Food', icon: '🥫' },
-  { id: 'materials', name: 'Materials', icon: '🪵' },
+  { id: 'materials', name: 'Materials', icon: '🔩' },
+  { id: 'wood', name: 'Wood', icon: '🪵' },
   { id: 'ammo', name: 'Ammo', icon: '🎯' },
   { id: 'water', name: 'Water', icon: '💧' },
 ];
@@ -56,13 +57,13 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   shelter: {
     id: 'shelter', name: 'Shelter', label: 'BEDS',
     desc: 'Adds 3 beds. New survivors only join if there is a free bed.',
-    w: 1, h: 1, cost: { materials: 20 }, buildHours: 3, workers: 0, beds: 3,
+    w: 1, h: 1, cost: { materials: 10, wood: 10 }, buildHours: 3, workers: 0, beds: 3,
     color: '#5f7598', buildable: true,
   },
   farm: {
     id: 'farm', name: 'Farm', label: 'FARM',
     desc: 'Grows food. Needs workers.',
-    w: 2, h: 2, cost: { materials: 15 }, buildHours: 4, workers: 2,
+    w: 2, h: 2, cost: { materials: 5, wood: 10 }, buildHours: 4, workers: 2,
     produces: { res: 'food', perWorker: 1 }, skill: 'farmer',
     color: '#5d8a3e', buildable: true,
   },
@@ -117,7 +118,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   tower: {
     id: 'tower', name: 'Watchtower', label: 'TOWER',
     desc: 'A lookout counts the Hollows in zones close to your base, so you know what is there without sending a scout.',
-    w: 1, h: 1, cost: { materials: 35 }, buildHours: 4, workers: 1, skill: 'scout', watches: true,
+    w: 1, h: 1, cost: { materials: 20, wood: 15 }, buildHours: 4, workers: 1, skill: 'scout', watches: true,
     color: '#8c7e66', buildable: true,
   },
   barrel: {
@@ -129,8 +130,15 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   well: {
     id: 'well', name: 'Well', label: 'WELL',
     desc: 'Hard work to dig, then a steady 1.5 water an hour, enough for 9 people. A heat wave drops the water table: half as much.',
-    w: 1, h: 1, cost: { materials: 45 }, buildHours: 14, workers: 0, water: { steady: 1.5 },
+    w: 1, h: 1, cost: { materials: 35, wood: 10 }, buildHours: 14, workers: 0, water: { steady: 1.5 },
     color: '#7a7a80', buildable: true,
+  },
+  woodshed: {
+    id: 'woodshed', name: 'Woodcutter\'s Shed', label: 'WOOD',
+    desc: 'Axes, saws and a log pile. Its workers go out past the fence and bring back firewood from the trees outside.',
+    w: 1, h: 1, cost: { materials: 20 }, buildHours: 3, workers: 2,
+    produces: { res: 'wood', perWorker: 0.8 }, skill: 'builder',
+    color: '#8a6a48', buildable: true,
   },
   gunsmith: {
     id: 'gunsmith', name: 'Gunsmith', label: 'GUNS',
@@ -169,6 +177,7 @@ export const RADIO_EASY_UP_TO = 6; // past this many people, each new one takes 
 export const FOOD_KEEP_DAYS = 10; // food beyond this many days' worth for everyone starts to spoil
 export const FOOD_SPOIL_PER_DAY = 0.05; // the share of that extra food lost each day
 export const CLEAR_HOURS = 2;
+export const CHOP_HOURS = 3; // cutting down a tree and sawing it up
 export const WALK_SPEED = 4; // tiles per game hour
 export const CONCRETE_FARM_MULT = 0.6; // farms on concrete use raised beds: 40% less food
 
@@ -188,6 +197,7 @@ export interface SiteDef {
   start: Record<ResourceId, number>;
   startWith?: BuildingId[]; // already standing when you arrive
   rubble: number; // rubble piles on the map at the start
+  trees: number; // trees on the map at the start: wood, and cover
   clearReward: number; // materials from clearing one pile
   farmMult: number; // every farm's output
   radioMult: number; // how fast the radio tower finds survivors
@@ -203,8 +213,8 @@ export const SITES: Record<SiteId, SiteDef> = {
     cons: ['Few materials to start'],
     later: ['Only a wooden fence', 'Far from town: small early hordes, less loot nearby'],
     hq: { name: 'Barn', desc: 'Your home and command post: a big old barn with 4 beds. If it falls, the game is over.', w: 3, h: 3, beds: 4 },
-    start: { food: 40, materials: 50, ammo: 0, water: 30 }, startWith: ['well'],
-    rubble: 24, clearReward: 8, farmMult: 1.25, radioMult: 1, ground: 'soil',
+    start: { food: 40, materials: 50, wood: 20, ammo: 0, water: 30 }, startWith: ['well'],
+    rubble: 24, trees: 14, clearReward: 8, farmMult: 1.25, radioMult: 1, ground: 'soil',
     crew: ['farmer', 'mechanic', 'scout', 'builder'],
   },
   warehouse: {
@@ -214,8 +224,8 @@ export const SITES: Record<SiteId, SiteDef> = {
     cons: ['Concrete yard: farms grow 40% slower', 'Only one strip of soil, along the south fence', 'Little food to start'],
     later: ['Thick walls, few openings: easy choke points', 'Close to town: more undead, bigger hordes'],
     hq: { name: 'Warehouse', desc: 'Your home and command post: a concrete warehouse with 6 beds. If it falls, the game is over.', w: 4, h: 3, beds: 6 },
-    start: { food: 20, materials: 110, ammo: 0, water: 30 }, startWith: ['barrel', 'barrel'],
-    rubble: 34, clearReward: 12, farmMult: 1, radioMult: 1, ground: 'yard',
+    start: { food: 20, materials: 110, wood: 40, ammo: 0, water: 30 }, startWith: ['barrel', 'barrel'],
+    rubble: 34, trees: 4, clearReward: 12, farmMult: 1, radioMult: 1, ground: 'yard',
     crew: ['farmer', 'mechanic', 'scout', 'builder'],
   },
   gasstation: {
@@ -225,8 +235,8 @@ export const SITES: Record<SiteId, SiteDef> = {
     cons: ['Only 3 beds, and 3 survivors (no farmer)', 'Concrete forecourt slows farms near the station', 'Few materials'],
     later: ['Fuel from day one: generators, fire traps, a vehicle', 'Hordes wander along the road, and noise carries'],
     hq: { name: 'Gas Station', desc: 'Your home and command post: a roadside station and its pumps, with 3 beds. If it falls, the game is over.', w: 3, h: 4, beds: 3 },
-    start: { food: 60, materials: 40, ammo: 0, water: 90 },
-    rubble: 28, clearReward: 8, farmMult: 1, radioMult: 1.5, ground: 'forecourt',
+    start: { food: 60, materials: 40, wood: 15, ammo: 0, water: 90 },
+    rubble: 28, trees: 8, clearReward: 8, farmMult: 1, radioMult: 1.5, ground: 'forecourt',
     crew: ['mechanic', 'scout', 'builder'],
   },
 };

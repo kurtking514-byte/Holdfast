@@ -1,7 +1,7 @@
 // The game's saved state, plus small helpers to ask questions about it.
 
 import {
-  BUILDINGS, BuildingId, Cost, MAP_SIZE, ResourceId, SITES, SiteDef, SiteId, SkillId, START_HOUR,
+  BUILDINGS, BuildingId, CHOP_HOURS, CLEAR_HOURS, Cost, MAP_SIZE, ResourceId, SITES, SiteDef, SiteId, SkillId, START_HOUR,
 } from './data';
 import { Look, randomLook } from './people';
 import { ZoneRecord, newRecord, zonesFor } from './city';
@@ -10,6 +10,7 @@ import { FACTION_IDS, FactionEvent, FactionId, FactionRecord, Rumour, fillGuards
 import { Director, newDirector } from './director';
 import { STREETS_START } from './hollows';
 import { Weather, newWeather } from './weather';
+import { WOODS_FULL } from './woods';
 import { TraitId, randomTrait } from './traits';
 import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
@@ -53,7 +54,11 @@ export interface Debris {
   y: number;
   marked: boolean; // ordered to be cleared
   progress: number;
+  tree?: boolean; // a tree, not rubble: chopped for wood
 }
+
+/** Hours to clear a pile of rubble, or chop a tree. */
+export const clearHours = (d: Debris) => (d.tree ? CHOP_HOURS : CLEAR_HOURS);
 
 /** A squad or a scout out in the city. */
 export interface Trip {
@@ -82,6 +87,7 @@ export interface GameState {
   hungryWarned: boolean;
   thirstHours: number; // hours with no water
   thirstWarned: boolean; // told the player water is low or out
+  woods: number; // wood left in the woods past the Sawmill, shared by everyone
   radioTimer: number;
   watch: number; // Watchtower: lookout hours toward counting the next zone
   bedWarned: boolean;
@@ -196,6 +202,7 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     hungryWarned: false,
     thirstHours: 0,
     thirstWarned: false,
+    woods: WOODS_FULL,
     radioTimer: 0,
     watch: 0,
     bedWarned: false,
@@ -238,8 +245,27 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     s.debris.push({ x, y, marked: false, progress: 0 });
   }
 
+  placeTrees(s, site.trees);
+
   for (const skill of site.crew) s.survivors.push(makeSurvivor(s, skill));
   return s;
+}
+
+/** Trees on soil where there's any, in little clumps, away from the main building. */
+function placeTrees(s: GameState, n: number): void {
+  const r = rectOf(hq(s));
+  let placed = 0;
+  for (let tries = 0; placed < n && tries < 3000; tries++) {
+    const x = 1 + Math.floor(Math.random() * (MAP_SIZE - 2));
+    const y = 1 + Math.floor(Math.random() * (MAP_SIZE - 2));
+    if (x >= r.x - 2 && x < r.x + r.w + 2 && y >= r.y - 2 && y < r.y + r.h + 2) continue;
+    if (debrisAt(s, x, y) || buildingAt(s, x, y)) continue;
+    if (isConcrete(s, x, y) && tries < 2000) continue; // soil first
+    // Clumps: after the first few, only next to another tree
+    if (placed >= 3 && tries < 2500 && !s.debris.some((d) => d.tree && Math.abs(d.x - x) <= 1 && Math.abs(d.y - y) <= 1)) continue;
+    s.debris.push({ x, y, marked: false, progress: 0, tree: true });
+    placed++;
+  }
 }
 
 /** What the site already has: an old well by the barn, barrels under the warehouse gutters. */
@@ -366,6 +392,12 @@ export function loadGame(): GameState | null {
         game.res.water = 40;
         placeStartWith(game);
       }
+      if (game.res.wood === undefined) {
+        // Saves from before wood: a little firewood, and the site's trees
+        game.res.wood = 20;
+        placeTrees(game, siteOf(game).trees);
+      }
+      game.woods ??= WOODS_FULL;
       game.thirstHours ??= 0;
       game.thirstWarned ??= false;
       game.gear ??= [];

@@ -1,9 +1,9 @@
 // The simple renderer: boxes and dots. Used when the pixel art isn't set up on this
 // computer (its files aren't in the repository). Nothing here changes the game state.
 
-import { BUILDINGS, CLEAR_HOURS, MAP_SIZE } from './data';
+import { BUILDINGS, MAP_SIZE } from './data';
 import { personSprites } from './people';
-import { GameState, isConcrete, rectOf } from './state';
+import { GameState, clearHours, isConcrete, rectOf } from './state';
 import { Camera, TILE, View, WORLD, viewport } from './view';
 
 /** 0 in daytime, up to 0.55 at night, with fades at dawn and dusk. */
@@ -64,7 +64,15 @@ export function drawSimple(ctx: CanvasRenderingContext2D, W: number, H: number, 
   for (const d of s.debris) {
     const px = d.x * TILE;
     const py = d.y * TILE;
-    for (let n = 0; n < 4; n++) {
+    if (d.tree) {
+      ctx.fillStyle = '#5a4432';
+      ctx.fillRect(px + TILE / 2 - 3, py + TILE / 2, 6, TILE / 2 - 4);
+      ctx.fillStyle = '#4a6a3a';
+      ctx.beginPath();
+      ctx.arc(px + TILE / 2, py + TILE / 2 - 2, TILE / 2 - 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let n = 0; n < (d.tree ? 0 : 4); n++) {
       const cx = px + 6 + hash(d.x, d.y, n) * (TILE - 18);
       const cy = py + 6 + hash(d.y, d.x, n + 9) * (TILE - 18);
       const sz = 7 + hash(d.x, d.y, n + 3) * 8;
@@ -73,7 +81,7 @@ export function drawSimple(ctx: CanvasRenderingContext2D, W: number, H: number, 
     }
     if (d.marked) {
       dashed(ctx, px + 2, py + 2, TILE - 4, TILE - 4, '#f2d14b', cam.zoom);
-      bar(ctx, px + 4, py + TILE - 8, TILE - 8, d.progress / CLEAR_HOURS);
+      bar(ctx, px + 4, py + TILE - 8, TILE - 8, d.progress / clearHours(d));
     }
     if (view.selectedDebris && view.selectedDebris.x === d.x && view.selectedDebris.y === d.y) {
       outline(ctx, px, py, TILE, TILE, cam.zoom);

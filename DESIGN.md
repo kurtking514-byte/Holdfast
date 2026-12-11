@@ -1145,6 +1145,8 @@ We build in small slices so there's always something you can play and test.
      (section 14.3, "How step 11 was built").*
    - *11b done: water is a need. Everyone drinks, you and the factions; Rain Barrels and Wells,
      bottled water in the city, and thirst that's worse than hunger.*
+   - *11c done: wood. Trees at the base, a Woodcutter's Shed, and the woods past the Sawmill
+     that you and the factions all cut from.*
 12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
     night watch (14.4).
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
@@ -1571,6 +1573,39 @@ Tests:
 - **On screen:** the Warehouse's barrels and a well looked right, and the well's panel showed
   "Water: 30 of 140 stored. Coming in: 1.5 an hour, everyone drinks 0.7".
 - **An old save** with no water loaded with 40 water and the Farmstead's well.
+
+**11c: wood** (new file `src/woods.ts`). Materials stay as they were, now shown as scrap (🔩),
+and **wood** (🪵) is a fifth resource: what fires will burn in 11d, and part of some buildings.
+
+- **Trees at the base:** the Farmstead starts with 14, the Gas Station 8, the Warehouse 4, in
+  little clumps on the soil. Tap one and **🪓 Cut it down**: an idle survivor takes 3 hours and
+  gets 10 wood. They block building, but they're cover (that matters when the undead come for
+  the base, step 12), and only a few come back: in spring and summer, a quarter of days, a new
+  one comes up on bare soil.
+- **Woodcutter's Shed:** 20 materials, 2 workers (Builders are best). They go out past the fence
+  and bring back 0.8 wood an hour each from the trees outside.
+- **Buildings that now need wood:** Shelter (10 materials, 10 wood), Farm (5 and 10), Watchtower
+  (20 and 15), Well (35 and 10). Sites start with 20, 40 (the Warehouse's pallets) or 15 wood.
+- **The woods past the Sawmill** hold 3,000 wood, shared by everyone. Whoever holds the
+  Sawmill (it now gives 30 wood and 8 materials a day) cuts from them, and so do the factions'
+  woodcutters. When they're stripped the Sawmill gives no wood, for anyone, until they grow
+  back (a hundredth of what's missing a day, at least 6). The Sawmill's panel says how thick
+  they are.
+- **Wood in the city:** crates sometimes hold planks; Maple Row gives 6 a day once claimed
+  (broken-up furniture and fences), the Outdoor Store 4 (camp firewood).
+- **The factions** send a few people to cut wood until each has 8 for the winter (more go in
+  autumn), and stack no more than half again that. They'll burn it in 11d.
+- Old saves get 20 wood and their site's trees.
+
+Tests:
+
+- **The base bot, 9 runs of 40 days:** at first it stalled at 24 to 27 people at the Warehouse
+  and Gas Station: it had cut every tree and had no other wood for Shelters. With the
+  Woodcutter's Shed it grew to 38 to 44 everywhere, the same as before wood.
+- **The factions over 120 days, 12 runs:** at first the Choir stacked 2,700 wood from the zones
+  it held and the woods fell to 550. Once they only cut what they can stack, each kept 170 to
+  310 and the woods stayed nearly full (2,500 to 2,900). Nobody ran short of anything.
+- **On screen:** trees, the shed and the tree panel looked right; the top bar shows 🔩 and 🪵.
 
 ### 14.4 The undead come for the base (step 12)
 
