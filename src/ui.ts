@@ -15,9 +15,10 @@ import { ZoneState, canLeave } from './zone';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
 import {
-  FACTIONS, FACTION_IDS, FactionId, MOOD_COLOR, RELATION_TEXT, TRADES_PER_DAY, canTrade, eventChoices, eventText,
-  homeZone, moodOf, nameIn, quietLeft, relation, requestReady, requestText, resText, rumoursOf, tradeGet,
+  FACTIONS, FACTION_IDS, FactionId, MOOD_COLOR, RELATION_TEXT, TRADES_PER_DAY, canTrade, eventChoices, eventText, theyHave,
+  heldBy, homeZone, lifeText, moodOf, nameIn, quietLeft, relation, requestReady, requestText, resText, rumoursOf, tradeGet,
 } from './factions';
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 import { portraitUrl } from './people';
 import { Survivor } from './state';
 
@@ -604,6 +605,12 @@ export function factionHtml(s: GameState, id: FactionId): string {
         .map((o) => `${RELATION_TEXT[relation(id, o)]} with ${s.factions[o].met ? nameIn(o) : 'a group you haven\'t met'}`)
         .join('<br>🤝 ')}</p>`
     : '<p class="hint">🤝 Who they get along with: ? They\'ll tell you when they trust you.</p>';
+  if (f.gone) return `${head(`${d.icon} ${d.name}`)}
+    <p class="bad">They are gone. Nobody is left at ${the(home.name)}.</p>
+    <p class="hint">${d.who}</p>
+    <div class="row"><button class="btn" data-action="close">Close</button></div>`;
+  const life = lifeText(f);
+  const lifeRow = `<p>👥 ${cap(life.people)} · 🥫 ${life.food} · 🎯 ${life.ammo}${heldBy(s, id).length ? ` · ⚑ hold ${heldBy(s, id).length} zone${heldBy(s, id).length > 1 ? 's' : ''}` : ''}</p>`;
   let standing = '';
   if (m === 'Friendly' || m === 'Allied') standing = `<p class="good">🎁 They send you ${resText(d.friendGift, m === 'Allied' ? 2 : 1)} every day.</p>`;
   if (m === 'Hostile') standing = `<p class="bad">${id === 'mercy' ? '🚫 They won\'t trade or help you.' : '⚠ They raid you every other day, and won\'t trade.'}</p>`;
@@ -622,12 +629,13 @@ export function factionHtml(s: GameState, id: FactionId): string {
   const left = TRADES_PER_DAY - f.tradesToday;
   const trades = m === 'Hostile' ? '' : `<p><b>Trade</b> <small class="hint">(${left > 0 ? `${left} more today` : 'come back tomorrow'}; better prices when they like you)</small></p>
     <div class="row trades">${d.trades.map((t, i) => `<button class="btn" data-action="trade" data-faction="${id}" data-i="${i}" ${canTrade(s, id, i) ? '' : 'disabled'}>${resText(t.give)} → ${resText(tradeGet(s, id, i))}</button>`).join('')}</div>
-    ${d.trades.map((t) => (t.note ? `<p class="hint">${t.note}</p>` : '')).join('')}`;
+    ${d.trades.map((t) => (t.note ? `<p class="hint">${t.note}</p>` : '')).join('')}
+    ${d.trades.some((_, i) => !theyHave(s, id, i)) ? '<p class="hint">They can\'t spare everything right now. What they have comes from their own people.</p>' : ''}`;
   return `${head(`${d.icon} ${d.name}`)}
     <p>Mood: ${moodBadge(f.score)} ${moodBar(f.score)}</p>
     <p class="hint">${d.who}</p>
     <p>🏠 Home: ${the(home.name)} · 🚶 ${hours} hour${hours > 1 ? 's' : ''} away</p>
-    ${likes}${rivals}${standing}${req}${trades}
+    ${lifeRow}${likes}${rivals}${standing}${req}${trades}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
@@ -636,7 +644,7 @@ export function contactsHtml(s: GameState): string {
   const met = FACTION_IDS.filter((id) => s.factions[id].met);
   const rows = met.map((id) => `<li><button class="pick-row" data-action="open-faction" data-faction="${id}">
       <span class="ficon" style="color:${FACTIONS[id].color}">${FACTIONS[id].icon}</span><b>${FACTIONS[id].name}</b>
-      <span class="job">${moodBadge(s.factions[id].score)}${s.factions[id].request ? ' · 📜' : ''}</span></button></li>`).join('');
+      <span class="job">${s.factions[id].gone ? '<span class="bad">Gone</span>' : `${moodBadge(s.factions[id].score)}${s.factions[id].request ? ' · 📜' : ''}`}</span></button></li>`).join('');
   const unmet = FACTION_IDS.length - met.length;
   return `${head('Contacts')}
     <ul class="slots picks">${rows}</ul>

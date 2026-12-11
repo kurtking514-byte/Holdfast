@@ -2,7 +2,7 @@
 // and everything they do: clues before you meet them, the first meeting, requests, trade,
 // demands, raids and gifts. All of it works on the saved GameState.
 
-import { ResourceId, SkillId } from './data';
+import { FOOD_KEEP_DAYS, FOOD_PER_SURVIVOR_HOUR, FOOD_SPOIL_PER_DAY, RADIO_EASY_UP_TO, RADIO_HOURS, ResourceId, SkillId } from './data';
 import { CITY, cityZone, the, zonesFor } from './city';
 import { GameState, makeSurvivor, totalBeds } from './state';
 import { W, moraleAll } from './wellbeing';
@@ -105,7 +105,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
 };
 
 /** A faction's name in the middle of a sentence: "the Tollmen", "Mercy Ward". */
-export const nameIn = (id: FactionId) => FACTIONS[id].name.replace(/^The /, 'the ');
+export const nameIn = (id: FactionId, capital = false) => (capital ? FACTIONS[id].name : FACTIONS[id].name.replace(/^The /, 'the '));
 
 /** How each pair gets along: -2 bitter enemies, -1 enemies, 0 an uneasy deal, 1 friends. */
 const RELATION: Record<string, number> = {
@@ -159,6 +159,13 @@ export interface FactionRecord {
   nextDemand: number; // game hour of the Tollmen's next toll
   tradesToday: number;
   truth: number; // story notes they've told you
+  // Their own life (section 14.2): real people and real supplies, by the same rules as yours
+  people: number; // everyone alive, at home and posted in zones
+  stock: Record<ResourceId, number>; // what they have: nothing comes from nowhere
+  hungry: number; // days in a row with no food
+  recruit: number; // hours spent looking for newcomers toward the next one
+  beds: number; // how many their home holds; they build more with spare materials
+  gone: boolean; // scattered: nothing is left of them
 }
 
 export interface FactionEvent {
@@ -170,6 +177,7 @@ export interface FactionEvent {
   other?: FactionId; // tip: whose supply run; plea: who attacks; truce: the other side
   zone?: string; // tip, plea, truce: where
   name?: string; // defector: who
+  starving?: boolean; // defector: left because their people have no food
 }
 
 export interface Rumour { day: number; text: string; faction?: FactionId }
@@ -180,9 +188,217 @@ export function newFactions(): Record<FactionId, FactionRecord> {
     out[id] = {
       met: false, score: START_SCORE, clues: 0, knowLikes: false, knowRivals: false,
       request: null, nextRequest: 0, nextDemand: 0, tradesToday: 0, truth: 0,
+      people: LIFE[id].people, stock: { ...LIFE[id].stock }, hungry: 0, recruit: 0, beds: LIFE[id].beds, gone: false,
     };
   }
   return out;
+}
+
+// ---------- Their own life: people and supplies ----------
+
+interface LifeDef {
+  people: number; // how many they start with
+  beds: number; // how many their home can hold
+  stock: Record<ResourceId, number>; // what they start with
+  work: Record<ResourceId, number>; // how their workers split their time
+  home: Partial<Record<ResourceId, number>>; // what their home gives each day, like a claimed zone
+  homeText: string;
+}
+
+/** Who each faction is in numbers. Their home gives what a claimed zone would. */
+export const LIFE: Record<FactionId, LifeDef> = {
+  tollmen: {
+    people: 14, beds: 22, stock: { food: 300, materials: 30, ammo: 90 },
+    work: { food: 0.4, materials: 0.2, ammo: 0.4 }, home: { food: 20 },
+    homeText: 'tolls from travellers on the highway',
+  },
+  choir: {
+    people: 16, beds: 24, stock: { food: 450, materials: 30, ammo: 6 },
+    work: { food: 0.8, materials: 0.2, ammo: 0 }, home: { food: 8 },
+    homeText: 'the church gardens',
+  },
+  mercy: {
+    people: 12, beds: 28, stock: { food: 280, materials: 60, ammo: 12 },
+    work: { food: 0.5, materials: 0.5, ammo: 0 }, home: { materials: 6 },
+    homeText: 'the hospital stores',
+  },
+  grid: {
+    people: 13, beds: 24, stock: { food: 260, materials: 120, ammo: 25 },
+    work: { food: 0.35, materials: 0.5, ammo: 0.15 }, home: { materials: 10 },
+    homeText: 'scrap from the power plant',
+  },
+};
+
+const EAT_PER_DAY = FOOD_PER_SURVIVOR_HOUR * 24; // the same as your people
+const WORK_PER_DAY = 16; // what one worker makes in a day: two thirds of yours, with no proper workshops
+const SEARCH_MULT = 1.5; // they look for newcomers on foot, a bit slower than a staffed Radio Tower
+const UPKEEP = 1; // materials a day for each person: fires, repairs, tools
+const BED_COST = 40; // materials, like your Shelter's beds
+const MAX_BEDS = 40; // what their home can be made to hold
+const FED_DAYS = 3; // they only take people in with this many days of food put by
+
+/** Starting numbers for a faction, and for saves from before factions had them. */
+export function fillLife(f: FactionRecord, id: FactionId): void {
+  if (f.people === undefined || f.stock === undefined) {
+    f.people = LIFE[id].people;
+    f.stock = { ...LIFE[id].stock };
+  }
+  f.hungry ??= 0;
+  f.recruit ??= 0;
+  f.beds ??= LIFE[id].beds;
+  f.gone ??= false;
+}
+
+/** How many of a faction's people are posted in zones (the rest are at home). */
+export function posted(s: GameState, id: FactionId): number {
+  let n = 0;
+  for (const r of Object.values(s.city)) if (r.holder === id) n += r.guards ?? 0;
+  return n;
+}
+
+/** People at home who aren't keeping watch: the ones free to work, or to send out. */
+export function spare(s: GameState, id: FactionId): number {
+  const f = s.factions[id];
+  const home = f.people - posted(s, id);
+  return Math.max(0, home - homeWatch(f.people));
+}
+const homeWatch = (people: number) => Math.min(people, 3 + Math.ceil(people * 0.15));
+
+/** Days of food a faction has left. */
+export const foodDays = (f: FactionRecord) => (f.people > 0 ? f.stock.food / (f.people * EAT_PER_DAY) : 99);
+
+/** What a faction can give away without going short (three days of food, a little ammo, kept back). */
+export function canSpare(f: FactionRecord, r: ResourceId): number {
+  const keep = r === 'food' ? f.people * EAT_PER_DAY * FED_DAYS : r === 'ammo' ? f.people * 2 : 10;
+  return Math.max(0, Math.floor(f.stock[r] - keep));
+}
+
+/** Takes up to `want` from a faction's stock; returns what it got. */
+function takeFrom(f: FactionRecord, r: ResourceId, want: number): number {
+  const got = Math.max(0, Math.min(want, Math.floor(f.stock[r])));
+  f.stock[r] -= got;
+  return got;
+}
+
+/**
+ * One day of a faction's life, met or not: workers make things, everyone eats, food spoils past
+ * ten days, newcomers are found while they're fed and have beds, and hunger drives people away.
+ * The same rules as your base, so nobody gets anything from nowhere.
+ */
+function lifeDay(s: GameState, id: FactionId, log: Log): void {
+  const f = s.factions[id];
+  if (f.gone) return;
+  const L = LIFE[id];
+  const k = f.hungry > 0 ? 0.5 : 1; // hungry people work at half speed, like yours
+  const workers = spare(s, id);
+  const split = workSplit(f, id);
+  const make = (r: ResourceId) => workers * WORK_PER_DAY * split[r] * k + (L.home[r] ?? 0) + held(s, id, r);
+  f.stock.food += make('food');
+  f.stock.materials += make('materials');
+  // Ammo is made from materials, one for one, like your Armory
+  const ammo = Math.min(make('ammo'), f.stock.materials);
+  f.stock.ammo += ammo;
+  f.stock.materials -= ammo;
+  // Spare materials go into their home: walls, fires, tools, and a new bed now and then
+  f.stock.materials = Math.max(0, f.stock.materials - f.people * UPKEEP);
+  if (f.stock.materials > f.people * 15 + BED_COST && f.beds < MAX_BEDS) {
+    f.stock.materials -= BED_COST;
+    f.beds++;
+  }
+  // Everyone eats, and food beyond ten days' worth spoils
+  f.stock.food -= f.people * EAT_PER_DAY;
+  const keeps = f.people * EAT_PER_DAY * FOOD_KEEP_DAYS;
+  if (f.stock.food > keeps) f.stock.food -= (f.stock.food - keeps) * FOOD_SPOIL_PER_DAY;
+  const wasHungry = f.hungry > 0;
+  if (f.stock.food < 0) {
+    f.stock.food = 0;
+    f.hungry++;
+  } else f.hungry = 0;
+  if (f.met && f.hungry === 1 && !wasHungry) news(s, `Word is ${nameIn(id)} have run out of food.`, log, id);
+  // Hunger drives one away each day, like at your base
+  if (f.hungry > 0 && f.people > 0) leaves(s, id, log);
+  // Newcomers: the same search as your radio, a bit slower, only while fed and with room
+  if (!f.hungry && foodDays(f) >= FED_DAYS && f.people < f.beds) {
+    f.recruit += 24;
+    const need = RADIO_HOURS * SEARCH_MULT * Math.max(1, f.people / RADIO_EASY_UP_TO);
+    if (f.recruit >= need) {
+      f.recruit = 0;
+      f.people++;
+    }
+  }
+  if (f.people <= 0) scatter(s, id, log);
+}
+
+/**
+ * How a faction's workers split their day, by what they're short of: everyone farms when food
+ * runs low, nobody makes ammo when there's plenty, and less scavenging when the stores are full.
+ */
+function workSplit(f: FactionRecord, id: FactionId): Record<ResourceId, number> {
+  const w = LIFE[id].work;
+  const d = foodDays(f);
+  const raw = {
+    food: w.food * (d < 3 ? 4 : d < 6 ? 1.5 : d > 9 ? 0.3 : 1),
+    materials: w.materials * (f.stock.materials > f.people * 10 ? 0.25 : 1),
+    ammo: w.ammo * (f.stock.ammo > f.people * 8 ? 0 : 1),
+  };
+  // When nothing is short, the spare hands rest: the shares can add up to less than everyone
+  const sum = Math.max(1, raw.food + raw.materials + raw.ammo);
+  return { food: raw.food / sum, materials: raw.materials / sum, ammo: raw.ammo / sum };
+}
+
+/** What the zones a faction holds send home each day: the same as a zone you claimed. */
+function held(s: GameState, id: FactionId, r: ResourceId): number {
+  let n = 0;
+  for (const z of heldBy(s, id)) n += cityZone(z)?.income[r] ?? 0;
+  return n;
+}
+
+/** Someone gives up on a starving faction: to your gate, to a group with food, or into the city. */
+function leaves(s: GameState, id: FactionId, log: Log): void {
+  const f = s.factions[id];
+  f.people--;
+  // Taken off a post if nobody is left at home
+  if (f.people < posted(s, id)) {
+    const zone = heldBy(s, id).find((z) => (s.city[z].guards ?? 0) > 0);
+    if (zone) s.city[zone].guards!--;
+  }
+  if (f.met && !s.event && Math.random() < 0.35) {
+    s.event = { faction: id, kind: 'defector', where: 'at your gate', name: makeSurvivor(s).name, starving: true };
+    return;
+  }
+  const others = FACTION_IDS.filter((o) => o !== id && !s.factions[o].gone && relation(id, o) >= 0 && foodDays(s.factions[o]) > FED_DAYS && s.factions[o].people < s.factions[o].beds);
+  if (others.length) {
+    const o = others[Math.floor(Math.random() * others.length)];
+    s.factions[o].people++;
+    if (f.met && s.factions[o].met) news(s, `Someone from ${nameIn(id)} went over to ${nameIn(o)} for a meal.`, log);
+  } else if (f.met) news(s, `Someone walked out of ${the(homeZone(id).name)}, hungry, and didn't come back.`, log, id);
+}
+
+/** A faction with nobody left is gone: what it held is free again. */
+function scatter(s: GameState, id: FactionId, log: Log): void {
+  const f = s.factions[id];
+  f.gone = true;
+  f.people = 0;
+  f.request = null;
+  for (const z of heldBy(s, id)) {
+    s.city[z].holder = null;
+    s.city[z].guards = 0;
+  }
+  s.truces = s.truces.filter((t) => t.a !== id && t.b !== id);
+  if (s.event?.faction === id || s.event?.other === id) s.event = null;
+  news(s, f.met ? `${FACTIONS[id].name} are gone. Nobody is left at ${the(homeZone(id).name)}.` : `Nobody is left at ${the(homeZone(id).name)}. Whoever lived there is gone.`, log, f.met ? id : undefined);
+}
+
+/** What you can tell about a faction from outside, in words. */
+export function lifeText(f: FactionRecord): { people: string; food: string; ammo: string } {
+  const n = f.people;
+  const people = n <= 0 ? 'nobody left' : n < 6 ? 'only a handful left' : n < 10 ? 'fewer than ten people'
+    : n < 16 ? 'about a dozen people' : n < 26 ? 'about twenty people' : n < 36 ? 'about thirty people' : 'forty or more people';
+  const d = foodDays(f);
+  const food = f.hungry > 0 ? 'starving' : d < 2 ? 'running low on food' : d < 6 ? 'getting by' : 'well fed';
+  const a = n > 0 ? f.stock.ammo / n : 0;
+  const ammo = a <= 0.2 ? 'out of ammo' : a < 2 ? 'low on ammo' : a < 6 ? 'some ammo' : 'well armed';
+  return { people, food, ammo };
 }
 
 export type Log = (msg: string) => void;
@@ -279,9 +495,11 @@ function clueOrMeet(s: GameState, id: FactionId, where: string, log: Log): void 
 
 /** Once a day: clues, requests, gifts, demands and raids. Called by sim.ts at midnight. */
 export function factionsDay(s: GameState, day: number, log: Log): void {
+  for (const id of FACTION_IDS) lifeDay(s, id, log);
   for (const id of FACTION_IDS) {
     const f = s.factions[id];
     f.tradesToday = 0;
+    if (f.gone) continue;
     if (!f.met) {
       // Nobody shows up in the first two days: it's just you and the Hollows at first
       if (day >= 2 && !s.event && Math.random() < clueChance(s, id)) clueOrMeet(s, id, 'at your gate', log);
@@ -291,12 +509,18 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
     // Gifts from friends
     if (mood === 'Friendly' || mood === 'Allied') {
       const k = mood === 'Allied' ? 2 : 1;
-      const gift = FACTIONS[id].friendGift;
-      for (const [r, n] of Object.entries(gift)) s.res[r as ResourceId] += (n ?? 0) * k;
-      log(`${FACTIONS[id].icon} ${FACTIONS[id].name} sent ${resText(gift, k)}.`);
+      const sent: Res = {};
+      for (const [r, n] of Object.entries(FACTIONS[id].friendGift)) {
+        const got = takeFrom(f, r as ResourceId, Math.min((n ?? 0) * k, canSpare(f, r as ResourceId)));
+        if (got > 0) {
+          sent[r as ResourceId] = got;
+          s.res[r as ResourceId] += got;
+        }
+      }
+      if (Object.keys(sent).length) log(`${FACTIONS[id].icon} ${FACTIONS[id].name} sent ${resText(sent)}.`);
     }
     // Raids by enemies, every other day
-    if (mood === 'Hostile' && day % 2 === 0) raid(s, id, log);
+    if (mood === 'Hostile' && day % 2 === 0 && spare(s, id) >= 3) raid(s, id, log);
     // The Tollmen want their toll every few days, unless you're friends
     if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event) {
       const res: ResourceId = s.res.food >= s.res.ammo * 2 ? 'food' : 'ammo';
@@ -346,12 +570,12 @@ const DEFECTOR: Record<FactionId, { skill: SkillId; gear: Partial<Look>; text: s
 
 /** Picks one moment that makes sense right now, if any. */
 function factionMoment(s: GameState): void {
-  const met = FACTION_IDS.filter((id) => s.factions[id].met);
+  const met = FACTION_IDS.filter((id) => s.factions[id].met && !s.factions[id].gone);
   const options: Record<'defector' | 'tip' | 'truce', (() => void)[]> = { defector: [], tip: [], truce: [] };
   const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
   const near = (id: FactionId) => zonesFor(s.site).filter((z) => homeDist(id, z.id) < EXPAND_RANGE).map((z) => z.id);
   for (const id of met) {
-    if (moodOf(s.factions[id].score) !== 'Allied') {
+    if (moodOf(s.factions[id].score) !== 'Allied' && s.factions[id].people > 3) {
       options.defector.push(() => {
         const name = makeSurvivor(s).name;
         s.event = { faction: id, kind: 'defector', where: 'at your gate', name };
@@ -362,7 +586,7 @@ function factionMoment(s: GameState): void {
     for (const b of met) {
       if (a === b || relation(a, b) >= 0) continue;
       // b's supply run: tell a about it, or warn b (Mercy Ward doesn't raid anyone)
-      if (a !== 'mercy' && moodOf(s.factions[a].score) !== 'Hostile' && near(b).length) {
+      if (a !== 'mercy' && moodOf(s.factions[a].score) !== 'Hostile' && near(b).length && s.factions[b].stock.food >= 20 && spare(s, a) >= 2) {
         options.tip.push(() => { s.event = { faction: a, kind: 'tip', other: b, zone: pick(near(b)), where: '' }; });
       }
       // Talks between two enemies who both trust you
@@ -418,6 +642,7 @@ function cityWar(s: GameState, log: Log): void {
   };
   const moves: { w: number; go: () => void }[] = [];
   for (const id of FACTION_IDS) {
+    if (s.factions[id].gone) continue;
     // Move into a free zone near home
     if (heldBy(s, id).length < MAX_HELD) {
       const near = zonesFor(s.site).map((z) => z.id).filter((z) => free(z) && homeDist(id, z) < EXPAND_RANGE)
@@ -435,7 +660,7 @@ function cityWar(s: GameState, log: Log): void {
     }
     // Attack a zone an enemy holds
     for (const enemy of FACTION_IDS) {
-      if (enemy === id || relation(id, enemy) >= 0 || truced(s, id, enemy)) continue;
+      if (enemy === id || s.factions[enemy].gone || relation(id, enemy) >= 0 || truced(s, id, enemy)) continue;
       for (const zone of heldBy(s, enemy)) {
         if (zone === busy || homeDist(id, zone) > ATTACK_RANGE || heldBy(s, id).length >= MAX_HELD + 1) continue;
         moves.push({ w: AGGRESSION[id], go: () => attackOrPlea(s, id, enemy, zone, log) });
@@ -507,7 +732,7 @@ export function factionsTrip(s: GameState, zone: string, log: Log): void {
   const z = cityZone(zone);
   if (!z) return;
   const at = factionAt(zone);
-  if (at && !s.factions[at].met) {
+  if (at && !s.factions[at].met && !s.factions[at].gone) {
     // Scouting their home finds them, clues or not
     s.event = { faction: at, kind: 'meet', where: `at ${the(z.name)}` };
     return;
@@ -522,7 +747,7 @@ export function factionsTrip(s: GameState, zone: string, log: Log): void {
   let best: FactionId | null = null;
   let bestD = 3.4;
   for (const id of FACTION_IDS) {
-    if (s.factions[id].met) continue;
+    if (s.factions[id].met || s.factions[id].gone) continue;
     const h = homeZone(id);
     const d = Math.hypot(h.x - z.x, h.y - z.y);
     if (d < bestD) {
@@ -539,6 +764,7 @@ export function eventText(s: GameState, e: FactionEvent): string {
   const place = e.zone ? the(cityZone(e.zone)?.name ?? '') : '';
   const other = e.other ? who(s, e.other) : '';
   if (e.kind === 'meet') return d.meet.replace('{where}', e.where);
+  if (e.kind === 'defector' && e.starving) return `${e.name ?? 'Someone'} from ${nameIn(e.faction)} is at your gate, thin and shaking. "There's nothing left to eat over there. Please. I'll work for a bowl of anything." ${nameIn(e.faction, true)} won't take it well if you keep one of theirs.`;
   if (e.kind === 'defector') return `${DEFECTOR[e.faction].text.replace('{name}', e.name ?? 'Someone')} Taking them in will anger ${nameIn(e.faction)}.`;
   if (e.kind === 'tip') return `Your people spotted a supply run near ${place}: ${FACTIONS[e.other!].name}, two carts, lightly guarded. ${d.name} would pay to know about it. Or you could warn ${nameIn(e.other!)} instead.`;
   if (e.kind === 'plea') return `A runner from ${nameIn(e.faction)} reaches your gate out of breath. "${cap(other)} ${s.factions[e.other!].met ? 'are' : 'is'} hitting us at ${place}. Send ammo and we'll hold." Sending ${PLEA_AMMO} ammo makes it very likely they hold${s.factions[e.other!].met ? `, and ${nameIn(e.other!)} won't like it` : ''}.`;
@@ -593,12 +819,15 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
       const def = DEFECTOR[e.faction];
       const v = makeSurvivor(s, def.skill);
       if (e.name) v.name = e.name;
-      Object.assign(v.look, def.gear);
+      if (!e.starving) Object.assign(v.look, def.gear);
       v.morale = 72; // grateful
       s.survivors.push(v);
       moraleAll(s, W.JOINED);
-      moodChange(s, e.faction, -12, log);
-      log(`${d.icon} ${v.name} joins you, and brings what they had. ${d.name} will hear about it.`);
+      if (!e.starving) f.people = Math.max(0, f.people - 1); // a starving one had already left
+      moodChange(s, e.faction, e.starving ? -4 : -12, log);
+      log(`${d.icon} ${v.name} joins you${e.starving ? '' : ', and brings what they had'}. ${d.name} will hear about it.`);
+    } else if (e.starving) {
+      log(`${d.icon} You sent ${e.name ?? 'them'} away. They walked off toward the city.`);
     } else {
       moodChange(s, e.faction, 5, log);
       log(`${d.icon} You sent ${e.name ?? 'them'} back. ${d.name} take note.`);
@@ -608,12 +837,17 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
   if (e.kind === 'tip') {
     const b = e.other!;
     if (choice === 0) {
-      const cut = { food: 12, ammo: 5 };
+      // The run's carts: a quarter of what they had, taken for real
+      const fb = s.factions[b];
+      const loot = { food: takeFrom(fb, 'food', Math.min(40, fb.stock.food * 0.25)), ammo: takeFrom(fb, 'ammo', Math.min(15, fb.stock.ammo * 0.25)) };
+      const cut = { food: Math.min(12, loot.food), ammo: Math.min(5, loot.ammo) };
+      f.stock.food += loot.food - cut.food;
+      f.stock.ammo += loot.ammo - cut.ammo;
       s.res.food += cut.food;
       s.res.ammo += cut.ammo;
       moodChange(s, e.faction, 8, log);
       moodChange(s, b, -6, null, false);
-      news(s, `${d.name} hit ${who(s, b)}'s supply run near ${the(cityZone(e.zone!)!.name)}. They sent you a cut: ${resText(cut)}.`, log);
+      news(s, `${d.name} hit ${who(s, b)}'s supply run near ${the(cityZone(e.zone!)!.name)}${loot.food + loot.ammo > 0 ? `. They sent you a cut: ${resText(cut)}` : ', but the carts were nearly empty'}.`, log);
       if (Math.random() < 0.4) {
         moodChange(s, b, -12, null, false);
         log(`${FACTIONS[b].icon} ${FACTIONS[b].name} found out who talked.`);
@@ -628,6 +862,7 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
     const attacker = e.other!;
     if (choice === 0 && s.res.ammo >= PLEA_AMMO) {
       s.res.ammo -= PLEA_AMMO;
+      f.stock.ammo += PLEA_AMMO;
       moodChange(s, e.faction, 10, log);
       moodChange(s, attacker, -8, null, false);
       fightOver(s, attacker, e.faction, e.zone!, log, 0.2);
@@ -654,6 +889,7 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
   if (e.kind === 'demand') {
     if (choice === 0 && s.res[e.res!] >= e.amount!) {
       s.res[e.res!] -= e.amount!;
+      f.stock[e.res!] += e.amount!;
       moodChange(s, 'tollmen', 6, log);
       log('⛓ The Tollmen take their toll and drive off. "Pleasure doing business."');
     } else {
@@ -667,7 +903,10 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
   f.met = true;
   const cost = MEET_COST[e.faction];
   if (choice === 0 && (!cost || s.res[cost.res] >= cost.amount)) {
-    if (cost) s.res[cost.res] -= cost.amount;
+    if (cost) {
+      s.res[cost.res] -= cost.amount;
+      f.stock[cost.res] += cost.amount;
+    }
     moodChange(s, e.faction, 22, null); // a kind first meeting: Neutral
   } else {
     moodChange(s, e.faction, e.faction === 'choir' ? -22 : e.faction === 'grid' ? -3 : -12, null);
@@ -727,12 +966,25 @@ export function completeRequest(s: GameState, id: FactionId, log: Log): void {
   const f = s.factions[id];
   const r = f.request;
   if (!r || !requestReady(s, r)) return;
-  if (r.kind === 'bring') s.res[r.res!] -= r.amount!;
-  for (const [k, v] of Object.entries(r.reward)) s.res[k as ResourceId] += v ?? 0;
+  if (r.kind === 'bring') {
+    s.res[r.res!] -= r.amount!;
+    f.stock[r.res!] += r.amount!;
+  }
+  // They pay from what they have, and say so when it's not everything
+  const paid: Res = {};
+  let short = false;
+  for (const [k, v] of Object.entries(r.reward)) {
+    const got = takeFrom(f, k as ResourceId, v ?? 0);
+    if (got < (v ?? 0)) short = true;
+    if (got > 0) {
+      paid[k as ResourceId] = got;
+      s.res[k as ResourceId] += got;
+    }
+  }
   f.request = null;
   f.nextRequest = s.time + 24;
   f.knowLikes = true;
-  log(`${FACTIONS[id].icon} ${FACTIONS[id].name}: "We won't forget this." You got ${resText(r.reward)}.`);
+  log(`${FACTIONS[id].icon} ${FACTIONS[id].name}: "We won't forget this." ${Object.keys(paid).length ? `You got ${resText(paid)}` : 'They had nothing to give'}${short ? ', all they could spare' : ''}.`);
   moodChange(s, id, 15, log);
 }
 
@@ -766,17 +1018,30 @@ export function tradeGet(s: GameState, id: FactionId, i: number): Res {
 export function canTrade(s: GameState, id: FactionId, i: number): boolean {
   const f = s.factions[id];
   const t = FACTIONS[id].trades[i];
-  if (!f.met || moodOf(f.score) === 'Hostile' || f.tradesToday >= TRADES_PER_DAY) return false;
+  if (!f.met || f.gone || moodOf(f.score) === 'Hostile' || f.tradesToday >= TRADES_PER_DAY) return false;
+  if (!theyHave(s, id, i)) return false;
   return Object.entries(t.give).every(([r, n]) => s.res[r as ResourceId] >= (n ?? 0));
+}
+
+/** Does the faction have what this trade gives you (without going short)? */
+export function theyHave(s: GameState, id: FactionId, i: number): boolean {
+  const f = s.factions[id];
+  return Object.entries(tradeGet(s, id, i)).every(([r, n]) => canSpare(f, r as ResourceId) >= (n ?? 0));
 }
 
 export function trade(s: GameState, id: FactionId, i: number, log: Log): void {
   if (!canTrade(s, id, i)) return;
   const t = FACTIONS[id].trades[i];
   const get = tradeGet(s, id, i);
-  for (const [r, n] of Object.entries(t.give)) s.res[r as ResourceId] -= n ?? 0;
-  for (const [r, n] of Object.entries(get)) s.res[r as ResourceId] += n ?? 0;
   const f = s.factions[id];
+  for (const [r, n] of Object.entries(t.give)) {
+    s.res[r as ResourceId] -= n ?? 0;
+    f.stock[r as ResourceId] += n ?? 0;
+  }
+  for (const [r, n] of Object.entries(get)) {
+    s.res[r as ResourceId] += n ?? 0;
+    f.stock[r as ResourceId] -= n ?? 0;
+  }
   f.tradesToday++;
   f.knowLikes = true;
   log(`${FACTIONS[id].icon} Traded ${resText(t.give)} for ${resText(get)}.`);
@@ -792,6 +1057,8 @@ function raid(s: GameState, id: FactionId, log: Log): void {
     const ammo = Math.min(10, Math.floor(s.res.ammo * 0.25));
     s.res.food -= food;
     s.res.ammo -= ammo;
+    s.factions.tollmen.stock.food += food;
+    s.factions.tollmen.stock.ammo += ammo;
     log(`${d.icon} The Tollmen raided you in the night and took ${food} food and ${ammo} ammo.`);
   } else if (id === 'choir') {
     const mine = Object.entries(s.city).filter(([, r]) => r.claimed);
@@ -804,6 +1071,7 @@ function raid(s: GameState, id: FactionId, log: Log): void {
   } else if (id === 'grid') {
     const m = Math.min(25, Math.floor(s.res.materials * 0.25));
     s.res.materials -= m;
+    s.factions.grid.stock.materials += m;
     log(`${d.icon} The Grid cut through your fence and took ${m} materials. "For the lines."`);
   }
   // Mercy Ward doesn't raid. They just won't help you.

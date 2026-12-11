@@ -147,6 +147,7 @@ export interface ZoneRecord {
   claimed: boolean;
   found: string[]; // ids of notes already taken from here
   holder?: string | null; // a faction that has moved in (a FactionId)
+  guards?: number; // how many of the holder's people are posted here (real members)
   dropped?: string[]; // gear the fallen left here (GearIds)
 }
 

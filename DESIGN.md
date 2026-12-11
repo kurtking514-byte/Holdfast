@@ -1129,6 +1129,8 @@ We build in small slices so there's always something you can play and test.
      (section 9b). Step 9 is done.*
 10. **Real factions:** real people and supplies, wars with real numbers, Hollows that react to
     everyone (section 14.2). First, because everything after needs it.
+   - *10a done: every faction has real people, real food, materials and ammo, and beds. Gifts,
+     trades, rewards, tolls and raids move real supplies (section 14.2, "How step 10 was built").*
 11. **Nature, water, wood and fire:** natural resources, water as a need, wood and scrap, fire,
     weather and seasons, for everyone (14.3).
 12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
@@ -1218,6 +1220,52 @@ attention, from the factions and the Hollows alike.
 - **Zones change over time:** cleared zones nobody holds slowly fill back up. Places where
   people fight loud a lot draw more Hollows for days (noise has a memory). Some days the
   Hollows go quiet everywhere at once, and nobody knows why.
+
+#### How step 10 was built
+
+**10a: people and supplies.** Each faction now has a headcount, a stock of food, materials and
+ammo, and a number of beds. All of it is saved, and old saves get the starting numbers.
+
+| Faction | People | Beds | Food | Materials | Ammo | Their home gives each day |
+|---|---|---|---|---|---|---|
+| Tollmen | 14 | 22 | 300 | 30 | 90 | 20 food (highway tolls) |
+| Lantern Choir | 16 | 24 | 450 | 30 | 6 | 8 food (church gardens) |
+| Mercy Ward | 12 | 28 | 280 | 60 | 12 | 6 materials (hospital stores) |
+| The Grid | 13 | 24 | 260 | 120 | 25 | 10 materials (plant scrap) |
+
+Once a day, met or not, every faction lives by the same rules as your base:
+
+- **Work:** a few people stay home on watch (3, plus 15% of everyone). The rest work, each
+  making 16 a day (two thirds of one of your workers, since they have no proper workshops).
+  Each faction splits its work its own way (the Choir mostly farms, the Tollmen make ammo).
+  The split follows what they're short of: everyone farms when food runs below 3 days, nobody
+  makes ammo past 8 per person, and spare hands rest when the stores are full.
+- **Ammo is made from materials**, one for one, like your Armory.
+- **Zones they hold** send home the same income a zone you claimed would.
+- **Upkeep:** each person uses 1 material a day (fires, repairs, tools). Spare materials build a
+  new bed for 40, up to 40 beds.
+- **Eating:** 6 food a day each, like yours. Food past 10 days' worth spoils, like yours.
+- **Newcomers:** found the way your radio finds them, a bit slower (18 hours each, longer for
+  big groups), and only while they have 3 days of food and a free bed.
+- **Hunger:** a faction with no food works at half speed, and one person leaves each day. Some
+  come to your gate asking for a meal (a new kind of visitor), some go to a friendly group with
+  food, some just walk into the city. A faction with nobody left is **gone**: its zones are
+  free, and the Contacts card says so.
+
+**Everything you get from them, they lose.** Daily gifts only come from what they can spare
+(they keep 3 days of food back), trades need them to have the goods (the card says when they
+can't spare it), request rewards are paid from their stock (all they can spare, if short), and
+the supply-run tip takes real food and ammo from the other faction. Everything you give them
+(meeting gifts, tolls, trades, requests, ammo for a plea) goes into their stores, and Tollmen
+and Grid raids carry your things home to them. Hostile factions only raid with 3 people to spare.
+
+The faction card shows what you can tell from outside: about how many they are, how fed and how
+armed, and how many zones they hold.
+
+A test with no player (60 days, 3 runs) showed every faction alive. Their food sits around
+5 to 8 days' worth, they grow from 12 to 16 people to 22 to 30, and the Grid ends up with by far the
+most materials. With nobody home to farm, a faction starves, loses a person a day and steadies
+once it's small enough to feed.
 
 ### 14.3 Nature, water, wood and fire (step 11)
 
