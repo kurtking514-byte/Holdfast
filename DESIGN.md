@@ -31,6 +31,7 @@ build.
 | Resource | Used for | Comes from |
 |---|---|---|
 | Food | Keeping survivors alive and happy | Farms, kitchens, scavenging |
+| Water | Everyone drinks every day (section 14.3) | Rain barrels, a well, the river, bottled water in zones |
 | Materials (wood/scrap) | Buildings, walls, barricades | Workshops, salvage yard, zones |
 | Ammo | Ranged fighting | Armory (made from materials) |
 | Medicine | Healing, curing infection | Clinic, pharmacy zones |
@@ -1128,8 +1129,8 @@ We build in small slices so there's always something you can play and test.
      (section 9b). Step 9 is done.*
 10. **Real factions:** real people and supplies, wars with real numbers, Hollows that react to
     everyone (section 14.2). First, because everything after needs it.
-11. **Nature, wood and fire:** natural resources, wood and scrap, fire, weather and seasons,
-    for everyone (14.3).
+11. **Nature, water, wood and fire:** natural resources, water as a need, wood and scrap, fire,
+    weather and seasons, for everyone (14.3).
 12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
     night watch (14.4).
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
@@ -1152,8 +1153,6 @@ We build in small slices so there's always something you can play and test.
 - What is North Light really? (A real safe zone, a trap, or tied to the Hum.)
 - After an ending, does the game stop, or can you keep playing in the same town?
 - Final name.
-- Should water be a need (rain barrels, the river), or only a resource? A need makes the game
-  harder.
 
 ---
 
@@ -1220,7 +1219,7 @@ attention, from the factions and the Hollows alike.
   people fight loud a lot draw more Hollows for days (noise has a memory). Some days the
   Hollows go quiet everywhere at once, and nobody knows why.
 
-### 14.3 Nature, wood and fire (step 11)
+### 14.3 Nature, water, wood and fire (step 11)
 
 **Natural resources,** used by the factions as well as you (strip the woods and they're empty
 for everyone):
@@ -1229,10 +1228,28 @@ for everyone):
 |---|---|---|
 | Trees at the base and in zones | **Wood** (materials split into **wood** from nature and **scrap** from the city, as planned in section 2) | Cut them all and you lose cover |
 | The woods (out by the Sawmill) | Wood, hunting (food), herbs | Trips there are risky. Wildfires start here |
-| The river | Fishing (food), water | Floods |
+| The river | Fishing (food), water (dirty unless boiled) | Floods, and fetching it is a trip |
 | Wild plants | Herbs for **medicine**, so the Clinic isn't fed only by pharmacy loot | Seasonal |
 | Animals | Deer for food. Crows circling are a sign of Hollows nearby | Hunting is noisy with guns |
 | Soil | Farms (already in) | |
+
+**Water is a need** (decided 2026-12-11). Everyone drinks, in every group:
+- **How much:** each person needs water every day, more in the heat.
+- **Running out is faster than hunger:** a day without water and people slow right down;
+  after two, they start leaving, and the weakest may die.
+- **Where it comes from:**
+  - **rain barrels:** cheap, but only fill when it rains, and freeze in winter;
+  - **a well:** takes work to dig, then gives a steady supply, unless a drought lowers it;
+  - **the river:** plenty, but someone has to fetch it, and that's a trip;
+  - **bottled water** found in zones, which runs out like any loot.
+- **Clean or dirty:**
+  - river and barrel water can make people sick unless it's **boiled** (one more use for
+    fire) or **filtered** (a later build);
+  - Hollows in the river, or a flood, make it dirtier.
+- **Seasons:** heat raises how much everyone drinks and dries barrels out. Winter freezes
+  barrels; melting snow needs fire.
+- **The factions too:** a faction cut off from water (a dry well, a river held by a rival)
+  gets desperate like a hungry one. Water can be traded, demanded as a toll, or fought over.
 
 **Fire** is the early, cheap light, before any Generator:
 - **What:** a campfire, a fire barrel, or torches along the fence. Costs a little wood to
@@ -1241,6 +1258,7 @@ for everyone):
   - light: people near it keep working at night, and attacks are seen sooner;
   - morale: gathering round it at night helps against the Hum;
   - cooking: a Kitchen next to a fire makes more meals;
+  - boiling: dirty water becomes safe to drink;
   - a weapon: Hollows hesitate at fire, a barricade can be set alight when a horde piles up
     against it, and nests (14.4) can be burned.
 - **Catch:**
