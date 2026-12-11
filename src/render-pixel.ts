@@ -4,7 +4,7 @@
 import { BUILDINGS, BuildingId, CLEAR_HOURS, MAP_SIZE, SiteId } from './data';
 import { Building, GameState, Rect, Survivor, buildingName, isConcrete, rectOf } from './state';
 import { siteKeyBuilding, siteKeyDebris } from './sim';
-import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, canvasOf, clamp, lerp, seeded } from './art';
+import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, SmallId, canvasOf, clamp, lerp, seeded } from './art';
 import { Camera, TILE, View, Viewport, WORLD, viewport } from './view';
 import { personFrame, personSprites } from './people';
 
@@ -349,6 +349,7 @@ function farmTiles(b: Building, s: GameState, t: number, frac: number, ghost = f
 function houseOf(type: BuildingId): Img | null {
   if (type === 'hq') return art.hqs[site];
   if (type === 'farm') return null;
+  if (type === 'barrel' || type === 'well') return art.smalls[type as SmallId];
   return art.houses[type as HouseId];
 }
 
@@ -481,7 +482,7 @@ function drawLighting(s: GameState, t: number): number {
         const spots = HQ_SPOTS[site];
         spots.glows.forEach((gl, i) => glow(p.x + gl.x, p.y + gl.y, gl.r * flick, i === 0 ? '255,196,110' : '255,170,90', (i === 0 ? 0.85 : 0.5) * dark));
         if (spots.lamp) glow(p.x + spots.lamp.x, p.y + spots.lamp.y + 10, 60, '255,226,160', 0.8 * dark);
-      } else if (bd.built && bd.type !== 'farm') {
+      } else if (bd.built && bd.type !== 'farm' && bd.type in HOUSE_SPOTS) {
         const lit = bd.workers.length > 0 || bd.type === 'shelter';
         const p = spritePos(bd.type, bd.x, bd.y);
         const door = HOUSE_SPOTS[bd.type as HouseId].door;
@@ -617,7 +618,7 @@ function spritePosTop(b: Building): number {
   if (b.type === 'farm') return b.y * TILE;
   const p = spritePosOf(b);
   // Small houses have empty space above the roof unless they have a chimney or mast
-  return b.type === 'hq' || b.type === 'kitchen' || b.type === 'radio' || b.type === 'tower' ? p.y : p.y + 11;
+  return b.type === 'hq' || b.type === 'kitchen' || b.type === 'radio' || b.type === 'tower' || b.type === 'barrel' || b.type === 'well' ? p.y : p.y + 11;
 }
 
 // ---------- The frame ----------

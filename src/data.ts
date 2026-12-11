@@ -1,15 +1,16 @@
 // All the fixed numbers and definitions of the game live here,
 // so balancing the game means editing this one file.
 
-export type ResourceId = 'food' | 'materials' | 'ammo';
+export type ResourceId = 'food' | 'materials' | 'ammo' | 'water';
 export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder' | 'medic' | 'shooter';
-export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith';
+export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well';
 export type Cost = Partial<Record<ResourceId, number>>;
 
 export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
   { id: 'food', name: 'Food', icon: '🥫' },
   { id: 'materials', name: 'Materials', icon: '🪵' },
   { id: 'ammo', name: 'Ammo', icon: '🎯' },
+  { id: 'water', name: 'Water', icon: '💧' },
 ];
 
 export const SKILLS: Record<SkillId, { name: string; color: string; desc: string }> = {
@@ -40,6 +41,7 @@ export interface BuildingDef {
   heals?: boolean; // clinic: treats wounds and bites
   trains?: boolean; // training hall: workers gain experience fast, and make nothing
   watches?: boolean; // watchtower: a lookout counts the undead in zones nearby
+  water?: { rain?: number; steady?: number; holds?: number }; // per game hour: in the rain, or always; and how much it stores
   color: string;
   buildable: boolean;
 }
@@ -118,6 +120,18 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     w: 1, h: 1, cost: { materials: 35 }, buildHours: 4, workers: 1, skill: 'scout', watches: true,
     color: '#8c7e66', buildable: true,
   },
+  barrel: {
+    id: 'barrel', name: 'Rain Barrel', label: 'BARREL',
+    desc: 'Catches rain: 2 water an hour while it rains, 3 in a storm. Holds 40. Cheap, but it only fills when it rains, and freezes solid in winter.',
+    w: 1, h: 1, cost: { materials: 10 }, buildHours: 1, workers: 0, water: { rain: 2, holds: 40 },
+    color: '#4a6a8a', buildable: true,
+  },
+  well: {
+    id: 'well', name: 'Well', label: 'WELL',
+    desc: 'Hard work to dig, then a steady 1.5 water an hour, enough for 9 people. A heat wave drops the water table: half as much.',
+    w: 1, h: 1, cost: { materials: 45 }, buildHours: 14, workers: 0, water: { steady: 1.5 },
+    color: '#7a7a80', buildable: true,
+  },
   gunsmith: {
     id: 'gunsmith', name: 'Gunsmith', label: 'GUNS',
     desc: 'With a worker, makes shotguns and rifles from materials and ammo.',
@@ -139,6 +153,13 @@ export const START_HOUR = 8;
 export const FOOD_PER_SURVIVOR_HOUR = 0.25; // 6 food per survivor per day
 export const HUNGRY_MULT = 0.5; // work speed when food has run out
 export const HUNGER_LEAVE_HOURS = 24; // a survivor leaves after this long with no food
+
+// Water: everyone drinks, every day
+export const WATER_PER_SURVIVOR_HOUR = 1 / 6; // 4 water per survivor per day, half again in a heat wave
+export const THIRSTY_MULT = 0.4; // work speed with no water: worse than hunger
+export const THIRST_LEAVE_HOURS = 16; // a survivor leaves after this long with no water
+export const WATER_STORE = 60; // what the base holds without barrels: jugs and an old tank
+export const STORM_RAIN = 1.5; // barrels fill this much faster in a storm
 
 // Work
 export const SKILL_BONUS = 0.5;
@@ -165,6 +186,7 @@ export interface SiteDef {
   later: string[]; // what it will mean once the undead attack
   hq: { name: string; desc: string; w: number; h: number; beds: number };
   start: Record<ResourceId, number>;
+  startWith?: BuildingId[]; // already standing when you arrive
   rubble: number; // rubble piles on the map at the start
   clearReward: number; // materials from clearing one pile
   farmMult: number; // every farm's output
@@ -177,33 +199,33 @@ export const SITES: Record<SiteId, SiteDef> = {
   farmstead: {
     id: 'farmstead', name: 'Farmstead', difficulty: 'Easy',
     tagline: 'An old farm out past the edge of town. Quiet, with good soil.',
-    pros: ['Rich soil: farms make 25% more food', 'Soil everywhere: farm anywhere', 'Light rubble'],
+    pros: ['Rich soil: farms make 25% more food', 'Soil everywhere: farm anywhere', 'An old well still works', 'Light rubble'],
     cons: ['Few materials to start'],
     later: ['Only a wooden fence', 'Far from town: small early hordes, less loot nearby'],
     hq: { name: 'Barn', desc: 'Your home and command post: a big old barn with 4 beds. If it falls, the game is over.', w: 3, h: 3, beds: 4 },
-    start: { food: 40, materials: 50, ammo: 0 },
+    start: { food: 40, materials: 50, ammo: 0, water: 30 }, startWith: ['well'],
     rubble: 24, clearReward: 8, farmMult: 1.25, radioMult: 1, ground: 'soil',
     crew: ['farmer', 'mechanic', 'scout', 'builder'],
   },
   warehouse: {
     id: 'warehouse', name: 'Warehouse', difficulty: 'Medium',
     tagline: 'A loading yard on the industrial side of town. Big, solid, all concrete.',
-    pros: ['6 beds: the most room', '110 materials to start', 'Rubble is pallets and crates: 12 materials each'],
+    pros: ['6 beds: the most room', '110 materials to start', 'Rubble is pallets and crates: 12 materials each', 'Gutters feed two rain barrels'],
     cons: ['Concrete yard: farms grow 40% slower', 'Only one strip of soil, along the south fence', 'Little food to start'],
     later: ['Thick walls, few openings: easy choke points', 'Close to town: more undead, bigger hordes'],
     hq: { name: 'Warehouse', desc: 'Your home and command post: a concrete warehouse with 6 beds. If it falls, the game is over.', w: 4, h: 3, beds: 6 },
-    start: { food: 20, materials: 110, ammo: 0 },
+    start: { food: 20, materials: 110, ammo: 0, water: 30 }, startWith: ['barrel', 'barrel'],
     rubble: 34, clearReward: 12, farmMult: 1, radioMult: 1, ground: 'yard',
     crew: ['farmer', 'mechanic', 'scout', 'builder'],
   },
   gasstation: {
     id: 'gasstation', name: 'Gas Station', difficulty: 'Hard',
     tagline: 'A roadside station on the main highway. Food on the shelves, people passing by.',
-    pros: ['60 canned food from the store shelves', 'On the main road: the radio finds survivors 50% faster'],
+    pros: ['60 canned food and 90 bottled water from the store shelves', 'On the main road: the radio finds survivors 50% faster'],
     cons: ['Only 3 beds, and 3 survivors (no farmer)', 'Concrete forecourt slows farms near the station', 'Few materials'],
     later: ['Fuel from day one: generators, fire traps, a vehicle', 'Hordes wander along the road, and noise carries'],
     hq: { name: 'Gas Station', desc: 'Your home and command post: a roadside station and its pumps, with 3 beds. If it falls, the game is over.', w: 3, h: 4, beds: 3 },
-    start: { food: 60, materials: 40, ammo: 0 },
+    start: { food: 60, materials: 40, ammo: 0, water: 90 },
     rubble: 28, clearReward: 8, farmMult: 1, radioMult: 1.5, ground: 'forecourt',
     crew: ['mechanic', 'scout', 'builder'],
   },

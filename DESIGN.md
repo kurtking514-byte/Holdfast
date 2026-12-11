@@ -1143,6 +1143,8 @@ We build in small slices so there's always something you can play and test.
     weather and seasons, for everyone (14.3).
    - *11a done: seasons and daily weather, the same for you, the factions and the Hollows
      (section 14.3, "How step 11 was built").*
+   - *11b done: water is a need. Everyone drinks, you and the factions; Rain Barrels and Wells,
+     bottled water in the city, and thirst that's worse than hunger.*
 12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
     night watch (14.4).
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
@@ -1524,6 +1526,51 @@ Tests:
   from about 13 days of food to 5.
 - **Fights:** in a storm, thunder cracked 4 times in two minutes and set all 8 Hollows in the
   zone wandering.
+
+**11b: water** (a fourth resource, 💧, in the top bar).
+
+- **Everyone drinks** 4 water a day (6 in a heat wave). The base holds 60 without barrels.
+- **With no water:** everyone works at 40% (worse than hunger's 50%, and both together stack),
+  and someone leaves every 16 hours "to find water somewhere else". A warning comes when less
+  than a day is left.
+- **Two new buildings,** small 1-tile ones with their own pixel art:
+
+  | Building | Cost | Gives | Catch |
+  |---|---|---|---|
+  | Rain Barrel | 10 materials, 1 hour | 2 an hour in rain, 3 in a storm; holds 40 more | Dry days give nothing; frozen in winter |
+  | Well | 45 materials, 14 hours | 1.5 an hour, always (enough for 9 people) | Half in a heat wave |
+
+  Tapping either shows the store, what's coming in and what everyone drinks.
+- **Where you start:** the Farmstead has an old well that still works, the Warehouse's gutters
+  feed two rain barrels, and the Gas Station has 90 bottled water on its shelves. Old saves get
+  40 water and their site's well or barrels.
+- **In the city:** bottled water turns up in crates (food places and small crates most), and the
+  Corner Store, Diner and Supermarket give some every day once claimed.
+- **The factions drink too, by the same numbers,** from their own source:
+  - **Tollmen:** buckets from the river under the bridge.
+  - **Choir:** the old well in the churchyard, which drops in a heat wave. They trade water for
+    materials.
+  - **Mercy Ward:** tanks on the hospital roof. Fine in the rain, thin on dry days, frozen in
+    winter.
+  - **Grid:** the power plant's cooling pond.
+  - Short of water, half their people go and fetch it. Running dry counts like hunger (people
+    leave, no newcomers) and makes the news. Their card shows how they're doing for water.
+- **Left for later:** barrel water is clean for now. Boiling it, and sickness from dirty water,
+  come with fire (11d) or later.
+
+Tests:
+
+- **The base bot, 12 runs of 40 days at all three sites:** it builds a well early, then more
+  as the base grows (5 or 6 wells and 4 barrels for about 40 people). Water ran out in about
+  half the runs for a while as the base grew faster than the wells, and 2 to 16 people left;
+  the others never ran dry. The bot first got stuck at 6 to 9 people because everyone had a job
+  and nobody was free to build the barrel; it now frees a builder.
+- **The factions over 120 days, 20 runs:** at first Mercy Ward ran dry 29 times (its roof tanks
+  give little on dry days) and died out in 2 runs. Once factions short of water send half their
+  people to fetch it, nobody ran dry and nobody died out.
+- **On screen:** the Warehouse's barrels and a well looked right, and the well's panel showed
+  "Water: 30 of 140 stored. Coming in: 1.5 an hour, everyone drinks 0.7".
+- **An old save** with no water loaded with 40 water and the Farmstead's well.
 
 ### 14.4 The undead come for the base (step 12)
 

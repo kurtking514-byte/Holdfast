@@ -5,7 +5,7 @@ import { BUILDINGS, BuildingId, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_EASY_UP_T
 import {
   Building, Debris, GameState, bedsOf, buildingName, canAfford, costText, mostlyConcrete, rectOf, siteOf, totalBeds,
 } from './state';
-import { buildingRates, isHungry, netRates, radioHours, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
+import { buildingRates, isHungry, isThirsty, netRates, thirst, waterCap, waterIn, radioHours, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
 import { Z, isNight, newKindsText } from './zones';
 import { expectText } from './director';
 import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
@@ -44,7 +44,7 @@ export function topBarHtml(s: GameState): string {
   const res = RESOURCES.map((r) => {
     const n = net[r.id];
     const cls = n < -0.05 ? 'neg' : n > 0.05 ? 'pos' : '';
-    const warn = r.id === 'food' && isHungry(s) ? ' warn' : '';
+    const warn = (r.id === 'food' && isHungry(s)) || (r.id === 'water' && isThirsty(s)) ? ' warn' : '';
     return `<span class="res${warn}" title="${r.name}">${r.icon} ${Math.floor(s.res[r.id])}<small class="${cls}">${rate(n)}</small></span>`;
   }).join('');
   const idle = s.survivors.filter((v) => v.job === null && !v.away).length;
@@ -106,6 +106,11 @@ export function buildingHtml(s: GameState, b: Building): string {
 
   html += `<p class="hint">${b.type === 'hq' ? siteOf(s).hq.desc : d.desc}</p>`;
   if (bedsOf(s, b)) html += `<p>🛏 Beds: <b>${bedsOf(s, b)}</b></p>`;
+  if (d.water) {
+    const now = waterIn(s);
+    html += `<p>💧 Water: <b>${Math.floor(s.res.water)}</b> of ${waterCap(s)} stored. Coming in: <b>${now.toFixed(1)}</b> an hour, everyone drinks <b>${thirst(s).toFixed(1)}</b>.</p>`;
+    if (d.water.rain && !now) html += '<p class="hint">Dry today. It fills when it rains (not in winter, when it freezes).</p>';
+  }
 
   if (d.workers > 0) {
     const slots: string[] = [];
@@ -139,6 +144,7 @@ export function buildingHtml(s: GameState, b: Building): string {
     }
     html += `<p>${line}</p>`;
     if (isHungry(s)) html += '<p class="bad">No food: working at half speed.</p>';
+    if (isThirsty(s)) html += '<p class="bad">No water: working at 40% speed.</p>';
   }
 
   if (d.bonus) {
@@ -500,7 +506,7 @@ export function journalHtml(s: GameState): string {
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
-const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯' };
+const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯', water: '💧' };
 const lootText = (r: Record<ResourceId, number>) =>
   (Object.keys(r) as ResourceId[]).filter((k) => r[k]).map((k) => `${ICON[k]} ${r[k]}`).join('  ') || 'nothing yet';
 
@@ -614,7 +620,7 @@ export function factionHtml(s: GameState, id: FactionId): string {
     <p class="hint">${d.who}</p>
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
   const life = lifeText(f);
-  const lifeRow = `<p>👥 ${cap(life.people)} · 🥫 ${life.food} · 🎯 ${life.ammo}${heldBy(s, id).length ? ` · ⚑ hold ${heldBy(s, id).length} zone${heldBy(s, id).length > 1 ? 's' : ''}` : ''}</p>`;
+  const lifeRow = `<p>👥 ${cap(life.people)} · 🥫 ${life.food} · 💧 ${life.water} · 🎯 ${life.ammo}${heldBy(s, id).length ? ` · ⚑ hold ${heldBy(s, id).length} zone${heldBy(s, id).length > 1 ? 's' : ''}` : ''}</p>`;
   let standing = '';
   if (m === 'Friendly' || m === 'Allied') standing = `<p class="good">🎁 They send you ${resText(d.friendGift, m === 'Allied' ? 2 : 1)} every day.</p>`;
   if (m === 'Hostile') standing = `<p class="bad">${id === 'mercy' ? '🚫 They won\'t trade or help you.' : '⚠ They raid you every other day, and won\'t trade.'}</p>`;

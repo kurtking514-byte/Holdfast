@@ -289,7 +289,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     v.away = true;
     const leg = travelHours(s.site, z);
     const hours = v.skill === 'scout' ? leg : leg * 2; // there and back; a Scout moves twice as fast
-    s.trip = { kind: 'scout', zone: z.id, ids: [v.id], phase: 'out', hours, leg: hours / 2, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, ammo: 0 }, notes: [] };
+    s.trip = { kind: 'scout', zone: z.id, ids: [v.id], phase: 'out', hours, leg: hours / 2, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, ammo: 0, water: 0 }, notes: [] };
     mode = { kind: 'none' };
     toast(`${v.name} heads out to scout ${the(z.name)}. Back in about ${hours} hours.`);
   },
@@ -332,7 +332,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
       v.away = true;
     }
     const leg = travelHours(s.site, z);
-    s.trip = { kind: 'squad', zone: z.id, ids: team.map((v) => v.id), phase: 'out', hours: leg, leg, ammoEach, materials, carry: { food: 0, materials: 0, ammo: 0 }, notes: [] };
+    s.trip = { kind: 'squad', zone: z.id, ids: team.map((v) => v.id), phase: 'out', hours: leg, leg, ammoEach, materials, carry: { food: 0, materials: 0, ammo: 0, water: 0 }, notes: [] };
     mode = { kind: 'none' };
     toast(`The squad sets out for ${the(z.name)}. About ${leg} hour${leg > 1 ? 's' : ''} on the road.`);
     saveNow();
@@ -614,6 +614,7 @@ function endFight(): void {
       food: z.found.food,
       materials: z.found.materials + z.materials,
       ammo: z.found.ammo + z.squad.reduce((n, f) => n + f.ammo, 0),
+      water: z.found.water,
     };
     t.notes = [...z.notesFound];
     t.gear = [...z.foundGear];

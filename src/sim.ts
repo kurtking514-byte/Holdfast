@@ -2,7 +2,7 @@
 
 import {
   BUILDINGS, BuildingDef, CLEAR_HOURS, CONCRETE_FARM_MULT, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
-  HUNGRY_MULT, MAP_SIZE, RADIO_HOURS, RADIO_EASY_UP_TO, FOOD_KEEP_DAYS, FOOD_SPOIL_PER_DAY, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED, WATCH_HOURS, WATCH_RANGE,
+  HUNGRY_MULT, THIRSTY_MULT, THIRST_LEAVE_HOURS, WATER_PER_SURVIVOR_HOUR, WATER_STORE, STORM_RAIN, MAP_SIZE, RADIO_HOURS, RADIO_EASY_UP_TO, FOOD_KEEP_DAYS, FOOD_SPOIL_PER_DAY, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED, WATCH_HOURS, WATCH_RANGE,
 } from './data';
 import {
   Building, GameState, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
@@ -14,7 +14,7 @@ import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './
 import { factionsDay, factionsTrip } from './factions';
 import { directorDay } from './director';
 import { hollowsDay } from './hollows';
-import { SEASON_DAYS, SEASON_TEXT, WEATHER_TEXT, farmMult, rollWeather, seasonOf, seasonOn, spoilMult } from './weather';
+import { SEASON_DAYS, SEASON_TEXT, WEATHER_TEXT, farmMult, isWet, rollWeather, seasonOf, seasonOn, spoilMult } from './weather';
 
 const SEASON_NEWS = {
   spring: 'Spring is here. Things grow again.',
@@ -53,6 +53,38 @@ export function foodKeeps(s: GameState): number {
 
 export function isHungry(s: GameState): boolean {
   return s.res.food <= 0.001;
+}
+
+export function isThirsty(s: GameState): boolean {
+  return s.res.water <= 0.001;
+}
+
+/** How fast everyone works with what they're short of: half speed hungry, 40% with no water. */
+export function needMult(s: GameState): number {
+  return (isHungry(s) ? HUNGRY_MULT : 1) * (isThirsty(s) ? THIRSTY_MULT : 1);
+}
+
+/** How much water the base can hold: jugs and a tank, and 40 more for every barrel. */
+export function waterCap(s: GameState): number {
+  return WATER_STORE + s.buildings.reduce((n, b) => n + (b.built ? BUILDINGS[b.type].water?.holds ?? 0 : 0), 0);
+}
+
+/** Water drunk per hour: more in a heat wave. */
+export function thirst(s: GameState): number {
+  return s.survivors.length * WATER_PER_SURVIVOR_HOUR * (s.weather.kind === 'heat' ? 1.5 : 1);
+}
+
+/** Water coming in per hour from barrels (rain only, frozen in winter) and wells (steady, half in a heat wave). */
+export function waterIn(s: GameState): number {
+  const wet = isWet(s) && seasonOf(s) !== 'winter';
+  let n = 0;
+  for (const b of s.buildings) {
+    const w = b.built ? BUILDINGS[b.type].water : undefined;
+    if (!w) continue;
+    if (w.rain && wet) n += w.rain * (s.weather.kind === 'storm' ? STORM_RAIN : 1);
+    if (w.steady) n += w.steady * (s.weather.kind === 'heat' ? 0.5 : 1);
+  }
+  return n;
 }
 
 export function workerPower(v: Survivor, d: BuildingDef, night = false): number {
@@ -101,7 +133,7 @@ export function buildingRates(s: GameState, b: Building): Rates {
     const v = s.survivors.find((x) => x.id === id);
     if (v) power += workerPower(v, d, isNight(s.time));
   }
-  const mult = (bonus ? d.bonus!.mult : 1) * (isHungry(s) ? HUNGRY_MULT : 1) * groundMult(s, b) * (b.type === 'farm' ? farmMult(s) : 1);
+  const mult = (bonus ? d.bonus!.mult : 1) * needMult(s) * groundMult(s, b) * (b.type === 'farm' ? farmMult(s) : 1);
   return {
     out: power * d.produces.perWorker * mult,
     inp: d.consumes ? power * d.consumes.perWorker * mult : 0,
@@ -111,7 +143,7 @@ export function buildingRates(s: GameState, b: Building): Rates {
 
 /** Net change per game hour for each resource, for the top bar. */
 export function netRates(s: GameState): Record<ResourceId, number> {
-  const net: Record<ResourceId, number> = { food: 0, materials: 0, ammo: 0 };
+  const net: Record<ResourceId, number> = { food: 0, materials: 0, ammo: 0, water: 0 };
   for (const b of s.buildings) {
     const d = BUILDINGS[b.type];
     if (!d.produces) continue;
@@ -124,6 +156,7 @@ export function netRates(s: GameState): Record<ResourceId, number> {
     for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += (v ?? 0) / 24;
   }
   net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR;
+  net.water += (s.res.water < waterCap(s) ? waterIn(s) : 0) - thirst(s);
   // Spoiling shows in the rate, so a big pile that stops growing makes sense
   net.food -= Math.max(0, s.res.food - foodKeeps(s)) * (FOOD_SPOIL_PER_DAY / 24) * spoilMult(s);
   return net;
@@ -154,7 +187,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     if (!s.city[z.id]?.claimed) continue;
     for (const [k, v] of Object.entries(z.income)) s.res[k as ResourceId] += ((v ?? 0) / 24) * dt;
   }
-  const hungerMult = isHungry(s) ? HUNGRY_MULT : 1;
+  const hungerMult = needMult(s);
 
   // 1. Production
   for (const b of s.buildings) {
@@ -189,7 +222,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     s.watch += dt * tower.workers.reduce((n, id) => {
       const v = s.survivors.find((x) => x.id === id);
       return n + (v ? workerPower(v, d, isNight(s.time)) : 0);
-    }, 0) * (isHungry(s) ? HUNGRY_MULT : 1);
+    }, 0) * needMult(s);
     if (s.watch >= WATCH_HOURS) {
       s.watch = 0;
       const z = near[0];
@@ -219,6 +252,28 @@ export function tick(s: GameState, dt: number, log: Log): void {
       const leaver = s.survivors.find((v) => v.job === null && !v.away) ?? s.survivors[s.survivors.length - 1];
       removeSurvivor(s, leaver);
       log(`${leaver.name} left to find food somewhere else.`);
+    }
+  }
+
+  // 2a. Water: barrels and wells fill the store, everyone drinks, and nobody lasts long without it
+  s.res.water = Math.min(waterCap(s), s.res.water + waterIn(s) * dt);
+  const drink = thirst(s) * dt;
+  if (s.res.water >= drink) {
+    s.res.water -= drink;
+    s.thirstHours = Math.max(0, s.thirstHours - dt);
+    if (s.res.water > thirst(s) * 24) s.thirstWarned = false;
+    else if (!s.thirstWarned && s.survivors.length) {
+      s.thirstWarned = true;
+      log('💧 Water is running low: less than a day left. Build a Well, or Rain Barrels for when it rains.');
+    }
+  } else {
+    s.res.water = 0;
+    s.thirstHours += dt;
+    if (s.thirstHours >= THIRST_LEAVE_HOURS && s.survivors.length > 0) {
+      s.thirstHours = THIRST_LEAVE_HOURS / 2;
+      const leaver = s.survivors.find((v) => v.job === null && !v.away) ?? s.survivors[s.survivors.length - 1];
+      removeSurvivor(s, leaver);
+      log(`${leaver.name} left to find water somewhere else.`);
     }
   }
 

@@ -45,6 +45,10 @@ function decideBuild(s: GameState): void {
   const people = s.survivors.length;
   const farmRoom = s.buildings.some((b) => (b.type === 'farm' || b.type === 'kitchen') && b.workers.length < BUILDINGS[b.type].workers);
   if (food < 0.8 && !farmRoom) { place(s, count(s, 'farm') >= 2 && !count(s, 'kitchen') ? 'kitchen' : 'farm', 'farm'); return; }
+  // Water: a well first; another well once a well can't keep up; a few barrels for the rain
+  const wells = count(s, 'well');
+  if (!wells || (people > wells * 8 && s.res.water < people * 4 * 2)) { place(s, 'well'); return; }
+  if (count(s, 'barrel') < Math.min(4, Math.floor(people / 3))) { place(s, 'barrel'); return; }
   if (!count(s, 'radio')) { place(s, 'radio'); return; }
   if (!count(s, 'workshop')) { place(s, 'workshop'); return; }
   if (totalBeds(s) <= people && count(s, 'radio')) { place(s, 'shelter'); return; }
@@ -65,6 +69,16 @@ function assign(v: GameState['survivors'][number], b: GameState['buildings'][num
  * free to build and clear rubble while there is any. */
 function staff(s: GameState): void {
   const work = s.buildings.some((b) => !b.built) || s.debris.length > 0;
+  // Something to build and everyone busy: free the builder (or a workshop hand) to do it
+  if (work && !s.survivors.some((v) => v.job === null && !v.away)) {
+    const jobOf = (v: GameState['survivors'][number]) => s.buildings.find((b) => b.id === v.job);
+    const v = s.survivors.find((x) => x.skill === 'builder' && x.job !== null) ?? s.survivors.find((x) => jobOf(x)?.type === 'workshop');
+    const b = v && jobOf(v);
+    if (v && b) {
+      b.workers = b.workers.filter((id) => id !== v.id);
+      v.job = null;
+    }
+  }
   const idle = () => s.survivors.filter((v) => v.job === null && !v.away && !(work && v.skill === 'builder'));
   const open = (t: BuildingId) => s.buildings.find((b) => b.built && b.type === t && b.workers.length < BUILDINGS[t].workers);
   const best = (t: BuildingId) => idle().sort((a, b) => (b.skill === BUILDINGS[t].skill ? 1 : 0) - (a.skill === BUILDINGS[t].skill ? 1 : 0))[0];
@@ -88,7 +102,7 @@ function staff(s: GameState): void {
   }
 }
 
-export interface DayRow { debris: number; day: number; people: number; beds: number; food: number; mats: number; ammo: number; foodRate: number; morale: number; built: string }
+export interface DayRow { debris: number; day: number; people: number; beds: number; food: number; water: number; mats: number; ammo: number; foodRate: number; morale: number; built: string }
 
 export function runBase(site: SiteId, days = 30): { rows: DayRow[]; logs: string[]; left: number; joined: number; s: GameState } {
   const s = newGame(site);
@@ -96,7 +110,7 @@ export function runBase(site: SiteId, days = 30): { rows: DayRow[]; logs: string
   const rows: DayRow[] = [];
   const logs: string[] = [];
   let left = 0, joined = 0;
-  const log = (m: string) => { logs.push(`d${Math.floor(s.time / 24) + 1} ${m}`); if (/left to find food|leaves/.test(m)) left++; if (/joined!/.test(m)) joined++; };
+  const log = (m: string) => { logs.push(`d${Math.floor(s.time / 24) + 1} ${m}`); if (/left to find|leaves/.test(m)) left++; if (/joined!/.test(m)) joined++; };
   for (let h = 0; h < days * 24; h++) {
     markRubble(s);
     decideBuild(s);
@@ -105,7 +119,7 @@ export function runBase(site: SiteId, days = 30): { rows: DayRow[]; logs: string
     for (let k = 0; k < 4; k++) tick(s, 0.25, log);
     if (h % 24 === 23) {
       rows.push({
-        debris: s.debris.length, day: Math.floor(s.time / 24), people: s.survivors.length, beds: totalBeds(s), food: Math.round(s.res.food), mats: Math.round(s.res.materials), ammo: Math.round(s.res.ammo),
+        debris: s.debris.length, day: Math.floor(s.time / 24), people: s.survivors.length, beds: totalBeds(s), food: Math.round(s.res.food), water: Math.round(s.res.water), mats: Math.round(s.res.materials), ammo: Math.round(s.res.ammo),
         foodRate: +netRates(s).food.toFixed(1), morale: Math.round(s.survivors.reduce((a, v) => a + v.morale, 0) / Math.max(1, s.survivors.length)),
         built: s.buildings.filter((b) => b.built && b.type !== 'hq').map((b) => b.type.slice(0, 4)).join(','),
       });

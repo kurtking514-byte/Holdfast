@@ -7,7 +7,8 @@ import { BuildingId, SKILLS, SiteId, SkillId } from './data';
 const ART = '/art-local/zat/';
 
 export type Img = HTMLImageElement | HTMLCanvasElement;
-export type HouseId = Exclude<BuildingId, 'hq' | 'farm'>;
+export type SmallId = 'barrel' | 'well'; // small things on the ground, not houses
+export type HouseId = Exclude<BuildingId, 'hq' | 'farm' | SmallId>;
 
 /** Points on a house sprite (in its own pixels) where the game adds smoke and light. */
 export interface HouseSpots {
@@ -31,6 +32,7 @@ export interface Art {
   hqs: Record<SiteId, HTMLCanvasElement>; // each site's main building
   concrete: Img[]; // 16x16 concrete ground tiles
   houses: Record<HouseId, Img>; // HOUSE_CANVAS big: the house fills the bottom, chimneys and masts stick up
+  smalls: Record<SmallId, Img>; // drawn standing on their tile
   survivors: Record<SkillId, Img[]>; // 9 walking frames each
   rubble: Img[];
 }
@@ -171,6 +173,7 @@ export async function loadArt(): Promise<Art | null> {
       hqs,
       concrete,
       houses,
+      smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade) },
       survivors,
       rubble,
     };
@@ -198,6 +201,64 @@ function survivorFrames(frames: Img[], shirt: string): Img[] {
       return gradeSurvivor(pr, pg, pb);
     }),
   );
+}
+
+// ---------- Small things: a rain barrel, a well ----------
+
+/** A blue plastic drum with a funnel of sheet metal on top, and a tap near the bottom. */
+function makeBarrel(): HTMLCanvasElement {
+  const [c, x] = canvasOf(14, 20);
+  const px = (color: string, x0: number, y0: number, w: number, h: number) => {
+    x.fillStyle = color;
+    x.fillRect(x0, y0, w, h);
+  };
+  px('rgba(0,0,0,0.35)', 1, 18, 12, 2); // shadow
+  px('#141a20', 1, 5, 12, 14); // outline
+  px('#2f5878', 2, 6, 10, 12); // drum
+  px('#3f6f94', 3, 6, 3, 12); // light side
+  px('#22405a', 10, 6, 1, 12);
+  for (const yy of [8, 12, 16]) px('#1e3a52', 2, yy, 10, 1); // ribs
+  px('#141a20', 0, 2, 14, 4); // funnel
+  px('#7a7a74', 1, 3, 12, 2);
+  px('#9a9a90', 2, 3, 5, 1);
+  px('#2a2e30', 4, 4, 6, 1); // the hole
+  px('#141a20', 11, 14, 3, 2); // tap
+  px('#a0a090', 12, 14, 1, 1);
+  return c;
+}
+
+/** A stone ring with a little wooden roof, a crank and a bucket. */
+function makeWell(): HTMLCanvasElement {
+  const [c, x] = canvasOf(20, 28);
+  const px = (color: string, x0: number, y0: number, w: number, h: number) => {
+    x.fillStyle = color;
+    x.fillRect(x0, y0, w, h);
+  };
+  px('rgba(0,0,0,0.35)', 1, 25, 18, 3); // shadow
+  // Roof on two posts
+  px('#1c1612', 3, 6, 2, 13);
+  px('#1c1612', 15, 6, 2, 13);
+  px('#6a5038', 3, 7, 1, 11);
+  px('#6a5038', 15, 7, 1, 11);
+  px('#1c1612', 0, 1, 20, 6);
+  px('#7a4a30', 1, 2, 18, 4);
+  px('#9a6040', 1, 2, 18, 1);
+  for (let i = 2; i < 19; i += 3) px('#5a3422', i, 3, 1, 3);
+  // Crank, rope and bucket
+  px('#1c1612', 4, 9, 12, 2);
+  px('#8a6a48', 5, 9, 10, 1);
+  px('#c8b48a', 10, 11, 1, 4);
+  px('#1c1612', 8, 14, 5, 4);
+  px('#6a5a44', 9, 15, 3, 2);
+  // Stone ring
+  px('#14120f', 1, 17, 18, 9);
+  px('#6e6a62', 2, 18, 16, 7);
+  px('#121418', 4, 18, 12, 2); // dark water inside
+  for (const [sx0, sy0] of [[2, 20], [7, 20], [12, 20], [4, 22], [10, 22], [15, 22]]) {
+    px('#4e4a44', sx0, sy0, 4, 1);
+    px('#8a857a', sx0, sy0 + 1, 3, 1);
+  }
+  return c;
 }
 
 // ---------- Small houses ----------

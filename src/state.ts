@@ -80,6 +80,8 @@ export interface GameState {
   nextId: number;
   hungerHours: number;
   hungryWarned: boolean;
+  thirstHours: number; // hours with no water
+  thirstWarned: boolean; // told the player water is low or out
   radioTimer: number;
   watch: number; // Watchtower: lookout hours toward counting the next zone
   bedWarned: boolean;
@@ -192,6 +194,8 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     nextId: 1,
     hungerHours: 0,
     hungryWarned: false,
+    thirstHours: 0,
+    thirstWarned: false,
     radioTimer: 0,
     watch: 0,
     bedWarned: false,
@@ -222,6 +226,7 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
   const hy = Math.floor((MAP_SIZE - h) / 2);
   s.buildings.push({ id: newId(s), type: 'hq', x: hx, y: hy, w, h, built: true, progress: 0, workers: [] });
   s.ground = makeGround(site, { x: hx, y: hy, w, h });
+  placeStartWith(s);
 
   // Scatter rubble, keeping two tiles around the HQ clear.
   let tries = 0;
@@ -235,6 +240,18 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
 
   for (const skill of site.crew) s.survivors.push(makeSurvivor(s, skill));
   return s;
+}
+
+/** What the site already has: an old well by the barn, barrels under the warehouse gutters. */
+function placeStartWith(s: GameState): void {
+  const r = rectOf(hq(s));
+  (siteOf(s).startWith ?? []).forEach((type, i) => {
+    const x = type === 'well' ? r.x + r.w + 1 : r.x - 1;
+    const y = type === 'well' ? r.y + r.h - 1 : r.y + i;
+    if (buildingAt(s, x, y)) return; // something already stands there
+    s.debris = s.debris.filter((d) => d.x !== x || d.y !== y);
+    s.buildings.push({ id: newId(s), type, x, y, built: true, progress: 0, workers: [] });
+  });
 }
 
 /** Which tiles are soil and which are concrete, for each kind of site. */
@@ -344,6 +361,13 @@ export function loadGame(): GameState | null {
       game.noise ??= {};
       game.calm ??= 0;
       game.weather ??= newWeather();
+      if (game.res.water === undefined) {
+        // Saves from before water: a few days' worth in jugs, and what the site has (the Farmstead's well)
+        game.res.water = 40;
+        placeStartWith(game);
+      }
+      game.thirstHours ??= 0;
+      game.thirstWarned ??= false;
       game.gear ??= [];
       game.watch ??= 0;
       for (const v of game.survivors) {

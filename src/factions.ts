@@ -2,7 +2,7 @@
 // and everything they do: clues before you meet them, the first meeting, requests, trade,
 // demands, raids and gifts. All of it works on the saved GameState.
 
-import { FOOD_KEEP_DAYS, FOOD_PER_SURVIVOR_HOUR, FOOD_SPOIL_PER_DAY, RADIO_EASY_UP_TO, RADIO_HOURS, ResourceId, SkillId } from './data';
+import { WATER_PER_SURVIVOR_HOUR, FOOD_KEEP_DAYS, FOOD_PER_SURVIVOR_HOUR, FOOD_SPOIL_PER_DAY, RADIO_EASY_UP_TO, RADIO_HOURS, ResourceId, SkillId } from './data';
 import { CITY, cityZone, the, zonesFor } from './city';
 import { GameState, makeSurvivor, totalBeds } from './state';
 import { W, moraleAll } from './wellbeing';
@@ -60,6 +60,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     trades: [
       { give: { materials: 10 }, get: { food: 12 } },
       { give: { ammo: 10 }, get: { food: 10 }, note: 'They bury the bullets.' },
+      { give: { materials: 8 }, get: { water: 20 }, note: 'From the old well in the churchyard.' },
     ],
     clues: [
       'A small brass bell ringing far off in the night. It goes on for an hour, then stops.',
@@ -206,33 +207,40 @@ interface LifeDef {
   work: Record<ResourceId, number>; // how their workers split their time
   home: Partial<Record<ResourceId, number>>; // what their home gives each day, like a claimed zone
   homeText: string;
+  water: { daily: number; wet?: number; well?: boolean; text: string }; // where they get water: a day's worth, more in the rain; a well drops in a heat wave
 }
 
 /** Who each faction is in numbers. Their home gives what a claimed zone would. */
 export const LIFE: Record<FactionId, LifeDef> = {
   tollmen: {
-    people: 14, beds: 22, stock: { food: 300, materials: 30, ammo: 90 },
-    work: { food: 0.4, materials: 0.2, ammo: 0.4 }, home: { food: 20 },
+    people: 14, beds: 22, stock: { food: 300, materials: 30, ammo: 90, water: 120 },
+    work: { food: 0.4, materials: 0.2, ammo: 0.4, water: 0 }, home: { food: 20 },
     homeText: 'tolls from travellers on the highway',
+    water: { daily: 150, text: 'buckets hauled up from the river under the bridge' },
   },
   choir: {
-    people: 16, beds: 24, stock: { food: 450, materials: 30, ammo: 6 },
-    work: { food: 0.8, materials: 0.2, ammo: 0 }, home: { food: 8 },
+    people: 16, beds: 24, stock: { food: 450, materials: 30, ammo: 6, water: 140 },
+    work: { food: 0.8, materials: 0.2, ammo: 0, water: 0 }, home: { food: 8 },
     homeText: 'the church gardens',
+    water: { daily: 120, well: true, text: 'the old well in the churchyard' },
   },
   mercy: {
-    people: 12, beds: 28, stock: { food: 280, materials: 60, ammo: 12 },
-    work: { food: 0.5, materials: 0.4, ammo: 0.1 }, home: { materials: 6 }, // a little ammo, reloaded from scrap
+    people: 12, beds: 28, stock: { food: 280, materials: 60, ammo: 12, water: 100 },
+    work: { food: 0.5, materials: 0.4, ammo: 0.1, water: 0 }, home: { materials: 6 }, // a little ammo, reloaded from scrap
     homeText: 'the hospital stores',
+    water: { daily: 40, wet: 120, text: 'tanks on the hospital roof, filled by the rain' },
   },
   grid: {
-    people: 13, beds: 24, stock: { food: 260, materials: 120, ammo: 25 },
-    work: { food: 0.35, materials: 0.5, ammo: 0.15 }, home: { materials: 10 },
+    people: 13, beds: 24, stock: { food: 260, materials: 120, ammo: 25, water: 120 },
+    work: { food: 0.35, materials: 0.5, ammo: 0.15, water: 0 }, home: { materials: 10 },
     homeText: 'scrap from the power plant',
+    water: { daily: 140, text: 'the power plant\'s cooling pond' },
   },
 };
 
 const EAT_PER_DAY = FOOD_PER_SURVIVOR_HOUR * 24; // the same as your people
+const DRINK_PER_DAY = WATER_PER_SURVIVOR_HOUR * 24; // and the same water
+const WATER_KEEP_DAYS = 4; // what they can store: barrels, tanks, bottles
 const WORK_PER_DAY = 16; // what one worker makes in a day: two thirds of yours, with no proper workshops
 const SEARCH_MULT = 1.5; // they look for newcomers on foot, a bit slower than a staffed Radio Tower
 const UPKEEP = 1; // materials a day for each person: fires, repairs, tools
@@ -248,6 +256,7 @@ export function fillLife(f: FactionRecord, id: FactionId): void {
     f.stock = { ...LIFE[id].stock };
   }
   f.hungry ??= 0;
+  f.stock.water ??= LIFE[id].stock.water;
   f.recruit ??= 0;
   f.beds ??= LIFE[id].beds;
   f.gone ??= false;
@@ -309,12 +318,22 @@ export function fillGuards(s: GameState): void {
   }
 }
 
+/** Water a faction's source gives today: a well drops in a heat wave, roof tanks fill in the rain, and freeze in winter. */
+function waterSource(s: GameState, id: FactionId): number {
+  const w = LIFE[id].water;
+  const wet = isWet(s) && seasonOf(s) !== 'winter' ? w.wet ?? 0 : 0;
+  return (w.daily + wet) * (w.well && s.weather.kind === 'heat' ? 0.5 : 1);
+}
+
+/** Days of water a faction has left. */
+export const waterDays = (f: FactionRecord) => (f.people > 0 ? f.stock.water / (f.people * DRINK_PER_DAY) : 99);
+
 /** Days of food a faction has left. */
 export const foodDays = (f: FactionRecord) => (f.people > 0 ? f.stock.food / (f.people * EAT_PER_DAY) : 99);
 
 /** What a faction can give away without going short (three days of food, a little ammo, kept back). */
 export function canSpare(f: FactionRecord, r: ResourceId): number {
-  const keep = r === 'food' ? f.people * EAT_PER_DAY * FED_DAYS : r === 'ammo' ? f.people * 2 : 10;
+  const keep = r === 'food' ? f.people * EAT_PER_DAY * FED_DAYS : r === 'water' ? f.people * DRINK_PER_DAY * 2 : r === 'ammo' ? f.people * 2 : 10;
   return Math.max(0, Math.floor(f.stock[r] - keep));
 }
 
@@ -344,6 +363,11 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
     + (r === 'food' ? homeFood : (L.home[r] ?? 0)) + held(s, id, r);
   f.stock.food += make('food');
   f.stock.materials += make('materials');
+  // Water from their own source, and bottles from the zones they hold. They drink like you do.
+  f.stock.water = Math.min(f.people * DRINK_PER_DAY * WATER_KEEP_DAYS + 40, f.stock.water + waterSource(s, id) + held(s, id, 'water') + make('water'));
+  f.stock.water -= f.people * DRINK_PER_DAY * (s.weather.kind === 'heat' ? 1.5 : 1);
+  const dry = f.stock.water < 0;
+  if (dry) f.stock.water = 0;
   // Ammo is made from materials, one for one, like your Armory
   const ammo = Math.min(make('ammo'), f.stock.materials);
   f.stock.ammo += ammo;
@@ -359,16 +383,16 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   const keeps = f.people * EAT_PER_DAY * FOOD_KEEP_DAYS * (seasonOf(s) === 'winter' ? 1.5 : 1); // food keeps in the cold
   if (f.stock.food > keeps) f.stock.food -= (f.stock.food - keeps) * FOOD_SPOIL_PER_DAY * spoilMult(s);
   const wasHungry = f.hungry > 0;
-  if (f.stock.food < 0) {
-    f.stock.food = 0;
-    f.hungry++;
-  } else f.hungry = 0;
-  if (f.met && f.hungry === 1 && !wasHungry) news(s, `Word is ${nameIn(id)} have run out of food.`, log, id);
+  const starving = f.stock.food < 0;
+  if (starving) f.stock.food = 0;
+  if (starving || dry) f.hungry++; // no water is as bad as no food, and faster
+  else f.hungry = 0;
+  if (f.met && f.hungry === 1 && !wasHungry) news(s, `Word is ${nameIn(id)} have run out of ${dry && !starving ? 'water' : 'food'}.`, log, id);
   // Hunger drives one away each day, like at your base
   if (f.hungry > 0 && f.people > 0) leaves(s, id, log);
   pullBack(s, id, log);
   // Newcomers: the same search as your radio, a bit slower, only while fed and with room
-  if (!f.hungry && foodDays(f) >= FED_DAYS && f.people < f.beds) {
+  if (!f.hungry && foodDays(f) >= FED_DAYS && waterDays(f) >= 2 && f.people < f.beds) {
     f.recruit += 24;
     const need = RADIO_HOURS * SEARCH_MULT * Math.max(1, f.people / RADIO_EASY_UP_TO);
     if (f.recruit >= need) {
@@ -385,12 +409,18 @@ const GIVE_UP = 2; // this few left, and they give up on the place
  * runs low, nobody makes ammo when there's plenty, and less scavenging when the stores are full.
  */
 function workSplit(f: FactionRecord, id: FactionId, s: GameState): Record<ResourceId, number> {
+  const split = workSplitDry(f, id, s);
+  // Short of water: half of them carry it up from the river, whatever else needs doing
+  if (waterDays(f) < 2) return { food: split.food * 0.5, materials: split.materials * 0.5, ammo: split.ammo * 0.5, water: 0.5 };
+  return split;
+}
+function workSplitDry(f: FactionRecord, id: FactionId, s: GameState): Record<ResourceId, number> {
   const w = LIFE[id].work;
   const d = foodDays(f);
   // In autumn they put food by for the winter, like anyone with sense
   const lay = seasonOf(s) === 'autumn' && d < WINTER_STORE;
   // Short of food, everything else waits
-  if (d < 3) return { food: 1, materials: 0, ammo: 0 };
+  if (d < 3) return { food: 1, materials: 0, ammo: 0, water: 0 };
   const raw = {
     food: w.food * (lay ? 2.5 : d < 6 ? 1.5 : d > 9 ? 0.3 : 1),
     materials: w.materials * (f.stock.materials > f.people * 10 ? 0.25 : 1),
@@ -398,7 +428,7 @@ function workSplit(f: FactionRecord, id: FactionId, s: GameState): Record<Resour
   };
   // When nothing is short, the spare hands rest: the shares can add up to less than everyone
   const sum = Math.max(1, raw.food + raw.materials + raw.ammo);
-  return { food: raw.food / sum, materials: raw.materials / sum, ammo: raw.ammo / sum };
+  return { food: raw.food / sum, materials: raw.materials / sum, ammo: raw.ammo / sum, water: 0 };
 }
 
 /**
@@ -466,7 +496,7 @@ function scatter(s: GameState, id: FactionId, log: Log): void {
 }
 
 /** What you can tell about a faction from outside, in words. */
-export function lifeText(f: FactionRecord): { people: string; food: string; ammo: string } {
+export function lifeText(f: FactionRecord): { people: string; food: string; ammo: string; water: string } {
   const n = f.people;
   const people = n <= 0 ? 'nobody left' : n < 6 ? 'only a handful left' : n < 10 ? 'fewer than ten people'
     : n < 16 ? 'about a dozen people' : n < 26 ? 'about twenty people' : n < 36 ? 'about thirty people' : 'forty or more people';
@@ -474,7 +504,9 @@ export function lifeText(f: FactionRecord): { people: string; food: string; ammo
   const food = f.hungry > 0 ? 'starving' : d < 2 ? 'running low on food' : d < 6 ? 'getting by' : 'well fed';
   const a = n > 0 ? f.stock.ammo / n : 0;
   const ammo = a <= 0.2 ? 'out of ammo' : a < 2 ? 'low on ammo' : a < 6 ? 'some ammo' : 'well armed';
-  return { people, food, ammo };
+  const wd = waterDays(f);
+  const water = wd < 0.5 ? 'out of water' : wd < 1.5 ? 'short of water' : 'water enough';
+  return { people, food, ammo, water };
 }
 
 export type Log = (msg: string) => void;
@@ -1303,7 +1335,7 @@ export function afterAttack(s: GameState, id: FactionId, zone: string, res: Guar
 
 // ---------- Text ----------
 
-const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯' };
+const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯', water: '💧' };
 export function resText(r: Res, k = 1): string {
   return (Object.keys(r) as ResourceId[]).map((x) => `${(r[x] ?? 0) * k} ${ICON[x]}`).join(' + ');
 }

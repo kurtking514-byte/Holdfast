@@ -37,7 +37,7 @@ export const CITY: CityZone[] = [
   {
     id: 'corner-store', name: 'Corner Store', kind: 'corner', x: 5.2, y: 8.2, danger: 1,
     desc: CORNER_STORE.desc, guess: 'A shop: food on the shelves, maybe odds and ends in the back.',
-    loot: 'mixed', income: { food: 8, materials: 6 },
+    loot: 'mixed', income: { food: 8, materials: 6, water: 4 },
   },
   {
     id: 'maple-row', name: 'Maple Row', kind: 'houses', x: 3.2, y: 6.2, danger: 1,
@@ -47,7 +47,7 @@ export const CITY: CityZone[] = [
   {
     id: 'diner', name: 'Diner', kind: 'diner', x: 7.4, y: 6.6, danger: 1,
     desc: 'A roadside diner with a parking lot.', guess: 'A diner: food in the kitchen.',
-    loot: 'food', income: { food: 12 },
+    loot: 'food', income: { food: 12, water: 6 },
   },
   {
     id: 'hardware', name: 'Hardware Store', kind: 'hardware', x: 7.8, y: 9.6, danger: 2,
@@ -67,7 +67,7 @@ export const CITY: CityZone[] = [
   {
     id: 'supermarket', name: 'Supermarket', kind: 'supermarket', x: 7.6, y: 4.6, danger: 3,
     desc: 'The big supermarket by the river, with a huge parking lot.', guess: 'Aisles and aisles of food.',
-    loot: 'food', income: { food: 28 },
+    loot: 'food', income: { food: 28, water: 14 },
   },
   {
     id: 'motel', name: 'Motel', kind: 'motel', x: 9.4, y: 2.1, danger: 2,
@@ -167,7 +167,7 @@ export function travelHours(site: SiteId, z: CityZone): number {
   return Math.max(1, Math.round(Math.hypot(z.x - b.x, z.y - b.y)));
 }
 
-const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯' };
+const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🪵', ammo: '🎯', water: '💧' };
 export const incomeText = (c: Cost) =>
   (Object.keys(c) as ResourceId[]).map((k) => `${ICON[k]} ${c[k]}`).join(' ') + ' a day';
 
