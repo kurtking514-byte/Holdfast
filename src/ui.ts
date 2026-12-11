@@ -1,11 +1,11 @@
 // Builds the HTML for the panels on top of the map. These functions only
 // produce text; main.ts puts it on the page and handles the button taps.
 
-import { BUILDINGS, BuildingId, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_HOURS, RESOURCES, ResourceId, SITES, SKILLS, SiteId, WATCH_HOURS, WATCH_RANGE } from './data';
+import { BUILDINGS, BuildingId, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_EASY_UP_TO, RESOURCES, ResourceId, SITES, SKILLS, SiteId, WATCH_HOURS, WATCH_RANGE } from './data';
 import {
   Building, Debris, GameState, bedsOf, buildingName, canAfford, costText, mostlyConcrete, rectOf, siteOf, totalBeds,
 } from './state';
-import { buildingRates, isHungry, netRates, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
+import { buildingRates, isHungry, netRates, radioHours, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
 import { Z, isNight, newKindsText } from './zones';
 import { expectText } from './director';
 import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
@@ -152,7 +152,7 @@ export function buildingHtml(s: GameState, b: Building): string {
     let status: string;
     if (!b.workers.length) status = 'Needs an operator to call for survivors.';
     else if (!free) status = '<span class="bad">No free beds. Build a Shelter.</span>';
-    else status = `Next survivor: <b>${Math.floor((s.radioTimer / RADIO_HOURS) * 100)}%</b>`;
+    else status = `Next survivor: <b>${Math.floor((s.radioTimer / radioHours(s)) * 100)}%</b>${s.survivors.length > RADIO_EASY_UP_TO ? ' <span class="hint">(fewer people answer now: the more of you there are, the longer it takes)</span>' : ''}`;
     html += `<p>${status}</p>`;
   }
 

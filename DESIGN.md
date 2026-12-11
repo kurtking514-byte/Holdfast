@@ -984,14 +984,34 @@ The undead also lurch: their body dips and rises as they shuffle, so they don't 
 - Each goal checks itself off as soon as it's done, in order:
   1. Build a Farm.
   2. Put a worker on it.
-  3. Build a Radio Tower.
-  4. Open the Map.
-  5. Scout a zone.
-  6. Send a squad.
-  7. In the first fight: select, move, attack, search, then Leave.
-  8. Claim a cleared zone.
+  3. Clear some rubble (a Farmstead has 35 materials after its Farm, and a Radio Tower
+     costs 40).
+  4. Build a Radio Tower.
+  5. Open the Map.
+  6. Scout a zone.
+  7. Send a squad.
+  8. In the first fight: select, move, attack, search, then Leave.
+  9. Claim a cleared zone.
 - **✕** skips the rest. The Menu has **Show the guide again**.
 - Games saved before the guide existed don't get it.
+
+### Balance pass (9d)
+
+A test player (src/preview/bot.ts) plays the base for 30 days on each site, building and
+staffing the way a sensible new player would, without trips. Test squads also fought every
+danger level on days 2 to 14, charging the nearest undead with knives (a careless player).
+
+| What the tests showed | Change |
+|---|---|
+| The radio never slowed down: the Farmstead reached 105 people by day 30. | Up to 6 people, someone new still joins about every half day. Past that, each one takes longer: 12 hours × people ÷ 6 (a day at 12 people, two days at 24). The radio panel says why. Day 30 is now about 37 people. |
+| Food only ever piled up (3,000+ by day 30). | Food beyond 10 days' worth for everyone spoils: 5% of the extra a day. It shows in the food rate. |
+| A claimed zone sent home less than one worker makes in a day. | Every zone's daily income is doubled (the Sawmill now sends 32 materials a day). |
+| The easiest zones cost a careless squad almost one person per fight, from the very first fight. | Danger-1 zones start with 70% of their undead (about 9 instead of 13). A careless squad now loses about one person in three or four fights. Danger 2 (about two lost) and danger 3 (guns and tactics needed) stay as they are. |
+| The guide asked for a Radio Tower the Farmstead couldn't afford yet. | A rubble step comes first (see 9c). The squad step no longer says they take food. |
+
+- **Still open:** materials and ammo keep piling up at the base, because nothing there uses
+  them up yet. Undead attacks on the base (section 4) will be the main use. Until those exist,
+  the city is where you spend them.
 
 ---
 
@@ -1062,6 +1082,8 @@ We build in small slices so there's always something you can play and test.
 9. **Polish:** sounds, effects, tutorial, balance, and the phone app wrapper.
    - *9a done: sounds, gun smoke, splinters, screen shake and the night Hum (section 9b).*
    - *9c done: the first-days guide (section 9b).*
+   - *9d done: a balance pass with a test player: a slower radio for big groups, spoiling
+     food, double zone income, gentler first zones (section 9b).*
 
 ---
 

@@ -2,7 +2,7 @@
 
 import {
   BUILDINGS, BuildingDef, CLEAR_HOURS, CONCRETE_FARM_MULT, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
-  HUNGRY_MULT, MAP_SIZE, RADIO_HOURS, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED, WATCH_HOURS, WATCH_RANGE,
+  HUNGRY_MULT, MAP_SIZE, RADIO_HOURS, RADIO_EASY_UP_TO, FOOD_KEEP_DAYS, FOOD_SPOIL_PER_DAY, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED, WATCH_HOURS, WATCH_RANGE,
 } from './data';
 import {
   Building, GameState, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
@@ -19,6 +19,17 @@ import { RANKS, TRAITS, XP, eatMult, rankOf, workMult } from './traits';
 import { W, hurtWork, moraleAll, moraleWork, wellbeingTick } from './wellbeing';
 
 export type Log = (msg: string) => void;
+
+/** Hours of radio work to find the next survivor: slower the more of you there are,
+ * because fewer people are left out there to answer. */
+export function radioHours(s: GameState): number {
+  return RADIO_HOURS * Math.max(1, s.survivors.length / RADIO_EASY_UP_TO);
+}
+
+/** Food beyond this goes bad slowly. */
+export function foodKeeps(s: GameState): number {
+  return s.survivors.length * FOOD_PER_SURVIVOR_HOUR * 24 * FOOD_KEEP_DAYS;
+}
 
 export function isHungry(s: GameState): boolean {
   return s.res.food <= 0.001;
@@ -93,6 +104,8 @@ export function netRates(s: GameState): Record<ResourceId, number> {
     for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += (v ?? 0) / 24;
   }
   net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR;
+  // Spoiling shows in the rate, so a big pile that stops growing makes sense
+  net.food -= Math.max(0, s.res.food - foodKeeps(s)) * (FOOD_SPOIL_PER_DAY / 24);
   return net;
 }
 
@@ -165,7 +178,9 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }
   }
 
-  // 2. Eating
+  // 2. Eating, and food going off when there's far more than anyone can eat
+  const extra = s.res.food - foodKeeps(s);
+  if (extra > 0) s.res.food -= extra * (FOOD_SPOIL_PER_DAY / 24) * dt;
   const eat = s.survivors.reduce((n, v) => n + eatMult(v), 0) * FOOD_PER_SURVIVOR_HOUR * dt;
   if (s.res.food >= eat) {
     s.res.food -= eat;
@@ -251,7 +266,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     if (totalBeds(s) > s.survivors.length) {
       s.bedWarned = false;
       s.radioTimer += power * hungerMult * siteOf(s).radioMult * dt;
-      if (s.radioTimer >= RADIO_HOURS) {
+      if (s.radioTimer >= radioHours(s)) {
         s.radioTimer = 0;
         const v = makeSurvivor(s);
         moraleAll(s, W.JOINED);

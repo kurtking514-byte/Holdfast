@@ -32,6 +32,12 @@ const GOALS: Goal[] = [
     where: 'base',
   },
   {
+    text: 'Building takes materials. Tap a pile of <b>rubble</b> and <b>⛏ Clear rubble</b>: idle people pick it apart for materials.',
+    nudge: ['[data-action="clear"]'],
+    done: (s) => s.debris.some((d) => d.marked) || s.res.materials >= 60,
+    where: 'base',
+  },
+  {
     text: 'Build a <b>Radio Tower</b> and put someone on it. It finds new survivors, if you have beds. A <b>Shelter</b> adds beds.',
     nudge: ['[data-action="open-build"]', '[data-action="pick"][data-type="radio"]', '[data-action="place-ok"]:not([disabled])'],
     done: (s) => has(s, 'radio'),
@@ -50,7 +56,7 @@ const GOALS: Goal[] = [
     where: 'base',
   },
   {
-    text: 'Pick a scouted zone with few undead and <b>Send a squad</b>: up to 4 people, with food for the road. The base keeps working while they travel.',
+    text: 'Pick a scouted zone with few undead and <b>Send a squad</b>: up to 4 people. They take a little ammo and materials. The base keeps working while they travel.',
     nudge: ['[data-action="send-squad"]:not([disabled])', '[data-action="set-out"]:not([disabled])'],
     done: (s, v) => s.trip?.kind === 'squad' || v.fighting,
     where: 'base',

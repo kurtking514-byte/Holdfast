@@ -37,63 +37,63 @@ export const CITY: CityZone[] = [
   {
     id: 'corner-store', name: 'Corner Store', kind: 'corner', x: 5.2, y: 8.2, danger: 1,
     desc: CORNER_STORE.desc, guess: 'A shop: food on the shelves, maybe odds and ends in the back.',
-    loot: 'mixed', income: { food: 4, materials: 3 },
+    loot: 'mixed', income: { food: 8, materials: 6 },
   },
   {
     id: 'maple-row', name: 'Maple Row', kind: 'houses', x: 3.2, y: 6.2, danger: 1,
     desc: 'A street of family houses with fenced yards.', guess: 'Houses: food in the kitchens, materials in the garages.',
-    loot: 'mixed', income: { food: 6 },
+    loot: 'mixed', income: { food: 12 },
   },
   {
     id: 'diner', name: 'Diner', kind: 'diner', x: 7.4, y: 6.6, danger: 1,
     desc: 'A roadside diner with a parking lot.', guess: 'A diner: food in the kitchen.',
-    loot: 'food', income: { food: 6 },
+    loot: 'food', income: { food: 12 },
   },
   {
     id: 'hardware', name: 'Hardware Store', kind: 'hardware', x: 7.8, y: 9.6, danger: 2,
     desc: 'A hardware store with a fenced lumber yard behind it.', guess: 'Tools and building supplies: materials.',
-    loot: 'materials', income: { materials: 12 },
+    loot: 'materials', income: { materials: 24 },
   },
   {
     id: 'school', name: 'High School', kind: 'school', x: 4.4, y: 10.6, danger: 2,
     desc: 'Kestrel Falls High: classrooms, lockers and a playground.', guess: 'Lockers and classrooms: a bit of everything.',
-    loot: 'mixed', income: { materials: 6, food: 3 },
+    loot: 'mixed', income: { materials: 12, food: 6 },
   },
   {
     id: 'police', name: 'Police Station', kind: 'police', x: 4.2, y: 4.6, danger: 3,
     desc: 'The police station. The gun lockers might still be full.', guess: 'Gun lockers: ammo, if nobody emptied them.',
-    loot: 'ammo', income: { ammo: 6 },
+    loot: 'ammo', income: { ammo: 12 },
   },
   {
     id: 'supermarket', name: 'Supermarket', kind: 'supermarket', x: 7.6, y: 4.6, danger: 3,
     desc: 'The big supermarket by the river, with a huge parking lot.', guess: 'Aisles and aisles of food.',
-    loot: 'food', income: { food: 14 },
+    loot: 'food', income: { food: 28 },
   },
   {
     id: 'motel', name: 'Motel', kind: 'motel', x: 9.4, y: 2.1, danger: 2,
     desc: 'A cheap motel on the highway, across the river.', guess: 'Rooms and an office: a bit of everything.',
-    loot: 'mixed', income: { materials: 4, food: 3 },
+    loot: 'mixed', income: { materials: 8, food: 6 },
   },
   {
     id: 'pharmacy', name: 'Pharmacy', kind: 'pharmacy', x: 6.5, y: 8.7, danger: 2,
     desc: "A pharmacy on the main street, with a doctor's office next door.", guess: 'Medicine, maybe. Everyone went there first, at the end.',
-    loot: 'mixed', income: { food: 2, materials: 2 },
+    loot: 'mixed', income: { food: 4, materials: 4 },
     perk: 'Medicine: your Clinic heals and cleans bites twice as fast.',
   },
   {
     id: 'outdoor', name: 'Outdoor Store', kind: 'outdoor', x: 2.2, y: 10.9, danger: 2,
     desc: 'A camping and hunting store on the west road, with a yard full of boats and tents.', guess: 'Camping gear. Maybe a hunting rifle behind the counter.',
-    loot: 'mixed', income: { ammo: 3, materials: 3 },
+    loot: 'mixed', income: { ammo: 6, materials: 6 },
   },
   {
     id: 'mall', name: 'Mall', kind: 'mall', x: 9.7, y: 8.0, danger: 3,
     desc: 'The mall by the highway: a long hall of shops and a huge parking lot.', guess: 'Shops of every kind: a bit of everything, and lots of it.',
-    loot: 'mixed', income: { food: 6, materials: 6 },
+    loot: 'mixed', income: { food: 12, materials: 12 },
   },
   {
     id: 'sawmill', name: 'Sawmill', kind: 'sawmill', x: 3.8, y: 2.0, danger: 3,
     desc: 'The old sawmill in the woods north of the river.', guess: 'A lumber yard: stacks of boards and beams.',
-    loot: 'materials', income: { materials: 16 },
+    loot: 'materials', income: { materials: 32 },
   },
   // The factions' homes. They look like any unscouted place until you meet who lives there.
   {
@@ -119,17 +119,17 @@ export const CITY: CityZone[] = [
   {
     id: 'farmstead', name: 'Farmstead', kind: 'farmstead', site: 'farmstead', ...SITE_POS.farmstead, danger: 1,
     desc: 'An old farm past the edge of town, with a barn and fields.', guess: 'A barn and a farmhouse: food.',
-    loot: 'food', income: { food: 12 },
+    loot: 'food', income: { food: 24 },
   },
   {
     id: 'warehouse', name: 'Warehouse', kind: 'warehouse', site: 'warehouse', ...SITE_POS.warehouse, danger: 2,
     desc: 'A loading yard on the industrial side of town.', guess: 'Crates and pallets: materials.',
-    loot: 'materials', income: { materials: 14 },
+    loot: 'materials', income: { materials: 28 },
   },
   {
     id: 'gasstation', name: 'Gas Station', kind: 'gasstation', site: 'gasstation', ...SITE_POS.gasstation, danger: 2,
     desc: 'A roadside gas station on the main highway.', guess: 'A little shop: snacks and canned food.',
-    loot: 'food', income: { food: 4, ammo: 3 },
+    loot: 'food', income: { food: 8, ammo: 6 },
   },
 ];
 
@@ -211,8 +211,11 @@ export function startingUndead(def: ZoneDef): number {
   return n;
 }
 
+/** The easiest zones start a little emptier, so your first fights are a fair lesson. */
+export const EASY_ZONE_SHARE = 0.7;
+
 export function newRecord(seed: number, z: CityZone): ZoneRecord {
-  const n = startingUndead(zoneDef(seed, z));
+  const n = Math.round(startingUndead(zoneDef(seed, z)) * (z.danger === 1 ? EASY_ZONE_SHARE : 1));
   return { scouted: false, undead: n, start: n, searched: [], claimed: false, found: [] };
 }
 
