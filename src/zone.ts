@@ -156,6 +156,8 @@ export interface ZoneState {
   chokeKills: number; // undead killed while bashing at a door or barricade
   sightBonus: number; // tiles added to every undead's sight
   horde: { every: number; size: number }; // gunfire brings this many in from the street every N shots
+  street: number; // Hollows in the streets outside, the most gunfire can draw in
+  drawn: number; // how many it drew in
   gearAt: Map<number, GearId[]>; // gear waiting in crates and shelves
   foundGear: GearId[]; // picked up this trip
   dropped: GearId[]; // left behind by the fallen on this trip
@@ -277,6 +279,7 @@ export interface ZoneMemory {
   mix?: Record<UndeadKind, number>; // see undeadMix
   sightBonus?: number;
   horde?: { every: number; size: number };
+  street?: number; // Hollows in the city's streets (s.wild); left out, there are always more
   gearKind?: string; // which kind of zone, for the gear that can turn up
   dropped?: GearId[]; // gear the fallen left here on earlier trips
   alpha?: boolean; // an alpha leads the undead here
@@ -297,6 +300,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     night: mem.night ?? false, mix: mem.mix ?? undeadMix(1, 1), pushWarned: new Set(),
     melees: 0, sneaks: 0, chokeKills: 0, sightBonus: mem.sightBonus ?? 0,
     horde: mem.horde ?? { every: mem.people ? Z.SHOTS_PER_WANDERER : 0, size: 1 },
+    street: mem.street ?? 999, drawn: 0,
     gearAt: new Map(), foundGear: [], dropped: [], leftover: [], dropBox: -1,
     gas: [], told: new Set(), sfx: [], shake: 0,
   };
@@ -1325,7 +1329,8 @@ function gunfire(z: ZoneState): void {
   const edge: P[] = [];
   for (let y = 0; y < z.h; y++) for (const x of [z.w - 1, z.w - 2]) if (isGround(z, x, y) && !occupied(z, x, y)) edge.push({ x, y });
   const loud = [...z.squad, ...z.people].reduce<Unit | null>((a, u) => (!a || u.x > a.x ? u : a), null);
-  for (let i = 0; i < size && edge.length; i++) {
+  for (let i = 0; i < size && edge.length && z.drawn < z.street; i++) {
+    z.drawn++;
     const p = edge.splice(Math.floor(Math.random() * edge.length), 1)[0];
     const zb = makeShambler(z, p, rollKind(z.mix));
     zb.state = 'search';

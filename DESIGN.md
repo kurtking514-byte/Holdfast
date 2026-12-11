@@ -1135,6 +1135,10 @@ We build in small slices so there's always something you can play and test.
      faction's stores. The ones you kill are gone for good.*
    - *10c done: faction wars are fought with real fighters and real bullets. The dead are gone,
      and a faction with 2 or fewer left gives up and is gone.*
+   - *10d done: the streets hold a real number of Hollows, and every undead that turns up
+     somewhere comes from them. Noise from anyone draws them for days, faction guards fight
+     them off, the director learns from everyone's guns, and some days they all go quiet.
+     Step 10 is done.*
 11. **Nature, water, wood and fire:** natural resources, water as a need, wood and scrap, fire,
     weather and seasons, for everyone (14.3).
 12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
@@ -1338,6 +1342,67 @@ Tests: 16 runs of 90 days with no player (all factions met, every call for help 
 - Mercy Ward were wiped out in 2 runs; nobody else died out.
 - Average people on day 90: Choir 27, Grid 19, Mercy Ward 17, Tollmen 14. The quiet Choir, who
   farm and stay home, end up the biggest, just as section 14.2 hoped.
+
+**10d: the Hollows react to everyone** (new file `src/hollows.ts`).
+
+- **The streets:** besides the Hollows inside zones, the city keeps a count of the ones
+  wandering the streets between them. It starts at 60. Each day 5 more drift in down the highway
+  from the towns around Kestrel Falls, the one source from outside the map. Of the people who die
+  in faction fights or get bitten guarding a zone, half rise again and join the streets.
+- **Nothing comes from nowhere any more.** Every one of these now takes Hollows from the streets,
+  and stops when the streets are empty:
+  - zones nobody holds filling back up (the old daily +1);
+  - the director's spread while your squads stay home;
+  - the extra Hollows the director adds to a fight;
+  - the Choir's raid that fills one of your zones (they lead in the ones they can find);
+  - and the Hollows that gunfire draws into a fight from the road.
+  When the director eases off and a zone comes out thinner, the missing ones are out in the
+  streets.
+- **Noise has a memory:** every five shots fired in a zone, by you or in a faction war, draw one
+  Hollow there over the next days, half as many each day after. Into a zone nobody holds, they
+  pile up (to twice its starting number plus 4, and the rest mill about in the streets). Your
+  claimed zones aren't touched yet: that's step 12. The zone panel warns when recent gunfire is
+  drawing Hollows in.
+- **Faction guards fight Hollows too:**
+  - Hollows find faction zones: wanderers (more often when the streets are full), and the
+    ones drawn by noise.
+  - Guards spend two bullets on each, or use a knife when out.
+  - A Hollow bites a guard 3% of the time against bullets, 12% against knives. The bitten are
+    lost, and half of them rise.
+  - Guards with nobody left mean the zone is **overrun**: the Hollows stay inside, and the news
+    says so.
+  - Moving into a zone costs a faction too: two bullets for each Hollow inside, and a bite now
+    and then.
+- **The director learns from everyone:** a faction fight with 10 or more shots teaches the
+  Hollows the sound of guns, at a quarter of the pace your own loud fights do. Its message now
+  says "yours and everyone else's".
+- **Calm days:** from day 6, about 1 day in 20 the Hollows go quiet all over town ("heads
+  tilted, as if listening to something"). On a calm day noise draws nothing, zones don't fill
+  up, gunfire in a fight draws nothing in, and every Hollow sees 1 tile less. The Hum is
+  behind it, though nobody knows that yet (step 13).
+- The Journal opens with how busy the streets are, and says so on a calm day.
+
+**Fixes from testing 10d.** At first Mercy Ward died out in a third of the runs. Tracing it
+showed they starved, rather than dying in fights:
+
+- **The home watch was too big:** 5 of 7 people for a small group, so it could never feed
+  itself. Now the watch is a fifth of the group, and just one person when food is under 3 days.
+- **They held zones while starving:** factions now pull their guards home from the farthest
+  zone as soon as food drops under 2 days, not once they're already starving.
+- **Small groups spread too thin:** a faction only moves into a new zone if it has at least
+  10 people and can staff the zone fully.
+- **Mercy Ward had no ammo at all:** they now reload a little from scrap (a tenth of their
+  work), which fits their trade note about the police lockers.
+
+Tests: 24 runs of 90 days with no player (all factions met, every call for help refused):
+
+- 287 faction fights, 286 guards bitten by Hollows, and 35 zones overrun.
+- Nobody died out and nobody starved. On day 90 the factions had 21 to 33 people and 3.5 to
+  9 days of food, and held about 8 to 9 zones between them.
+- The streets held about 46 Hollows, and 139 were inside zones.
+- Fights draw in only what the streets have: none with 0, 2 with 3, and 4 with plenty.
+- Without your help, factions are now stable unless something breaks them: you, a war,
+  or a zone overrun at the wrong time.
 
 ### 14.3 Nature, water, wood and fire (step 11)
 

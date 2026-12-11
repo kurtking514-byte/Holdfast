@@ -20,6 +20,7 @@ import {
 } from './factions';
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 import { portraitUrl } from './people';
+import { noiseText, streetsText } from './hollows';
 import { Survivor } from './state';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
@@ -407,7 +408,9 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const searched = r.searched.length ? `<p class="hint">${r.searched.length} crates and shelves already searched.</p>` : '';
   const kinds = r.undead > 0 ? newKindsText(Math.floor(s.time / 24) + 1, z.danger) : '';
   const learned = r.undead > 0 && !holder ? expectText(s, isNight(s.time + hours)) : '';
-  const watch = (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '');
+  const noisy = noiseText(s, z.id);
+  const watch = (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '')
+    + (noisy && !r.claimed ? `<p class="hint warn">🔊 ${noisy}</p>` : '');
   const claimRow = !r.claimed && !holder && r.undead === 0
     ? `<p class="hint">Claim it to get ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''} Unclaimed zones fill up with undead again.</p>
        <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🪵)</button></div>`
@@ -492,7 +495,7 @@ export function journalHtml(s: GameState): string {
   const empty = !notes && !radio && !signs && !hollows
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
+  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)}</p>${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 

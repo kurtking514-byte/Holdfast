@@ -6,6 +6,7 @@ import type { GameState } from './state';
 import type { ZoneState } from './zone';
 import { MIX_KINDS, UndeadKind, alphaChance, isNight } from './zones';
 import { zonesFor } from './city';
+import { fromStreets, isCalm } from './hollows';
 
 type Log = (msg: string) => void;
 
@@ -107,19 +108,22 @@ export function planFight(s: GameState, undead: number, mix: Record<UndeadKind, 
 
   let n = undead;
   if (n > 0) n = Math.max(1, Math.round(n * (1 + 0.2 * push(s) * ramp(day)) * (1 - 0.25 * ease)));
+  // Any extra come in from the streets, so only as many as are out there (main.ts takes them)
+  if (n > undead) n = undead + Math.min(n - undead, Math.floor(s.wild));
+  const calm = isCalm(s);
 
   const loud = P('loud');
-  const horde = faction
+  const horde = calm ? { every: 0, size: 0 } : faction
     ? { every: 5 - Math.round(2 * loud), size: 1 + Math.round(loud) }
     : loud > 0 ? { every: Math.round(9 - 4 * loud), size: 1 + Math.round(2 * loud) } : { every: 0, size: 0 };
   const alpha = n >= 6 && Math.random() < alphaChance(day, danger) * (1 + 0.5 * push(s)) * (1 - ease);
-  return { undead: n, mix: m, sightBonus: 1.5 * P('sneak'), horde, alpha };
+  return { undead: n, mix: m, sightBonus: calm ? -1 : 1.5 * P('sneak'), horde, alpha };
 }
 
 // ---------- Learning from a fight ----------
 
 const UP: Record<Habit, string> = {
-  loud: 'The Hollows are learning your guns. More screamers turn up where you fight loud, and gunfire pulls more of them in from the streets.',
+  loud: 'The Hollows are learning the sound of guns, yours and everyone else\'s. More screamers turn up where you fight loud, and gunfire pulls more of them in from the streets.',
   hold: "Brutes are turning up at your barricades, and climbers that go right over them. Holding one doorway won't work forever.",
   night: "More runners hunt at night now. They've noticed you like the dark.",
   sneak: 'The Hollows are restless and harder to creep up on. They spot you from further off, and crawlers lie in wait.',
@@ -184,6 +188,16 @@ function sayHeat(s: GameState, log: Log): void {
   } else if (!hot && d.told.push && push(s) < 0.1) d.told.push = false;
 }
 
+/**
+ * Somebody else's gunfire: a faction war. The Hollows learn the sound of guns from everyone, so
+ * a loud city teaches them as surely as a loud squad (a little less, since it's not you they hunt).
+ */
+export function hearGuns(s: GameState, shots: number): void {
+  if (shots < 10) return;
+  const d = s.director;
+  d.habits.loud += LEARN * 0.25 * (1 - d.habits.loud);
+}
+
 // ---------- Every day ----------
 
 /** At midnight: the heat fades, and if nobody goes out, the Hollows spread back through town. */
@@ -199,7 +213,7 @@ export function directorDay(s: GameState, log: Log): void {
   });
   for (let i = 0; i < HOME_SPREAD && open.length; i++) {
     const z = open.splice(Math.floor(Math.random() * open.length), 1)[0];
-    s.city[z.id].undead++;
+    s.city[z.id].undead += fromStreets(s, 1);
   }
   if (!d.told.home) {
     d.told.home = true;

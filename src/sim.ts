@@ -8,11 +8,12 @@ import {
   Building, GameState, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
 } from './state';
 import {
-  CityZone, REGROW_CAP, REGROW_CLEARED_DAYS, REGROW_UNCLEARED_DAYS, SITE_POS, cityZone, the, zonesFor,
+  CityZone, SITE_POS, cityZone, the, zonesFor,
 } from './city';
 import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './story';
 import { factionsDay, factionsTrip } from './factions';
 import { directorDay } from './director';
+import { hollowsDay } from './hollows';
 import { GEAR } from './gear';
 import { isNight } from './zones';
 import { RANKS, TRAITS, XP, eatMult, rankOf, workMult } from './traits';
@@ -122,7 +123,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   const dayBefore = Math.floor(s.time / 24);
   s.time += dt;
   if (Math.floor(s.time / 24) !== dayBefore) {
-    newDay(s, Math.floor(s.time / 24));
+    hollowsDay(s, Math.floor(s.time / 24), log);
     factionsDay(s, Math.floor(s.time / 24), log);
     directorDay(s, log);
   }
@@ -336,17 +337,6 @@ function walk(v: Survivor, r: Rect, dt: number): void {
       v.wait = 1 + Math.random() * 2;
       pick();
     }
-  }
-}
-
-/** Once a day: the undead drift back into zones nobody holds. */
-function newDay(s: GameState, day: number): void {
-  for (const z of zonesFor(s.site)) {
-    const r = s.city[z.id];
-    if (!r || r.claimed || r.holder) continue; // people keep the Hollows out of what they hold
-    if (s.trip?.kind === 'squad' && s.trip.zone === z.id && s.trip.phase === 'out' && s.trip.hours <= 0) continue; // a fight is on there
-    const every = r.undead === 0 ? REGROW_CLEARED_DAYS : REGROW_UNCLEARED_DAYS;
-    if (day % every === 0 && r.undead < Math.ceil(r.start * REGROW_CAP)) r.undead++;
   }
 }
 

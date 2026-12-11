@@ -25,6 +25,7 @@ import { FactionId, FACTIONS, afterAttack, answerEvent, completeRequest, faction
 import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zone';
 import { Z, isNight, undeadMix } from './zones';
 import { afterFightDirector, planFight } from './director';
+import { makeNoise } from './hollows';
 import { drawZone, resetZoneArt } from './render-zone';
 import { CLAIM_COST, cityZone, the, travelHours, zoneDef } from './city';
 import { NOTES } from './story';
@@ -532,9 +533,10 @@ function startFight(): void {
   const people = holder ? guardsFor(s, holder, cz.id) : undefined;
   const night = isNight(s.time);
   const plan = planFight(s, r.undead, undeadMix(Math.floor(s.time / 24) + 1, cz.danger), !!holder, cz.danger);
+  s.wild -= plan.undead - r.undead; // extra ones came in from the streets (or, easing off, a few wandered out)
   const z = makeZone(zoneDef(s.seed, cz), members, t.materials, {
     undead: plan.undead, searched: r.searched, notes, people, night, mix: plan.mix, sightBonus: plan.sightBonus, horde: plan.horde, alpha: plan.alpha,
-    gearKind: cz.kind, dropped: (r.dropped ?? []) as GearId[],
+    gearKind: cz.kind, dropped: (r.dropped ?? []) as GearId[], street: Math.floor(s.wild),
   });
   if (onMap) leaveMap();
   fight = { z, zone: cz.id, barricade: false, baseCam: { ...cam } };
@@ -563,6 +565,8 @@ function endFight(): void {
   const r = s.city[fight.zone];
   if (r) {
     r.undead = z.zombies.length;
+    s.wild = Math.max(0, s.wild - z.drawn); // the ones your gunfire drew in from the streets
+    makeNoise(s, fight.zone, z.shots); // and more will come over the next days
     r.scouted = true;
     r.searched = [...z.loot.entries()].filter(([, v]) => v === null).map(([i]) => i);
     // Gear stays where it fell; a wiped squad leaves what it found too

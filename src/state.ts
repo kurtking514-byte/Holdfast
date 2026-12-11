@@ -8,6 +8,7 @@ import { ZoneRecord, newRecord, zonesFor } from './city';
 import { seeded } from './art';
 import { FACTION_IDS, FactionEvent, FactionId, FactionRecord, Rumour, fillGuards, fillLife, newFactions } from './factions';
 import { Director, newDirector } from './director';
+import { STREETS_START } from './hollows';
 import { TraitId, randomTrait } from './traits';
 import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
@@ -96,6 +97,9 @@ export interface GameState {
   event: FactionEvent | null; // a meeting or a demand waiting for your answer
   rumours: Rumour[]; // signs of others and city news, for the Journal
   director: Director; // what the Hollows have learned about how you fight
+  wild: number; // Hollows wandering the streets between zones (hollows.ts)
+  noise: Record<string, number>; // zones where recent gunfire is drawing Hollows in
+  calm: number; // the last day the Hollows went quiet everywhere
   gear: GearId[]; // the stash: gear nobody is using
 }
 
@@ -204,6 +208,9 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     event: null,
     rumours: [],
     director: newDirector(),
+    wild: STREETS_START,
+    noise: {},
+    calm: 0,
     gear: [],
   };
   fillCity(s);
@@ -330,6 +337,9 @@ export function loadGame(): GameState | null {
       game.event ??= null;
       game.rumours ??= [];
       game.director ??= newDirector();
+      game.wild ??= STREETS_START;
+      game.noise ??= {};
+      game.calm ??= 0;
       game.gear ??= [];
       game.watch ??= 0;
       for (const v of game.survivors) {

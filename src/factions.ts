@@ -7,6 +7,8 @@ import { CITY, cityZone, the, zonesFor } from './city';
 import { GameState, makeSurvivor, totalBeds } from './state';
 import { W, moraleAll } from './wellbeing';
 import { Look, Outfit, factionLook } from './people';
+import { fromStreets, makeNoise, theDeadRise } from './hollows';
+import { hearGuns } from './director';
 
 export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
 export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid'];
@@ -219,7 +221,7 @@ export const LIFE: Record<FactionId, LifeDef> = {
   },
   mercy: {
     people: 12, beds: 28, stock: { food: 280, materials: 60, ammo: 12 },
-    work: { food: 0.5, materials: 0.5, ammo: 0 }, home: { materials: 6 },
+    work: { food: 0.5, materials: 0.4, ammo: 0.1 }, home: { materials: 6 }, // a little ammo, reloaded from scrap
     homeText: 'the hospital stores',
   },
   grid: {
@@ -260,10 +262,10 @@ export function posted(s: GameState, id: FactionId): number {
 export function spare(s: GameState, id: FactionId): number {
   const f = s.factions[id];
   const home = f.people - posted(s, id);
-  // Starving, even the watch goes out to the fields
-  return Math.max(0, home - (f.hungry > 0 ? 1 : homeWatch(f.people)));
+  // Short of food, even the watch goes out to the fields
+  return Math.max(0, home - (f.hungry > 0 || foodDays(f) < FED_DAYS ? 1 : homeWatch(f.people)));
 }
-const homeWatch = (people: number) => Math.min(people, 3 + Math.ceil(people * 0.15));
+const homeWatch = (people: number) => Math.min(people, Math.ceil(people * 0.2));
 
 /** How many a faction wants guarding a zone: more in dangerous places, and the Tollmen post extra. */
 export const guardsWanted = (id: FactionId, zone: string) => 2 + (cityZone(zone)?.danger ?? 1) + (id === 'tollmen' ? 1 : 0);
@@ -273,14 +275,25 @@ function post(s: GameState, id: FactionId, zone: string): boolean {
   const n = Math.min(guardsWanted(id, zone), spare(s, id));
   if (n < 2) return false;
   const r = s.city[zone];
+  const f = s.factions[id];
+  // Clearing the Hollows out costs them: two bullets a Hollow if they have them, and a bite now and then
+  const shots = Math.min(Math.floor(f.stock.ammo), r.undead * 2);
+  f.stock.ammo -= shots;
+  makeNoise(s, zone, shots);
+  const bitten = Math.min(n - 1, hits(r.undead, shots >= r.undead * 2 ? 0.02 : 0.06));
+  f.people -= bitten;
+  theDeadRise(s, bitten);
   r.holder = id;
-  r.guards = n;
+  r.guards = n - bitten;
   r.undead = 0;
   cancelClears(s, zone);
   return true;
 }
 
 /** A faction gives up a zone: whoever was posted there walks home. */
+export function abandonZone(s: GameState, zone: string): void {
+  abandon(s, zone);
+}
 function abandon(s: GameState, zone: string): void {
   const r = s.city[zone];
   r.holder = null;
@@ -389,10 +402,11 @@ function pullBack(s: GameState, id: FactionId, log: Log): void {
   const held = heldBy(s, id).sort((a, b) => homeDist(id, b) - homeDist(id, a));
   if (!held.length) return;
   const thin = f.people - posted(s, id) < homeWatch(f.people);
-  if (!(f.hungry > 1 || thin)) return;
+  const short = foodDays(f) < 2; // guards can't farm: bring some home before the food runs out
+  if (!(short || thin)) return;
   const zone = held[0];
   abandon(s, zone);
-  news(s, `${who(s, id, true)} pulled out of ${the(cityZone(zone)!.name)}. ${f.hungry > 1 ? 'Too hungry to hold it, people say.' : 'Too few of them left to hold it.'}`, log, f.met ? id : undefined);
+  news(s, `${who(s, id, true)} pulled out of ${the(cityZone(zone)!.name)}. ${short ? 'They need the hands at home for food, people say.' : 'Too few of them left to hold it.'}`, log, f.met ? id : undefined);
 }
 
 /** What the zones a faction holds send home each day: the same as a zone you claimed. */
@@ -688,6 +702,9 @@ const who = (s: GameState, id: FactionId, capital = false) =>
   s.factions[id].met ? (capital ? FACTIONS[id].name : nameIn(id)) : capital ? 'Someone' : 'someone';
 
 /** News of the city war: a rumour in the Journal, and on the radio if yours is staffed. */
+export function newsOf(s: GameState, text: string, log: Log, faction?: FactionId): void {
+  news(s, text, log, faction);
+}
 function news(s: GameState, text: string, log: Log, faction?: FactionId): void {
   addRumour(s, text, faction);
   const radio = s.buildings.some((b) => b.built && b.type === 'radio' && b.workers.length > 0);
@@ -705,8 +722,9 @@ function cityWar(s: GameState, log: Log): void {
   for (const id of FACTION_IDS) {
     if (s.factions[id].gone) continue;
     // Move into a free zone near home
-    if (heldBy(s, id).length < MAX_HELD && spare(s, id) >= 2 && foodDays(s.factions[id]) >= FED_DAYS) {
-      const near = zonesFor(s.site).map((z) => z.id).filter((z) => free(z) && homeDist(id, z) < EXPAND_RANGE)
+    // Only with people enough to staff it fully, and enough left at home: a small group stays close
+    if (heldBy(s, id).length < MAX_HELD && s.factions[id].people >= 10 && foodDays(s.factions[id]) >= FED_DAYS) {
+      const near = zonesFor(s.site).map((z) => z.id).filter((z) => free(z) && homeDist(id, z) < EXPAND_RANGE && spare(s, id) >= guardsWanted(id, z))
         .sort((a, b) => homeDist(id, a) - homeDist(id, b));
       if (near.length) {
         const zone = near[0];
@@ -825,12 +843,10 @@ function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone:
   const z = cityZone(zone)!;
   const b = battle(s, attacker, defender, zone, help);
   const won = b.won;
-  // Gunfire carries: the zones nearby fill up a little
-  for (const o of zonesFor(s.site)) {
-    const or = s.city[o.id];
-    if (o.id === zone || !or || or.claimed || or.holder || Math.hypot(o.x - z.x, o.y - z.y) > 2.2) continue;
-    or.undead += 1;
-  }
+  // Gunfire carries: Hollows head for it over the next days, and they learn the sound of guns
+  makeNoise(s, zone, b.shots);
+  theDeadRise(s, b.deadA + b.deadD);
+  hearGuns(s, b.shots);
   const a = who(s, attacker, true);
   const d = who(s, defender);
   const known = s.factions[attacker].met || s.factions[defender].met;
@@ -1196,7 +1212,7 @@ function raid(s: GameState, id: FactionId, log: Log): void {
     if (mine.length) {
       const [zone, r] = mine[Math.floor(Math.random() * mine.length)];
       r.claimed = false;
-      r.undead += 4;
+      r.undead += fromStreets(s, 4); // they lead them in on ropes: only the ones they can find
       log(`${d.icon} Bells rang all night around ${the(cityZone(zone)?.name ?? 'your zone')}. By morning it was full of Hollows. It's no longer yours.`);
     } else log(`${d.icon} Bells rang outside your walls all night. Nobody slept.`);
   } else if (id === 'grid') {
@@ -1229,7 +1245,7 @@ export function factionsAfterFight(s: GameState, zone: string, shots: number, ki
 // ---------- Fighting them in a zone they hold ----------
 
 const OUTFIT: Record<FactionId, Outfit> = { tollmen: 'scrap', choir: 'robe', mercy: 'scrubs', grid: 'hivis' };
-const GUARD_AMMO: Record<FactionId, number> = { tollmen: 10, grid: 6, mercy: 4, choir: 2 };
+export const GUARD_AMMO: Record<FactionId, number> = { tollmen: 10, grid: 6, mercy: 4, choir: 2 };
 
 /** Who stands guard in a zone a faction holds: the people really posted there, with what ammo they can share. */
 export function guardsFor(s: GameState, id: FactionId, zone: string): { faction: string; name: string; looks: Look[]; ammo: number } {
