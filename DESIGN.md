@@ -1126,6 +1126,19 @@ We build in small slices so there's always something you can play and test.
    - *9e done: an installable web app with an icon that works offline (section 9b).*
    - *9f done: the Android app, built on GitHub in a private repository that holds the art
      (section 9b). Step 9 is done.*
+10. **Real factions:** real people and supplies, wars with real numbers, Hollows that react to
+    everyone (section 14.2). First, because everything after needs it.
+11. **Nature, wood and fire:** natural resources, wood and scrap, fire, weather and seasons,
+    for everyone (14.3).
+12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
+    night watch (14.4).
+13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
+14. **Strangers, reputation and spies** (14.6).
+15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
+    squads, stashes and rescues (14.7).
+16. **People and life at the base** (14.8).
+17. **Endings** and the town screen (14.9).
+18. **Endless mode** (its own save) and phone comfort (14.10).
 
 ---
 
@@ -1139,3 +1152,254 @@ We build in small slices so there's always something you can play and test.
 - What is North Light really? (A real safe zone, a trap, or tied to the Hum.)
 - After an ending, does the game stop, or can you keep playing in the same town?
 - Final name.
+- Should water be a need (rain barrels, the river), or only a resource? A need makes the game
+  harder.
+
+---
+
+## 14. After step 9: a living world (the plan)
+
+### 14.1 The rule behind everything
+
+**You are not special.** The city runs on its own, and you are one group in it, not its
+centre (the feeling of games like Kenshi, built our own way). Two rules follow:
+
+1. **The same rules for everyone.** Weather, seasons, the Hum, the Hollows, hunger and
+   winter hit the factions exactly as they hit you. A flood can drown the Choir's church
+   instead of your base. A faction can starve, split up or be wiped out with no help from you.
+2. **No cheating, either way.** Nobody gets anything from nothing. Every faction person,
+   bullet, can of food and plank was gathered, grown, made, traded or taken by someone. The
+   game never hands a faction extra people or supplies to make things harder for you, and
+   never hands you any to make things easier.
+
+**How the game breaks these rules today** (to fix in step 10):
+- **Guards out of nowhere:** faction guards are made up fresh for every fight in their zone,
+  so killing them costs the faction nothing.
+- **Dice-roll wars:** when two factions fight over a zone, it's a dice roll, whatever their
+  real strength.
+- **A one-player director:** it watches only your habits, and adds undead to your fights only.
+
+You learn what happens elsewhere the way a survivor would: radio chatter, your scouts, your
+spies, signs in the zones. Sometimes days late, when you walk into a burned-out zone. Stay
+small and quiet and the big events happen elsewhere. Grow loud and strong and you draw
+attention, from the factions and the Hollows alike.
+
+### 14.2 Real factions (step 10)
+
+- **People:** every faction has a real headcount, each person with a job: guard, farmer,
+  gatherer, raider, scout, and the leader. The guards you meet in a zone are the members
+  actually posted there. Kill three Tollmen and the Tollmen have three fewer, for good.
+- **Supplies:**
+  - each faction has its own food, ammo, materials (later wood and scrap), medicine and fuel;
+  - it gets them by growing, gathering, making, trading and stealing, from the zones it holds
+    and the people it has working;
+  - its people eat every day like yours;
+  - every shot uses its own ammo, at you or at anyone else.
+- **New people, the slow way:** strangers found on the road, defectors, rescues. The same
+  ways you get yours. A faction that loses too many stays weak.
+- **Wars with real numbers:** a faction attack sends real fighters with real ammo against the
+  real guards. The fallen are gone, and the losers may abandon the zone, or the whole faction
+  may scatter.
+- **Limits drive what they do:**
+  - **Hungry:** higher tolls, more raids, more people deserting (some come to your gate).
+  - **Short of ammo:** avoids fights, trades for it, or bluffs.
+  - **Rich and many:** bold. Takes zones, demands more.
+  - **Few left:** pulls back to its home, begs for help, or gives up.
+  - The Contacts card shows what you know of their state ("they look hungry", "low on ammo"),
+    better with spies (14.6).
+- **Factions can die, and grow:**
+  - when one falls, its home zone fills with Hollows and its people scatter (some join others,
+    some come to you, some turn);
+  - a quiet faction you ignored can farm and recruit its way to being the strongest group in
+    the city.
+- **The Hollows react to everyone:**
+  - gunfire, alarms and generators anywhere draw them, whoever made the noise;
+  - the director (5.4) learns from all the groups, not only from you;
+  - any extra undead it sends walk in from real Hollows in the city, not out of thin air.
+- **Zones change over time:** cleared zones nobody holds slowly fill back up. Places where
+  people fight loud a lot draw more Hollows for days (noise has a memory). Some days the
+  Hollows go quiet everywhere at once, and nobody knows why.
+
+### 14.3 Nature, wood and fire (step 11)
+
+**Natural resources,** used by the factions as well as you (strip the woods and they're empty
+for everyone):
+
+| What | Gives | Catch |
+|---|---|---|
+| Trees at the base and in zones | **Wood** (materials split into **wood** from nature and **scrap** from the city, as planned in section 2) | Cut them all and you lose cover |
+| The woods (out by the Sawmill) | Wood, hunting (food), herbs | Trips there are risky. Wildfires start here |
+| The river | Fishing (food), water | Floods |
+| Wild plants | Herbs for **medicine**, so the Clinic isn't fed only by pharmacy loot | Seasonal |
+| Animals | Deer for food. Crows circling are a sign of Hollows nearby | Hunting is noisy with guns |
+| Soil | Farms (already in) | |
+
+**Fire** is the early, cheap light, before any Generator:
+- **What:** a campfire, a fire barrel, or torches along the fence. Costs a little wood to
+  build, and burns wood every night.
+- **Gives:**
+  - light: people near it keep working at night, and attacks are seen sooner;
+  - morale: gathering round it at night helps against the Hum;
+  - cooking: a Kitchen next to a fire makes more meals;
+  - a weapon: Hollows hesitate at fire, a barricade can be set alight when a horde piles up
+    against it, and nests (14.4) can be burned.
+- **Catch:**
+  - it eats wood;
+  - it can spread to wooden buildings nearby;
+  - smoke and light are seen from far away;
+  - rain puts it out.
+- **For this to matter, the dark has to cost something:** at night, with no light, work slows
+  to about 60%.
+
+**Weather and seasons** follow the lore (Hollows chase the Hum, and any loud sound is close
+enough). They hit every group, and the factions react to them like you do:
+
+| What | The Hollows | Everyone |
+|---|---|---|
+| **Thunder** | Every Hollow in the city starts moving, like a gunshot everywhere at once | Somebody may be overrun that night. You hear about it in the morning |
+| **Rain** | Hear less | Sneaking, raids and supply runs are easier, for the factions too. Fires go out |
+| **Fog** | Drift closer before they're seen. Crawlers are deadlier | Ambushes, by anyone |
+| **Heat** | Rot faster: bloaters burst sooner, and the gas spreads wider | Food spoils faster. A hospital full of sick people suffers most |
+| **Winter** | Slower | Nothing grows. Factions without farms (the Tollmen live off tolls) get desperate. Fire matters |
+| **River flood** | Washed downstream into cleared zones | Whoever lives by the river is hit |
+| **Wildfire** | Driven out of the woods toward people | Burns whatever is there, whoever holds it |
+| **Darkest nights (new moon)** | The Hum is strongest and they're most active | Anyone who hears the Hum gets worse (14.5) |
+
+### 14.4 The undead come for the base (step 12)
+
+- **Hordes drift toward the loudest noise,** whoever made it. They hit faction homes as well as
+  your base: the radio tells of the Grid holding its gate all night.
+- **At your base:** they come at night from several sides, at your fence, walls and doors.
+  Your people fight from behind barricades. Buildings can be damaged and need repairs.
+  This finally gives your stockpiles a use: walls, traps, ammo.
+- **Hordes on the city map:** big groups roam the map. You hear of them on the radio, and
+  choose to hide, fight, or lure one into a rival's zone (with bells or noise, 14.6).
+- **Nests:** some zones hold a nest that keeps making Hollows until someone burns it. Factions
+  burn nests too, or don't.
+- **Traps:** spike pits, a fire trap, a bell line that wakes everyone.
+- **Night watch:** pick who stays awake. They're tired the next day, but nothing sneaks up.
+
+### 14.5 The Hum gets closer (step 13)
+
+The lore (section 6): weeks before the outbreak, some people heard a low hum at night. They
+stopped sleeping, then stopped talking, then turned. Some heard it, some didn't.
+
+- **Anyone can start hearing it,** with no bite, in any group:
+  - first they sleep badly (slower work);
+  - then they go quiet (morale drops);
+  - it's a slow clock, and nobody knows why it's them.
+- **Upside:** someone who hears it hears what the Hollows hear. They sense crawlers and warn
+  of hordes before they arrive.
+- **How each group treats them:**
+  - **the Choir** calls them chosen;
+  - **Mercy Ward** locks them up for its cure research;
+  - **the Tollmen** throw them out, and they may turn up at your gate;
+  - **you** choose: keep them, hand them to Mercy Ward (the cure research moves on, with a new
+    story piece) or to the Choir.
+- **The Hum gets stronger as days pass,** and on the darkest nights.
+- **The Grid's power plant:** a rumour (never confirmed, the mystery stays open) that
+  restarting it makes the Hum louder. If the Grid gets it running, nights get worse for
+  everyone in the city.
+
+### 14.6 Strangers, reputation and spies (step 14)
+
+**Strangers with a past.** Each faction has its own, and each carries a piece of the story.
+The choice is never just "hand over or protect": you can trade what they know, or send them
+back as your spy.
+
+| Stranger | Their secret | Keep them | Hand them over |
+|---|---|---|---|
+| **A Tollmen deserter** | How the Tollmen herd Hollows: car alarms set off to drive hordes onto rivals' zones | You learn the trick, and can lure Hollows away in fights or onto a rival. The Tollmen raid you for it | Paid in ammo. The Tollmen trust you more |
+| **A Choir runaway with a hand bell** | The Choir steers Hollows with bells | The bell pulls Hollows where you ring it. The Choir rings bells outside your walls in revenge | The Choir trusts you, and tells you where it will lead the next horde |
+| **A Mercy Ward "patient"** | Hears the Hum and hasn't turned (14.5) | Senses crawlers and hordes, but may turn one night | Mercy Ward's cure research moves on, with a new story piece |
+| **A Grid engineer** | Ran because they believe restarting the plant makes the Hum louder | The Grid is slower to restart the plant, and the Hollows citywide stay calmer | The Grid restarts it sooner. Nights get louder, and the Hollows citywide get restless |
+
+- **Strangers have their own lives:** they come because of something that happened (their
+  faction is starving, lost a war, threw them out), not at random.
+- **Reputation spreads:** help people and strangers arrive friendlier. Raid factions and
+  newcomers arrive suspicious, or as spies.
+
+**Spies,** both ways:
+- **Yours:**
+  - send someone to live with a faction that's at least neutral to you;
+  - they report by radio: the next attack, supply runs (the "supply run" moment), where hordes
+    will be steered, what the faction is short of, and pieces of what they know about the Hum;
+  - a Scout is best at it;
+  - if your spy is caught, the faction gets angry and holds them: pay to get them back, or
+    mount a rescue.
+- **Theirs:** a newcomer may secretly work for a faction. Signs: supplies go missing, or they
+  slip out at night. A night watch or the Watchtower can catch them.
+- **Double agents:** a caught spy can be fed false information, like a fake supply run that
+  sends a faction into a trap.
+- **Factions spy on each other too.** You may only hear about it when one of them falls.
+
+### 14.7 Power, travel and the city (step 15)
+
+- **Generator:**
+  - brighter, wider light than fire, plus power;
+  - burns **fuel**, and running out means sudden darkness. The Gas Station start finally gets
+    its fuel advantage;
+  - loud: it draws bigger attacks, and its lights are seen from far away.
+- **Machines that need power:**
+  - a **freezer**, so food stops spoiling;
+  - a **powered workshop** that makes more;
+  - an **electric fence**;
+  - **alarms** that wake everyone when something reaches the fence;
+  - a **stronger radio**.
+- **Carrying home:**
+  - squads can only bring so much back;
+  - a **cart** carries more, then a **vehicle**: faster trips, more loot, but fuel and noise.
+- **Two squads at once,** once you have the people (a scouting team and a supply team).
+- **Story notes as treasure maps:** some notes point to hidden stashes ("under the third bench
+  in the park").
+- **Rescue missions:** a radio call (someone trapped in the Mall) with a day to get there.
+  Factions answer these calls too, and may get there first.
+
+### 14.8 People and life at the base (step 16)
+
+- **Kids and elders:** they can't fight but do other things (elders teach skills faster, kids
+  raise morale). Protecting them matters.
+- **Friendships and rivalries:** two survivors work better together, or argue and lower
+  morale.
+- **Personal requests:** "let me look for my sister at the school". A yes becomes a small story
+  trip.
+- **The fallen:**
+  - a **memorial** with their names and how they died;
+  - sometimes a **note** they left, kept in the Journal;
+  - **turned survivors:** one of your people who turned out there may be met later as a
+    Hollow, still wearing their gear.
+- **Pets:** a cat keeps rats out of the food store, a dog smells crawlers and warns of attacks.
+- **Upkeep:**
+  - **rats and rot** in food storage (a cat, sealed crates, a cool cellar);
+  - buildings wear out and need repairs;
+  - storms can knock the fence down.
+- **Decorations:** flowers, a mural, a bench. Small morale boosts, and a base that looks lived
+  in.
+- **Fire signals:** a fire on the Watchtower calls a friendly faction for help, or signals
+  North Light.
+
+### 14.9 Endings (step 17)
+
+As planned in section 9:
+- find out what the Hum is and silence it;
+- answer North Light (real, a trap, or something stranger);
+- rebuild the town, with a town screen showing how close you are on each road;
+- take the city by force.
+
+A faction can get there before you. If the Grid restarts the plant, or the Choir leads the
+Hollows somewhere, the city's story moves on with or without you.
+
+### 14.10 Endless mode and phone comfort (step 18)
+
+- **Endless mode:**
+  - its own button on the start screen, and its **own save**: it never touches your story
+    game, and both can run side by side;
+  - harder waves every few days, and a score (days survived, people alive, zones held);
+  - a personal best to beat;
+  - daily challenges.
+- **For the phone:**
+  - **"While you were away":** a quick summary when you open the app;
+  - **notifications** when the app is closed ("Your squad is home");
+  - a **one-hand mode,** with the main buttons in thumb reach;
+  - a **photo mode,** hiding the panels;
+  - **bigger text**, and a **colour-blind** option.
