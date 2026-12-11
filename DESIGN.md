@@ -1181,12 +1181,13 @@ centre (the feeling of games like Kenshi, built our own way). Two rules follow:
    game never hands a faction extra people or supplies to make things harder for you, and
    never hands you any to make things easier.
 
-**How the game breaks these rules today** (to fix in step 10):
-- **Guards out of nowhere:** faction guards are made up fresh for every fight in their zone,
-  so killing them costs the faction nothing.
-- **Dice-roll wars:** when two factions fight over a zone, it's a dice roll, whatever their
-  real strength.
-- **A one-player director:** it watches only your habits, and adds undead to your fights only.
+**How the game broke these rules before step 10** (all fixed in step 10, see 14.2):
+- **Guards out of nowhere:** faction guards were made up fresh for every fight in their zone,
+  so killing them cost the faction nothing. *Fixed in 10b.*
+- **Dice-roll wars:** when two factions fought over a zone, it was a dice roll, whatever their
+  real strength. *Fixed in 10c.*
+- **A one-player director:** it watched only your habits, and added undead to your fights
+  out of nowhere. *Fixed in 10d.*
 
 You learn what happens elsewhere the way a survivor would: radio chatter, your scouts, your
 spies, signs in the zones. Sometimes days late, when you walk into a burned-out zone. Stay
