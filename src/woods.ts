@@ -6,7 +6,7 @@ import { GameState, buildingAt, debrisAt, hq, isConcrete, rectOf } from './state
 import { seasonOf } from './weather';
 
 export const WOODS_FULL = 3000; // the woods past the Sawmill, in wood
-const WOODS_REGROW = 0.01; // a day: the woods grow back a hundredth of what's missing
+const WOODS_REGROW = 0.02; // a day: the woods grow back a fiftieth of what's missing
 const WOODS_REGROW_MIN = 6; // and at least this much, unless they're full
 export const TREE_WOOD = 10; // one tree at the base
 const SAPLING_CHANCE = 0.25; // a day in spring and summer: a new tree comes up on bare soil

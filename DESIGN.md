@@ -1147,6 +1147,10 @@ We build in small slices so there's always something you can play and test.
      bottled water in the city, and thirst that's worse than hunger.*
    - *11c done: wood. Trees at the base, a Woodcutter's Shed, and the woods past the Sawmill
      that you and the factions all cut from.*
+   - *11d done: fire. The dark slows work, a Fire Barrel lights it, warms winter nights and
+     cooks for a Kitchen; rain puts it out and sparks catch wooden buildings. The factions burn
+     wood too, and freeze without it. Step 11 is done; what's left of 14.3 is listed at the end
+     of "How step 11 was built".*
 12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
     night watch (14.4).
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
@@ -1606,6 +1610,52 @@ Tests:
   it held and the woods fell to 550. Once they only cut what they can stack, each kept 170 to
   310 and the woods stayed nearly full (2,500 to 2,900). Nobody ran short of anything.
 - **On screen:** trees, the shed and the tree panel looked right; the top bar shows 🔩 and 🪵.
+
+**11d: fire** (new file `src/fire.ts`).
+
+- **The dark costs something now:** from 8 pm to 6 am, work (in buildings, building sites and
+  rubble) goes at 60% unless a burning fire is within 2 tiles. A building's panel says so at
+  night. Night owls still work faster at night.
+- **Fire Barrel:** 8 materials and 4 wood, 1 hour to build, 1 tile, no workers. At night it
+  burns half a wood an hour from the base's store and lights everything within 2 tiles.
+  - **Cooking:** a Kitchen touching a burning barrel cooks 25% more.
+  - **Morale:** if a fire burned last night, everyone's mood is 5 higher ("sitting round the
+    fire"). A winter night with no fire is 15 lower ("a freezing night").
+  - **Catches:** rain and storms put it out (it's lit again when they pass). With no wood
+    left, every fire goes out, with a message. Sparks can set a wooden building that touches it
+    alight (Shelter, Woodcutter's Shed, Watchtower, Common Room): about one night in 60, three
+    times as likely in a heat wave, and the building burns to the ground. The placing panel and
+    the barrel's panel both warn about it.
+  - **On screen:** live flames over the rim, smoke, and a warm pool of light at night.
+  - The top bar's wood rate includes what the fires are burning.
+- **The factions burn wood too,** by the same idea: a little every day (cooking, a fire at
+  night) and much more in winter. They stack 12 wood a person for it. With none left in
+  winter they freeze: it makes the news, and a quarter of days someone leaves for somewhere
+  warmer.
+- **The woods** now grow back a fiftieth of what's missing a day, so they hold up under the
+  factions' winters.
+
+Tests:
+
+- **The base bot, 12 runs of 70 days (through a winter):** with a Fire Barrel for every 4 work
+  buildings, bases grew to 41 to 60 people. At first the bot set barrels right next to
+  Shelters and lost 1 to 4 buildings a run to sparks; keeping a tile clear, it lost none.
+  It first starved itself once: at night the slower work made food look short and it moved
+  everyone onto the farms. It now judges food by day.
+- **Morale on a winter night:** with no fire everyone heads for 45, with one for 65.
+- **The factions over 180 days (three winters), 16 runs:** nobody died out. The Tollmen, who
+  have no farms or trees, ran out of wood in 6 of 48 winters; nobody else did. The woods stayed
+  between 1,750 and 2,250.
+- **On screen at night:** the barrel burned with smoke and light, the workshop next to it
+  worked at full speed and the far one showed "Dark out here: they work at 60% speed".
+
+**Left for later from 14.3:**
+
+- Dirty water, boiling it over a fire and sickness from it (with the river).
+- The river (fishing, water you fetch, floods), hunting, herbs for medicine, crows.
+- Wildfires in the woods, and smoke and firelight drawing the Hollows to the base (step 12,
+  when they come for the base).
+- Fire as a weapon: torches, burning barricades, burning nests (step 12).
 
 ### 14.4 The undead come for the base (step 12)
 

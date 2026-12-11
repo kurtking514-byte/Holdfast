@@ -168,6 +168,7 @@ export interface FactionRecord {
   people: number; // everyone alive, at home and posted in zones
   stock: Record<ResourceId, number>; // what they have: nothing comes from nowhere
   hungry: number; // days in a row with no food
+  cold?: boolean; // out of wood in winter
   recruit: number; // hours spent looking for newcomers toward the next one
   beds: number; // how many their home holds; they build more with spare materials
   gone: boolean; // scattered: nothing is left of them
@@ -242,7 +243,10 @@ export const LIFE: Record<FactionId, LifeDef> = {
 const EAT_PER_DAY = FOOD_PER_SURVIVOR_HOUR * 24; // the same as your people
 const DRINK_PER_DAY = WATER_PER_SURVIVOR_HOUR * 24; // and the same water
 const WATER_KEEP_DAYS = 4; // what they can store: barrels, tanks, bottles
-const WOOD_KEEP = 8; // firewood a person: what they cut and stack for the winter
+const WOOD_KEEP = 12; // firewood a person: what they cut and stack for the winter
+const BURN_PER_DAY = 0.15; // wood a person a day for cooking and a fire at night, like yours
+const BURN_WINTER = 0.6; // and this much more in winter, to keep from freezing
+const COLD_LEAVE = 0.25; // a day, with no wood in winter: someone goes off to somewhere warmer
 const WORK_PER_DAY = 16; // what one worker makes in a day: two thirds of yours, with no proper workshops
 const SEARCH_MULT = 1.5; // they look for newcomers on foot, a bit slower than a staffed Radio Tower
 const UPKEEP = 1; // materials a day for each person: fires, repairs, tools
@@ -402,6 +406,14 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   if (f.met && f.hungry === 1 && !wasHungry) news(s, `Word is ${nameIn(id)} have run out of ${dry && !starving ? 'water' : 'food'}.`, log, id);
   // Hunger drives one away each day, like at your base
   if (f.hungry > 0 && f.people > 0) leaves(s, id, log);
+  // Fires: a little wood every day, much more in winter. With none in winter, they freeze.
+  const winter = seasonOf(s) === 'winter';
+  f.stock.wood -= f.people * (BURN_PER_DAY + (winter ? BURN_WINTER : 0));
+  const freezing = winter && f.stock.wood < 0;
+  if (f.stock.wood < 0) f.stock.wood = 0;
+  if (freezing && !f.cold && f.met) news(s, `Word is ${nameIn(id)} have burned the last of their wood. They're freezing.`, log, id);
+  f.cold = freezing;
+  if (freezing && f.people > 0 && Math.random() < COLD_LEAVE) leaves(s, id, log);
   pullBack(s, id, log);
   // Newcomers: the same search as your radio, a bit slower, only while fed and with room
   if (!f.hungry && foodDays(f) >= FED_DAYS && waterDays(f) >= 2 && f.people < f.beds) {

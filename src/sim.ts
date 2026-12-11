@@ -15,6 +15,7 @@ import { factionsDay, factionsTrip } from './factions';
 import { directorDay } from './director';
 import { hollowsDay } from './hollows';
 import { TREE_WOOD, cutWoods, woodsDay } from './woods';
+import { FIRE_BURN, burning, cookMult, darkMult, fireTick } from './fire';
 import { SEASON_DAYS, SEASON_TEXT, WEATHER_TEXT, farmMult, isWet, rollWeather, seasonOf, seasonOn, spoilMult } from './weather';
 
 const SEASON_NEWS = {
@@ -134,7 +135,7 @@ export function buildingRates(s: GameState, b: Building): Rates {
     const v = s.survivors.find((x) => x.id === id);
     if (v) power += workerPower(v, d, isNight(s.time));
   }
-  const mult = (bonus ? d.bonus!.mult : 1) * needMult(s) * groundMult(s, b) * (b.type === 'farm' ? farmMult(s) : 1);
+  const mult = (bonus ? d.bonus!.mult : 1) * needMult(s) * darkMult(s, rectOf(b)) * cookMult(s, b) * groundMult(s, b) * (b.type === 'farm' ? farmMult(s) : 1);
   return {
     out: power * d.produces.perWorker * mult,
     inp: d.consumes ? power * d.consumes.perWorker * mult : 0,
@@ -158,6 +159,7 @@ export function netRates(s: GameState): Record<ResourceId, number> {
   }
   net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR;
   net.water += (s.res.water < waterCap(s) ? waterIn(s) : 0) - thirst(s);
+  net.wood -= s.buildings.filter((b) => burning(s, b)).length * FIRE_BURN;
   // Spoiling shows in the rate, so a big pile that stops growing makes sense
   net.food -= Math.max(0, s.res.food - foodKeeps(s)) * (FOOD_SPOIL_PER_DAY / 24) * spoilMult(s);
   return net;
@@ -227,7 +229,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     s.watch += dt * tower.workers.reduce((n, id) => {
       const v = s.survivors.find((x) => x.id === id);
       return n + (v ? workerPower(v, d, isNight(s.time)) : 0);
-    }, 0) * needMult(s);
+    }, 0) * needMult(s) * darkMult(s, rectOf(tower));
     if (s.watch >= WATCH_HOURS) {
       s.watch = 0;
       const z = near[0];
@@ -282,6 +284,12 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }
   }
 
+  // 2a. Fires: they burn wood at night, and sparks may catch a wooden building
+  fireTick(s, dt, log, (b) => {
+    for (const v of s.survivors) if (v.job === b.id) v.job = null;
+    s.buildings = s.buildings.filter((o) => o !== b);
+  });
+
   // 2b. Wounds, bites and morale
   wellbeingTick(s, dt, log, (v) => removeSurvivor(s, v));
 
@@ -334,7 +342,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
       power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v);
       gainXp(v, dt * (v.skill === 'builder' ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
     }
-    if (power > 0) site.work(power * hungerMult * dt);
+    if (power > 0) site.work(power * hungerMult * darkMult(s, site.rect) * dt);
   }
 
   // 4. Radio tower brings new survivors
@@ -347,7 +355,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }, 0);
     if (totalBeds(s) > s.survivors.length) {
       s.bedWarned = false;
-      s.radioTimer += power * hungerMult * siteOf(s).radioMult * dt;
+      s.radioTimer += power * hungerMult * darkMult(s, rectOf(radio)) * siteOf(s).radioMult * dt;
       if (s.radioTimer >= radioHours(s)) {
         s.radioTimer = 0;
         const v = makeSurvivor(s);

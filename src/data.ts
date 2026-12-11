@@ -3,7 +3,7 @@
 
 export type ResourceId = 'food' | 'materials' | 'wood' | 'ammo' | 'water';
 export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder' | 'medic' | 'shooter';
-export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed';
+export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed' | 'firebarrel';
 export type Cost = Partial<Record<ResourceId, number>>;
 
 export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
@@ -42,6 +42,7 @@ export interface BuildingDef {
   heals?: boolean; // clinic: treats wounds and bites
   trains?: boolean; // training hall: workers gain experience fast, and make nothing
   watches?: boolean; // watchtower: a lookout counts the undead in zones nearby
+  fire?: boolean; // a fire: burns wood at night for light and warmth
   water?: { rain?: number; steady?: number; holds?: number }; // per game hour: in the rain, or always; and how much it stores
   color: string;
   buildable: boolean;
@@ -132,6 +133,12 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     desc: 'Hard work to dig, then a steady 1.5 water an hour, enough for 9 people. A heat wave drops the water table: half as much.',
     w: 1, h: 1, cost: { materials: 35, wood: 10 }, buildHours: 14, workers: 0, water: { steady: 1.5 },
     color: '#7a7a80', buildable: true,
+  },
+  firebarrel: {
+    id: 'firebarrel', name: 'Fire Barrel', label: 'FIRE',
+    desc: 'An oil drum with holes punched in it. Burns half a wood an hour at night: everyone within 2 tiles keeps working at full speed, a Kitchen next to it cooks 25% more, and a fire at night keeps spirits up and the winter cold off. Rain puts it out. Sparks can set a wooden building next to it alight.',
+    w: 1, h: 1, cost: { materials: 8, wood: 4 }, buildHours: 1, workers: 0, fire: true,
+    color: '#c0602a', buildable: true,
   },
   woodshed: {
     id: 'woodshed', name: 'Woodcutter\'s Shed', label: 'WOOD',

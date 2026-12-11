@@ -3,6 +3,8 @@
 
 import { BUILDINGS, BuildingId } from '../data';
 import { canAfford, canPlace, GameState, hq, mostlyConcrete, newGame, newId, pay, totalBeds } from '../state';
+import { sparkRisk } from '../fire';
+import { isNight } from '../zones';
 import { netRates, tick } from '../sim';
 import type { SiteId } from '../data';
 
@@ -14,6 +16,8 @@ function spot(s: GameState, type: BuildingId, near?: BuildingId): { x: number; y
     if (!canPlace(s, type, x, y)) continue;
     let score = Math.hypot(x - anchor.x, y - anchor.y);
     if (type === 'farm' && mostlyConcrete(s, { x, y, w: d.w, h: d.h })) score += 30;
+    // A fire is kept a tile away from anything wooden
+    if (sparkRisk(s, type, { x, y, w: d.w, h: d.h })) continue;
     if (!best || score < best.score) best = { x, y, score };
   }
   return best;
@@ -51,6 +55,9 @@ function decideBuild(s: GameState): void {
   if (count(s, 'barrel') < Math.min(4, Math.floor(people / 3))) { place(s, 'barrel'); return; }
   if (!count(s, 'radio')) { place(s, 'radio'); return; }
   if (!count(s, 'woodshed') && people >= 5) { place(s, 'woodshed'); return; }
+  // A fire barrel among every few work buildings, once there's wood to spare
+  const workplaces = s.buildings.filter((b) => b.built && BUILDINGS[b.type].workers > 0).length;
+  if (count(s, 'firebarrel') < Math.floor(workplaces / 4) && s.res.wood > 40) { place(s, 'firebarrel', 'workshop'); return; }
   if (!count(s, 'workshop')) { place(s, 'workshop'); return; }
   if (totalBeds(s) <= people && count(s, 'radio')) { place(s, 'shelter'); return; }
   if (!count(s, 'kitchen') && count(s, 'farm')) { place(s, 'kitchen', 'farm'); return; }
@@ -83,7 +90,8 @@ function staff(s: GameState): void {
   const idle = () => s.survivors.filter((v) => v.job === null && !v.away && !(work && v.skill === 'builder'));
   const open = (t: BuildingId) => s.buildings.find((b) => b.built && b.type === t && b.workers.length < BUILDINGS[t].workers);
   const best = (t: BuildingId) => idle().sort((a, b) => (b.skill === BUILDINGS[t].skill ? 1 : 0) - (a.skill === BUILDINGS[t].skill ? 1 : 0))[0];
-  while (netRates(s).food < 0.8) {
+  // Rates drop after dark (work is slower away from a fire): judge food by day, unless it's running out
+  while (netRates(s).food < 0.8 && (!isNight(s.time) || s.res.food < 30)) {
     const b = open('kitchen') ?? open('farm');
     const v = b && best(b.type);
     if (!b || !v) break;

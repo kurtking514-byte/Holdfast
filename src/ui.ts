@@ -22,7 +22,8 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 import { portraitUrl } from './people';
 import { noiseText, streetsText } from './hollows';
 import { skyText } from './weather';
-import { Survivor, clearHours } from './state';
+import { Survivor, clearHours, touches } from './state';
+import { DARK_MULT, FIRE_BURN, FIRE_REACH, WOODEN, litAt, rainedOut } from './fire';
 import { TREE_WOOD, woodsText } from './woods';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
@@ -72,7 +73,7 @@ export function buildMenuHtml(s: GameState): string {
 }
 
 /** onConcrete: for a farm at the chosen spot, whether it would sit mostly on concrete. */
-export function placeHtml(type: BuildingId, chosen: boolean, ok: boolean, onConcrete = false): string {
+export function placeHtml(type: BuildingId, chosen: boolean, ok: boolean, onConcrete = false, sparks = false): string {
   const d = BUILDINGS[type];
   const msg = !chosen
     ? 'Tap the map where you want it.'
@@ -85,7 +86,7 @@ export function placeHtml(type: BuildingId, chosen: boolean, ok: boolean, onConc
       : '<p class="good">✓ On soil.</p>'
     : '';
   return `${head(`Place ${d.name} (${d.w}×${d.h})`)}
-    <p class="hint">${msg}</p>${ground}
+    <p class="hint">${msg}</p>${ground}${chosen && ok && sparks ? `<p class="bad">⚠ Right next to ${BUILDINGS[type].fire ? 'a wooden building' : 'a Fire Barrel'}: sparks could set it alight. Leave a tile between them.</p>` : ''}
     <div class="row">
       <button class="btn primary" data-action="place-ok" ${chosen && ok ? '' : 'disabled'}>✓ Build here</button>
       <button class="btn" data-action="close">Cancel</button>
@@ -113,6 +114,19 @@ export function buildingHtml(s: GameState, b: Building): string {
     if (d.water.rain && !now) html += '<p class="hint">Dry today. It fills when it rains (not in winter, when it freezes).</p>';
   }
 
+  if (d.fire) {
+    const state = !isNight(s.time) ? 'Cold for now: it\'s lit at dusk (8 pm) and burns until dawn.'
+      : rainedOut(s) ? 'Out: the rain put it out.'
+      : s.res.wood <= 0 ? 'Out: no wood to burn.'
+      : 'Burning.';
+    html += `<p>🔥 ${state}</p><p class="hint">🪵 ${Math.floor(s.res.wood)} wood left. Each burning barrel uses ${FIRE_BURN} an hour at night.</p>`;
+    const r = rectOf(b);
+    const risky = s.buildings.filter((o) => o.built && WOODEN.includes(o.type) && touches(r, rectOf(o)));
+    if (risky.length) html += `<p class="hint warn">⚠ Right next to the ${risky.map((o) => BUILDINGS[o.type].name).join(' and ')}: sparks could set ${risky.length > 1 ? 'them' : 'it'} alight. Keep a tile between them.</p>`;
+  }
+  if (d.workers > 0 && b.type !== 'hq' && isNight(s.time) && !litAt(s, rectOf(b))) {
+    html += `<p class="hint">🌙 Dark out here: they work at ${Math.round(DARK_MULT * 100)}% speed at night. A burning Fire Barrel within ${FIRE_REACH} tiles keeps them going.</p>`;
+  }
   if (d.workers > 0) {
     const slots: string[] = [];
     for (let i = 0; i < d.workers; i++) {

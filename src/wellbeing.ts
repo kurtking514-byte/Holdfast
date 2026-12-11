@@ -3,6 +3,7 @@
 
 import { BUILDINGS } from './data';
 import type { GameState, Survivor } from './state';
+import { seasonOf } from './weather';
 
 type Log = (msg: string) => void;
 
@@ -22,6 +23,9 @@ export const W = {
   COMMONS: 8, // a Common Room
   LEADER: 8, // a leader at the base
   HUNGRY: -30,
+  THIRSTY: -35,
+  FIRE: 5, // a fire burned last night: people sat round it
+  COLD: -15, // a winter night with no fire
   HURT: -10,
   BITTEN: -15,
   LOW: 30, // below this they work slower and may panic
@@ -73,6 +77,17 @@ export function moraleTarget(s: GameState, v: Survivor): { target: number; why: 
   if (s.res.food <= 0.001) {
     t += W.HUNGRY;
     why.push(`${W.HUNGRY} no food`);
+  }
+  if (s.res.water <= 0.001) {
+    t += W.THIRSTY;
+    why.push(`${W.THIRSTY} no water`);
+  }
+  if (s.fireNight) {
+    t += W.FIRE;
+    why.push(`+${W.FIRE} sitting round the fire last night`);
+  } else if (seasonOf(s) === 'winter') {
+    t += W.COLD;
+    why.push(`${W.COLD} a freezing night with no fire`);
   }
   if (v.injury >= W.BAD_HURT) {
     t += W.HURT;

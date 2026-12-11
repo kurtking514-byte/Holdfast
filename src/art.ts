@@ -7,7 +7,7 @@ import { BuildingId, SKILLS, SiteId, SkillId } from './data';
 const ART = '/art-local/zat/';
 
 export type Img = HTMLImageElement | HTMLCanvasElement;
-export type SmallId = 'barrel' | 'well'; // small things on the ground, not houses
+export type SmallId = 'barrel' | 'well' | 'firebarrel'; // small things on the ground, not houses
 export type HouseId = Exclude<BuildingId, 'hq' | 'farm' | SmallId>;
 
 /** Points on a house sprite (in its own pixels) where the game adds smoke and light. */
@@ -175,7 +175,7 @@ export async function loadArt(): Promise<Art | null> {
       hqs,
       concrete,
       houses,
-      smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade) },
+      smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade), firebarrel: recolor(makeFireBarrel(), grade) },
       trees: [0, 1, 2, 3].map((i) => recolor(makeTree(i), grade)),
       survivors,
       rubble,
@@ -271,6 +271,27 @@ function makeBarrel(): HTMLCanvasElement {
   px('#2a2e30', 4, 4, 6, 1); // the hole
   px('#141a20', 11, 14, 3, 2); // tap
   px('#a0a090', 12, 14, 1, 1);
+  return c;
+}
+
+/** A rusty oil drum with holes punched round it, black with soot at the top. The flames are drawn live. */
+function makeFireBarrel(): HTMLCanvasElement {
+  const [c, x] = canvasOf(14, 22);
+  const px = (color: string, x0: number, y0: number, w: number, h: number) => {
+    x.fillStyle = color;
+    x.fillRect(x0, y0, w, h);
+  };
+  px('rgba(0,0,0,0.35)', 1, 20, 12, 2); // shadow
+  px('#141210', 1, 6, 12, 15); // outline
+  px('#6a3a22', 2, 7, 10, 13); // rust
+  px('#8a4e2c', 3, 7, 3, 13); // light side
+  px('#4a2818', 10, 7, 1, 13);
+  px('#1e1612', 2, 7, 10, 3); // soot
+  for (const yy of [11, 16]) px('#3a2014', 2, yy, 10, 1); // ribs
+  for (const [hx, hy] of [[4, 13], [8, 13], [6, 18]]) px('#2a1a10', hx, hy, 2, 2); // punched holes
+  px('#141210', 0, 5, 14, 2); // rim
+  px('#5a4a40', 1, 5, 12, 1);
+  px('#0e0a08', 2, 6, 10, 1); // the dark inside
   return c;
 }
 

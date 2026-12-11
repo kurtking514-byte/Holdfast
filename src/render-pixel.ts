@@ -3,6 +3,7 @@
 
 import { BUILDINGS, BuildingId, MAP_SIZE, SiteId } from './data';
 import { Building, GameState, Rect, Survivor, buildingName, clearHours, isConcrete, rectOf } from './state';
+import { burning } from './fire';
 import { siteKeyBuilding, siteKeyDebris } from './sim';
 import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, SmallId, canvasOf, clamp, lerp, seeded } from './art';
 import { Camera, TILE, View, Viewport, WORLD, viewport } from './view';
@@ -291,7 +292,16 @@ function dust(r: Rect): void {
   particles.push({ x: (r.x + Math.random() * r.w) * TILE, y: (r.y + r.h) * TILE - rand(1, 6), z: 0, vx: rand(-4, 4), vz: rand(4, 9), life: 0, max: rand(0.6, 1.1), kind: 'dust' });
 }
 
+/** The fire barrels burning right now, worked out once a frame. */
+let fires = new Set<number>();
+
 function updateParticles(s: GameState, dt: number): void {
+  fires = new Set(s.buildings.filter((b) => burning(s, b)).map((b) => b.id));
+  for (const b of s.buildings) {
+    if (!fires.has(b.id)) continue;
+    const p = spritePosOf(b);
+    emit(`f${b.id}`, 0.5, dt, () => smoke(p.x + 7, p.y + 1));
+  }
   const working = new Set(s.survivors.map((v) => v.site).filter(Boolean));
   for (const b of s.buildings) {
     const r = rectOf(b);
@@ -349,7 +359,7 @@ function farmTiles(b: Building, s: GameState, t: number, frac: number, ghost = f
 function houseOf(type: BuildingId): Img | null {
   if (type === 'hq') return art.hqs[site];
   if (type === 'farm') return null;
-  if (type === 'barrel' || type === 'well') return art.smalls[type as SmallId];
+  if (type in art.smalls) return art.smalls[type as SmallId];
   return art.houses[type as HouseId];
 }
 
@@ -389,6 +399,16 @@ function drawBuilding(b: Building, t: number): void {
   const p = spritePosOf(b);
   if (b.built) {
     sprite(im, p.x, p.y);
+    if (fires.has(b.id)) {
+      // Flames licking over the rim, flickering
+      for (let i = 0; i < 5; i++) {
+        const h = 2 + Math.round(2.5 + 2.5 * Math.sin(t * (9 + i * 2.3) + i * 1.7));
+        const fx = p.x + 3 + i * 2;
+        rect(fx, p.y + 5 - h, 2, h, '#c0401a');
+        if (h > 2) rect(fx, p.y + 6 - h, 2, h - 2, '#ff8a2a');
+        if (h > 4) rect(fx, p.y + 7 - h, 1, h - 4, '#ffd34a');
+      }
+    }
     if (b.type === 'radio' && b.workers.length && Math.sin(t * 4) > 0.3) {
       const bc = HOUSE_SPOTS.radio.beacon!;
       rect(p.x + bc.x, p.y + bc.y, 1, 1, '#ff3a26');
@@ -492,6 +512,13 @@ function drawLighting(s: GameState, t: number): number {
           const bc = HOUSE_SPOTS.radio.beacon!;
           glow(p.x + bc.x, p.y + bc.y, 12, '255,50,30', 0.9 * dark);
         }
+      } else if (fires.has(bd.id)) {
+        // A fire barrel lights up everything within 2 tiles
+        const p = spritePosOf(bd);
+        const f2 = flick * (0.94 + 0.06 * Math.sin(t * 21 + bd.id));
+        glow(p.x + 7, p.y + 8, 88 * f2, '255,150,70', 1 * dark);
+        glow(p.x + 7, p.y + 8, 60 * f2, '255,170,90', 1 * dark);
+        glow(p.x + 7, p.y + 2, 30 * f2, '255,214,120', 1 * dark);
       } else if (!bd.built && working.has(siteKeyBuilding(bd))) {
         // A work lamp on busy building sites
         glow(fx + (d.w * TILE) / 2, fy + d.h * TILE - 4, 38, '255,226,170', 0.55 * dark);
@@ -618,7 +645,7 @@ function spritePosTop(b: Building): number {
   if (b.type === 'farm') return b.y * TILE;
   const p = spritePosOf(b);
   // Small houses have empty space above the roof unless they have a chimney or mast
-  return b.type === 'hq' || b.type === 'kitchen' || b.type === 'radio' || b.type === 'tower' || b.type === 'barrel' || b.type === 'well' ? p.y : p.y + 11;
+  return b.type === 'hq' || b.type === 'kitchen' || b.type === 'radio' || b.type === 'tower' || b.type in art.smalls ? p.y : p.y + 11;
 }
 
 // ---------- The frame ----------

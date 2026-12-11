@@ -7,6 +7,7 @@ import {
   newId, pay, rectOf, refund, saveGame,
 } from './state';
 import { gainXp, removeSurvivor, tick } from './sim';
+import { sparkRisk } from './fire';
 import { XP } from './traits';
 import { GEAR, GearId, GearSlot, equip, unequip } from './gear';
 import { W as WB, letGo, moraleAll } from './wellbeing';
@@ -668,7 +669,8 @@ function renderUI(): void {
     const chosen = mode.x !== null && mode.y !== null;
     const d = BUILDINGS[mode.type];
     const concrete = chosen && mostlyConcrete(s, { x: mode.x!, y: mode.y!, w: d.w, h: d.h });
-    sheet = placeHtml(mode.type, chosen, chosen && canPlace(s, mode.type, mode.x!, mode.y!), concrete);
+    const sparks = chosen && sparkRisk(s, mode.type, { x: mode.x!, y: mode.y!, w: d.w, h: d.h });
+    sheet = placeHtml(mode.type, chosen, chosen && canPlace(s, mode.type, mode.x!, mode.y!), concrete, sparks);
   } else if (mode.kind === 'building') sheet = buildingHtml(s, selectedBuilding()!);
   else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
   else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE);

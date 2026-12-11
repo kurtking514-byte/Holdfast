@@ -88,6 +88,8 @@ export interface GameState {
   thirstHours: number; // hours with no water
   thirstWarned: boolean; // told the player water is low or out
   woods: number; // wood left in the woods past the Sawmill, shared by everyone
+  fireTonight: boolean | null; // did a fire burn tonight (null by day)
+  fireNight: boolean; // did one burn last night: warm, or a cold night
   radioTimer: number;
   watch: number; // Watchtower: lookout hours toward counting the next zone
   bedWarned: boolean;
@@ -203,6 +205,8 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     thirstHours: 0,
     thirstWarned: false,
     woods: WOODS_FULL,
+    fireTonight: null,
+    fireNight: false,
     radioTimer: 0,
     watch: 0,
     bedWarned: false,
@@ -398,6 +402,8 @@ export function loadGame(): GameState | null {
         placeTrees(game, siteOf(game).trees);
       }
       game.woods ??= WOODS_FULL;
+      game.fireTonight ??= null;
+      game.fireNight ??= false;
       game.thirstHours ??= 0;
       game.thirstWarned ??= false;
       game.gear ??= [];
