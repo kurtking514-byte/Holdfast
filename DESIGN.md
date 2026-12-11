@@ -1010,7 +1010,7 @@ danger level on days 2 to 14, charging the nearest undead with knives (a careles
 | The guide asked for a Radio Tower the Farmstead couldn't afford yet. | A rubble step comes first (see 9c). The squad step no longer says they take food. |
 
 - **Still open:** materials and ammo keep piling up at the base, because nothing there uses
-  them up yet. Undead attacks on the base (section 4) will be the main use. Until those exist,
+  them up yet. Undead attacks on the base (sections 2 and 5) will be the main use. Until those exist,
   the city is where you spend them.
 
 ---
