@@ -1133,6 +1133,8 @@ We build in small slices so there's always something you can play and test.
      trades, rewards, tolls and raids move real supplies (section 14.2, "How step 10 was built").*
    - *10b done: the guards in a zone are real members posted from home, with ammo from their
      faction's stores. The ones you kill are gone for good.*
+   - *10c done: faction wars are fought with real fighters and real bullets. The dead are gone,
+     and a faction with 2 or fewer left gives up and is gone.*
 11. **Nature, water, wood and fire:** natural resources, water as a need, wood and scrap, fire,
     weather and seasons, for everyone (14.3).
 12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
@@ -1297,6 +1299,45 @@ Tests:
   the faction had people. The Tollmen swing the most (9 to 22 people), since they live off tolls.
 - **Fights against 5 Tollmen guards in the Diner, 4 runs:** the Tollmen went from 14 people to
   9 each time, and lost 5 to 15 ammo plus what the dead carried. The zone was free afterwards.
+
+**10c: wars with real numbers.** The 55% dice roll is gone. When a faction attacks a zone:
+
+- **Who attacks:** only a faction with at least 3 spare people, 3 ammo for each of them, and a
+  band at least 2 bigger than the guards. They count the guards from outside, so they sometimes
+  guess wrong and attack a zone they can't take. Hungry factions are 2.5 times as keen to
+  attack (they need what the zone makes); factions of 20 or more are 1.5 times as keen.
+- **The band:** up to 8 people, carrying twice their usual guard ammo from their stores. The
+  guards carry their usual ammo.
+- **The fight:** up to 8 rounds.
+  - Each round, everyone with a bullet fires one, and the rest close in with knives.
+  - Guards in cover are hit less (10% a shot) than attackers in the open (22%).
+  - Guards run home once they're outnumbered three to one and taking losses.
+  - Attackers break once half of them are down, and go home if they haven't won after 8 rounds.
+- **After the fight:**
+  - Of those who went down, 60% die and the rest are carried home wounded. Mercy Ward, being
+    doctors, lose only 30% of theirs.
+  - The dead's ammo is lost, and the living bring back what they didn't fire.
+  - Winners post up to the usual guards there and send the rest home. With fewer than 2 to
+    post, they only drive the others out and the zone is left empty.
+- **The news gives the cost:** "The Tollmen took it from Mercy Ward. 3 dead (1 of the Tollmen,
+  2 of Mercy Ward)."
+- **A call for help (plea) is real:**
+  - Your 10 ammo goes straight to the fight, and with it they can send up to 3 more of their own
+    people from home.
+  - In tests, Mercy Ward's 3 guards held the Diner against the Tollmen 1% of the time alone and
+    69% with your ammo. The Choir's 4 went from 12% to 83%, and the Grid's 4 against the Choir
+    from 47% to 98%.
+- **Giving up:** a faction down to 2 people leaves its home. The last of them go to a group
+  that isn't their enemy, if one has room. A faction that's gone shows on the map as
+  "Empty. Overrun". Walking into a dead faction's home needs a fight map for it, which is left
+  for later.
+
+Tests: 16 runs of 90 days with no player (all factions met, every call for help refused):
+
+- 178 fights: the attackers won 76%, and 248 people died across the city.
+- Mercy Ward were wiped out in 2 runs; nobody else died out.
+- Average people on day 90: Choir 27, Grid 19, Mercy Ward 17, Tollmen 14. The quiet Choir, who
+  farm and stay home, end up the biggest, just as section 14.2 hoped.
 
 ### 14.3 Nature, water, wood and fire (step 11)
 

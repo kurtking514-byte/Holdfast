@@ -170,6 +170,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     if (!id) continue;
     const f = s.factions[id];
     const d = FACTIONS[id];
+    const gone = !!f.gone;
     const x = sx(z.x);
     const y = sy(z.y);
     const size = 9 * k;
@@ -184,9 +185,9 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.fillRect(x - size / 2 - k, y - size / 2 - k, size + 2 * k, size + 2 * k);
     ctx.fillStyle = f.met ? '#24221e' : '#2a2824';
     ctx.fillRect(x - size / 2, y - size / 2, size, size);
-    ctx.fillStyle = f.met ? d.color : '#9a988c';
+    ctx.fillStyle = f.met && !gone ? d.color : '#9a988c';
     ctx.fillRect(x - size / 2, y - size / 2, size, k);
-    if (f.met) {
+    if (f.met && !gone) {
       // A light in their window, so the place looks lived in
       ctx.fillStyle = Math.floor(time * 0.7 + z.x) % 3 ? d.color : '#fff2b0';
       ctx.fillRect(x + size / 2 - 2 * k, y - size / 2 + 2 * k, k, k);
@@ -194,11 +195,11 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.font = `${Math.round(size * 0.62)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = f.met ? d.color : '#9a988c';
-    ctx.fillText(f.met ? d.icon : '?', x, y + k * 0.5);
+    ctx.fillStyle = f.met && !gone ? d.color : '#9a988c';
+    ctx.fillText(gone ? '☠' : f.met ? d.icon : '?', x, y + k * 0.5);
     label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
     const mood = moodOf(f.score);
-    label(f.met ? `${d.name} · ${mood}` : 'Not scouted', x, y + size / 2 + 4 + fontBig, fontSmall, f.met ? MOOD_COLOR[mood] : '#9a988c');
+    label(gone ? 'Empty. Overrun' : f.met ? `${d.name} · ${mood}` : 'Not scouted', x, y + size / 2 + 4 + fontBig, fontSmall, gone ? '#9a988c' : f.met ? MOOD_COLOR[mood] : '#9a988c');
   }
 
   // Your base

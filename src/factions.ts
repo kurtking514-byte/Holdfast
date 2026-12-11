@@ -357,8 +357,9 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
       f.people++;
     }
   }
-  if (f.people <= 0) scatter(s, id, log);
+  if (f.people <= GIVE_UP) scatter(s, id, log);
 }
+const GIVE_UP = 2; // this few left, and they give up on the place
 
 /**
  * How a faction's workers split their day, by what they're short of: everyone farms when food
@@ -425,13 +426,21 @@ function leaves(s: GameState, id: FactionId, log: Log): void {
 /** A faction with nobody left is gone: what it held is free again. */
 function scatter(s: GameState, id: FactionId, log: Log): void {
   const f = s.factions[id];
+  // The last few go where there's food and room, if anywhere
+  let joined = 0;
+  for (let i = 0; i < f.people; i++) {
+    const to = FACTION_IDS.filter((o) => o !== id && !s.factions[o].gone && relation(id, o) >= 0 && s.factions[o].people < s.factions[o].beds);
+    if (!to.length) break;
+    s.factions[to[Math.floor(Math.random() * to.length)]].people++;
+    joined++;
+  }
   f.gone = true;
   f.people = 0;
   f.request = null;
   for (const z of heldBy(s, id)) abandon(s, z);
   s.truces = s.truces.filter((t) => t.a !== id && t.b !== id);
   if (s.event?.faction === id || s.event?.other === id) s.event = null;
-  news(s, f.met ? `${FACTIONS[id].name} are gone. Nobody is left at ${the(homeZone(id).name)}.` : `Nobody is left at ${the(homeZone(id).name)}. Whoever lived there is gone.`, log, f.met ? id : undefined);
+  news(s, f.met ? `${FACTIONS[id].name} are gone. Nobody is left at ${the(homeZone(id).name)}.${joined ? ' The last of them went to live with others.' : ''}` : `Nobody is left at ${the(homeZone(id).name)}. Whoever lived there is gone.`, log, f.met ? id : undefined);
 }
 
 /** What you can tell about a faction from outside, in words. */
@@ -654,7 +663,14 @@ const CITY_WAR_CHANCE = 0.4; // per day, that some faction makes a move
 const MAX_HELD = 2; // zones each faction holds outside its home
 const EXPAND_RANGE = 4.5; // map cells from their home
 const ATTACK_RANGE = 5.5;
-const ATTACK_WINS = 0.55;
+const BAND_MAX = 8; // the most a faction sends to take a zone
+const WAR_CARRY = 2; // they carry twice their usual guard ammo to a fight they started
+const HIT_OPEN = 0.22; // the chance a shot at someone in the open drops them
+const HIT_COVER = 0.1; // defenders shoot from cover
+const HELP_PEOPLE = 3; // the extra people a faction you sent ammo to can send to the fight
+const ROUNDS = 8; // a night's fighting; attackers who haven't won by then go home
+/** Of those who go down in a fight, the share who die: the rest are wounded and carried home. Mercy Ward saves most of theirs. */
+const DIES: Record<FactionId, number> = { tollmen: 0.6, choir: 0.6, grid: 0.6, mercy: 0.3 };
 /** How keen each faction is to attack: the Tollmen live for it, Mercy Ward only in need. */
 const AGGRESSION: Record<FactionId, number> = { tollmen: 1, grid: 0.6, choir: 0.35, mercy: 0.15 };
 
@@ -700,12 +716,19 @@ function cityWar(s: GameState, log: Log): void {
         } });
       }
     }
-    // Attack a zone an enemy holds
+    // Attack a zone an enemy holds, if they have the people and the bullets for it
+    const f = s.factions[id];
+    const band = Math.min(BAND_MAX, spare(s, id));
+    const mood = f.hungry > 0 || foodDays(f) < 2 ? 2.5 : f.people >= 20 ? 1.5 : 1; // hunger makes them desperate, numbers make them bold
     for (const enemy of FACTION_IDS) {
       if (enemy === id || s.factions[enemy].gone || relation(id, enemy) >= 0 || truced(s, id, enemy)) continue;
       for (const zone of heldBy(s, enemy)) {
         if (zone === busy || homeDist(id, zone) > ATTACK_RANGE || heldBy(s, id).length >= MAX_HELD + 1) continue;
-        moves.push({ w: AGGRESSION[id], go: () => attackOrPlea(s, id, enemy, zone, log) });
+        // They only pick fights they think they can win: clearly more people than the guards (as
+        // best they can count them from outside, so they sometimes guess wrong), and ammo to spare
+        const guess = Math.max(1, (s.city[zone].guards ?? 0) - 1 + Math.floor(Math.random() * 3));
+        if (band < 3 || band < guess + 2 || f.stock.ammo < band * 3) continue;
+        moves.push({ w: AGGRESSION[id] * mood, go: () => attackOrPlea(s, id, enemy, zone, log) });
       }
     }
   }
@@ -729,15 +752,79 @@ function attackOrPlea(s: GameState, attacker: FactionId, defender: FactionId, zo
   fightOver(s, attacker, defender, zone, log);
 }
 
-/** A faction attacks a zone its enemy holds. The noise brings Hollows to the zones around it. */
-function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone: string, log: Log, wins = ATTACK_WINS): void {
+/** A count of successes in n tries. */
+function hits(n: number, p: number): number {
+  let k = 0;
+  for (let i = 0; i < n; i++) if (Math.random() < p) k++;
+  return k;
+}
+
+/** The result of a night's fighting between two factions. */
+export interface Battle { won: boolean; sent: number; guards: number; deadA: number; deadD: number; shots: number }
+
+/**
+ * A night's fighting over a zone, with real people and real bullets. The attackers send a band
+ * from home with ammo from their stores; the guards fight from cover with theirs. Every shot is
+ * spent, the dead are gone for good, and a side that loses half its people breaks and runs.
+ */
+export function battle(s: GameState, attacker: FactionId, defender: FactionId, zone: string, help = 0): Battle {
+  const fa = s.factions[attacker];
+  const fd = s.factions[defender];
   const r = s.city[zone];
-  const z = cityZone(zone)!;
-  const won = Math.random() < wins;
-  if (won) {
-    abandon(s, zone);
-    if (!post(s, attacker, zone)) r.undead = 0; // too few to stay: they just drove the others out
+  const sent = Math.max(1, Math.min(BAND_MAX, spare(s, attacker)));
+  // With your ammo in hand, the defenders can send more of their own from home to hold the line
+  if (help) r.guards = (r.guards ?? 0) + Math.min(HELP_PEOPLE, spare(s, defender));
+  const guards = r.guards ?? 0;
+  let ammoA = Math.min(Math.floor(fa.stock.ammo), sent * GUARD_AMMO[attacker] * WAR_CARRY);
+  let ammoD = Math.min(Math.floor(fd.stock.ammo), Math.max(1, guards) * GUARD_AMMO[defender] + help);
+  fa.stock.ammo -= ammoA;
+  fd.stock.ammo -= ammoD;
+  let a = sent;
+  let d = guards;
+  let shots = 0;
+  let won = d <= 0;
+  for (let round = 0; round < ROUNDS && !won && a > 0; round++) {
+    // Whoever has a bullet fires one; the rest close in with knives, or hold the door
+    const shotA = Math.min(a, ammoA);
+    const shotD = Math.min(d, ammoD);
+    ammoA -= shotA;
+    ammoD -= shotD;
+    shots += shotA + shotD;
+    const downD = Math.min(d, hits(shotA, HIT_COVER) + hits(a - shotA, 0.05));
+    const downA = Math.min(a, hits(shotD, HIT_OPEN) + hits(d - shotD, 0.08));
+    d -= downD;
+    a -= downA;
+    if (d <= 0 || (downD > 0 && a >= d * 3)) won = true; // outnumbered three to one and bleeding: the guards run home
+    else if (sent - a >= Math.ceil(sent / 2)) break; // the attackers break
   }
+  won = won && a > 0;
+  const deadA = hits(sent - a, DIES[attacker]);
+  const deadD = hits(guards - d, DIES[defender]);
+  fa.people = Math.max(0, fa.people - deadA);
+  fd.people = Math.max(0, fd.people - deadD);
+  // What the living didn't fire goes back to their stores; what the dead carried is lost
+  fa.stock.ammo += Math.floor(ammoA * ((sent - deadA) / sent));
+  fd.stock.ammo += Math.floor(ammoD * (guards ? (guards - deadD) / guards : 1));
+  if (won) {
+    abandon(s, zone); // the guards still standing walk home
+    const stay = Math.min(a, guardsWanted(attacker, zone));
+    if (stay >= 2) {
+      r.holder = attacker;
+      r.guards = stay;
+      cancelClears(s, zone);
+    }
+  } else r.guards = d;
+  if (!r.guards && r.holder === defender) abandon(s, zone);
+  return { won, sent, guards, deadA, deadD, shots };
+}
+
+const dead = (n: number) => (n === 0 ? 'nobody died' : n === 1 ? 'one dead' : `${n} dead`);
+
+/** A faction attacks a zone its enemy holds. The noise brings Hollows to the zones around it. */
+function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone: string, log: Log, help = 0): void {
+  const z = cityZone(zone)!;
+  const b = battle(s, attacker, defender, zone, help);
+  const won = b.won;
   // Gunfire carries: the zones nearby fill up a little
   for (const o of zonesFor(s.site)) {
     const or = s.city[o.id];
@@ -747,10 +834,12 @@ function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone:
   const a = who(s, attacker, true);
   const d = who(s, defender);
   const known = s.factions[attacker].met || s.factions[defender].met;
+  const toll = ` ${cap(dead(b.deadA + b.deadD))}${b.deadA + b.deadD && s.factions[attacker].met && s.factions[defender].met ? ` (${b.deadA} of ${nameIn(attacker)}, ${b.deadD} of ${nameIn(defender)})` : ''}.`;
   const text = won
-    ? `Gunfire at ${the(z.name)} last night. ${a} took it from ${d}.`
-    : `Gunfire at ${the(z.name)} last night. ${a} attacked ${d} there and ${s.factions[attacker].met && attacker !== 'mercy' ? 'were' : 'was'} driven off.`;
-  news(s, known ? text : `Gunfire at ${the(z.name)} all night. Somebody is fighting somebody.`, log);
+    ? `Gunfire at ${the(z.name)} last night. ${a} took it from ${d}.${toll}`
+    : `Gunfire at ${the(z.name)} last night. ${a} attacked ${d} there and ${s.factions[attacker].met && attacker !== 'mercy' ? 'were' : 'was'} driven off.${toll}`;
+  news(s, known ? text : `Gunfire at ${the(z.name)} all night. Somebody is fighting somebody.${b.deadA + b.deadD ? ' People died.' : ''}`, log);
+  for (const id of [attacker, defender]) if (s.factions[id].people <= 0 && !s.factions[id].gone) scatter(s, id, log);
   // What you know grows: now you know these two don't get along
   if (s.factions[attacker].met && s.factions[defender].met) {
     s.factions[attacker].knowRivals = true;
@@ -907,7 +996,7 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
       f.stock.ammo += PLEA_AMMO;
       moodChange(s, e.faction, 10, log);
       moodChange(s, attacker, -8, null, false);
-      fightOver(s, attacker, e.faction, e.zone!, log, 0.2);
+      fightOver(s, attacker, e.faction, e.zone!, log, PLEA_AMMO); // your ammo goes straight to the fight
     } else {
       moodChange(s, e.faction, -4, log);
       fightOver(s, attacker, e.faction, e.zone!, log);
