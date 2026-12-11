@@ -789,8 +789,8 @@ window.addEventListener('resize', resize);
 // Phones only allow sound after a tap
 window.addEventListener('pointerdown', unlockSound);
 // In the built game, keep a copy on the phone so it opens offline (not while developing,
-// where it would serve stale code)
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// where it would serve stale code, and not in the Android app, which carries its own files)
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !('Capacitor' in window)) {
   // The browser's list of loaded files stops at 250 by default, and the art alone is over 300
   performance.setResourceTimingBufferSize?.(2000);
   window.addEventListener('load', () => {

@@ -3,3 +3,6 @@ dist
 
 # Art packs whose license doesn't allow sharing the files
 public/art-local/
+
+# The Android build copies the whole game (art included) here: never commit it
+android/app/src/main/assets/public/

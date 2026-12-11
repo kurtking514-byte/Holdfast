@@ -1,0 +1,9 @@
+{
+  "appId": "com.holdfast.game",
+  "appName": "Holdfast",
+  "webDir": "dist",
+  "backgroundColor": "#1a1c18",
+  "android": {
+    "backgroundColor": "#1a1c18"
+  }
+}
