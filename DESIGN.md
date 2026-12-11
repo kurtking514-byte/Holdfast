@@ -1013,6 +1013,23 @@ danger level on days 2 to 14, charging the nearest undead with knives (a careles
   them up yet. Undead attacks on the base (sections 2 and 5) will be the main use. Until those exist,
   the city is where you spend them.
 
+### An installable phone app (9e)
+
+- The game is now a **web app** a phone can install: an app file (public/manifest.webmanifest)
+  with the name, a pixel-art icon (the barn, a lit window, a red moon, one Hollow at the
+  fence) and full screen, plus Apple's home-screen tags.
+- An **offline helper** (public/sw.js) saves a copy of the game on the phone: the page, code,
+  styles, icons and art. After the first visit it opens with no internet. The page itself is
+  fetched fresh when there is a connection, so updates still arrive.
+- It only runs in the **built** game (`npm run build`), not while developing, where it would
+  keep serving old code. `npm run preview`, or the "holdfast-built" preview server, serves
+  the built game.
+- **First test:** with the server switched off, the built game still opened with all its art.
+- **Catch:** phones only install apps and allow the offline helper on a secure (https) web
+  address. On the home network over plain http it still plays, but it can't be installed.
+  Installing needs the game hosted somewhere with https. The art pack (public/art-local)
+  can't be shared, so a public copy would use the simple graphics unless the art is replaced.
+
 ---
 
 ## 10. Phone controls
@@ -1084,6 +1101,8 @@ We build in small slices so there's always something you can play and test.
    - *9c done: the first-days guide (section 9b).*
    - *9d done: a balance pass with a test player: a slower radio for big groups, spoiling
      food, double zone income, gentler first zones (section 9b).*
+   - *9e done: an installable web app with an icon that works offline (section 9b). Step 9
+     is done; hosting it on https is still to decide.*
 
 ---
 

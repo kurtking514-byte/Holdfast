@@ -788,6 +788,20 @@ function frame(now: number): void {
 window.addEventListener('resize', resize);
 // Phones only allow sound after a tap
 window.addEventListener('pointerdown', unlockSound);
+// In the built game, keep a copy on the phone so it opens offline (not while developing,
+// where it would serve stale code)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // The browser's list of loaded files stops at 250 by default, and the art alone is over 300
+  performance.setResourceTimingBufferSize?.(2000);
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('./sw.js');
+    // Files loaded before the helper was running: hand it the list once it's ready, and again
+    // after the art has loaded
+    const keep = () => navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ keep: performance.getEntriesByType('resource').map((r) => r.name) }));
+    void keep();
+    setTimeout(() => void keep(), 8000);
+  });
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveNow();
 });
