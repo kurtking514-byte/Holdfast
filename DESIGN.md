@@ -1030,6 +1030,28 @@ danger level on days 2 to 14, charging the nearest undead with knives (a careles
   Installing needs the game hosted somewhere with https. The art pack (public/art-local)
   can't be shared, so a public copy would use the simple graphics unless the art is replaced.
 
+### The Android app (9f)
+
+- **Decided:** Holdfast ships as an **Android app**, built on GitHub. The tileset's store page
+  allows its art inside a released game, but not sharing the files themselves.
+- **Capacitor** wraps the built game in an Android app (the `android/` folder here). It runs
+  full screen: the phone's top and bottom bars hide, and a swipe from the edge shows them for
+  a moment. The launcher icon and splash screen come from the pixel-art icon
+  (`tools/android-icons.py`). The offline helper stays off inside the app, since the app
+  carries its own files.
+- **Where it's built:** a **private** repository, `kurtking514-byte/holdfast-android`, holds
+  the art, a signing key and the build steps. It fetches this public repository's code, puts
+  the art in, builds the app, and attaches it to a **release** there. No password or key has
+  to pass between the two repositories.
+- **Updating the app:** every build gets a higher version number and the same signing key, so
+  a new app installs over the old one and the saved game stays.
+- **Making a new build:** push anything to the private repository, or use "Run workflow" in
+  its Actions tab. If the art changes, copy `public/art-local/zat` there again.
+- **Installing:** on the phone, open the newest release (signed in to GitHub), download the
+  `.apk`, open it, and allow installing from that source if Android asks.
+- The signing key is Android's standard test key, which is fine for installing yourself.
+  Publishing on the Play Store would need a real private key, made then.
+
 ---
 
 ## 10. Phone controls
@@ -1047,8 +1069,8 @@ danger level on days 2 to 14, charging the nearest undead with knives (a careles
 
 ## 11. How we'll build it (tech)
 
-- A **web game** that runs in a phone's browser. Easy to test, with no app store needed. It can
-  be wrapped as a real phone app later.
+- A **web game** that runs in a phone's browser. Easy to test, with no app store needed.
+  *Now also wrapped as an Android app with Capacitor, built on GitHub (section 9b).*
 - Plan: **TypeScript** (JavaScript with safety checks) plus a simple 2D game library such as
   **Phaser**, or plain HTML canvas. Dots and simple shapes keep the art cheap.
 - Game saves on the phone itself at first.
@@ -1101,8 +1123,9 @@ We build in small slices so there's always something you can play and test.
    - *9c done: the first-days guide (section 9b).*
    - *9d done: a balance pass with a test player: a slower radio for big groups, spoiling
      food, double zone income, gentler first zones (section 9b).*
-   - *9e done: an installable web app with an icon that works offline (section 9b). Step 9
-     is done; hosting it on https is still to decide.*
+   - *9e done: an installable web app with an icon that works offline (section 9b).*
+   - *9f done: the Android app, built on GitHub in a private repository that holds the art
+     (section 9b). Step 9 is done.*
 
 ---
 
