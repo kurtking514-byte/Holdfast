@@ -9,6 +9,7 @@ import { seeded } from './art';
 import { FACTION_IDS, FactionEvent, FactionId, FactionRecord, Rumour, fillGuards, fillLife, newFactions } from './factions';
 import { Director, newDirector } from './director';
 import { STREETS_START } from './hollows';
+import { Weather, newWeather } from './weather';
 import { TraitId, randomTrait } from './traits';
 import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
@@ -100,6 +101,7 @@ export interface GameState {
   wild: number; // Hollows wandering the streets between zones (hollows.ts)
   noise: Record<string, number>; // zones where recent gunfire is drawing Hollows in
   calm: number; // the last day the Hollows went quiet everywhere
+  weather: Weather; // today's weather (weather.ts)
   gear: GearId[]; // the stash: gear nobody is using
 }
 
@@ -211,6 +213,7 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     wild: STREETS_START,
     noise: {},
     calm: 0,
+    weather: newWeather(),
     gear: [],
   };
   fillCity(s);
@@ -340,6 +343,7 @@ export function loadGame(): GameState | null {
       game.wild ??= STREETS_START;
       game.noise ??= {};
       game.calm ??= 0;
+      game.weather ??= newWeather();
       game.gear ??= [];
       game.watch ??= 0;
       for (const v of game.survivors) {

@@ -1141,6 +1141,8 @@ We build in small slices so there's always something you can play and test.
      Step 10 is done.*
 11. **Nature, water, wood and fire:** natural resources, water as a need, wood and scrap, fire,
     weather and seasons, for everyone (14.3).
+   - *11a done: seasons and daily weather, the same for you, the factions and the Hollows
+     (section 14.3, "How step 11 was built").*
 12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
     night watch (14.4).
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
@@ -1468,6 +1470,60 @@ enough). They hit every group, and the factions react to them like you do:
 | **River flood** | Washed downstream into cleared zones | Whoever lives by the river is hit |
 | **Wildfire** | Driven out of the woods toward people | Burns whatever is there, whoever holds it |
 | **Darkest nights (new moon)** | The Hum is strongest and they're most active | Anyone who hears the Hum gets worse (14.5) |
+
+#### How step 11 was built
+
+Step 11 comes in four parts, each building on the last: weather first (rain barrels need rain),
+then water, then wood (fire needs it), then fire.
+
+**11a: weather and seasons** (new files `src/weather.ts` and `src/render-weather.ts`).
+
+- **Seasons:** 15 days each, starting with the first day of spring: spring (days 1 to 15),
+  summer, autumn, winter (days 46 to 60), then round again. A message marks each new one.
+- **Weather:** rolled every midnight by season, and it tends to last (45% chance it carries on;
+  storms blow over faster).
+
+  | Season | Clear | Rain | Storm | Fog | Heat | Snow |
+  |---|---|---|---|---|---|---|
+  | Spring | 44% | 29% | 9% | 19% | | |
+  | Summer | 49% | 9% | 9% | 5% | 29% | |
+  | Autumn | 35% | 26% | 6% | 32% | | |
+  | Winter | 32% | 6% | | 23% | | 39% |
+
+  (How often each came up in a test of 12 runs of 120 days.)
+- **It's the same sky for everyone:**
+  - **Winter:** farms give 40%, yours and the factions'. Fewer travellers pay the Tollmen's toll
+    (60%). Food keeps half again as long in the cold, for everyone. In autumn the message warns
+    you to put food by. Factions do it too: in autumn they farm harder until they have 14 days
+    of food.
+  - **Heat:** spare food spoils twice as fast, for everyone. In winter it spoils half as fast.
+  - **Rain and fog cover raids:** faction attacks are 1.5 times as likely on those days. In
+    fog, the guards don't get to fire in the first round of a faction fight.
+  - **Thunder (storms):** like a gunshot everywhere. A quarter of the Hollows in every zone
+    nobody holds wander out into the streets, and every faction zone gets 2 to 5 of them at
+    its walls. The guards fight them off with real ammo, and may be overrun.
+- **In a fight:**
+  - **Rain:** the Hollows hear 30% less (20% less in a storm): a good day to sneak.
+  - **Fog:** everyone sees 2.5 tiles less, the Hollows and faction guards alike.
+  - **Snow and storms:** 1 tile less.
+  - **Winter:** the Hollows move 15% slower. In a heat wave, 5% faster.
+  - **Storms:** thunder cracks every 20 to 45 seconds somewhere on the map, with a flash and a
+    rumble, and every idle Hollow that hears it heads that way.
+  - A message at the start of the fight says what the weather means.
+- **On screen:** the clock shows the season and the weather ("🍂 Autumn · 🌫"). On the base and
+  in fights you see rain streaks, falling snow with a frosty tint, fog, a warm heat haze, and
+  lightning with thunder over the base in a storm. The flashes are left out for players who turn
+  down motion.
+
+Tests:
+
+- **Weather over 12 runs of 120 days:** each season looked like the table above.
+- **The factions through two winters, 16 runs:** at first (with winter farms at 25%), Mercy
+  Ward fell from 18 to 8 people and died out in 3 runs. With 40% harvests, food that keeps in
+  the cold, and stocking up in autumn, nobody went hungry. Winter still cut the Choir's store
+  from about 13 days of food to 5.
+- **Fights:** in a storm, thunder cracked 4 times in two minutes and set all 8 Hollows in the
+  zone wandering.
 
 ### 14.4 The undead come for the base (step 12)
 

@@ -21,6 +21,7 @@ import {
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 import { portraitUrl } from './people';
 import { noiseText, streetsText } from './hollows';
+import { skyText } from './weather';
 import { Survivor } from './state';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
@@ -48,7 +49,7 @@ export function topBarHtml(s: GameState): string {
   }).join('');
   const idle = s.survivors.filter((v) => v.job === null && !v.away).length;
   const people = `<span class="res" title="Survivors / beds">👥 ${s.survivors.length}/${totalBeds(s)}<small>${idle} idle</small></span>`;
-  return `<div class="clock">${clockText(s)}</div><div class="res-row">${res}${people}</div>`;
+  return `<div class="clock">${clockText(s)} <small class="sky">${skyText(s)}</small></div><div class="res-row">${res}${people}</div>`;
 }
 
 export function buildMenuHtml(s: GameState): string {

@@ -14,6 +14,24 @@ import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './
 import { factionsDay, factionsTrip } from './factions';
 import { directorDay } from './director';
 import { hollowsDay } from './hollows';
+import { SEASON_DAYS, SEASON_TEXT, WEATHER_TEXT, farmMult, rollWeather, seasonOf, seasonOn, spoilMult } from './weather';
+
+const SEASON_NEWS = {
+  spring: 'Spring is here. Things grow again.',
+  summer: 'Summer. Long hot days, and heat waves to come.',
+  autumn: 'Autumn. The days shorten, and fog rolls in off the river. Put food by: farms give little in winter.',
+  winter: 'Winter has come. Farms grow little until spring, for everyone in the city.',
+};
+
+/** At midnight: a new season, and tomorrow's weather. */
+function skyDay(s: GameState, day: number, log: Log): void {
+  const today = day + 1; // the day that is starting now
+  if ((today - 1) % SEASON_DAYS === 0) {
+    const season = seasonOn(today);
+    log(`${SEASON_TEXT[season].icon} ${SEASON_NEWS[season]}`);
+  }
+  if (rollWeather(s, today)) log(`${WEATHER_TEXT[s.weather.kind].icon} ${WEATHER_TEXT[s.weather.kind].news}`);
+}
 import { GEAR } from './gear';
 import { isNight } from './zones';
 import { RANKS, TRAITS, XP, eatMult, rankOf, workMult } from './traits';
@@ -29,7 +47,8 @@ export function radioHours(s: GameState): number {
 
 /** Food beyond this goes bad slowly. */
 export function foodKeeps(s: GameState): number {
-  return s.survivors.length * FOOD_PER_SURVIVOR_HOUR * 24 * FOOD_KEEP_DAYS;
+  // Food keeps half again as long in the cold
+  return s.survivors.length * FOOD_PER_SURVIVOR_HOUR * 24 * FOOD_KEEP_DAYS * (seasonOf(s) === 'winter' ? 1.5 : 1);
 }
 
 export function isHungry(s: GameState): boolean {
@@ -82,7 +101,7 @@ export function buildingRates(s: GameState, b: Building): Rates {
     const v = s.survivors.find((x) => x.id === id);
     if (v) power += workerPower(v, d, isNight(s.time));
   }
-  const mult = (bonus ? d.bonus!.mult : 1) * (isHungry(s) ? HUNGRY_MULT : 1) * groundMult(s, b);
+  const mult = (bonus ? d.bonus!.mult : 1) * (isHungry(s) ? HUNGRY_MULT : 1) * groundMult(s, b) * (b.type === 'farm' ? farmMult(s) : 1);
   return {
     out: power * d.produces.perWorker * mult,
     inp: d.consumes ? power * d.consumes.perWorker * mult : 0,
@@ -106,7 +125,7 @@ export function netRates(s: GameState): Record<ResourceId, number> {
   }
   net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR;
   // Spoiling shows in the rate, so a big pile that stops growing makes sense
-  net.food -= Math.max(0, s.res.food - foodKeeps(s)) * (FOOD_SPOIL_PER_DAY / 24);
+  net.food -= Math.max(0, s.res.food - foodKeeps(s)) * (FOOD_SPOIL_PER_DAY / 24) * spoilMult(s);
   return net;
 }
 
@@ -123,6 +142,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   const dayBefore = Math.floor(s.time / 24);
   s.time += dt;
   if (Math.floor(s.time / 24) !== dayBefore) {
+    skyDay(s, Math.floor(s.time / 24), log);
     hollowsDay(s, Math.floor(s.time / 24), log);
     factionsDay(s, Math.floor(s.time / 24), log);
     directorDay(s, log);
@@ -181,7 +201,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
 
   // 2. Eating, and food going off when there's far more than anyone can eat
   const extra = s.res.food - foodKeeps(s);
-  if (extra > 0) s.res.food -= extra * (FOOD_SPOIL_PER_DAY / 24) * dt;
+  if (extra > 0) s.res.food -= extra * (FOOD_SPOIL_PER_DAY / 24) * spoilMult(s) * dt;
   const eat = s.survivors.reduce((n, v) => n + eatMult(v), 0) * FOOD_PER_SURVIVOR_HOUR * dt;
   if (s.res.food >= eat) {
     s.res.food -= eat;

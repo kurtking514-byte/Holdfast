@@ -9,6 +9,7 @@ import { W, moraleAll } from './wellbeing';
 import { Look, Outfit, factionLook } from './people';
 import { fromStreets, makeNoise, theDeadRise } from './hollows';
 import { hearGuns } from './director';
+import { farmMult, isWet, seasonOf, spoilMult } from './weather';
 
 export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
 export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid'];
@@ -237,7 +238,8 @@ const SEARCH_MULT = 1.5; // they look for newcomers on foot, a bit slower than a
 const UPKEEP = 1; // materials a day for each person: fires, repairs, tools
 const BED_COST = 40; // materials, like your Shelter's beds
 const MAX_BEDS = 40; // what their home can be made to hold
-const FED_DAYS = 3; // they only take people in with this many days of food put by
+const FED_DAYS = 3;
+const WINTER_STORE = 14; // days of food they try to have by the end of autumn // they only take people in with this many days of food put by
 
 /** Starting numbers for a faction, and for saves from before factions had them. */
 export function fillLife(f: FactionRecord, id: FactionId): void {
@@ -334,8 +336,12 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   const L = LIFE[id];
   const k = f.hungry > 0 ? 0.5 : 1; // hungry people work at half speed, like yours
   const workers = spare(s, id);
-  const split = workSplit(f, id);
-  const make = (r: ResourceId) => workers * WORK_PER_DAY * split[r] * k + (L.home[r] ?? 0) + held(s, id, r);
+  const split = workSplit(f, id, s);
+  // Winter: their fields give little, like yours, and fewer travellers pay the Tollmen's toll
+  const cold = farmMult(s);
+  const homeFood = (L.home.food ?? 0) * (id === 'tollmen' ? (cold < 1 ? 0.6 : 1) : cold);
+  const make = (r: ResourceId) => workers * WORK_PER_DAY * split[r] * k * (r === 'food' ? cold : 1)
+    + (r === 'food' ? homeFood : (L.home[r] ?? 0)) + held(s, id, r);
   f.stock.food += make('food');
   f.stock.materials += make('materials');
   // Ammo is made from materials, one for one, like your Armory
@@ -350,8 +356,8 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   }
   // Everyone eats, and food beyond ten days' worth spoils
   f.stock.food -= f.people * EAT_PER_DAY;
-  const keeps = f.people * EAT_PER_DAY * FOOD_KEEP_DAYS;
-  if (f.stock.food > keeps) f.stock.food -= (f.stock.food - keeps) * FOOD_SPOIL_PER_DAY;
+  const keeps = f.people * EAT_PER_DAY * FOOD_KEEP_DAYS * (seasonOf(s) === 'winter' ? 1.5 : 1); // food keeps in the cold
+  if (f.stock.food > keeps) f.stock.food -= (f.stock.food - keeps) * FOOD_SPOIL_PER_DAY * spoilMult(s);
   const wasHungry = f.hungry > 0;
   if (f.stock.food < 0) {
     f.stock.food = 0;
@@ -378,13 +384,15 @@ const GIVE_UP = 2; // this few left, and they give up on the place
  * How a faction's workers split their day, by what they're short of: everyone farms when food
  * runs low, nobody makes ammo when there's plenty, and less scavenging when the stores are full.
  */
-function workSplit(f: FactionRecord, id: FactionId): Record<ResourceId, number> {
+function workSplit(f: FactionRecord, id: FactionId, s: GameState): Record<ResourceId, number> {
   const w = LIFE[id].work;
   const d = foodDays(f);
+  // In autumn they put food by for the winter, like anyone with sense
+  const lay = seasonOf(s) === 'autumn' && d < WINTER_STORE;
   // Short of food, everything else waits
   if (d < 3) return { food: 1, materials: 0, ammo: 0 };
   const raw = {
-    food: w.food * (d < 6 ? 1.5 : d > 9 ? 0.3 : 1),
+    food: w.food * (lay ? 2.5 : d < 6 ? 1.5 : d > 9 ? 0.3 : 1),
     materials: w.materials * (f.stock.materials > f.people * 10 ? 0.25 : 1),
     ammo: w.ammo * (f.stock.ammo > f.people * 8 ? 0 : 1),
   };
@@ -601,7 +609,9 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
   }
   s.truces = s.truces.filter((t) => t.until > s.time);
   if (day >= 5 && !s.event && Math.random() < MOMENT_CHANCE) factionMoment(s);
-  if (day >= 4 && Math.random() < CITY_WAR_CHANCE) cityWar(s, log);
+  // Rain and fog cover a raid: more of them on wet and foggy days
+  const cover = isWet(s) || s.weather.kind === 'fog' ? 1.5 : 1;
+  if (day >= 4 && Math.random() < CITY_WAR_CHANCE * cover) cityWar(s, log);
 }
 
 // ---------- Moments: people switching sides, supply runs, peace talks ----------
@@ -801,10 +811,12 @@ export function battle(s: GameState, attacker: FactionId, defender: FactionId, z
   let d = guards;
   let shots = 0;
   let won = d <= 0;
+  const fog = s.weather.kind === 'fog';
   for (let round = 0; round < ROUNDS && !won && a > 0; round++) {
-    // Whoever has a bullet fires one; the rest close in with knives, or hold the door
+    // Whoever has a bullet fires one; the rest close in with knives, or hold the door.
+    // In fog the attackers are on top of the guards before the guards see them.
     const shotA = Math.min(a, ammoA);
-    const shotD = Math.min(d, ammoD);
+    const shotD = fog && round === 0 ? 0 : Math.min(d, ammoD);
     ammoA -= shotA;
     ammoD -= shotD;
     shots += shotA + shotD;

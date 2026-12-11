@@ -95,6 +95,7 @@ export function hollowsDay(s: GameState, day: number, log: Log): void {
     newsOf(s, 'The Hollows went quiet last night. All over town they stood still, heads tilted, as if listening to something. Nobody knows why.', log);
   }
   const calm = s.calm === day + 1;
+  if (!calm && s.weather.kind === 'storm') thunder(s, log);
   // Noise draws them in, whoever made it
   for (const [zone, n] of Object.entries(s.noise)) {
     const r = s.city[zone];
@@ -129,6 +130,27 @@ export function hollowsDay(s: GameState, day: number, log: Log): void {
     const every = r.undead === 0 ? REGROW_CLEARED_DAYS : REGROW_UNCLEARED_DAYS;
     if (day % every === 0 && r.undead < Math.ceil(r.start * REGROW_CAP)) r.undead += fromStreets(s, 1);
   }
+}
+
+/**
+ * Thunder: like a gunshot everywhere at once. Hollows pour out of the zones into the streets,
+ * and the streets wash up against whoever holds a zone. Somebody may be overrun by morning.
+ */
+const THUNDER_STIR = 0.25; // the share of each zone's Hollows that wander out
+function thunder(s: GameState, log: Log): void {
+  for (const z of zonesFor(s.site)) {
+    const r = s.city[z.id];
+    if (!r || r.claimed || r.holder || r.undead <= 0) continue;
+    const out = Math.round(r.undead * THUNDER_STIR);
+    r.undead -= out;
+    s.wild += out;
+  }
+  const held = Object.keys(s.city).filter((z) => s.city[z].holder);
+  for (const zone of held) {
+    const come = fromStreets(s, 2 + Math.floor(Math.random() * 4));
+    if (come && s.city[zone].holder) siege(s, zone, come, log);
+  }
+  newsOf(s, 'Thunder all night. The Hollows were on the move everywhere, howling at the sky.', log);
 }
 
 /** How the streets look, for the Journal. */

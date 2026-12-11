@@ -26,6 +26,8 @@ import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zo
 import { Z, isNight, undeadMix } from './zones';
 import { afterFightDirector, planFight } from './director';
 import { makeNoise } from './hollows';
+import { drawWeather, lightning } from './render-weather';
+import { fightWeather, seasonOf } from './weather';
 import { drawZone, resetZoneArt } from './render-zone';
 import { CLAIM_COST, cityZone, the, travelHours, zoneDef } from './city';
 import { NOTES } from './story';
@@ -536,7 +538,7 @@ function startFight(): void {
   s.wild -= plan.undead - r.undead; // extra ones came in from the streets (or, easing off, a few wandered out)
   const z = makeZone(zoneDef(s.seed, cz), members, t.materials, {
     undead: plan.undead, searched: r.searched, notes, people, night, mix: plan.mix, sightBonus: plan.sightBonus, horde: plan.horde, alpha: plan.alpha,
-    gearKind: cz.kind, dropped: (r.dropped ?? []) as GearId[], street: Math.floor(s.wild),
+    gearKind: cz.kind, dropped: (r.dropped ?? []) as GearId[], street: Math.floor(s.wild), weather: fightWeather(s),
   });
   if (onMap) leaveMap();
   fight = { z, zone: cz.id, barricade: false, baseCam: { ...cam } };
@@ -552,6 +554,10 @@ function startFight(): void {
   clampCamera();
   const left = z.zombies.length;
   if (night) toast("It's night. The Hollows see less in the dark, but they hear more and move faster.");
+  const sky = z.weather.kind;
+  if (sky === 'rain' || sky === 'storm') toast(sky === 'storm' ? 'A storm. The rain covers your footsteps, but every crack of thunder sets the Hollows moving.' : 'Rain. The Hollows hear less in it: a good day to sneak.');
+  else if (sky === 'fog') toast("Fog. Nobody sees far in here, not you, not them. Watch the corners.");
+  else if (seasonOf(s) === 'winter') toast('The cold makes the Hollows slow.');
   if (r.dropped?.length) toast('What your fallen carried is still in here somewhere, in one of the crates or shelves.');
   if (people) toast(`The squad reaches ${the(cz.name)}. ${z.people.length} armed people hold it. Keep to cover, and keep quiet until you're close.`);
   else toast(left ? `The squad reaches ${the(cz.name)}. ${left} undead in there. Tap the ground to move.` : `The squad reaches ${the(cz.name)}. It's quiet.`);
@@ -755,11 +761,13 @@ function frame(now: number): void {
       const dy = ((e.y + 0.5) * TILE - cam.y) / (H / 2 / cam.zoom);
       const far = Math.hypot(dx, dy);
       play(e.name, dx * 0.7, far <= 1 ? 1 : Math.max(0.2, 1.6 - far * 0.6));
+      if (e.name === 'thunder') lightning();
       // A short buzz on phones for the worst moments
       if (soundOn() && (e.name === 'fall' || e.name === 'break')) navigator.vibrate?.(e.name === 'fall' ? [80, 60, 120] : 60);
     }
     z.sfx.length = 0;
     drawZone(ctx, W, H, z, cam, art, dt, { barricadeMode: fight.barricade });
+    drawWeather(ctx, z.weather.kind, dt);
   } else {
     // Time stands still while the player is choosing a starting site.
     if (!paused && mode.kind !== 'site' && mode.kind !== 'fallen' && mode.kind !== 'event') {
@@ -770,8 +778,16 @@ function frame(now: number): void {
       if (!bottomEl.hidden) mapBottom = H - bottomEl.getBoundingClientRect().top + 6;
       fit = cityFit(W, H, statusEl.getBoundingClientRect().bottom + 6, mapBottom);
       drawCity(ctx, W, H, s, fit, clock, mode.kind === 'zone' ? mode.id : mode.kind === 'squad' ? mode.zone : mode.kind === 'faction' ? FACTIONS[mode.id].home : null);
-    } else if (art) drawPixel(ctx, W, H, s, cam, viewState(), art, dt);
-    else drawSimple(ctx, W, H, s, cam, viewState());
+    } else {
+      if (art) drawPixel(ctx, W, H, s, cam, viewState(), art, dt);
+      else drawSimple(ctx, W, H, s, cam, viewState());
+      // Thunder over the base now and then in a storm
+      if (s.weather.kind === 'storm' && !paused && Math.random() < dt / 15) {
+        lightning();
+        play('thunder', Math.random() * 1.4 - 0.7, 0.8);
+      }
+      drawWeather(ctx, s.weather.kind, dt);
+    }
   }
   uiTimer += dt;
   if (uiTimer > 0.2) {

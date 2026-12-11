@@ -8,6 +8,9 @@ import { GEAR, GearId, rollGear, slotItem, SLOTS } from './gear';
 import type { Sfx } from './sound';
 import { Look } from './people';
 import { noteById } from './story';
+import type { FightWeather } from './weather';
+
+const CLEAR: FightWeather = { kind: 'clear', hear: 1, sight: 0, speed: 1, thunder: false };
 
 export type Stance = 'quiet' | 'loud';
 type P = { x: number; y: number };
@@ -148,6 +151,8 @@ export interface ZoneState {
   peopleGone: boolean; // all of them dead or run off (said once)
   gunfire: number; // shots fired here by anyone (they draw Hollows in from the road)
   night: boolean; // the fight started in the dark
+  weather: FightWeather; // rain dulls their hearing, fog hides everyone, the cold slows them
+  thunderIn: number; // seconds to the next crack of thunder (in a storm)
   mix: Record<UndeadKind, number>; // what share of newcomers are runners, brutes, screamers
   pushWarned: Set<number>; // doors and barricades we've already warned about a crowd at
   // What the director watches, and what it set up
@@ -276,6 +281,7 @@ export interface ZoneMemory {
   notes?: string[]; // story notes still hidden here
   people?: { faction: string; name: string; looks: Look[]; ammo: number }; // a faction holds it
   night?: boolean;
+  weather?: FightWeather;
   mix?: Record<UndeadKind, number>; // see undeadMix
   sightBonus?: number;
   horde?: { every: number; size: number };
@@ -297,7 +303,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     materials, kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
     notesLeft: [...(mem.notes ?? [])], notesFound: [],
     people: [], faction: null, factionName: '', peopleStart: 0, peopleKilled: 0, peopleFled: 0, peopleShots: 0, peopleAmmoLost: 0, peopleAlerted: false, peopleGone: false, gunfire: 0,
-    night: mem.night ?? false, mix: mem.mix ?? undeadMix(1, 1), pushWarned: new Set(),
+    night: mem.night ?? false, weather: mem.weather ?? CLEAR, thunderIn: 15 + Math.random() * 20, mix: mem.mix ?? undeadMix(1, 1), pushWarned: new Set(),
     melees: 0, sneaks: 0, chokeKills: 0, sightBonus: mem.sightBonus ?? 0,
     horde: mem.horde ?? { every: mem.people ? Z.SHOTS_PER_WANDERER : 0, size: 1 },
     street: mem.street ?? 999, drawn: 0,
@@ -392,7 +398,7 @@ function makeShambler(z: ZoneState, p: P, kind: UndeadKind): Shambler {
 
 /** How fast this one moves right now: its kind, faster in the dark and near an alpha. */
 const pace = (z: ZoneState, zb: Shambler, how: 'speed' | 'search' | 'idle') =>
-  UNDEAD[zb.kind][how] * (z.night ? Z.NIGHT_SPEED : 1) * (zb.led ? Z.ALPHA_SPEED : 1);
+  UNDEAD[zb.kind][how] * (z.night ? Z.NIGHT_SPEED : 1) * (zb.led ? Z.ALPHA_SPEED : 1) * z.weather.speed;
 
 function shuffle<T>(a: T[]): T[] {
   for (let i = a.length - 1; i > 0; i--) {
@@ -462,7 +468,7 @@ export function noise(z: ZoneState, x: number, y: number, r: number, byUndead = 
     if (zb.state === 'chase' || (byUndead && zb.state !== 'idle')) continue;
     let d = dist(zb.x, zb.y, x, y);
     if (!canSee(z, zb.x, zb.y, x, y)) d *= 1.5; // walls muffle sound
-    if (d > r * (z.night ? Z.NIGHT_HEARING : 1)) continue;
+    if (d > r * (z.night ? Z.NIGHT_HEARING : 1) * (byUndead ? 1 : z.weather.hear)) continue;
     zb.searchLeft = Z.SEARCH_TIME;
     // Already heading that way: keep going
     if (zb.state === 'search' && zb.goal && Math.abs(zb.goal.x - goal.x) <= 2 && Math.abs(zb.goal.y - goal.y) <= 2) continue;
@@ -788,7 +794,7 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
 
   // Look for survivors
   let seen: Fighter | Raider | null = null;
-  let best = UNDEAD[zb.kind].sight + (z.night ? Z.NIGHT_SIGHT : 0) + z.sightBonus + (zb.led ? Z.ALPHA_SIGHT : 0);
+  let best = Math.max(1, UNDEAD[zb.kind].sight + (z.night ? Z.NIGHT_SIGHT : 0) + z.sightBonus + (zb.led ? Z.ALPHA_SIGHT : 0) + z.weather.sight);
   for (const f of [...z.squad, ...z.people]) {
     const d = dist(zb.x, zb.y, f.x, f.y);
     if (d <= best && canSee(z, zb.x, zb.y, f.x, f.y)) {
@@ -1418,7 +1424,7 @@ function updatePerson(z: ZoneState, r: Raider, dt: number): void {
   }
   // What they can see: survivors, and Hollows coming for them
   let enemy: Fighter | null = null;
-  let ed = z.night ? Z.NIGHT_PEOPLE_SIGHT : Z.RAIDER_SIGHT;
+  let ed = Math.max(2, (z.night ? Z.NIGHT_PEOPLE_SIGHT : Z.RAIDER_SIGHT) + z.weather.sight);
   for (const f of z.squad) {
     const d = dist(r.x, r.y, f.x, f.y);
     if (d <= ed && canSee(z, r.x, r.y, f.x, f.y)) [enemy, ed] = [f, d];
@@ -1506,6 +1512,18 @@ export function tickZone(z: ZoneState, dt: number): void {
     z.log.push(`${cap(z.factionName)} are gone. Nobody holds this place now.`);
   }
   leadPass(z);
+  // Thunder: a crack somewhere out there, and every Hollow that hears it turns toward it
+  if (z.weather.thunder) {
+    z.thunderIn -= dt;
+    if (z.thunderIn <= 0) {
+      z.thunderIn = 20 + Math.random() * 25;
+      const x = Math.random() * z.w;
+      const y = Math.random() * z.h;
+      noise(z, x, y, Z.NOISE_SHOT * 2, true);
+      z.sfx.push({ name: 'thunder', x, y });
+      z.shake = Math.max(z.shake, 0.3);
+    }
+  }
   for (const zb of [...z.zombies]) if (z.zombies.includes(zb)) updateShambler(z, zb, dt);
   bashPass(z, dt);
   spotPass(z);

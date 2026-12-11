@@ -4,7 +4,7 @@
 export type Sfx =
   | 'tap' | 'build' | 'done' | 'join' | 'rank' | 'warn' | 'news' | 'omen'
   | 'slash' | 'hit' | 'shot' | 'shotgun' | 'rifle' | 'groan' | 'scream' | 'bite' | 'hurt' | 'fall'
-  | 'bash' | 'break' | 'burst' | 'alarm' | 'door' | 'search' | 'heal' | 'win';
+  | 'bash' | 'break' | 'burst' | 'alarm' | 'door' | 'search' | 'heal' | 'win' | 'thunder';
 
 const KEY = 'holdfast-sound';
 let on = localStorage.getItem(KEY) !== 'off';
@@ -170,6 +170,7 @@ export function play(name: Sfx, pan = 0, vol = 1): void {
       noise(0.35, 0.5 * v, 'bandpass', 900, 0, 300, 1.2);
       for (let i = 0; i < 4; i++) noise(0.04, 0.3 * v, 'highpass', 2500, 0, undefined, 1, 0.05 + i * r(0.04, 0.08));
       break;
+    case 'thunder': noise(0.25, 0.5 * v, 'lowpass', 1800, pan, 400); noise(2.6, 0.55 * v, 'lowpass', 260, pan, 60, 1, 0.15); break;
     case 'burst': noise(0.5, 0.5 * v, 'lowpass', 700, 0, 100); tone(90, 0.35, 'sine', 0.3 * v, 0, 30); noise(1.4, 0.06 * v, 'highpass', 3000, 0, 6000, 1, 0.2); break;
     case 'alarm': for (let i = 0; i < 4; i++) tone(i % 2 ? 620 : 840, 0.18, 'square', 0.04 * v, 0, undefined, i * 0.2); break;
     case 'door': tone(r(280, 330), 0.28, 'sawtooth', 0.025 * v, 0, r(400, 460)); break;
