@@ -398,7 +398,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const holder = r.holder as FactionId | null | undefined;
   const knownHolder = holder && s.factions[holder].met;
   if (holder) state = knownHolder
-    ? `<p>${FACTIONS[holder].icon} <b>Held by ${nameIn(holder)}</b> (${moodBadge(s.factions[holder].score)}). They cleared out the Hollows and moved in. You can't claim it while they hold it.</p>`
+    ? `<p>${FACTIONS[holder].icon} <b>Held by ${nameIn(holder)}</b> (${moodBadge(s.factions[holder].score)}). They cleared out the Hollows and moved in${r.guards ? `: ${r.guards < 3 ? 'only a couple of them' : r.guards < 5 ? 'three or four of them' : 'five or more of them'} keep watch` : ''}. You can't claim it while they hold it.</p>`
     : '<p>⚑ <b>Someone is here.</b> The Hollows are gone, and somebody has barricaded the doors. Scout it to see who.</p>';
   else if (r.claimed) state = `<p class="good">⚑ Claimed. Sends home ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''}</p>`;
   else if (r.undead === 0) state = `<p class="good">✓ Cleared. No undead left, for now.</p>`;

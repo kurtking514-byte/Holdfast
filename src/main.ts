@@ -529,7 +529,7 @@ function startFight(): void {
   const notes = NOTES.filter((n) => n.zone === cz.id && !r.found.includes(n.id) && !s.notes.includes(n.id)).map((n) => n.id);
   const members = team.map((v) => ({ sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: t.ammoEach, trait: v.trait, xp: v.xp, injury: v.injury, morale: v.morale }));
   const holder = (r.holder ?? null) as FactionId | null;
-  const people = holder ? guardsFor(s, holder, cz.danger) : undefined;
+  const people = holder ? guardsFor(s, holder, cz.id) : undefined;
   const night = isNight(s.time);
   const plan = planFight(s, r.undead, undeadMix(Math.floor(s.time / 24) + 1, cz.danger), !!holder, cz.danger);
   const z = makeZone(zoneDef(s.seed, cz), members, t.materials, {
@@ -568,7 +568,7 @@ function endFight(): void {
     // Gear stays where it fell; a wiped squad leaves what it found too
     r.dropped = [...z.leftover, ...z.dropped, ...(z.result === 'wiped' ? z.foundGear : [])];
     if (z.result === 'left') r.found.push(...z.notesFound);
-    if (z.faction) afterAttack(s, z.faction as FactionId, fight.zone, z.peopleAlerted || z.peopleKilled > 0, z.peopleKilled, z.peopleGone, toast);
+    if (z.faction) afterAttack(s, z.faction as FactionId, fight.zone, { noticed: z.peopleAlerted || z.peopleKilled > 0, killed: z.peopleKilled, fled: z.peopleFled, gone: z.peopleGone, shots: z.peopleShots, lost: z.peopleAmmoLost }, toast);
     factionsAfterFight(s, fight.zone, z.shots, z.kills, r.undead === 0 && !r.holder, toast);
   }
   // Those who made it learn from it, and carry their wounds home

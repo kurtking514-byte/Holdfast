@@ -1131,6 +1131,8 @@ We build in small slices so there's always something you can play and test.
     everyone (section 14.2). First, because everything after needs it.
    - *10a done: every faction has real people, real food, materials and ammo, and beds. Gifts,
      trades, rewards, tolls and raids move real supplies (section 14.2, "How step 10 was built").*
+   - *10b done: the guards in a zone are real members posted from home, with ammo from their
+     faction's stores. The ones you kill are gone for good.*
 11. **Nature, water, wood and fire:** natural resources, water as a need, wood and scrap, fire,
     weather and seasons, for everyone (14.3).
 12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
@@ -1266,6 +1268,35 @@ A test with no player (60 days, 3 runs) showed every faction alive. Their food s
 5 to 8 days' worth, they grow from 12 to 16 people to 22 to 30, and the Grid ends up with by far the
 most materials. With nobody home to farm, a faction starves, loses a person a day and steadies
 once it's small enough to feed.
+
+**10b: guards are real members.** A faction moving into a zone posts real people there from
+home: 2 plus the zone's danger, plus 1 for the Tollmen, or fewer if that's all they can spare.
+It needs at least 2 spare people and 3 days of food to move at all.
+
+- **Posted people don't work at home**, so every zone a faction holds costs it farmers.
+- **In a fight, the guards you meet are exactly the ones posted**, each carrying up to their
+  usual ammo (Tollmen 10, Grid 6, Mercy 4, Choir 2), but only what the faction's stores can
+  share. A faction out of ammo fights with knives.
+- **After the fight:**
+  - the ones who died (to you or to the Hollows) are gone from the faction for good;
+  - every bullet they fired and every bullet the fallen carried is gone from its stores;
+  - the ones who ran went home;
+  - a zone with nobody left is free.
+  - A faction that loses everyone is gone.
+- **Pulling back:** a faction brings its guards home from its farthest zone when it has gone
+  hungry for 2 days, or when too few are left at home to keep watch. The news says so.
+- **When starving, everyone farms:** with under 3 days of food all hands farm (no ammo, no
+  scavenging), and once they're out of food even the watch goes to the fields. Without this,
+  the hungriest groups fell into a spiral they could never climb out of.
+- The zone panel says roughly how many keep watch ("three or four of them").
+- Old saves get the guards each held zone would have had.
+
+Tests:
+
+- **90 days with no player, 5 runs:** no faction died out, and no zone ever had more guards than
+  the faction had people. The Tollmen swing the most (9 to 22 people), since they live off tolls.
+- **Fights against 5 Tollmen guards in the Diner, 4 runs:** the Tollmen went from 14 people to
+  9 each time, and lost 5 to 15 ammo plus what the dead carried. The zone was free afterwards.
 
 ### 14.3 Nature, water, wood and fire (step 11)
 

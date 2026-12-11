@@ -6,7 +6,7 @@ import {
 import { Look, randomLook } from './people';
 import { ZoneRecord, newRecord, zonesFor } from './city';
 import { seeded } from './art';
-import { FACTION_IDS, FactionEvent, FactionId, FactionRecord, Rumour, fillLife, newFactions } from './factions';
+import { FACTION_IDS, FactionEvent, FactionId, FactionRecord, Rumour, fillGuards, fillLife, newFactions } from './factions';
 import { Director, newDirector } from './director';
 import { TraitId, randomTrait } from './traits';
 import { W, healthDefaults } from './wellbeing';
@@ -323,6 +323,7 @@ export function loadGame(): GameState | null {
       game.broadcastTimer ??= 0;
       game.factions ??= newFactions();
       for (const id of FACTION_IDS) fillLife(game.factions[id], id); // saves from before factions had people and supplies
+      fillGuards(game);
       game.truces ??= [];
       game.tutorial ??= -1; // games from before the guide existed don't get it
       game.tutorialFought ??= false;

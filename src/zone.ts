@@ -142,6 +142,8 @@ export interface ZoneState {
   peopleStart: number;
   peopleKilled: number;
   peopleFled: number;
+  peopleShots: number; // bullets they fired: their faction loses them for good
+  peopleAmmoLost: number; // bullets the fallen were carrying, lost with them
   peopleAlerted: boolean;
   peopleGone: boolean; // all of them dead or run off (said once)
   gunfire: number; // shots fired here by anyone (they draw Hollows in from the road)
@@ -291,7 +293,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     found: { food: 0, materials: 0, ammo: 0 },
     materials, kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
     notesLeft: [...(mem.notes ?? [])], notesFound: [],
-    people: [], faction: null, factionName: '', peopleStart: 0, peopleKilled: 0, peopleFled: 0, peopleAlerted: false, peopleGone: false, gunfire: 0,
+    people: [], faction: null, factionName: '', peopleStart: 0, peopleKilled: 0, peopleFled: 0, peopleShots: 0, peopleAmmoLost: 0, peopleAlerted: false, peopleGone: false, gunfire: 0,
     night: mem.night ?? false, mix: mem.mix ?? undeadMix(1, 1), pushWarned: new Set(),
     melees: 0, sneaks: 0, chokeKills: 0, sightBonus: mem.sightBonus ?? 0,
     horde: mem.horde ?? { every: mem.people ? Z.SHOTS_PER_WANDERER : 0, size: 1 },
@@ -1344,6 +1346,7 @@ function hurtRaider(z: ZoneState, r: Raider, dmg: number): void {
     return;
   }
   z.people = z.people.filter((x) => x !== r);
+  z.peopleAmmoLost += Math.max(0, r.ammo);
   z.corpses.push({ x: r.x, y: r.y, zombie: false, skill: 'scout', look: r.look, flip: r.fx < 0 });
   z.fx.push({ kind: 'blood', x: r.x, y: r.y, x2: 0, y2: 0, r: 0, t: 0, life: 0.5 });
   z.peopleKilled++;
@@ -1372,6 +1375,7 @@ function hitUnit(z: ZoneState, t: Unit, dmg: number, by: Raider, bullet = false)
 function personShoot(z: ZoneState, r: Raider, t: Unit): void {
   r.cool = Z.RAIDER_SHOT_COOLDOWN * (0.8 + Math.random() * 0.4);
   r.ammo--;
+  z.peopleShots++;
   r.act = 0;
   r.actKind = 'shot';
   const hit = Math.random() < (inCover(z, t, r) ? Z.COVER_HIT : Z.RAIDER_HIT);
