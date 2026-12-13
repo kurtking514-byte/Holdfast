@@ -38,6 +38,7 @@ export const W = {
   WAS_THERE: -10, // extra for the squad who saw it
   TURNED: -20,
   JOINED: 3,
+  HELD: 4, // the fence held through the night, nobody lost
 };
 
 /** Fill in what older saves don't have. */

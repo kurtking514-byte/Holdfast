@@ -16,7 +16,7 @@ export type Stance = 'quiet' | 'loud';
 type P = { x: number; y: number };
 type Who = 'survivor' | 'zombie' | 'climber';
 /** What a climber can go over (slowly) instead of bashing through or walking round. */
-const CLIMB = new Set(['f', 'B', 'c', 'a', 'b']);
+const CLIMB = new Set(['f', 'B', 'c', 'a', 'b', 'h', 'R']); // 'h' barrels and wells at the base, 'R' rubble
 
 export interface Order {
   kind: 'move' | 'attack' | 'door' | 'search' | 'alarm' | 'barricade';
@@ -134,7 +134,11 @@ export interface ZoneState {
   stance: Stance;
   selected: Set<number>;
   alarm: { x: number; y: number; t: number; pulse: number } | null;
-  result: null | 'left' | 'wiped';
+  result: null | 'left' | 'wiped' | 'held' | 'dawn'; // held: every Hollow at the base is down; dawn: the rest drift off
+  base: boolean; // a fight at your own base
+  dawnIn: number; // seconds until the sky greys (base fights)
+  smellIn: number; // seconds to the next time the Hollows outside catch the scent of the living
+  clawed: Map<number, number>; // building id: seconds of clawing it took (base fights)
   log: string[]; // messages for the player, picked up by the main loop
   nextId: number;
   notesLeft: string[]; // story notes still hidden in this zone's crates and shelves
@@ -182,7 +186,7 @@ function sfx(z: ZoneState, name: Sfx, u: { x: number; y: number }): void {
 // ---------- The map ----------
 
 const GROUND = new Set(['"', ',', '.', 'E', '_', '/', '-']);
-const SIGHT_BLOCK = new Set(['#', '+']);
+const SIGHT_BLOCK = new Set(['#', '+', 'H']); // 'H': a building at your base
 
 export const idx = (z: ZoneState, x: number, y: number) => y * z.w + x;
 export const inside = (z: ZoneState, x: number, y: number) => x >= 0 && y >= 0 && x < z.w && y < z.h;
@@ -272,7 +276,7 @@ function occupied(z: ZoneState, x: number, y: number): boolean {
 
 // ---------- Setting up ----------
 
-export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number; injury?: number; morale?: number }
+export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number; injury?: number; morale?: number; at?: { x: number; y: number } }
 
 /** What the zone remembers from earlier trips. */
 export interface ZoneMemory {
@@ -289,6 +293,8 @@ export interface ZoneMemory {
   gearKind?: string; // which kind of zone, for the gear that can turn up
   dropped?: GearId[]; // gear the fallen left here on earlier trips
   alpha?: boolean; // an alpha leads the undead here
+  spawnAt?: { x: number; y: number }[]; // where the undead start (a base attack: outside the fence)
+  dawn?: number; // seconds until dawn, for a base attack
 }
 
 export function makeZone(def: ZoneDef, members: Member[], materials: number, mem: ZoneMemory = {}): ZoneState {
@@ -309,6 +315,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     street: mem.street ?? 999, drawn: 0,
     gearAt: new Map(), foundGear: [], dropped: [], leftover: [], dropBox: -1,
     gas: [], told: new Set(), sfx: [], shake: 0,
+    base: !!def.base, dawnIn: mem.dawn ?? 0, smellIn: 1, clawed: new Map(),
   };
   const raw = def.map.join('');
   const spawns: P[] = [];
@@ -348,7 +355,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (z.tiles[idx(z, x, y)] === 'E') entry.push({ x, y });
   entry.sort((a, b) => b.x - a.x || Math.abs(a.y - h / 2) - Math.abs(b.y - h / 2));
   members.forEach((m, k) => {
-    const p = entry[k % entry.length];
+    const p = m.at ?? entry[k % entry.length];
     const st = fightStats(m.skill, m.trait, m.xp, m.look);
     z.squad.push({
       id: z.nextId++, sid: m.sid, name: m.name, skill: m.skill, look: m.look, ammo: m.ammo,
@@ -360,7 +367,8 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
   });
   // Only as many shamblers as the zone holds now: the ones killed on earlier trips stay dead,
   // and newcomers wander in on open ground away from the way in.
-  if (mem.undead !== undefined) {
+  if (mem.spawnAt) spawns.push(...mem.spawnAt);
+  else if (mem.undead !== undefined) {
     for (let i = spawns.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [spawns[i], spawns[j]] = [spawns[j], spawns[i]];
@@ -1274,7 +1282,7 @@ function nearest(z: ZoneState, f: Fighter, ok: (zb: Foe) => boolean): Foe | unde
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Things solid enough to hide behind. */
-const COVER = new Set(['#', 'f', 'T', 'b', 'c', 'a', 'L', 'S', 'B', '+']);
+const COVER = new Set(['#', 'f', 'T', 'b', 'c', 'a', 'L', 'S', 'B', '+', 'H', 'h', 'R']);
 
 /** True when u stands next to something solid on the side facing `from`: shots at them often miss. */
 export function inCover(z: ZoneState, u: { x: number; y: number }, from: { x: number; y: number }): boolean {
@@ -1526,6 +1534,7 @@ export function tickZone(z: ZoneState, dt: number): void {
   }
   for (const zb of [...z.zombies]) if (z.zombies.includes(zb)) updateShambler(z, zb, dt);
   bashPass(z, dt);
+  if (z.base) basePass(z, dt);
   spotPass(z);
   gasPass(z, dt);
   separate(z);
@@ -1542,6 +1551,45 @@ export function tickZone(z: ZoneState, dt: number): void {
   for (const e of z.fx) e.t += dt;
   z.shake = Math.max(0, z.shake - dt * 2.5);
   z.fx = z.fx.filter((e) => e.t < e.life);
+}
+
+/**
+ * At your base: the Hollows outside keep catching the scent of the living and come on; the ones
+ * with nobody to go for claw at the buildings; the last of them leave when the sky greys.
+ */
+function basePass(z: ZoneState, dt: number): void {
+  const lay = z.def.base!;
+  z.smellIn -= dt;
+  if (z.smellIn <= 0) {
+    z.smellIn = 5;
+    const who = z.squad.length ? z.squad[Math.floor(Math.random() * z.squad.length)] : null;
+    // Nobody home: it's the smell of the place itself, the beds and the food
+    const at = who ?? (lay.sprites[0] ? { x: lay.sprites[0].x + lay.sprites[0].w / 2, y: lay.sprites[0].y + lay.sprites[0].h } : { x: z.w / 2, y: z.h / 2 });
+    noise(z, at.x, at.y, 16, true);
+    z.fx.pop(); // nothing to see: it's a smell on the wind, not a sound
+  }
+  const house = new Map(lay.houses);
+  for (const zb of z.zombies) {
+    if (zb.state === 'chase' || zb.hidden) continue;
+    const tx = Math.floor(zb.x);
+    const ty = Math.floor(zb.y);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const id = house.get(idx(z, tx + dx, ty + dy));
+      if (id === undefined) continue;
+      z.clawed.set(id, (z.clawed.get(id) ?? 0) + dt * (zb.kind === 'brute' ? 4 : 1));
+      if (!z.told.has(`claw${id}`)) {
+        z.told.add(`claw${id}`);
+        z.log.push('They\'re clawing at a building! Drive them off before they wreck it.');
+      }
+      break;
+    }
+  }
+  if (z.result) return;
+  if (!z.zombies.length) z.result = 'held';
+  else {
+    z.dawnIn -= dt;
+    if (z.dawnIn <= 0) z.result = 'dawn';
+  }
 }
 
 // ---------- Orders from the player ----------

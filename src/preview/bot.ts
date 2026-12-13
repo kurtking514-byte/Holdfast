@@ -5,6 +5,7 @@ import { BUILDINGS, BuildingId } from '../data';
 import { canAfford, canPlace, GameState, hq, mostlyConcrete, newGame, newId, pay, totalBeds } from '../state';
 import { sparkRisk } from '../fire';
 import { isNight } from '../zones';
+import { AttackReport, attackDue, attackNow } from '../siege';
 import { netRates, tick } from '../sim';
 import type { SiteId } from '../data';
 
@@ -114,19 +115,23 @@ function staff(s: GameState): void {
 
 export interface DayRow { debris: number; day: number; people: number; beds: number; food: number; water: number; mats: number; ammo: number; foodRate: number; morale: number; built: string }
 
-export function runBase(site: SiteId, days = 30): { rows: DayRow[]; logs: string[]; left: number; joined: number; s: GameState } {
+export function runBase(site: SiteId, days = 30) {
   const s = newGame(site);
   s.tutorial = -1;
   const rows: DayRow[] = [];
   const logs: string[] = [];
   let left = 0, joined = 0;
+  const attacks: (AttackReport & { day: number; size: number; sides: number; people: number })[] = [];
   const log = (m: string) => { logs.push(`d${Math.floor(s.time / 24) + 1} ${m}`); if (/left to find|leaves/.test(m)) left++; if (/joined!/.test(m)) joined++; };
   for (let h = 0; h < days * 24; h++) {
     markRubble(s);
     decideBuild(s);
     staff(s);
     if (s.event) s.event = null; // faction moments ignored here
-    for (let k = 0; k < 4; k++) tick(s, 0.25, log);
+    for (let k = 0; k < 4; k++) {
+      tick(s, 0.25, log);
+      if (attackDue(s)) attacks.push({ day: Math.floor(s.time / 24) + 1, size: s.attack!.size, sides: s.attack!.sides.length, people: s.survivors.length, ...attackNow(s, log) });
+    }
     if (h % 24 === 23) {
       rows.push({
         debris: s.debris.length, day: Math.floor(s.time / 24), people: s.survivors.length, beds: totalBeds(s), food: Math.round(s.res.food), water: Math.round(s.res.water), mats: Math.round(s.res.materials), ammo: Math.round(s.res.ammo),
@@ -136,5 +141,5 @@ export function runBase(site: SiteId, days = 30): { rows: DayRow[]; logs: string
     }
     if (!s.survivors.length) break;
   }
-  return { rows, logs, left, joined, s };
+  return { rows, logs, left, joined, s, attacks };
 }

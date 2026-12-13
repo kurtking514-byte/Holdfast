@@ -304,6 +304,11 @@ body.fighting #guide { top: calc(env(safe-area-inset-top) + 118px); }
 .unit.on { border-color: #f2d36b; background: #3a3626; }
 .unit-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .unit small { font-size: 11px; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A crowd (everyone at the base): small cards in a strip you can scroll */
+.units.many { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); max-height: 76px; overflow-y: auto; gap: 4px; }
+.units.many .unit { padding: 3px 5px; gap: 2px; }
+.units.many .unit-name { font-size: 12px; }
+.units.many .unit small { display: none; }
 .hp { display: block; height: 4px; border-radius: 2px; background: #111; overflow: hidden; }
 .hp span { display: block; height: 100%; }
 .orders { display: flex; gap: 5px; }

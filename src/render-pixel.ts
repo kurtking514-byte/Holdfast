@@ -138,15 +138,21 @@ function buildWorld(s: GameState): World {
   const add = (im: Img, x: number, y: number, flip = false) => props.push({ im, x, y, flip, sortY: y + im.height });
 
   // The camp wall: a picket fence along the middle of the outer ring of tiles
+  // with holes where it's broken (the Hollows come through those)
   const pick = A.fence[9];
   const side = A.fence[11];
+  const broken = (px: number, py: number) => s.gaps.some((g) => Math.floor(px / TILE) === g.x && Math.floor(py / TILE) === g.y);
   for (let x = TILE / 2; x < WORLD - TILE / 2; x += A16) {
-    add(pick, x, TILE * 0.75 - pick.height);
-    add(pick, x, WORLD - TILE * 0.25 - pick.height);
+    if (!broken(x + 8, TILE / 2)) add(pick, x, TILE * 0.75 - pick.height);
+    if (!broken(x + 8, WORLD - TILE / 2)) add(pick, x, WORLD - TILE * 0.25 - pick.height);
   }
   for (let y = TILE * 0.75; y < WORLD - TILE * 0.5; y += A16) {
-    add(side, TILE / 2 - side.width / 2, y - side.height + A16);
-    add(side, WORLD - TILE / 2 - side.width / 2, y - side.height + A16);
+    if (!broken(TILE / 2, y + 8)) add(side, TILE / 2 - side.width / 2, y - side.height + A16);
+    if (!broken(WORLD - TILE / 2, y + 8)) add(side, WORLD - TILE / 2 - side.width / 2, y - side.height + A16);
+  }
+  // A few loose boards lie in each gap
+  for (const g of s.gaps) {
+    add(A.fence[9], g.x * TILE + 4, g.y * TILE + TILE - A.fence[9].height + 2, true);
   }
 
   // A gas station across the road, unless that's where you live
@@ -399,6 +405,10 @@ function drawBuilding(b: Building, t: number): void {
   const p = spritePosOf(b);
   if (b.built) {
     sprite(im, p.x, p.y);
+    if (b.damage) {
+      // Claw marks and broken boards, more the worse it is
+      for (let k = 0; k < Math.round(b.damage * 10); k++) rect(p.x + 4 + ((k * 11) % Math.max(1, im.width - 8)), p.y + im.height - 8 - ((k * 7) % 16), 3, 1, '#14100c');
+    }
     if (fires.has(b.id)) {
       // Flames licking over the rim, flickering
       for (let i = 0; i < 5; i++) {
@@ -659,7 +669,7 @@ export function drawPixel(
   S = vp.S;
   clockT += dt;
   site = s.site;
-  const key = `${s.site}:${s.ground}`;
+  const key = `${s.site}:${s.ground}:${s.gaps.map((g) => `${g.x},${g.y}`).join(';')}`;
   if (worldArt !== a || worldFor !== key) {
     world = buildWorld(s);
     worldArt = a;

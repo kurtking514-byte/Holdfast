@@ -11,6 +11,7 @@ import { Director, newDirector } from './director';
 import { STREETS_START } from './hollows';
 import { Weather, newWeather } from './weather';
 import { WOODS_FULL } from './woods';
+import { Attack, Gap, makeGaps } from './siege';
 import { TraitId, randomTrait } from './traits';
 import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
@@ -25,6 +26,8 @@ export interface Building {
   workers: number[]; // survivor ids
   w?: number; // own size, when it differs from the building type's (the HQ: each site's is different)
   h?: number;
+  damage?: number; // 0 to 0.9: how badly the undead have wrecked it; slows work until repaired
+  repair?: number; // hours of repair work done on the current damage
 }
 
 export interface Survivor {
@@ -90,6 +93,8 @@ export interface GameState {
   woods: number; // wood left in the woods past the Sawmill, shared by everyone
   fireTonight: boolean | null; // did a fire burn tonight (null by day)
   fireNight: boolean; // did one burn last night: warm, or a cold night
+  attack: Attack | null; // Hollows coming for the base tonight
+  gaps: Gap[]; // holes in the fence
   radioTimer: number;
   watch: number; // Watchtower: lookout hours toward counting the next zone
   bedWarned: boolean;
@@ -207,6 +212,8 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     woods: WOODS_FULL,
     fireTonight: null,
     fireNight: false,
+    attack: null,
+    gaps: makeGaps(site.id),
     radioTimer: 0,
     watch: 0,
     bedWarned: false,
@@ -404,6 +411,8 @@ export function loadGame(): GameState | null {
       game.woods ??= WOODS_FULL;
       game.fireTonight ??= null;
       game.fireNight ??= false;
+      game.attack ??= null;
+      game.gaps ??= makeGaps(game.site);
       game.thirstHours ??= 0;
       game.thirstWarned ??= false;
       game.gear ??= [];

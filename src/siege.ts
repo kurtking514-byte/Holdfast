@@ -1,0 +1,387 @@
+// The undead come for the base (step 12a, section 14.4). At dusk the Hollows in the streets
+// may gather on your base: more of them when it's full of people, bright with fires and loud.
+// They come at night from one side or several, through the gaps in the fence, and the fight
+// plays out on a map made from the base itself. The factions' homes get the same nights.
+
+import { BUILDINGS, MAP_SIZE } from './data';
+import { GameState, isConcrete, rectOf } from './state';
+import { BaseLayout, ZoneDef, isNight, undeadMix } from './zones';
+import { fromStreets, isCalm, theDeadRise } from './hollows';
+import { FACTIONS, FACTION_IDS, FactionId, nameIn, newsOf } from './factions';
+import { cityZone, the } from './city';
+import { burning } from './fire';
+import { seasonOf } from './weather';
+import type { FightWeather } from './weather';
+import { Member, ZoneMemory, ZoneState, makeZone, tickZone } from './zone';
+import { fightWeather } from './weather';
+import { gainXp } from './sim';
+import { XP } from './traits';
+import { W, moraleAll } from './wellbeing';
+import { hearGuns } from './director';
+
+type Log = (msg: string) => void;
+
+export const EDGE = 5; // tiles of open ground drawn around the fence in a base fight
+export const ATTACK_FROM = 4; // the first day they can come
+const ATTACK_BASE = 0.06; // chance a night, before anything draws them
+const PER_PERSON = 0.008; // each person at the base: voices, cooking, the smell of the living
+const PER_FIRE = 0.03; // each fire burning at night: seen for miles
+const PER_DAY = 0.004; // and the longer you've been there, the better they know the way
+const ATTACK_MAX = 0.45;
+const SIZE_BASE = 2;
+const SIZE_PER_PERSON = 0.3;
+const SIZE_PER_DAY = 0.08;
+const SIZE_PER_FIRE = 0.6;
+export const DAWN_SECONDS = 240; // a base fight lasts until dawn: about four minutes
+const CLAW_FULL = 60; // seconds of clawing (one shambler) that wreck a building
+export const DAMAGE_MAX = 0.9; // a building can be wrecked to this, never quite gone
+const GAPS: Record<string, number> = { farmstead: 6, warehouse: 3, gasstation: 4 }; // holes in the fence
+
+export type Side = 'north' | 'east' | 'south' | 'west';
+const SIDES: Side[] = ['north', 'east', 'south', 'west'];
+
+export interface Attack {
+  at: number; // game time they reach the fence
+  size: number; // Hollows coming, already taken from the streets
+  sides: Side[];
+  warned: boolean; // a lookout saw them gathering
+}
+
+/** Where the fence is broken: tiles on the outer ring of the base. */
+export interface Gap {
+  x: number;
+  y: number;
+}
+
+/** A few holes in the fence, spread round the sides. */
+export function makeGaps(site: string): Gap[] {
+  const n = GAPS[site] ?? 4;
+  const out: Gap[] = [];
+  for (let i = 0; i < n; i++) {
+    const side = SIDES[i % 4];
+    for (let tries = 0; tries < 20; tries++) {
+      const k = 3 + Math.floor(Math.random() * (MAP_SIZE - 6));
+      const g = side === 'north' ? { x: k, y: 0 } : side === 'south' ? { x: k, y: MAP_SIZE - 1 } : side === 'west' ? { x: 0, y: k } : { x: MAP_SIZE - 1, y: k };
+      if (out.some((o) => Math.abs(o.x - g.x) + Math.abs(o.y - g.y) < 3)) continue;
+      out.push(g);
+      break;
+    }
+  }
+  return out;
+}
+
+/** How much a place draws the Hollows tonight: its people and its fires, and how long it's stood. */
+function draw(people: number, fires: number, day: number): number {
+  return Math.min(ATTACK_MAX, ATTACK_BASE + people * PER_PERSON + fires * PER_FIRE + day * PER_DAY);
+}
+
+const attackSize = (people: number, fires: number, day: number) =>
+  Math.round(SIZE_BASE + people * SIZE_PER_PERSON + day * SIZE_PER_DAY + fires * SIZE_PER_FIRE);
+
+/** Fires that will burn tonight (counted at dusk: the barrels you have, if the weather is dry). */
+function firesTonight(s: GameState): number {
+  if (s.weather.kind === 'rain' || s.weather.kind === 'storm' || s.res.wood <= 0) return 0;
+  return s.buildings.filter((b) => b.built && BUILDINGS[b.type].fire).length;
+}
+
+/**
+ * At dusk: do they come tonight? If so, they're taken from the streets now. A Watchtower with a
+ * lookout sees them gathering and warns you; otherwise the first you know is the fence.
+ */
+export function duskRoll(s: GameState, log: Log): void {
+  const day = Math.floor(s.time / 24) + 1;
+  if (s.attack || day < ATTACK_FROM || isCalm(s) || !s.survivors.length) return;
+  const people = s.survivors.length;
+  const fires = firesTonight(s);
+  let chance = draw(people, fires, day);
+  if (s.weather.kind === 'storm') chance *= 1.5; // thunder sets them moving
+  else if (s.weather.kind === 'rain') chance *= 0.7; // they hear less
+  if (seasonOf(s) === 'winter') chance *= 0.8; // slow in the cold
+  if (Math.random() >= chance) return;
+  const size = fromStreets(s, attackSize(people, fires, day));
+  if (size < 2) {
+    s.wild += size;
+    return;
+  }
+  // Turtle behind your fence and they learn to come from more sides at once
+  const hold = s.director.habits.hold ?? 0;
+  const nSides = Math.min(4, 1 + Math.floor(size / 8) + (Math.random() < hold ? 1 : 0));
+  const sides = [...SIDES].sort(() => Math.random() - 0.5).slice(0, nSides);
+  const at = Math.floor(s.time / 24) * 24 + 21 + Math.random() * 6; // between 9 pm and 3 am
+  const lookout = s.buildings.some((b) => b.built && BUILDINGS[b.type].watches && b.workers.length);
+  s.attack = { at, size, sides, warned: lookout };
+  if (lookout) log(`🔭 The lookout sees Hollows gathering to the ${listSides(sides)}, about ${size} of them. They'll be at the fence tonight. Light the fires, and get everyone home.`);
+}
+
+export const listSides = (sides: Side[]) =>
+  sides.length === 1 ? sides[0] : `${sides.slice(0, -1).join(', ')} and ${sides[sides.length - 1]}`;
+
+/** Is it time? */
+export const attackDue = (s: GameState) => !!s.attack && s.time >= s.attack.at;
+
+/** The base as a fight map: open ground around the fence, the fence with its gaps, and the buildings. */
+export function baseZoneDef(s: GameState): ZoneDef {
+  const W = MAP_SIZE + EDGE * 2;
+  const rows: string[][] = Array.from({ length: W }, () => Array.from({ length: W }, () => '"'));
+  const at = (x: number, y: number) => ({ x: x + EDGE, y: y + EDGE });
+  // A few trees and wrecks outside, for cover and for looks
+  for (let k = 0; k < 26; k++) {
+    const x = Math.floor(Math.random() * W);
+    const y = Math.floor(Math.random() * W);
+    const outside = x < EDGE - 1 || y < EDGE - 1 || x > EDGE + MAP_SIZE || y > EDGE + MAP_SIZE;
+    if (outside && x > 0 && y > 0 && x < W - 1 && y < W - 1) rows[y][x] = k % 4 === 0 ? 'c' : 'T';
+  }
+  // The ground inside, soil or concrete
+  for (let y = 0; y < MAP_SIZE; y++) for (let x = 0; x < MAP_SIZE; x++) rows[y + EDGE][x + EDGE] = isConcrete(s, x, y) ? ',' : '"';
+  // The fence round the outer ring, broken where the gaps are
+  for (let i = 0; i < MAP_SIZE; i++) {
+    for (const [x, y] of [[i, 0], [i, MAP_SIZE - 1], [0, i], [MAP_SIZE - 1, i]]) {
+      const gap = s.gaps.find((g) => g.x === x && g.y === y);
+      rows[y + EDGE][x + EDGE] = gap ? ',' : 'f';
+    }
+  }
+  const lay: BaseLayout = { site: s.site, sprites: [], houses: [], lights: [], crops: [], gaps: s.gaps.map((g) => at(g.x, g.y)) };
+  for (const b of s.buildings) {
+    const r = rectOf(b);
+    const p = at(r.x, r.y);
+    if (b.type === 'farm') {
+      if (b.built) for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) lay.crops.push({ x: p.x + x, y: p.y + y });
+      continue;
+    }
+    if (!b.built) continue; // a building site: scaffolding, nothing to hide behind
+    const small = r.w === 1 && r.h === 1 && !BUILDINGS[b.type].workers && b.type !== 'shelter';
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+      rows[p.y + y][p.x + x] = small ? 'h' : 'H';
+      if (!small) lay.houses.push([(p.y + y) * W + p.x + x, b.id]);
+    }
+    lay.sprites.push({ id: b.id, type: b.type, x: p.x, y: p.y, w: r.w, h: r.h, damage: b.damage ?? 0 });
+    if (burning(s, b) || (BUILDINGS[b.type].fire && isNight(s.attack?.at ?? s.time) && s.res.wood > 0 && s.weather.kind !== 'rain' && s.weather.kind !== 'storm')) {
+      lay.lights.push({ x: p.x + 0.5, y: p.y + 0.5 });
+    }
+  }
+  for (const d of s.debris) {
+    const p = at(d.x, d.y);
+    rows[p.y][p.x] = d.tree ? 'T' : 'R';
+  }
+  // The HQ first: it's what they smell when nobody's home
+  lay.sprites.sort((a, b) => (a.type === 'hq' ? -1 : b.type === 'hq' ? 1 : 0));
+  return {
+    id: 'base', name: 'Your base', desc: 'Your own fence, at night.', danger: '', holds: '',
+    map: rows.map((r) => r.join('')), base: lay,
+  };
+}
+
+/** Where they come from: the open ground outside the chosen sides. */
+export function spawnPoints(def: ZoneDef, n: number, sides: Side[]): { x: number; y: number }[] {
+  const W = def.map.length;
+  const out: { x: number; y: number }[] = [];
+  for (let tries = 0; out.length < n && tries < 4000; tries++) {
+    const side = sides[out.length % sides.length];
+    const k = 2 + Math.floor(Math.random() * (W - 4));
+    const d = Math.floor(Math.random() * (EDGE - 1));
+    const p = side === 'north' ? { x: k, y: d } : side === 'south' ? { x: k, y: W - 1 - d } : side === 'west' ? { x: d, y: k } : { x: W - 1 - d, y: k };
+    if (def.map[p.y][p.x] !== '"' || out.some((o) => o.x === p.x && o.y === p.y)) continue;
+    out.push(p);
+  }
+  return out;
+}
+
+/** What the fight remembers from the city: the kinds of Hollows by now, the weather. */
+export function attackMemory(s: GameState, def: ZoneDef, weather: FightWeather): ZoneMemory {
+  const a = s.attack!;
+  const day = Math.floor(s.time / 24) + 1;
+  return {
+    night: true, weather, mix: undeadMix(day, Math.min(3, 1 + Math.floor(day / 15))),
+    spawnAt: spawnPoints(def, a.size, a.sides), dawn: DAWN_SECONDS, street: 0, horde: { every: 0, size: 0 },
+  };
+}
+
+/** After the fight: what the clawing did to the buildings, as a share of each wrecked. */
+export function damageFrom(clawed: Map<number, number>): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const [id, secs] of clawed) out.set(id, Math.min(DAMAGE_MAX, secs / CLAW_FULL));
+  return out;
+}
+
+/** A building's own damage slows whoever works in it. */
+export const damageMult = (damage = 0) => 1 - damage;
+
+/** Repairs: a fifth of a building's cost in materials to mend it fully, worked by idle hands. */
+export const REPAIR_HOURS = 3; // for a fully wrecked building, one person
+export const repairCost = (type: keyof typeof BUILDINGS, damage: number): number =>
+  Math.ceil((BUILDINGS[type].cost.materials ?? 10) * 0.2 * damage);
+
+// ---------- Running and settling a base fight ----------
+
+/** Everyone at home, where they stand, with a share of the base's ammo. */
+export function defenders(s: GameState): Member[] {
+  const home = s.survivors.filter((v) => !v.away);
+  const each = home.length ? Math.min(AMMO_EACH, Math.floor(s.res.ammo / home.length)) : 0;
+  return home.map((v) => ({
+    sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: each, trait: v.trait, xp: v.xp, injury: v.injury, morale: v.morale,
+    at: { x: Math.floor(v.x) + EDGE, y: Math.floor(v.y) + EDGE },
+  }));
+}
+const AMMO_EACH = 24; // what one person grabs when the alarm goes up
+
+/** The fight at the fence, set up and ready to run. */
+export function startAttack(s: GameState): ZoneState {
+  const def = baseZoneDef(s);
+  const team = defenders(s);
+  // Nobody stands inside a wall: anyone working indoors steps out to the nearest open ground
+  for (const m of team) m.at = openNear(def, m.at!);
+  // The stores aren't touched until it's over, so a save in the middle of the fight is from before it
+  const ammo = team.reduce((n, m) => n + m.ammo, 0);
+  const materials = Math.min(30, Math.floor(s.res.materials));
+  const z = makeZone(def, team, materials, attackMemory(s, def, fightWeather(s)));
+  if (ammo > 0) z.stance = 'loud'; // guns out: it's your own fence
+  issued.set(z, { ammo, materials });
+  return z;
+}
+
+function openNear(def: ZoneDef, p: { x: number; y: number }): { x: number; y: number } {
+  const open = (x: number, y: number) => def.map[y]?.[x] === '"' || def.map[y]?.[x] === ',';
+  for (let r = 0; r < 6; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (open(p.x + dx, p.y + dy)) return { x: p.x + dx, y: p.y + dy };
+  }
+  return p;
+}
+
+/** Lets the fight play out by itself, by the same rules: everyone holds where they stand and fights. */
+export function autoFight(z: ZoneState): void {
+  for (let t = 0; !z.result && t < DAWN_SECONDS + 30; t += 0.2) {
+    tickZone(z, 0.2);
+    z.log.length = 0;
+    z.sfx.length = 0;
+  }
+  if (!z.result) z.result = 'dawn';
+}
+
+export interface AttackReport {
+  held: boolean; // every Hollow down
+  killed: number;
+  left: number; // went back to the streets at dawn
+  fallen: string[];
+  bitten: string[];
+  wrecked: { name: string; damage: number }[];
+  ammoUsed: number;
+}
+
+/** The fight is over: who's hurt or gone, what the buildings took, what's left in the stores. */
+export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
+  // The undead still standing drift back into the streets with the light
+  s.wild += z.zombies.length;
+  // What they fired and built with comes out of the stores; the fallen's bullets are lost with them
+  const ammoBack = z.squad.reduce((n, f) => n + f.ammo, 0);
+  const out = issued.get(z) ?? { ammo: 0, materials: 0 };
+  s.res.ammo = Math.max(0, s.res.ammo - out.ammo + ammoBack);
+  s.res.materials = Math.max(0, s.res.materials - out.materials + z.materials);
+  const report: AttackReport = {
+    held: z.result === 'held', killed: z.kills, left: z.zombies.length, fallen: z.fallen.map((f) => f.name),
+    bitten: z.squad.filter((f) => f.bitten).map((f) => f.name), wrecked: [], ammoUsed: Math.max(0, out.ammo - ammoBack),
+  };
+  fightersHome(s, z, log);
+  hearGuns(s, z.shots); // the Hollows learn the sound of your guns, here as anywhere
+  // The buildings they clawed at
+  for (const [id, dmg] of damageFrom(z.clawed)) {
+    const b = s.buildings.find((o) => o.id === id);
+    if (!b || dmg < 0.05) continue;
+    b.damage = Math.min(DAMAGE_MAX, (b.damage ?? 0) + dmg);
+    b.repair = 0;
+    report.wrecked.push({ name: BUILDINGS[b.type].name, damage: b.damage });
+  }
+  // Holding the fence lifts everyone; the fallen weigh on them (fightersHome already did that)
+  if (report.held && !report.fallen.length) moraleAll(s, W.HELD);
+  s.attack = null;
+  return report;
+}
+
+/** What was handed out at the start: bullets, and materials for barricades. */
+const issued = new WeakMap<ZoneState, { ammo: number; materials: number }>();
+
+/**
+ * Those who fought come home from it: experience, wounds, bites, and the fallen gone for good.
+ * The same for a squad back from a zone and for the people who held the fence.
+ */
+export function fightersHome(s: GameState, z: ZoneState, log: Log): void {
+  for (const f of z.squad) {
+    const v = s.survivors.find((x) => x.id === f.sid);
+    if (!v) continue;
+    gainXp(v, f.kills * XP.KILL + XP.FIGHT, log);
+    v.injury = Math.max(0, f.maxHp - f.hp);
+    if (f.bitten && !(v.infected > 0)) {
+      v.infected = W.INFECTION_HOURS;
+      v.cure = 0;
+      const clinic = s.buildings.some((b) => b.built && b.type === 'clinic');
+      log(`🦠 ${v.name} was bitten. They have ${W.INFECTION_HOURS} hours. ${clinic ? 'Get them to the Clinic.' : 'Without a Clinic, they will turn.'}`);
+    }
+  }
+  const lost = new Set(z.fallen.map((f) => f.sid));
+  if (lost.size) {
+    moraleAll(s, W.FRIEND_FELL * lost.size);
+    for (const f of z.squad) {
+      const v = s.survivors.find((x) => x.id === f.sid);
+      if (v) v.morale = Math.max(0, v.morale + W.WAS_THERE);
+    }
+  }
+  s.survivors = s.survivors.filter((v) => !lost.has(v.id));
+  for (const b of s.buildings) b.workers = b.workers.filter((w) => !lost.has(w));
+}
+
+/** No player at the controls (the test bot): the attack plays out by itself. */
+export function attackNow(s: GameState, log: Log): AttackReport {
+  const z = startAttack(s);
+  autoFight(z);
+  return endAttack(s, z, log);
+}
+
+// ---------- The factions' homes get the same nights ----------
+
+const HOME_COVER = 0.5; // a bridge, a church, a hospital, a power plant: walls to fight from, half the bites
+const BITE_ARMED = 0.03; // as for their guards out in the zones (hollows.ts)
+const BITE_KNIFE = 0.12;
+const LOUD_HOME = 8; // an attack this big is heard across town
+
+/** Each dusk, each faction's home rolls the same as yours: its people and its fires draw them. */
+export function homesAtNight(s: GameState, log: Log): void {
+  const day = Math.floor(s.time / 24) + 1;
+  if (day < ATTACK_FROM || isCalm(s)) return;
+  for (const id of FACTION_IDS) {
+    const f = s.factions[id];
+    if (f.gone || f.people <= 0) continue;
+    const fires = f.stock.wood > 0 && s.weather.kind !== 'rain' && s.weather.kind !== 'storm' ? Math.ceil(f.people / 8) : 0;
+    let chance = draw(f.people, fires, day);
+    if (s.weather.kind === 'storm') chance *= 1.5;
+    else if (s.weather.kind === 'rain') chance *= 0.7;
+    if (seasonOf(s) === 'winter') chance *= 0.8;
+    if (Math.random() >= chance) continue;
+    const size = fromStreets(s, attackSize(f.people, fires, day));
+    if (size) homeAttack(s, id, size, log);
+  }
+}
+
+/** The fight at their gate, settled the way their guards' fights are: real bullets, real bites. */
+function homeAttack(s: GameState, id: FactionId, n: number, log: Log): void {
+  const f = s.factions[id];
+  let shots = 0;
+  let lost = 0;
+  let left = 0;
+  for (let i = 0; i < n && f.people > 0; i++) {
+    const armed = f.stock.ammo >= 2;
+    if (armed) {
+      f.stock.ammo -= 2;
+      shots += 2;
+    } else if (Math.random() < 0.2) left++; // a knife doesn't always finish it
+    if (Math.random() < (armed ? BITE_ARMED : BITE_KNIFE) * HOME_COVER) {
+      f.people--;
+      lost++;
+      theDeadRise(s, 1);
+    }
+  }
+  s.wild += left;
+  hearGuns(s, shots);
+  const home = cityZone(FACTIONS[id].home)!;
+  if (!f.met) return;
+  if (lost) newsOf(s, `📻 Hollows came at ${nameIn(id)} at ${the(home.name)} in the night, about ${n} of them. ${lost === 1 ? 'One of them was bitten.' : `${lost} of them were bitten.`}`, log, id);
+  else if (n >= LOUD_HOME) newsOf(s, `📻 Gunfire at ${the(home.name)} all night: ${nameIn(id)} holding their gate against the Hollows. They held.`, log, id);
+}

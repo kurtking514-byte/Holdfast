@@ -1153,6 +1153,9 @@ We build in small slices so there's always something you can play and test.
      of "How step 11 was built".*
 12. **The undead come for the base:** base attacks, hordes on the city map, nests, traps and
     night watch (14.4).
+   - *12a done: the Hollows come for the base at night, through the gaps in the fence. The
+     fight is on a map made from your base, played or left to play out by the same rules.
+     Buildings they claw at need mending. The factions' homes get the same nights.*
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
@@ -1670,6 +1673,68 @@ Tests:
   burn nests too, or don't.
 - **Traps:** spike pits, a fire trap, a bell line that wakes everyone.
 - **Night watch:** pick who stays awake. They're tired the next day, but nothing sneaks up.
+
+#### How step 12 was built
+
+Step 12 comes in four parts: the attacks themselves (12a), then what you build against them
+(12b: barricades, traps, night watch), then the big hordes that roam the city (12c), then nests
+and fire as a weapon (12d).
+
+**12a: the Hollows come for the base** (new file `src/siege.ts`).
+
+- **Will they come tonight?** Rolled at dusk (6 pm), from day 4. Each night the chance is
+  6%, plus 0.8% for every person at the base, 3% for every fire that will burn tonight, and
+  0.4% for every day you've been there, up to 45%. A storm makes it half again as likely, rain
+  and winter less. Calm days, nothing comes.
+- **How many:** 2, plus 0.3 a person, 0.08 a day and 0.6 a fire, **taken from the Hollows in
+  the streets** (no streets, no attack). 1 side for a small group, another for every 8, and
+  one more sometimes if you tend to hold doorways (the director's "hold" habit). They arrive
+  between 9 pm and 3 am.
+- **Warning:** a staffed Watchtower sees them gather at dusk and says how many and from where.
+  Without one, the first you know is the fence.
+- **The fence has gaps:** 6 at the Farmstead, 4 at the Gas Station, 3 at the Warehouse, shown
+  as broken fence on the base and faintly lit in the dark during a fight. The fence itself only
+  stops shamblers; climbers go over it.
+- **When they come**, time stops and you choose: **Take command**, or **Let them fight it
+  out**, which runs the same fight with nobody giving orders (everyone fights where they
+  stand). Either way:
+  - the map is your base: its buildings (their own pictures, solid, cover), crops, rubble,
+    trees, burning fire barrels that light the dark, and open ground outside the fence;
+  - everyone at home fights from where they were, taking up to 24 rounds each from the stores
+    (guns out from the start) and up to 30 materials for barricades. Nothing leaves the stores
+    until it's over, so a save mid-fight is from before it;
+  - the Hollows keep catching the scent of the living and come on, through the gaps;
+  - any Hollow with nobody to go for claws at the building next to it; a brute four times as
+    hard;
+  - it ends when the last one is down ("The fence held") or at dawn, about four minutes in,
+    when the rest go back to the streets.
+- **After:** the fallen, the bitten and the wounded as after any fight; the rounds fired come
+  out of the stores; your gunfire teaches the director like anyone's. Holding with nobody lost
+  lifts everyone's mood 4. A morning report says what it cost.
+- **Damage:** a building clawed at for a minute is wrecked to 90% (never quite gone). It works
+  that much slower, shows claw marks, and idle survivors mend it like a building site: 3 hours
+  for a fully wrecked one, and a fifth of its cost in materials.
+- **The factions' homes** (the bridge, the church, the hospital, the plant) roll the same way at
+  dusk, from their own people, their fires (one for every 8 people while they have wood) and
+  the day. They fight with their own ammo from behind their walls (half the bites their guards
+  in the zones get). Bites cost them people, the bitten rise, and the news tells of it ("Gunfire
+  at the Power Plant all night: the Grid holding their gate").
+- **On screen:** a crowd's cards shrink to a strip you can scroll; lanterns no longer add up to
+  a glare when everyone's out.
+
+Tests:
+
+- **The test bot faces every attack (left to play out), 9 runs of 70 days:** 5 to 14 attacks a
+  run, 2 to 24 Hollows each. All but two were held; one person fell in all 9 runs; a few
+  buildings were clawed. Bases still grew to 44 to 58 people.
+- **That's too easy, and it's the streets:** by midway they hold almost no Hollows, so attacks
+  stay small. The threat that grows will come from the hordes that drift into town (12c).
+- **The factions over 120 days, 16 runs, with home attacks:** nobody died out; populations
+  held (Grid 33, Choir 21, Tollmen 18, Mercy 17). About one home attack in the news every 6
+  days.
+- **On screen:** the warning, a fight at a bot-built base of 28 people (the base's own
+  buildings, fire barrels lit, the gaps glowing), "The fence held", and the morning report
+  (14 down, 31 rounds fired).
 
 ### 14.5 The Hum gets closer (step 13)
 

@@ -16,6 +16,9 @@ import { directorDay } from './director';
 import { hollowsDay } from './hollows';
 import { TREE_WOOD, cutWoods, woodsDay } from './woods';
 import { FIRE_BURN, burning, cookMult, darkMult, fireTick } from './fire';
+import { REPAIR_HOURS, damageMult, duskRoll, homesAtNight, repairCost } from './siege';
+
+const DUSK_HOUR = 18; // when the Hollows outside start gathering, if they're coming
 import { SEASON_DAYS, SEASON_TEXT, WEATHER_TEXT, farmMult, isWet, rollWeather, seasonOf, seasonOn, spoilMult } from './weather';
 
 const SEASON_NEWS = {
@@ -135,7 +138,7 @@ export function buildingRates(s: GameState, b: Building): Rates {
     const v = s.survivors.find((x) => x.id === id);
     if (v) power += workerPower(v, d, isNight(s.time));
   }
-  const mult = (bonus ? d.bonus!.mult : 1) * needMult(s) * darkMult(s, rectOf(b)) * cookMult(s, b) * groundMult(s, b) * (b.type === 'farm' ? farmMult(s) : 1);
+  const mult = (bonus ? d.bonus!.mult : 1) * needMult(s) * darkMult(s, rectOf(b)) * cookMult(s, b) * damageMult(b.damage) * groundMult(s, b) * (b.type === 'farm' ? farmMult(s) : 1);
   return {
     out: power * d.produces.perWorker * mult,
     inp: d.consumes ? power * d.consumes.perWorker * mult : 0,
@@ -176,7 +179,12 @@ export function siteKeyDebris(x: number, y: number): string {
 export function tick(s: GameState, dt: number, log: Log): void {
   if (dt <= 0) return;
   const dayBefore = Math.floor(s.time / 24);
+  const duskBefore = Math.floor((s.time - DUSK_HOUR) / 24);
   s.time += dt;
+  if (Math.floor((s.time - DUSK_HOUR) / 24) !== duskBefore) {
+    duskRoll(s, log); // do the Hollows come for you tonight?
+    homesAtNight(s, log); // and for the factions' homes: the same rules
+  }
   if (Math.floor(s.time / 24) !== dayBefore) {
     skyDay(s, Math.floor(s.time / 24), log);
     hollowsDay(s, Math.floor(s.time / 24), log);
@@ -314,6 +322,25 @@ export function tick(s: GameState, dt: number, log: Log): void {
           b.built = true;
           b.progress = d.buildHours;
           log(`${d.name} finished!`);
+        }
+      },
+    });
+  }
+  // Buildings the undead wrecked: idle hands mend them, for a few materials
+  for (const b of s.buildings) {
+    if (!b.built || !(b.damage ?? 0)) continue;
+    const cost = repairCost(b.type, b.damage!);
+    if (s.res.materials < cost) continue;
+    sites.push({
+      key: siteKeyBuilding(b),
+      rect: rectOf(b),
+      work: (amount) => {
+        b.repair = (b.repair ?? 0) + amount;
+        if (b.repair >= REPAIR_HOURS * b.damage!) {
+          s.res.materials -= repairCost(b.type, b.damage!);
+          b.damage = 0;
+          b.repair = 0;
+          log(`🔨 The ${BUILDINGS[b.type].name} is mended.`);
         }
       },
     });

@@ -12,6 +12,7 @@ import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
 import { W as WB, moodName, moraleTarget } from './wellbeing';
 import { FORGEABLE, GEAR, GearId, GearSlot, MAKEABLE, SLOTS, SLOT_NAME, slotItem } from './gear';
 import { ZoneState, canLeave } from './zone';
+import { AttackReport, REPAIR_HOURS, listSides, repairCost } from './siege';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
 import {
@@ -107,6 +108,10 @@ export function buildingHtml(s: GameState, b: Building): string {
   }
 
   html += `<p class="hint">${b.type === 'hq' ? siteOf(s).hq.desc : d.desc}</p>`;
+  if (b.damage) {
+    const cost = repairCost(b.type, b.damage);
+    html += `<p class="warn">🏚 Damaged ${Math.round(b.damage * 100)}%: works at ${Math.round((1 - b.damage) * 100)}% speed. ${s.res.materials >= cost ? `Idle survivors are mending it (${cost} materials): ${Math.floor(((b.repair ?? 0) / (REPAIR_HOURS * b.damage)) * 100)}% done.` : `Mending it needs ${cost} materials.`}</p>`;
+  }
   if (bedsOf(s, b)) html += `<p>🛏 Beds: <b>${bedsOf(s, b)}</b></p>`;
   if (d.water) {
     const now = waterIn(s);
@@ -530,6 +535,12 @@ const lootText = (r: Record<ResourceId, number>) =>
 
 /** The top bar during a fight. */
 export function fightTopHtml(z: ZoneState): string {
+  if (z.base) {
+    const m = Math.max(0, Math.floor(z.dawnIn / 60));
+    const sec = String(Math.max(0, Math.floor(z.dawnIn % 60))).padStart(2, '0');
+    return `<div class="clock">🌙 Your base · ${z.zombies.length} undead · dawn in ${m}:${sec}</div>
+    <div class="res-row"><span class="res">💀 ${z.kills}</span>${z.clawed.size ? '<span class="res warn">🏚 Clawing at the buildings</span>' : ''}</div>`;
+  }
   const alarm = z.alarm ? ' <span class="res warn">🚨 Alarm</span>' : '';
   const armed = z.peopleStart ? ` · ${z.people.length} armed` : '';
   return `<div class="clock">${z.night ? '🌙 ' : ''}${z.def.name} · ${z.zombies.length} undead${armed}</div>
@@ -554,13 +565,13 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
   const leave = canLeave(z);
   const tip = barricadeMode ? `<div class="fight-tip">Tap a doorway or open ground to barricade it (${Z.BARRICADE_COST} 🔩).</div>` : '';
   return `${tip}<div class="fight">
-    <div class="units">${cards}</div>
+    <div class="units${z.squad.length > 8 ? ' many' : ''}">${cards}</div>
     <div class="orders">
       <button class="btn" data-action="sel-all">All</button>
       <button class="btn${quiet ? '' : ' loud'}" data-action="stance">${quiet ? '🔪 Quiet' : '🔫 Loud'}</button>
       <button class="btn${barricadeMode ? ' primary' : ''}" data-action="barricade" ${z.materials >= Z.BARRICADE_COST || barricadeMode ? '' : 'disabled'}>🧱 ${z.materials}</button>
-      <button class="btn" data-action="fall-back">↩ Fall back</button>
-      <button class="btn${leave ? ' primary' : ''}" data-action="leave" ${leave ? '' : 'disabled'}>Leave</button>
+      ${z.base ? '' : `<button class="btn" data-action="fall-back">↩ Fall back</button>
+      <button class="btn${leave ? ' primary' : ''}" data-action="leave" ${leave ? '' : 'disabled'}>Leave</button>`}
     </div>
   </div>`;
 }
@@ -678,6 +689,44 @@ export function contactsHtml(s: GameState): string {
     <ul class="slots picks">${rows}</ul>
     ${unmet ? '<p class="hint">You have a feeling you haven\'t met everyone yet.</p>' : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
+}
+
+// ---------- The undead at the fence ----------
+
+/** They're here: take command, or let your people fight it out on their own (by the same rules). */
+export function attackHtml(s: GameState): string {
+  const a = s.attack!;
+  const home = s.survivors.filter((v) => !v.away).length;
+  const ammo = Math.floor(s.res.ammo);
+  return `${head('🧟 Hollows at the fence!')}
+    <p>${a.warned ? 'Just as the lookout said:' : 'Out of the dark, with no warning:'} about <b>${a.size}</b> of them, from the <b>${listSides(a.sides)}</b>.</p>
+    <p class="hint">${home} at home to hold them off, 🎯 ${ammo} rounds in the stores. They'll come through the gaps in the fence. Hold out until dawn, and keep them off the buildings.</p>
+    <div class="row">
+      <button class="btn primary" data-action="defend">⚔ Take command</button>
+      <button class="btn" data-action="auto-defend">Let them fight it out</button>
+    </div>
+    <p class="hint">Letting them fight it out plays the same fight without you: everyone holds where they stand.</p>`;
+}
+
+/** The end of a fight at the base, before the morning report. */
+export function attackResultHtml(z: ZoneState): string {
+  const msg = z.result === 'held' ? '<p class="good">The last of them is down. The fence held.</p>'
+    : z.result === 'wiped' ? '<p class="bad">Nobody is left standing.</p>'
+    : `<p>The sky greys, and the last ${z.zombies.length} drift off into the streets.</p>`;
+  return `${head(z.result === 'wiped' ? 'The base has fallen' : z.result === 'held' ? 'The fence held' : 'Dawn')}${msg}
+    <div class="row"><button class="btn primary" data-action="fight-done">Continue</button></div>`;
+}
+
+/** The morning after: what it cost. */
+export function attackReportHtml(r: AttackReport): string {
+  const parts = [`<p>💀 Hollows put down: <b>${r.killed}</b>${r.left ? `. ${r.left} went back into the streets.` : '.'}</p>`];
+  if (r.ammoUsed) parts.push(`<p>🎯 Rounds fired: ${r.ammoUsed}</p>`);
+  if (r.fallen.length) parts.push(`<p class="bad">Fallen: ${r.fallen.join(', ')}</p>`);
+  if (r.bitten.length) parts.push(`<p class="bad">🦠 Bitten: ${r.bitten.join(', ')}. Get them to the Clinic.</p>`);
+  if (r.wrecked.length) parts.push(`<p class="warn">🏚 Damaged: ${r.wrecked.map((w) => `${w.name} (${Math.round(w.damage * 100)}%)`).join(', ')}. They work slower until idle hands mend them, for a few materials.</p>`);
+  if (!r.fallen.length && !r.bitten.length && !r.wrecked.length) parts.push('<p class="good">Nobody hurt, nothing broken.</p>');
+  return `${head(r.held ? 'The fence held' : 'The night is over')}${parts.join('')}
+    <div class="row"><button class="btn primary" data-action="attack-done">Continue</button></div>`;
 }
 
 /** A meeting or a demand: you have to answer before time goes on. */

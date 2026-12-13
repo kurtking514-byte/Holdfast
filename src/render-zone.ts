@@ -271,9 +271,10 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
   for (let ty = 0; ty < z.h; ty++) {
     for (let tx = 0; tx < z.w; tx++) {
       const tile = z.tiles[idx(z, tx, ty)];
-      if ('fTbcaLS+/-B'.includes(tile)) list.push({ y: (ty + 1) * TILE - (tile === '/' || tile === '-' ? 30 : 1), draw: () => drawThing(z, tile, tx, ty, t) });
+      if ('fTbcaLS+/-BR'.includes(tile)) list.push({ y: (ty + 1) * TILE - (tile === '/' || tile === '-' ? 30 : 1), draw: () => drawThing(z, tile, tx, ty, t) });
     }
   }
+  if (z.def.base) drawBase(z, list, t);
   for (const f of z.squad) list.push({ y: f.y * TILE, draw: () => drawFighter(z, f, dt) });
   for (const zb of z.zombies) list.push({ y: zb.y * TILE, draw: () => drawShambler(zb, dt) });
   for (const p of z.people) list.push({ y: p.y * TILE, draw: () => drawPerson(p, dt) });
@@ -449,6 +450,10 @@ function drawThing(z: ZoneState, t: string, tx: number, ty: number, time: number
   } else if (t === '-') {
     // Broken: splinters on the floor
     for (let k = 0; k < 5; k++) rect(x0 + 3 + k * 6, y0 + 18 + ((k * 7) % 9), 5, 2, k % 2 ? '#7a5634' : '#5a3e24');
+  } else if (t === 'R') {
+    // A rubble pile at the base
+    const im = art!.rubble[(tx * 7 + ty * 13) % art!.rubble.length];
+    sprite(im, x0, y0);
   } else if (t === 'B') {
     const hp = z.hp.get(i) ?? Z.BARRICADE_HP;
     for (let k = 0; k < 3; k++) {
@@ -458,6 +463,48 @@ function drawThing(z: ZoneState, t: string, tx: number, ty: number, time: number
     rect(x0 + 6, y0 + 4, 3, 26, '#5a3e24');
     rect(x0 + 23, y0 + 4, 3, 26, '#5a3e24');
     if (hp < Z.BARRICADE_HP) bar(x0 + 6, y0 + 1, 20, hp / Z.BARRICADE_HP, '#e8c24a');
+  }
+}
+
+/** Your own base in a fight: its crops flat on the ground, its buildings in their own pictures. */
+function drawBase(z: ZoneState, list: { y: number; draw: () => void }[], t: number): void {
+  const lay = z.def.base!;
+  const a = art;
+  for (const c of lay.crops) {
+    if (a) for (let k = 0; k < 4; k++) sprite(a.A.crop[4], c.x * TILE + (k % 2) * A16, c.y * TILE + Math.floor(k / 2) * A16);
+    else rect(c.x * TILE + 2, c.y * TILE + 2, TILE - 4, TILE - 4, '#4a5a2a');
+  }
+  for (const b of lay.sprites) {
+    const im: Img | undefined = !a ? undefined
+      : b.type === 'hq' ? a.hqs[lay.site as keyof typeof a.hqs]
+      : b.type in a.smalls ? a.smalls[b.type as keyof typeof a.smalls]
+      : a.houses[b.type as keyof typeof a.houses];
+    const bottom = (b.y + b.h) * TILE;
+    list.push({
+      y: bottom - 1,
+      draw: () => {
+        if (!im) {
+          rect(b.x * TILE + 2, b.y * TILE + 2, b.w * TILE - 4, b.h * TILE - 4, '#5a524a');
+          return;
+        }
+        const x = b.x * TILE + Math.round((b.w * TILE - im.width) / 2);
+        const y = bottom - im.height - (b.type === 'hq' ? 1 : 0);
+        sprite(im, x, y);
+        // Claw marks and broken boards where it's been wrecked
+        const dmg = Math.max(b.damage, Math.min(0.9, (z.clawed.get(b.id) ?? 0) / 60));
+        for (let k = 0; k < Math.round(dmg * 10); k++) rect(x + 4 + ((k * 11) % Math.max(1, im.width - 8)), bottom - 8 - ((k * 7) % 16), 3, 1, '#14100c');
+        if (lay.lights.some((l) => Math.floor(l.x) === b.x && Math.floor(l.y) === b.y)) {
+          // A fire barrel, burning
+          for (let i = 0; i < 5; i++) {
+            const h = 2 + Math.round(2.5 + 2.5 * Math.sin(t * (9 + i * 2.3) + i * 1.7));
+            const fx = x + 3 + i * 2;
+            rect(fx, y + 5 - h, 2, h, '#c0401a');
+            if (h > 2) rect(fx, y + 6 - h, 2, h - 2, '#ff8a2a');
+            if (h > 4) rect(fx, y + 7 - h, 1, h - 4, '#ffd34a');
+          }
+        }
+      },
+    });
   }
 }
 
@@ -595,15 +642,20 @@ function drawNight(z: ZoneState): void {
   const flick = 0.95 + 0.05 * Math.sin(clockT * 9);
   for (const f of z.squad) hole(f.x * TILE, f.y * TILE - 6, Z.LIGHT_RADIUS * f.st.light * TILE * flick, 1);
   for (const e of z.fx) if (e.kind === 'shot') hole(e.x * TILE, e.y * TILE - 8, 3 * TILE * (1 - e.t / e.life), 0.9);
+  // Fire barrels at the base light everything round them
+  for (const l of z.def.base?.lights ?? []) hole(l.x * TILE, l.y * TILE, 3.2 * TILE * flick, 1);
+  // The holes in the fence, faintly, so you know where they'll come through
+  for (const g of z.def.base?.gaps ?? []) hole((g.x + 0.5) * TILE, (g.y + 0.5) * TILE, 1.6 * TILE, 0.45);
   // The way out, so you can always find it
-  hole(TILE, (z.h / 2) * TILE, 1.5 * TILE, 0.5);
+  if (!z.base) hole(TILE, (z.h / 2) * TILE, 1.5 * TILE, 0.5);
   ctx.drawImage(dark, 0, 0);
-  // A warm tint inside the light
+  // A warm tint inside the light (fainter in a crowd, or the lanterns all add up to a glare)
   ctx.save();
   ctx.globalCompositeOperation = 'soft-light';
+  const warm = 0.3 * Math.min(1, 4 / Math.max(1, z.squad.length));
   for (const f of z.squad) {
     const g = ctx.createRadialGradient(sx(f.x * TILE), sy(f.y * TILE - 6), 0, sx(f.x * TILE), sy(f.y * TILE - 6), Z.LIGHT_RADIUS * TILE * S);
-    g.addColorStop(0, 'rgba(255,200,120,0.3)');
+    g.addColorStop(0, `rgba(255,200,120,${warm})`);
     g.addColorStop(1, 'rgba(255,200,120,0)');
     ctx.fillStyle = g;
     ctx.fillRect(sx(f.x * TILE) - Z.LIGHT_RADIUS * TILE * S, sy(f.y * TILE - 6) - Z.LIGHT_RADIUS * TILE * S, Z.LIGHT_RADIUS * TILE * S * 2, Z.LIGHT_RADIUS * TILE * S * 2);

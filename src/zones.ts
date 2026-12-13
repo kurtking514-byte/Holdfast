@@ -20,6 +20,20 @@ export interface ZoneDef {
   holds: string;
   map: string[];
   loot?: LootBias; // what its crates and shelves lean toward
+  base?: BaseLayout; // set when this is your own base, under attack (siege.ts)
+}
+
+/**
+ * Your base as a fight map. Its buildings are solid ('H', or 'h' for small things like barrels)
+ * and drawn with their own pictures; the fence has gaps where the Hollows get in.
+ */
+export interface BaseLayout {
+  site: string; // which main building to draw
+  sprites: { id: number; type: string; x: number; y: number; w: number; h: number; damage: number }[]; // tiles, in the fight map
+  houses: [number, number][]; // fight-map tile index, building id: what the undead claw at
+  lights: { x: number; y: number }[]; // burning fire barrels (tile centres)
+  crops: { x: number; y: number }[]; // farm tiles, drawn as crops on the ground
+  gaps: { x: number; y: number }[]; // holes in the fence (fight-map tiles), shown faintly in the dark
 }
 
 export const CORNER_STORE: ZoneDef = {

@@ -19,7 +19,7 @@ import { Sfx, play, setAmbience, setSound, soundOn, unlockSound } from './sound'
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
 import {
-  bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml, survivorHtml, gearPickHtml,
+  attackHtml, attackReportHtml, attackResultHtml, bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml, survivorHtml, gearPickHtml,
   fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml,
 } from './ui';
 import { FactionId, FACTIONS, afterAttack, answerEvent, completeRequest, factionAt, factionsAfterFight, guardsFor, trade } from './factions';
@@ -27,6 +27,7 @@ import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zo
 import { Z, isNight, undeadMix } from './zones';
 import { afterFightDirector, planFight } from './director';
 import { makeNoise } from './hollows';
+import { AttackReport, attackDue, autoFight, endAttack, listSides, startAttack } from './siege';
 import { drawWeather, lightning } from './render-weather';
 import { fightWeather, seasonOf } from './weather';
 import { drawZone, resetZoneArt } from './render-zone';
@@ -50,6 +51,8 @@ type Mode =
   | { kind: 'faction'; id: FactionId }
   | { kind: 'contacts' }
   | { kind: 'event' } // a meeting or demand that must be answered (s.event)
+  | { kind: 'attack' } // Hollows at the fence: take command, or let them fight
+  | { kind: 'attack-report'; report: AttackReport } // the morning after
   | { kind: 'site'; first: boolean }; // choosing where to start: first = no game yet, can't back out
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -87,6 +90,7 @@ interface Fight {
   zone: string; // city zone id
   barricade: boolean; // the next tap places a barricade
   baseCam: Camera;
+  base?: boolean; // the fight is at your own fence
 }
 let fight: Fight | null = null;
 
@@ -369,6 +373,16 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (fight && canLeave(fight.z)) fight.z.result = 'left';
   },
   'fight-done': () => endFight(),
+  defend: () => startBaseFight(),
+  'auto-defend': () => {
+    const z = startAttack(s);
+    autoFight(z);
+    mode = { kind: 'attack-report', report: endAttack(s, z, toast) };
+    saveNow();
+  },
+  'attack-done': () => {
+    mode = { kind: 'none' };
+  },
   'open-build': () => { mode = { kind: 'build' }; },
   menu: () => { mode = mode.kind === 'menu' ? { kind: 'none' } : { kind: 'menu' }; },
   pause: () => { paused = !paused; },
@@ -519,6 +533,26 @@ function leaveMap(): void {
   clampCamera();
 }
 
+/** The Hollows are at the fence and you take command: the fight is on a map of the base. */
+function startBaseFight(): void {
+  const a = s.attack;
+  if (!a) return;
+  const z = startAttack(s);
+  if (onMap) leaveMap();
+  fight = { z, zone: 'base', barricade: false, baseCam: { ...cam }, base: true };
+  mode = { kind: 'none' };
+  paused = false;
+  resetZoneArt();
+  cam.zoom = Math.max(0.45, Math.min(3, Math.min(W, H) / (23 * TILE))); // the whole fence in view
+  cam.x = (z.w / 2) * TILE;
+  cam.y = (z.h / 2) * TILE;
+  clampCamera();
+  toast(`They're coming from the ${listSides(a.sides)}. Tap someone, then the ground, to move them. They fight whatever comes close.`);
+  if (!z.squad.length) toast('Nobody is home to hold the fence.');
+  else if (!z.squad.some((f) => f.ammo > 0)) toast('No ammo in the stores: it will be knives and fists tonight.');
+  toast('Hold out until dawn, and keep them off the buildings.');
+}
+
 /** The squad has reached its zone: the fight begins, set up from what the zone remembers. */
 function startFight(): void {
   const t = s.trip;
@@ -568,6 +602,15 @@ function startFight(): void {
 function endFight(): void {
   if (!fight) return;
   const z = fight.z;
+  if (fight.base) {
+    const report = endAttack(s, z, toast);
+    Object.assign(cam, fight.baseCam);
+    fight = null;
+    mode = { kind: 'attack-report', report };
+    clampCamera();
+    saveNow();
+    return;
+  }
   const t = s.trip;
   const r = s.city[fight.zone];
   if (r) {
@@ -654,6 +697,11 @@ function renderUI(): void {
   if (mode.kind === 'squad' && s.trip) mode = { kind: 'none' };
   // Nobody left (at home or out on a trip): the base has fallen
   if (!fight && s.survivors.length === 0 && mode.kind !== 'site') mode = { kind: 'fallen' };
+  // The Hollows are at the fence
+  else if (!fight && attackDue(s) && mode.kind !== 'site' && mode.kind !== 'attack-report') {
+    if (mode.kind !== 'attack' && onMap) leaveMap();
+    mode = { kind: 'attack' };
+  }
   // A meeting or a demand waits for an answer
   else if (!fight && s.event && mode.kind !== 'site' && mode.kind !== 'fallen') mode = { kind: 'event' };
   else if (mode.kind === 'event' && !s.event) mode = { kind: 'none' };
@@ -662,7 +710,7 @@ function renderUI(): void {
 
   let sheet = '';
   if (fight) {
-    if (fight.z.result) sheet = resultHtml(fight.z);
+    if (fight.z.result) sheet = fight.base ? attackResultHtml(fight.z) : resultHtml(fight.z);
     else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE);
   } else if (mode.kind === 'build') sheet = buildMenuHtml(s);
   else if (mode.kind === 'place') {
@@ -681,6 +729,8 @@ function renderUI(): void {
   } else if (mode.kind === 'faction') sheet = factionHtml(s, mode.id);
   else if (mode.kind === 'contacts') sheet = contactsHtml(s);
   else if (mode.kind === 'event') sheet = eventHtml(s);
+  else if (mode.kind === 'attack') sheet = attackHtml(s);
+  else if (mode.kind === 'attack-report') sheet = attackReportHtml(mode.report);
   else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked);
   else if (mode.kind === 'journal') sheet = journalHtml(s);
   else if (mode.kind === 'survivor' || mode.kind === 'gear') {
@@ -774,7 +824,7 @@ function frame(now: number): void {
     drawWeather(ctx, z.weather.kind, dt);
   } else {
     // Time stands still while the player is choosing a starting site.
-    if (!paused && mode.kind !== 'site' && mode.kind !== 'fallen' && mode.kind !== 'event') {
+    if (!paused && mode.kind !== 'site' && mode.kind !== 'fallen' && mode.kind !== 'event' && mode.kind !== 'attack' && mode.kind !== 'attack-report') {
       for (let left = dt; left > 0; left -= 0.1) tick(s, (Math.min(0.1, left) * speed) / HOUR_SECONDS, toast);
     }
     if (onMap) {
