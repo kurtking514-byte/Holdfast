@@ -5,6 +5,7 @@ import { BUILDINGS } from './data';
 import { quartersOf } from './state';
 import type { GameState, Survivor } from './state';
 import { seasonOf } from './weather';
+import { HUM } from './hum';
 
 type Log = (msg: string) => void;
 
@@ -30,6 +31,7 @@ export const W = {
   HURT: -10,
   NO_BED: -10, // sleeping on the floor
   BITTEN: -15,
+  HUM_QUIET: -20, // hearing the Hum, gone quiet
   LOW: 30, // below this they work slower and may panic
   HIGH: 75, // above this they work a little faster
   BREAKING: 15, // below this for a day, they leave
@@ -102,6 +104,10 @@ export function moraleTarget(s: GameState, v: Survivor): { target: number; why: 
   if (v.injury >= W.BAD_HURT) {
     t += W.HURT;
     why.push(`${W.HURT} badly hurt`);
+  }
+  if (v.hum !== undefined && v.hum >= HUM.QUIET_H) {
+    t += W.HUM_QUIET;
+    why.push(`${W.HUM_QUIET} the Hum: they've gone quiet`);
   }
   if (v.infected > 0) {
     t += W.BITTEN;

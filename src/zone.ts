@@ -42,6 +42,7 @@ interface Unit {
 export interface Fighter extends Unit {
   sid: number; // the survivor's id back at the base
   name: string;
+  hears?: boolean; // hears the Hum: hears crawlers further off, through walls (hum.ts)
   skill: SkillId;
   look: Look;
   trait: TraitId;
@@ -301,7 +302,7 @@ function occupied(z: ZoneState, x: number, y: number): boolean {
 
 // ---------- Setting up ----------
 
-export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number; injury?: number; morale?: number; at?: { x: number; y: number }; asleep?: number; house?: number }
+export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number; injury?: number; morale?: number; hears?: boolean; at?: { x: number; y: number }; asleep?: number; house?: number }
 
 /** What the zone remembers from earlier trips. */
 export interface ZoneMemory {
@@ -393,7 +394,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     const st = fightStats(m.skill, m.trait, m.xp, m.look);
     z.squad.push({
       id: z.nextId++, sid: m.sid, name: m.name, skill: m.skill, look: m.look, ammo: m.ammo,
-      trait: m.trait, xp: m.xp, st, maxHp: st.maxHp, kills: 0, healT: 2,
+      trait: m.trait, xp: m.xp, hears: m.hears, st, maxHp: st.maxHp, kills: 0, healT: 2,
       morale: m.morale ?? 65, bitten: false, panic: 0, shaken: false,
       x: p.x + 0.5, y: p.y + 0.5, hp: Math.max(1, Math.round(st.maxHp - (m.injury ?? 0))), path: [], cool: 0, hit: 0, moving: false, fx: 1, fy: 0,
       order: null, work: 0, repath: 0, act: 9, actKind: null,
@@ -1049,6 +1050,16 @@ function spotPass(z: ZoneState): void {
     if (!zb.hidden) continue;
     for (const f of z.squad) {
       const r = Z.CRAWLER_SPOT + (f.skill === 'scout' ? 1.5 : 0);
+      // Someone who hears the Hum hears what the Hollows hear: a crawler further off, through walls
+      if (f.hears && dist(f.x, f.y, zb.x, zb.y) <= r + Z.CRAWLER_HEAR) {
+        zb.hidden = false;
+        if (!z.told.has('crawler-hum')) {
+          z.told.add('crawler-hum');
+          z.told.add('crawler');
+          z.log.push(`${f.name} goes still. "There's one down low, over there. I can hear it." A crawler, right where they said.`);
+        }
+        break;
+      }
       if (dist(f.x, f.y, zb.x, zb.y) > r || !canSee(z, f.x, f.y, zb.x, zb.y)) continue;
       zb.hidden = false;
       if (!z.told.has('crawler')) {

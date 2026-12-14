@@ -238,6 +238,7 @@ export const Z = {
   SCREAM_RADIUS: 14, // every undead this close comes running
   SCREAM_COOLDOWN: 10,
   // The newer kinds
+  CRAWLER_HEAR: 4, // tiles further, and through walls, for someone who hears the Hum
   CRAWLER_SPOT: 2.5, // tiles: a crawler stays hidden until someone gets this close (scouts see 1.5 further)
   AMBUSH_MULT: 2, // a hidden crawler's first bite does this much more
   CLIMB_SPEED: 0.45, // share of its speed a climber keeps while going over something

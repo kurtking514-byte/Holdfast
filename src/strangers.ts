@@ -15,6 +15,7 @@ type Log = (msg: string) => void;
 export interface Stranger {
   v: Survivor;
   how: string; // how they found you, to tell the player
+  hum?: boolean; // thrown out by the Tollmen: they hear the Hum (hum.ts)
 }
 
 const WALK_IN: Record<SiteId, number> = { farmstead: 0.05, warehouse: 0.07, gasstation: 0.12 }; // a day, before smoke and fires
@@ -51,6 +52,10 @@ export function strangersTick(s: GameState, dt: number, log: Log): void {
 /** The text and choices for a stranger waiting at the gate with no bed for them. */
 export function strangerText(s: GameState): string {
   const st = s.stranger!;
+  if (st.hum) {
+    const bed = totalBeds(s) > s.survivors.length;
+    return `${who(st.v)} ${st.how} and walked to your gate. "They say I hear it. The Hum. I do, at night. But I'm still me, I swear. Please." Whoever hears it sleeps badly, then goes quiet, and one night is gone; until then, they hear what the Hollows hear.${bed ? '' : ' There\'s no free bed: they\'d sleep on the floor.'}`;
+  }
   return `${who(st.v)} ${st.how} and is standing at your gate. "Please. I can work. I just need somewhere safe to sleep." There's no free bed: they'd sleep on the floor until there is one, and nobody sleeps well like that.`;
 }
 
@@ -62,6 +67,6 @@ export function answerStranger(s: GameState, take: boolean, log: Log): void {
   if (take) {
     s.survivors.push(st.v);
     moraleAll(s, W.JOINED);
-    log(`🚶 ${st.v.name} is in. They sleep on the floor until there's a bed. A Shelter adds 3.`);
+    log(totalBeds(s) >= s.survivors.length ? `🚶 ${st.v.name} is in.` : `🚶 ${st.v.name} is in. They sleep on the floor until there's a bed. A Shelter adds 3.`);
   } else log(`🚶 You turned ${st.v.name} away. They walked on down the road.`);
 }

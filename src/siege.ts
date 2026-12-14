@@ -20,6 +20,7 @@ import { gainXp } from './sim';
 import { XP } from './traits';
 import { W, moraleAll } from './wellbeing';
 import { hearGuns } from './director';
+import { hearerHome } from './hum';
 
 type Log = (msg: string) => void;
 
@@ -182,7 +183,9 @@ export function duskRoll(s: GameState, log: Log): void {
   const sides = [...SIDES].sort(() => Math.random() - 0.5).slice(0, nSides);
   const at = Math.floor(s.time / 24) * 24 + 21 + Math.random() * 6; // between 9 pm and 3 am
   const lookout = s.buildings.some((b) => b.built && BUILDINGS[b.type].watches && b.workers.length);
-  s.attack = { at, size, sides, warned: lookout };
+  const hearer = hearerHome(s); // someone who hears the Hum hears them gathering
+  s.attack = { at, size, sides, warned: lookout || !!hearer };
+  if (!lookout && hearer) log(`🎧 ${hearer.name} can't sit still. "They're coming tonight. From the ${listSides(sides)}. A lot of them." They can hear them gathering. Light the fires, and get everyone home.`);
   if (lookout) log(`🔭 The lookout sees Hollows gathering to the ${listSides(sides)}, about ${size} of them. They'll be at the fence tonight. Light the fires, and get everyone home.`);
 }
 
@@ -335,7 +338,7 @@ export function defenders(s: GameState): Member[] {
     const r = q ? rectOf(q) : null;
     const at = r ? { x: r.x + Math.floor(r.w / 2) + EDGE, y: r.y + r.h + EDGE } : { x: Math.floor(v.x) + EDGE, y: Math.floor(v.y) + EDGE };
     return {
-      sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: each, trait: v.trait, xp: v.xp, injury: v.injury, morale: v.morale,
+      sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: each, trait: v.trait, xp: v.xp, injury: v.injury, morale: v.morale, hears: v.hum !== undefined,
       at, asleep: wakeTime(s, v), house: q?.id ?? -1,
     };
   });

@@ -177,6 +177,9 @@ export interface FactionRecord {
   scrap: number; // what's left to salvage round their home before their hands range further (step 12g)
   brass: number; // spent cases to reload
   lastAmmo?: number; // their rounds at the end of yesterday, to tell how many they've used since
+  hum?: number[]; // days each of their people has heard the Hum (hum.ts); the Tollmen keep none
+  humNews?: boolean; // you've heard that some of them hear it
+  research?: number; // Mercy Ward: Ward 3 patients who turned, and what they learned from it
 }
 
 export interface FactionEvent {
@@ -377,7 +380,7 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   const L = LIFE[id];
   // Hunger slows them bit by bit over three days, thirst over one, like yours
   const k = (1 - 0.5 * Math.min(1, f.hungry / 3)) * (1 - 0.6 * Math.min(1, f.thirsty ?? 0));
-  const workers = spare(s, id);
+  const workers = Math.max(0, spare(s, id) - (id === 'mercy' ? f.hum?.length ?? 0 : 0)); // Mercy Ward's Ward 3 patients don't work
   const split = workSplit(f, id, s);
   // Winter: their fields give little, like yours, and fewer travellers pay the Tollmen's toll
   const cold = farmMult(s);
@@ -508,15 +511,20 @@ function held(s: GameState, id: FactionId, r: ResourceId): number {
   return n;
 }
 
-/** Someone gives up on a starving faction: to your gate, to a group with food, or into the city. */
-function leaves(s: GameState, id: FactionId, log: Log): void {
+/** One fewer of them, taken off a post if nobody is left at home. */
+export function loseOne(s: GameState, id: FactionId): void {
   const f = s.factions[id];
-  f.people--;
-  // Taken off a post if nobody is left at home
+  f.people = Math.max(0, f.people - 1);
   if (f.people < posted(s, id)) {
     const zone = heldBy(s, id).find((z) => (s.city[z].guards ?? 0) > 0);
     if (zone) s.city[zone].guards!--;
   }
+}
+
+/** Someone gives up on a starving faction: to your gate, to a group with food, or into the city. */
+function leaves(s: GameState, id: FactionId, log: Log): void {
+  const f = s.factions[id];
+  loseOne(s, id);
   if (f.met && !s.event && Math.random() < 0.35) {
     s.event = { faction: id, kind: 'defector', where: 'at your gate', name: makeSurvivor(s).name, starving: true };
     return;

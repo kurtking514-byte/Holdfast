@@ -178,9 +178,9 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
   s.tutorial = -1;
   const rows: DayRow[] = [];
   const logs: string[] = [];
-  let left = 0, joined = 0, burned = 0;
+  let left = 0, joined = 0, burned = 0, heard = 0, humGone = 0;
   const attacks: (AttackReport & { day: number; size: number; sides: number; people: number; horde: boolean })[] = [];
-  const log = (m: string) => { logs.push(`d${Math.floor(s.time / 24) + 1} ${m}`); if (/left to find|leaves/.test(m)) left++; if (/joined!/.test(m)) joined++; if (/burned to the ground/i.test(m)) burned += m.startsWith('🔥 The fire took') ? m.split(' and the ').length : 1; };
+  const log = (m: string) => { logs.push(`d${Math.floor(s.time / 24) + 1} ${m}`); if (/left to find|leaves/.test(m)) left++; if (/joined!/.test(m)) joined++; if (/can hear a low hum/.test(m)) heard++; if (/^🎧 .*(walked off from|walk out through the fence|turned in the night)/.test(m)) humGone++; if (/burned to the ground/i.test(m)) burned += m.startsWith('🔥 The fire took') ? m.split(' and the ').length : 1; };
   for (let h = 0; h < days * 24; h++) {
     markRubble(s);
     decideBuild(s);
@@ -201,5 +201,7 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
     }
     if (!s.survivors.length) break;
   }
-  return { rows, logs, left, joined, burned, s, attacks };
+  // The Hum: yours who heard it and who it took, and each faction's (hearing it now, gone to it in Ward 3)
+  const hum = { heard, gone: humGone, factions: Object.fromEntries(Object.entries(s.factions).map(([id, f]) => [id, `${f.people} people, ${f.hum?.length ?? 0} hear it${f.research ? `, ${f.research} turned in Ward 3` : ''}`])) };
+  return { rows, logs, left, joined, burned, s, attacks, hum };
 }

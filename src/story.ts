@@ -103,6 +103,22 @@ export const FACTION_NOTES: Note[] = [
   },
 ];
 
+/** What Mercy Ward sends back, a page at a time, for each person who hears the Hum you hand to Ward 3. */
+export const HUM_NOTES: Note[] = [
+  {
+    id: 'ward3-intake', zone: '', title: 'Ward 3: an intake form',
+    text: 'Hears it louder with the eyes closed. Asked to draw it, the patient drew a tall mast with rings around it, the same as the last eleven patients. Asked where it is, they pointed north without looking up.',
+  },
+  {
+    id: 'ward3-sleep', zone: '', title: 'Ward 3: a sleep study',
+    text: 'Six patients in a sealed, silent room. At 3:12 a.m. all six sat up together, turned the same way and hummed the same low note. The Grid measured the same note on the dead north line last month. The director says it means nothing.',
+  },
+  {
+    id: 'ward3-director', zone: '', title: "Ward 3: the director's notebook",
+    text: "The ones who hear it longest go quiet, but their brains don't. They are busier than ours. It isn't killing them. It's teaching them something, or calling them somewhere. I've stopped writing this where the staff can see.",
+  },
+];
+
 /** What the Radio Tower picks up, in order. The last one keeps repeating. */
 export const BROADCASTS: string[] = [
   '"...this is North Light. If you can hear this, you are not alone. Come north. Bring who you can. Travel by day, and travel quiet."',
@@ -115,4 +131,4 @@ export const BROADCASTS: string[] = [
 export const FIRST_BROADCAST_HOURS = 4; // radio work-hours before the first message
 export const BROADCAST_EVERY = 48; // game hours between messages after that
 
-export const noteById = (id: string) => NOTES.find((n) => n.id === id) ?? FACTION_NOTES.find((n) => n.id === id);
+export const noteById = (id: string) => NOTES.find((n) => n.id === id) ?? FACTION_NOTES.find((n) => n.id === id) ?? HUM_NOTES.find((n) => n.id === id);

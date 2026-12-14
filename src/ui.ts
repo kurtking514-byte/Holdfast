@@ -28,6 +28,7 @@ import { noiseText, streetsText } from './hollows';
 import { anyHordeKnown, hordeHereText, hordesText } from './hordes';
 import { skyText } from './weather';
 import { BED_FROM, BED_TO, Survivor, clearHours, quartersOf, touches } from './state';
+import { STAGE_TEXT, humStage, moonless, takers } from './hum';
 import { DARK_MULT, FIRE_BURN, FIRE_REACH, WOODEN, litAt, rainedOut } from './fire';
 import { TREE_WOOD, burningWoods, woodsText } from './woods';
 import { nestText, nestsText } from './nests';
@@ -44,7 +45,8 @@ export function clockText(s: GameState): string {
   const h = Math.floor(s.time % 24);
   const m = Math.floor(((s.time % 1) * 60) / 10) * 10;
   const night = h >= 19 || h < 6;
-  return `${night ? '🌙' : '☀️'} Day ${day} · ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  // No moon on the darkest nights, when the Hum is loudest
+  return `${night ? (moonless(Math.floor((s.time - 12) / 24) + 1) ? '🌑' : '🌙') : '☀️'} Day ${day} · ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
 export function topBarHtml(s: GameState): string {
@@ -343,7 +345,7 @@ const face = (v: { look: Survivor['look']; skill: Survivor['skill'] }) => `<img 
 /** A survivor's rank mark and trait icon, to put after their name. */
 function tags(v: Survivor): string {
   const r = RANKS[rankOf(v.xp)];
-  const worry = `${v.infected > 0 ? ' <span title="Bitten">🦠</span>' : ''}${v.injury >= 1 ? ' <span title="Hurt">🩹</span>' : ''}${v.morale < WB.LOW ? ' <span title="Unhappy">😟</span>' : ''}${v.watch ? ' <span title="On night watch">🌙</span>' : ''}${v.tired ? ' <span title="Tired">🥱</span>' : ''}`;
+  const worry = `${v.infected > 0 ? ' <span title="Bitten">🦠</span>' : ''}${v.injury >= 1 ? ' <span title="Hurt">🩹</span>' : ''}${v.morale < WB.LOW ? ' <span title="Unhappy">😟</span>' : ''}${v.watch ? ' <span title="On night watch">🌙</span>' : ''}${v.tired ? ' <span title="Tired">🥱</span>' : ''}${v.hum !== undefined ? ' <span title="Hears the Hum">🎧</span>' : ''}`;
   return `${r.icon ? ` <span class="rank" title="${r.name}">${r.icon}</span>` : ''} <span class="trait" title="${TRAITS[v.trait].name}">${TRAITS[v.trait].icon}</span>${worry}`;
 }
 
@@ -358,6 +360,15 @@ function healthHtml(s: GameState, v: Survivor, maxHp: number): string {
     html += `<p class="bad">🦠 <b>Bitten.</b> ${h} hour${h > 1 ? 's' : ''} until they turn.${cure}${clinic ? '' : ' Only a staffed Clinic can save them.'}</p>
       <div class="row"><button class="btn danger" data-action="let-go" data-id="${v.id}">Let them go</button></div>
       <p class="hint">Letting them walk out now spares everyone from watching them turn. It still hurts morale, but much less.</p>`;
+  }
+  const stage = humStage(v);
+  if (stage) {
+    const days = Math.floor(v.hum! / 24);
+    const to = takers(s);
+    html += `<p class="${stage === 'far' ? 'bad' : 'warn'}">🎧 <b>Hears the Hum</b>${days ? ` (${days} day${days > 1 ? 's' : ''})` : ''}. ${STAGE_TEXT[stage]}</p>
+      <p class="hint">They hear what the Hollows hear: crawlers in a fight, a horde coming, the Hollows gathering at dusk. Nothing is known to stop it, and it's worse on nights with no moon. When it takes them, a night watch sees them go; with nobody awake, they turn in their bed.</p>
+      ${to.length && !v.away ? `<div class="row">${to.map((id) => `<button class="btn" data-action="hum-give" data-id="${v.id}" data-to="${id}">${id === 'mercy' ? 'Hand to Mercy Ward' : 'Give to the Choir'}</button>`).join('')}</div>
+      <p class="hint">${to.includes('mercy') ? 'Mercy Ward locks them in Ward 3 for its cure research, and tells you what it learns. ' : ''}${to.includes('choir') ? 'The Choir calls them chosen and keeps them. ' : ''}Either way they'd like you more, and everyone here feels it.</p>` : `<p class="hint">${v.away ? '' : 'Mercy Ward or the Choir would take them, once you know them.'}</p>`}`;
   }
   const { target, why } = moraleTarget(s, v);
   const m = Math.round(v.morale);
@@ -858,7 +869,7 @@ export function eventHtml(s: GameState): string {
   if (s.stranger) {
     return `<div class="sheet-head"><b>🚶 Someone at the gate</b></div>
     <p>${strangerText(s)}</p>
-    <div class="row"><button class="btn primary" data-action="answer" data-choice="0">Take them in (no bed)</button><button class="btn" data-action="answer" data-choice="1">Turn them away</button></div>`;
+    <div class="row"><button class="btn primary" data-action="answer" data-choice="0">Take them in${totalBeds(s) > s.survivors.length ? '' : ' (no bed)'}</button><button class="btn" data-action="answer" data-choice="1">Turn them away</button></div>`;
   }
   const e = s.event!;
   const icon = FACTIONS[e.faction].icon;

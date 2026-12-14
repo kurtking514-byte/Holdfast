@@ -16,6 +16,7 @@ import { FACTIONS, FACTION_IDS, FactionId, factionAt, nameIn, newsOf } from './f
 import { fromStreets, isCalm, siege, theDeadRise } from './hollows';
 import { Side, homeAttack } from './siege';
 import { isNight } from './zones';
+import { HUM, hearerHome } from './hum';
 import { HORDE_NEST, startNest } from './nests';
 
 type Log = (msg: string) => void;
@@ -71,11 +72,19 @@ const ENTRIES = [
 /** A staffed Radio Tower: you hear where every horde is and where it's going. */
 export const radioOn = (s: GameState) => s.buildings.some((b) => b.built && BUILDINGS[b.type].recruit && b.workers.length > 0);
 
-/** Does the player know about this horde? A radio, or it's close enough to see from the fence. */
-export function hordeKnown(s: GameState, h: Horde): boolean {
+/** How the player knows about this horde, if they do: a radio, seeing it from the fence, or
+ * someone at the base who hears the Hum feeling it near, or coming their way. */
+function knownBy(s: GameState, h: Horde): 'radio' | 'see' | 'hum' | null {
+  if (radioOn(s)) return 'radio';
   const b = SITE_POS[s.site];
-  return radioOn(s) || Math.hypot(h.x - b.x, h.y - b.y) <= SEE_FROM_BASE;
+  const d = Math.hypot(h.x - b.x, h.y - b.y);
+  if (d <= SEE_FROM_BASE) return 'see';
+  if (hearerHome(s) && (d <= HUM.SENSE || h.target === 'base')) return 'hum';
+  return null;
 }
+
+/** Does the player know about this horde? */
+export const hordeKnown = (s: GameState, h: Horde) => knownBy(s, h) !== null;
 
 /** Where a target is on the map. */
 export function targetPos(s: GameState, id: string): { x: number; y: number } | null {
@@ -190,10 +199,18 @@ function etaText(s: GameState, h: Horde): string {
 
 /** Tells the player where a horde is going, if they can know, and if it's news. */
 function tell(s: GameState, h: Horde, log: Log): void {
-  if (!hordeKnown(s, h) || (h.seen && h.target === h.told)) return;
+  const how = knownBy(s, h);
+  if (!how || (h.seen && h.target === h.told)) return;
   const first = !h.seen;
   h.seen = true;
   h.told = h.target;
+  if (how === 'hum') {
+    // They feel it, but can't count it or say where it's going, unless it's coming here
+    const who = hearerHome(s)!.name;
+    if (h.target === 'base') log(`🎧 ${who} goes pale. "They're coming. A lot of them. This way." Someone who hears the Hum hears a horde coming. Go quiet, lure it off, or get ready.`);
+    else if (first) log(`🎧 ${who} says there's a horde out there, a big one, not far off. They can hear it.`);
+    return;
+  }
   if (!h.target) {
     if (!first) return;
     if (radioOn(s)) newsOf(s, `A horde of about ${h.size} is drifting through the streets near ${nearName(h)}.`, log);
@@ -331,8 +348,8 @@ function strike(s: GameState, h: Horde, from: { x: number; y: number }, log: Log
       s.attack.size += h.size;
       for (const x of sides) if (!s.attack.sides.includes(x)) s.attack.sides.push(x);
       s.attack.horde = true;
-      s.attack.warned ||= lookout || h.seen;
-    } else s.attack = { at: s.time + 0.25, size: h.size, sides, warned: lookout || h.seen, horde: true };
+      s.attack.warned ||= lookout || h.seen || !!hearerHome(s);
+    } else s.attack = { at: s.time + 0.25, size: h.size, sides, warned: lookout || h.seen || !!hearerHome(s), horde: true };
     return;
   }
   if (fid) {

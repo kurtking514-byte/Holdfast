@@ -19,6 +19,7 @@ import { aimHordes, hordesDay, hordesTick, lureArrive } from './hordes';
 import { TREE_WOOD, burningWoods, cutWoods, wildfireDay, woodsDay } from './woods';
 import { nestsDay, seeNest } from './nests';
 import { strangersTick } from './strangers';
+import { humDusk, humFactionsDay, humTick, humWork } from './hum';
 import { AMMO_COST, AMMO_COST_BRASS, FARM_GROW_HOURS, FARM_START, KITCHEN_SAVE, SCRAP_TRICKLE } from './data';
 import { FIRE_BURN, burnDown, burning, cookMult, darkMult, fireTick } from './fire';
 import { PATCH_HOURS, PATCH_HP, PATCH_WOOD, REPAIR_HOURS, TRAP_HOURS, TRAP_WOOD, damageMult, duskRoll, homesAtNight, needsPatch, repairCost } from './siege';
@@ -105,7 +106,7 @@ export function waterIn(s: GameState): number {
 }
 
 export function workerPower(v: Survivor, d: BuildingDef, night = false): number {
-  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night) * moraleWork(v.morale) * hurtWork(v) * (v.tired ? TIRED_WORK : 1);
+  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night) * moraleWork(v.morale) * hurtWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v);
 }
 
 /** Experience: log it when someone moves up a rank. */
@@ -235,7 +236,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
     for (const v of watched) v.tired = TIRED_HOURS;
   }
   if (Math.floor((s.time - DUSK_HOUR) / 24) !== duskBefore) {
-    duskRoll(s, log); // do the Hollows come for you tonight?
+    humDusk(s, log); // the Hum: someone new may hear it tonight, someone far gone may go
+    duskRoll(s, log); // do the Hollows come for you tonight? (someone who hears the Hum may warn you)
     homesAtNight(s, log); // and for the factions' homes: the same rules
     aimHordes(s, log); // the hordes in town pick where to go tonight
   }
@@ -247,6 +249,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     woodsDay(s);
     wildfireDay(s, Math.floor(s.time / 24), log);
     factionsDay(s, Math.floor(s.time / 24), log);
+    humFactionsDay(s, Math.floor(s.time / 24), log);
     directorDay(s, log);
   }
   travel(s, dt, log);
@@ -369,6 +372,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
 
   // 2b. Wounds, bites and morale
   wellbeingTick(s, dt, log, (v) => removeSurvivor(s, v));
+  humTick(s, dt, log, (v) => removeSurvivor(s, v));
 
   // 3. Construction and rubble clearing, done by idle survivors
   const anchors = new Map<number, Rect>();
@@ -474,7 +478,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
       const v = idle[next++];
       v.site = site.key;
       anchors.set(v.id, site.rect);
-      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v) * (v.tired ? TIRED_WORK : 1);
+      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v);
       gainXp(v, dt * (v.skill === 'builder' ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
     }
     if (power > 0) site.work(power * hungerMult * darkMult(s, site.rect) * dt);

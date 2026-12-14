@@ -1,6 +1,7 @@
 // Starts the game, runs the main loop, and handles taps on the map and buttons.
 
 import { answerStranger } from './strangers';
+import { darkest, giveHearer, humLevel } from './hum';
 import './style.css';
 import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId } from './data';
 import {
@@ -213,6 +214,13 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const v = s.survivors.find((x) => x.id === Number(el.dataset.id));
     if (!v || !(v.infected > 0)) return;
     letGo(s, v, toast, (x) => removeSurvivor(s, x));
+    mode = { kind: 'none' };
+    saveNow();
+  },
+  'hum-give': (el) => {
+    const v = s.survivors.find((x) => x.id === Number(el.dataset.id));
+    if (!v) return;
+    giveHearer(s, v, el.dataset.to as FactionId, toast, (x) => removeSurvivor(s, x));
     mode = { kind: 'none' };
     saveNow();
   },
@@ -617,7 +625,7 @@ function startFight(): void {
     return;
   }
   const notes = NOTES.filter((n) => n.zone === cz.id && !r.found.includes(n.id) && !s.notes.includes(n.id)).map((n) => n.id);
-  const members = team.map((v) => ({ sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: t.ammoEach, trait: v.trait, xp: v.xp, injury: v.injury, morale: v.morale }));
+  const members = team.map((v) => ({ sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: t.ammoEach, trait: v.trait, xp: v.xp, injury: v.injury, morale: v.morale, hears: v.hum !== undefined }));
   const holder = (r.holder ?? null) as FactionId | null;
   const people = holder ? guardsFor(s, holder, cz.id) : undefined;
   const night = isNight(s.time);
@@ -904,7 +912,9 @@ function frame(now: number): void {
     uiTimer = 0;
     // Wind always, the Hum at night
     const night = fight ? fight.z.night : isNight(s.time);
-    setAmbience(fight ? 0.6 : onMap ? 0.4 : 1, night ? (fight ? 0.8 : onMap ? 0.3 : 0.5) : 0);
+    // Louder as the Hum grows through the year, and on nights with no moon
+    const loud = (0.6 + 0.4 * humLevel(Math.floor(s.time / 24) + 1)) * (darkest(s) ? 1.4 : 1);
+    setAmbience(fight ? 0.6 : onMap ? 0.4 : 1, night ? (fight ? 0.8 : onMap ? 0.3 : 0.5) * loud : 0);
     renderUI();
   }
   saveTimer += dt;

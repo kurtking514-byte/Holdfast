@@ -57,6 +57,8 @@ export interface Survivor {
   watch?: boolean; // on night watch: awake all night, so an attack doesn't catch the base asleep
   tired?: number; // hours left tired after a night on watch: works slower
   sleeping?: boolean; // in bed in their quarters (night, no night job, not on watch)
+  hum?: number; // hours since they started hearing the Hum (missing: they don't) (hum.ts)
+  humTurn?: number; // the game hour tonight when it takes them
 }
 
 export interface Debris {
@@ -133,6 +135,8 @@ export interface GameState {
   wildfire: number; // days the woods have left to burn (0: no fire) (woods.ts)
   weather: Weather; // today's weather (weather.ts)
   gear: GearId[]; // the stash: gear nobody is using
+  humSeen?: boolean; // one of yours has heard the Hum (the first time is explained)
+  humGiven?: number; // people who hear it you've handed to Mercy Ward
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }

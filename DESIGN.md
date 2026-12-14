@@ -1187,8 +1187,14 @@ We build in small slices so there's always something you can play and test.
      base; strangers find the base on foot, beds or not; hunger and thirst wear people down over
      days; a Well takes two days to dig; the Kitchen makes food go further instead of making it.
      The factions by the same rules. Step 12 is done.*
-   - **Next:** step 13, the Hum gets closer (section 14.5).
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
+   - *13a done: anyone can start hearing the Hum, yours and the factions' alike. They sleep badly,
+     go quiet, and one night it takes them. It grows over the year and is loudest with no moon.
+     They hear what the Hollows hear: crawlers in a fight, a horde coming, an attack gathering.
+     The Choir keeps theirs, Mercy Ward locks theirs up, the Tollmen throw theirs out (to your
+     gate, sometimes), the Grid works theirs. You can hand yours to Mercy Ward (a page of its
+     research each time) or the Choir (section 14.5, "How step 13 was built").*
+   - **Next:** 13b, the Grid's power plant.
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
     squads, stashes and rescues (14.7).
@@ -2246,6 +2252,60 @@ stopped sleeping, then stopped talking, then turned. Some heard it, some didn't.
 - **The Grid's power plant:** a rumour (never confirmed, the mystery stays open) that
   restarting it makes the Hum louder. If the Grid gets it running, nights get worse for
   everyone in the city.
+
+#### How step 13 was built
+
+Step 13 comes in two parts: people hearing the Hum (13a), then the Grid's power plant (13b).
+
+**13a: people start hearing the Hum** (new file `src/hum.ts`).
+
+- **How strong it is:** nothing until day 6, then 15% strength, growing to full by day 60. The
+  moon runs a 12-day cycle and its last two nights have no moon: the darkest nights. The clock
+  shows 🌑 instead of 🌙 then, the night Hum sound is louder, and a message says when they start.
+- **Who hears it:** at dusk, each person who doesn't hear it yet has a 0.7% chance at full
+  strength (2.5 times that with no moon). Anyone, anywhere: at home or out on a trip. Nobody
+  knows why it's them. The first time, the message explains what it means.
+- **The slow clock** (hours since they started; it runs twice as fast on a moonless night):
+  - *sleeping badly* from the start: they work at 80%;
+  - *gone quiet* after 4 days: morale heads 20 lower;
+  - *far gone* after 9 days: each dusk there's a 20% chance (40% with no moon) that tonight is
+    the night, between 1 and 4 am.
+- **The night it takes them:** if someone is on night watch, they see them walk out through the
+  fence, north, humming, and can't stop them: one more Hollow in the streets, nobody hurt. With
+  nobody awake, they turn in their bed and someone is hurt stopping them (like a bite). On a trip,
+  they walk off from the others. Everyone's morale drops 20 either way.
+- **They hear what the Hollows hear:**
+  - at dusk, if the Hollows are gathering to attack, they say so, and which side (like a
+    Watchtower lookout: everyone is up and ready);
+  - a horde that turns toward the base, or comes within 6 cells, is felt even without a radio
+    (they can't count it or say where else it's going);
+  - in a fight they hear a crawler 4 tiles further off than anyone else, through walls.
+- **Your choice** (on their card, while they're at the base), if you've met them and they aren't
+  Hostile:
+  - **hand them to Mercy Ward:** they go to Ward 3. Mercy Ward likes you 6 more, and the first
+    three times they send back a page of their research (three new Journal notes; the mystery
+    stays open);
+  - **give them to the Choir:** they join the Choir, who call them chosen (+8);
+  - either way everyone at the base takes it a little hard (morale -3);
+  - or **keep them**, for what they hear, and post a night watch for the night it takes them.
+- **The factions, by the same rules,** counted once a day: each of their people can start hearing
+  it with the same chance, the clock runs the same, and the far gone go the same way.
+  - **the Choir** keeps them. When it takes one, they walk out north into the streets;
+  - **Mercy Ward** locks them up in Ward 3: they don't work, and when it takes one, it's in a
+    locked ward (no new Hollow), and their research grows;
+  - **the Tollmen** throw them out at once. 40% of the time they walk to your gate: someone who
+    already hears the Hum, asking to come in (you choose, beds or not);
+  - **the Grid** keeps them working; when it takes one, they walk off north.
+  - You hear about it the first time for each faction you've met, and now and then after.
+- **Tests:** the bot over 45 days at each site (big bases of 35 to 40 by the end): 1 to 8 of
+  yours heard it and 1 to 5 were taken (the bot never hands anyone over); a few dusk warnings
+  each game; every faction but the Tollmen had one to four hearing it at a time, and Mercy Ward's
+  Ward 3 saw 1 to 4 turn.
+
+**13b: the Grid's power plant** (next). The Grid gathers materials (and later fuel) to restart
+it. A rumour, never confirmed, says that makes the Hum louder. If they get it running, nights
+are worse for everyone: more people hear it, faster, and the Hollows are restless. You can help,
+stall or stop them.
 
 ### 14.6 Strangers, reputation and spies (step 14)
 
