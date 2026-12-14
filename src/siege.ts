@@ -4,7 +4,7 @@
 // plays out on a map made from the base itself. The factions' homes get the same nights.
 
 import { BUILDINGS, MAP_SIZE } from './data';
-import { GameState, isConcrete, rectOf } from './state';
+import { GameState, isConcrete, quartersOf, rectOf } from './state';
 import { BaseLayout, ZoneDef, isNight, undeadMix } from './zones';
 import { fromStreets, isCalm, theDeadRise } from './hollows';
 import { FACTIONS, FACTION_IDS, FactionId, nameIn, newsOf } from './factions';
@@ -73,10 +73,10 @@ export function waking(s: GameState): { how: 'lookout' | 'watch' | 'bells' | 'no
   return { how, watch };
 }
 
-/** Seconds each defender needs to get up (0: up already). */
-function wakeTime(s: GameState, v: { watch?: boolean }): number {
+/** Seconds someone in bed needs to get up and out of the door (0: up already). */
+function wakeTime(s: GameState, v: { sleeping?: boolean }): number {
   const { how } = waking(s);
-  if (how === 'lookout' || v.watch) return 0;
+  if (how === 'lookout' || !v.sleeping) return 0;
   const [lo, hi] = how === 'none' ? [ASLEEP_MIN, ASLEEP_MAX] : [WOKEN_MIN, WOKEN_MAX];
   return lo + Math.random() * (hi - lo);
 }
@@ -249,10 +249,16 @@ export const repairCost = (type: keyof typeof BUILDINGS, damage: number): number
 export function defenders(s: GameState): Member[] {
   const home = s.survivors.filter((v) => !v.away);
   const each = home.length ? Math.min(AMMO_EACH, Math.floor(s.res.ammo / home.length)) : 0;
-  return home.map((v) => ({
-    sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: each, trait: v.trait, xp: v.xp, injury: v.injury, morale: v.morale,
-    at: { x: Math.floor(v.x) + EDGE, y: Math.floor(v.y) + EDGE }, asleep: wakeTime(s, v),
-  }));
+  return home.map((v) => {
+    // Whoever was in bed comes out of the door of their quarters
+    const q = v.sleeping ? quartersOf(s, v) : null;
+    const r = q ? rectOf(q) : null;
+    const at = r ? { x: r.x + Math.floor(r.w / 2) + EDGE, y: r.y + r.h + EDGE } : { x: Math.floor(v.x) + EDGE, y: Math.floor(v.y) + EDGE };
+    return {
+      sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: each, trait: v.trait, xp: v.xp, injury: v.injury, morale: v.morale,
+      at, asleep: wakeTime(s, v), house: q?.id ?? -1,
+    };
+  });
 }
 const AMMO_EACH = 24; // what one person grabs when the alarm goes up
 
@@ -310,6 +316,9 @@ export interface AttackReport {
 
 /** The fight is over: who's hurt or gone, what the buildings took, what's left in the stores. */
 export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
+  // Anyone who slept through the whole thing is counted with the rest
+  z.squad.push(...z.sleepers.map((sl) => sl.f));
+  z.sleepers = [];
   // The undead still standing drift back into the streets with the light
   s.wild += z.zombies.length;
   // What they fired and built with comes out of the stores; the fallen's bullets are lost with them

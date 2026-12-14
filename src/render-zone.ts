@@ -501,6 +501,8 @@ function drawBase(z: ZoneState, list: { y: number; draw: () => void }[], t: numb
         const x = b.x * TILE + Math.round((b.w * TILE - im.width) / 2);
         const y = bottom - im.height - (b.type === 'hq' ? 1 : 0);
         sprite(im, x, y);
+        // People still asleep in there
+        if (z.sleepers.some((sl) => sl.house === b.id)) sleepZ(x + im.width / 2 + 4, y + 6, b.id);
         // Claw marks and broken boards where it's been wrecked
         const dmg = Math.max(b.damage, Math.min(0.9, (z.clawed.get(b.id) ?? 0) / 60));
         for (let k = 0; k < Math.round(dmg * 10); k++) rect(x + 4 + ((k * 11) % Math.max(1, im.width - 8)), bottom - 8 - ((k * 7) % 16), 3, 1, '#14100c');
@@ -535,16 +537,17 @@ function drawFighter(z: ZoneState, f: Fighter, dt: number): void {
   else im = personFrame(sp, a.dir, 'idle', (clockT + f.id * 0.37) % 1.7 < 0.3 ? 1 : 0);
   rect(x - 5, y - 1, 10, 2, 'rgba(0,0,0,0.35)');
   sprite(f.hit > 0 ? white(im) : im, x - im.width / 2, y - im.height, a.dir === 'side' && a.flip);
-  if (f.asleep > 0) {
-    // Still waking up: a little "z" drifting up over their head
-    const k = (clockT * 0.8 + f.id * 0.3) % 1;
-    const zx = x + 4 + Math.round(k * 3);
-    const zy = y - im.height - 2 - Math.round(k * 6);
-    rect(zx, zy, 4, 1, '#e8e0c8');
-    rect(zx + 2, zy + 1, 1, 1, '#e8e0c8');
-    rect(zx + 1, zy + 2, 1, 1, '#e8e0c8');
-    rect(zx, zy + 3, 4, 1, '#e8e0c8');
-  }
+}
+
+/** A little "z" drifting up: someone asleep in there. */
+function sleepZ(x: number, y: number, seed: number): void {
+  const k = (clockT * 0.6 + seed * 0.37) % 1;
+  const zx = Math.round(x + k * 4);
+  const zy = Math.round(y - k * 8);
+  rect(zx, zy, 4, 1, '#e8e0c8');
+  rect(zx + 2, zy + 1, 1, 1, '#e8e0c8');
+  rect(zx + 1, zy + 2, 1, 1, '#e8e0c8');
+  rect(zx, zy + 3, 4, 1, '#e8e0c8');
 }
 
 /** A faction member: drawn like a survivor, in their uniform with an armband in their colour. */

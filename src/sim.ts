@@ -6,6 +6,7 @@ import {
 } from './data';
 import {
   Building, GameState, clearHours, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
+  goesToBed, isBedtime, quartersOf,
 } from './state';
 import {
   CityZone, SITE_POS, cityZone, the, zonesFor,
@@ -315,7 +316,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   const anchors = new Map<number, Rect>();
   // Builders go first: they work twice as fast.
   const idle = s.survivors
-    .filter((v) => v.job === null && !v.away)
+    .filter((v) => v.job === null && !v.away && !goesToBed(s, v) && !(v.watch && isBedtime(s.time)))
     .sort((a, b) => (b.skill === 'builder' ? 1 : 0) - (a.skill === 'builder' ? 1 : 0));
   for (const v of s.survivors) v.site = null;
   let next = 0;
@@ -444,12 +445,24 @@ export function tick(s: GameState, dt: number, log: Log): void {
     h: Math.min(MAP_SIZE - 2, hr.y + hr.h) - Math.max(1, hr.y - 1) + 1,
   };
   for (const v of s.survivors) {
+    v.sleeping = false;
     if (v.away) continue;
     let anchor = anchors.get(v.id);
     if (!anchor && v.job !== null) {
       const b = s.buildings.find((x) => x.id === v.job);
       if (b) anchor = rectOf(b);
     }
+    if (!anchor && goesToBed(s, v)) {
+      // Bedtime: off to their bed in the Barn or a Shelter (no bed: a blanket by the HQ)
+      const q = quartersOf(s, v);
+      if (q) {
+        const r = rectOf(q);
+        anchor = { x: r.x + 0.3, y: r.y + 0.4, w: Math.max(0.4, r.w - 0.6), h: Math.max(0.4, r.h - 0.7) };
+      }
+      v.sleeping = !q || inside(rectOf(q), v.x, v.y);
+    }
+    // The night watch makes the rounds inside the fence
+    if (!anchor && v.watch && isBedtime(s.time)) anchor = { x: 1.5, y: 1.5, w: MAP_SIZE - 4, h: MAP_SIZE - 4 };
     walk(v, anchor ?? home, dt);
   }
 }

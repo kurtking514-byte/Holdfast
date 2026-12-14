@@ -2,7 +2,7 @@
 // day and night lighting, fog and ash. Nothing here changes the game state.
 
 import { BUILDINGS, BuildingId, MAP_SIZE, SiteId } from './data';
-import { Building, GameState, Rect, Survivor, buildingName, clearHours, isConcrete, rectOf } from './state';
+import { Building, GameState, Rect, Survivor, buildingName, clearHours, isConcrete, quartersOf, rectOf } from './state';
 import { burning } from './fire';
 import { siteKeyBuilding, siteKeyDebris } from './sim';
 import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, SmallId, canvasOf, clamp, lerp, seeded } from './art';
@@ -301,9 +301,11 @@ function dust(r: Rect): void {
 
 /** The fire barrels burning right now, worked out once a frame. */
 let fires = new Set<number>();
+let sleepers = new Set<number>(); // buildings with someone asleep in them
 
 function updateParticles(s: GameState, dt: number): void {
   fires = new Set(s.buildings.filter((b) => burning(s, b)).map((b) => b.id));
+  sleepers = new Set(s.survivors.filter((v) => v.sleeping).map((v) => quartersOf(s, v)?.id ?? -1));
   for (const b of s.buildings) {
     if (!fires.has(b.id)) continue;
     const p = spritePosOf(b);
@@ -399,6 +401,21 @@ function drawFoundation(b: Building): void {
   }
 }
 
+/** The first row of a picture with anything in it: where the roof really starts. */
+const roofs = new WeakMap<Img, number>();
+function roofOf(im: Img): number {
+  let top = roofs.get(im);
+  if (top !== undefined) return top;
+  top = 0;
+  const x = (im as HTMLCanvasElement).getContext?.('2d');
+  if (x) {
+    const d = x.getImageData(0, 0, im.width, im.height).data;
+    search: for (let y = 0; y < im.height; y++) for (let i = 0; i < im.width; i++) if (d[(y * im.width + i) * 4 + 3] > 0) { top = y; break search; }
+  }
+  roofs.set(im, top);
+  return top;
+}
+
 function drawBuilding(b: Building, t: number): void {
   const d = BUILDINGS[b.type];
   const im = houseOf(b.type);
@@ -406,6 +423,13 @@ function drawBuilding(b: Building, t: number): void {
   const p = spritePosOf(b);
   if (b.built) {
     sprite(im, p.x, p.y);
+    if (sleepers.has(b.id)) {
+      // A little "z" drifting up off the roof: people asleep in there
+      const k = (clockT * 0.6 + b.id * 0.37) % 1;
+      const zx = Math.round(p.x + im.width / 2 + 4 + k * 4);
+      const zy = Math.round(p.y + roofOf(im) - 2 - k * 8);
+      for (const [dx, dy, w] of [[0, 0, 4], [2, 1, 1], [1, 2, 1], [0, 3, 4]]) rect(zx + dx, zy + dy, w, 1, '#e8e0c8');
+    }
     if (b.damage) {
       // Claw marks and broken boards, more the worse it is
       for (let k = 0; k < Math.round(b.damage * 10); k++) rect(p.x + 4 + ((k * 11) % Math.max(1, im.width - 8)), p.y + im.height - 8 - ((k * 7) % 16), 3, 1, '#14100c');

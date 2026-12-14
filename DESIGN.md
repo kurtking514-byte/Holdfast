@@ -1159,6 +1159,8 @@ We build in small slices so there's always something you can play and test.
    - *12b done: idle hands board up the gaps with wood, and in a fight the boards are
      barricades to break down. Spike Pits. Nobody warned means everyone is asleep: a Bell
      Line or a night watch gets them up fast, and the watch is tired the next day.*
+     *Everyone has a bed: at night, anyone without a night job sleeps in their quarters, and in
+     an attack they come out of the door when they wake.*
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
@@ -1760,6 +1762,19 @@ Tests:
   any work for 10 hours (until about 4 pm). Night owls don't tire. The HQ panel shows the
   fence, who's on watch and the pits; the attack warning says how the base woke.
 - **The test bot** builds a Bell Line at 8 people and a pit inside each gap at 10.
+- **Quarters** (added after the first look, when sleepers turned out to be lying out in the
+  open): everyone has a bed. The HQ's beds are filled first, then each Shelter's in the order
+  they went up, by everyone in the order they joined. A Shelter's or the HQ's panel says whose
+  beds are there and how many are asleep in it now.
+  - **Bedtime is 10 pm to 6 am** for anyone with no job: they walk to their quarters and go
+    in, and a little "z" rises off the roof. Idle hands stop building and clearing for the
+    night. People with jobs keep working (night shifts, slowed by the dark as before).
+  - **The night watch** makes the rounds inside the fence instead of building.
+  - **In an attack** the ones in bed start inside their quarters, safe but out of the fight,
+    with a greyed "in bed" card and a "z" over the roof. When they're up (12 to 25 seconds; 2
+    to 5 with bells or a watch) they come out of the door. Hollows clawing at their walls get
+    them up at once. The ones on night jobs start awake where they work. The warning says how
+    many were in bed.
 
 Tests:
 
@@ -1767,13 +1782,18 @@ Tests:
   nothing, 79 fallen; with a Bell Line, 42; warned by the lookout, 29; asleep but with boarded
   gaps and pits, 12. (At first sleepers woke when a Hollow came near, and being asleep made no
   difference. Now only a bite wakes them.)
+- **With quarters, the same base (15 people: 5 in bed, 10 on night jobs), 16 attacks of 12
+  Hollows each way:** asleep with nothing, 33 fallen; bells, 23; lookout, 28; asleep with
+  boards and pits, 7. The bot still grows to 44 to 54 people in 70 days with building stopped
+  at night.
 - **The bot, 9 runs of 70 days:** every base grew to 45 to 55 people; gaps were boarded and
   boarded again after break-ins. **12 runs of 50 days:** two people fell in early attacks at the
   Gas Station, before it had bells.
 - **On screen:** the fence and watch lines on the HQ panel, 🌙 and 🥱 on the list, the watch
   button on a card, the "everyone was asleep" warning, sleepers with a "z" in the fight, the
   boards and pits at the fence, and the report ("they broke through 2 of the boarded-up
-  gaps").
+  gaps"). With quarters: the z over the Shelters at night, nobody lying in the open in the
+  fight, the "in bed" cards, and all 9 sleepers coming out of their doors within 17 seconds.
 
 ### 14.5 The Hum gets closer (step 13)
 

@@ -23,7 +23,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 import { portraitUrl } from './people';
 import { noiseText, streetsText } from './hollows';
 import { skyText } from './weather';
-import { Survivor, clearHours, touches } from './state';
+import { BED_FROM, BED_TO, Survivor, clearHours, quartersOf, touches } from './state';
 import { DARK_MULT, FIRE_BURN, FIRE_REACH, WOODEN, litAt, rainedOut } from './fire';
 import { TREE_WOOD, woodsText } from './woods';
 
@@ -112,7 +112,12 @@ export function buildingHtml(s: GameState, b: Building): string {
     const cost = repairCost(b.type, b.damage);
     html += `<p class="warn">🏚 Damaged ${Math.round(b.damage * 100)}%: works at ${Math.round((1 - b.damage) * 100)}% speed. ${s.res.materials >= cost ? `Idle survivors are mending it (${cost} materials): ${Math.floor(((b.repair ?? 0) / (REPAIR_HOURS * b.damage)) * 100)}% done.` : `Mending it needs ${cost} materials.`}</p>`;
   }
-  if (bedsOf(s, b)) html += `<p>🛏 Beds: <b>${bedsOf(s, b)}</b></p>`;
+  if (bedsOf(s, b)) {
+    const who = s.survivors.filter((v) => quartersOf(s, v) === b);
+    const asleep = who.filter((v) => v.sleeping).length;
+    html += `<p>🛏 Beds: <b>${who.length}/${bedsOf(s, b)}</b>${who.length ? `: ${who.map((v) => v.name).join(', ')}` : ''}</p>`;
+    html += `<p class="hint">Anyone without a night job sleeps in their bed from ${BED_FROM}:00 to ${BED_TO}:00.${asleep ? ` 😴 ${asleep} asleep in here now.` : ''}</p>`;
+  }
   if (d.water) {
     const now = waterIn(s);
     html += `<p>💧 Water: <b>${Math.floor(s.res.water)}</b> of ${waterCap(s)} stored. Coming in: <b>${now.toFixed(1)}</b> an hour, everyone drinks <b>${thirst(s).toFixed(1)}</b>.</p>`;
@@ -223,7 +228,7 @@ function fenceHtml(s: GameState): string {
     : `<p class="good">🚧 Every gap in the fence is boarded up. The boards will hold a while, then give.</p>`;
   const wake = w.watch.length ? `🌙 On night watch: ${w.watch.join(', ')}.`
     : s.buildings.some((b) => b.built && b.type === 'bells') ? '🔔 Nobody on watch, but the Bell Line will wake everyone fast.'
-    : '😴 Nobody on watch and no Bell Line: an attack in the night catches everyone asleep. Tap someone to put them on watch.';
+    : '😴 Nobody on watch and no Bell Line: an attack in the night catches everyone in bed asleep. Tap someone to put them on watch.';
   return `${fence}<p class="hint">${wake}${pits ? ` ${pits} spike pit${pits === 1 ? '' : 's'} dug.` : ''}</p>`;
 }
 
@@ -579,13 +584,18 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
     .map((f) => {
       const on = z.selected.has(f.id);
       const hp = Math.max(0, f.hp / f.maxHp);
-      const doing = f.asleep > 0 ? '<b class="warn">waking up</b>' : f.panic > 0 ? '<b class="bad">panicking</b>' : f.order ? ORDER_WORD[f.order.kind] : '';
+      const doing = f.panic > 0 ? '<b class="bad">panicking</b>' : f.order ? ORDER_WORD[f.order.kind] : '';
       return `<button class="unit${on ? ' on' : ''}" data-action="sel" data-id="${f.id}">
         <span class="unit-name">${face(f)}${f.name}</span>
         <span class="hp"><span style="width:${Math.round(hp * 100)}%;background:${hp > 0.4 ? '#8fd16a' : '#e6463c'}"></span></span>
         <small>🎯${f.ammo}${doing ? ` · ${doing}` : ''}</small>
       </button>`;
     })
+    .join('') + z.sleepers
+    .map((sl) => `<button class="unit asleep" disabled>
+        <span class="unit-name">${face(sl.f)}${sl.f.name}</span>
+        <small>😴 in bed</small>
+      </button>`)
     .join('');
   const quiet = z.stance === 'quiet';
   const leave = canLeave(z);
@@ -744,10 +754,13 @@ function gapsLine(s: GameState): string {
 
 function wakeLine(s: GameState): string {
   const w = waking(s);
+  const abed = s.survivors.filter((v) => v.sleeping && !v.away).length;
   if (w.how === 'lookout') return '✅ Everyone is up and waiting: the lookout warned you at dusk.';
-  if (w.how === 'watch') return `🌙 ${w.watch.join(', ')} on watch raised the alarm. The rest are scrambling out of bed: a few seconds.`;
-  if (w.how === 'bells') return '🔔 The Bell Line rattles: everyone is scrambling out of bed. A few seconds.';
-  return '<span class="bad">😴 Everyone was asleep.</span> It will take them up to half a minute to get up and grab a weapon.';
+  if (!abed) return '✅ Nobody was in bed: everyone is up.';
+  const them = `${abed} ${abed === 1 ? 'was' : 'were'} asleep in their quarters`;
+  if (w.how === 'watch') return `🌙 ${w.watch.join(', ')} on watch raised the alarm. ${cap(them)}: they'll be out of the door in a few seconds.`;
+  if (w.how === 'bells') return `🔔 The Bell Line rattles. ${cap(them)}: they'll be out of the door in a few seconds.`;
+  return `<span class="bad">😴 ${cap(them)}, and nobody woke them.</span> It will take them up to half a minute to get up and out of the door. The ones on night jobs are up.`;
 }
 
 /** The end of a fight at the base, before the morning report. */

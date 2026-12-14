@@ -52,6 +52,7 @@ export interface Survivor {
   away?: boolean; // out on a trip: not at the base, can't work
   watch?: boolean; // on night watch: awake all night, so an attack doesn't catch the base asleep
   tired?: number; // hours left tired after a night on watch: works slower
+  sleeping?: boolean; // in bed in their quarters (night, no night job, not on watch)
 }
 
 export interface Debris {
@@ -339,6 +340,32 @@ export function touches(a: Rect, b: Rect): boolean {
   const stacked = a.y + a.h === b.y || b.y + b.h === a.y;
   return (sideBySide && overlapY) || (stacked && overlapX);
 }
+
+/**
+ * Where someone sleeps: the beds in the HQ first, then each Shelter in the order they went up,
+ * filled by everyone in the order they came. Null if there's no bed left for them.
+ */
+export function quartersOf(s: GameState, v: Survivor): Building | null {
+  const n = s.survivors.indexOf(v);
+  if (n < 0) return null;
+  let seen = 0;
+  const halls = s.buildings.filter((b) => b.built && bedsOf(s, b) > 0).sort((a, b) => (a.type === 'hq' ? -1 : b.type === 'hq' ? 1 : a.id - b.id));
+  for (const b of halls) {
+    seen += bedsOf(s, b);
+    if (n < seen) return b;
+  }
+  return null;
+}
+
+/** Bedtime: from 10 pm to 6 am, anyone without a night job is asleep. */
+export const BED_FROM = 22;
+export const BED_TO = 6;
+export const isBedtime = (time: number) => {
+  const h = ((time % 24) + 24) % 24;
+  return h >= BED_FROM || h < BED_TO;
+};
+/** Who goes to bed tonight: nobody with a job, on watch, or out of the base. */
+export const goesToBed = (s: GameState, v: Survivor) => isBedtime(s.time) && v.job === null && !v.watch && !v.away;
 
 export function totalBeds(s: GameState): number {
   return s.buildings.reduce((n, b) => n + (b.built ? bedsOf(s, b) : 0), 0);

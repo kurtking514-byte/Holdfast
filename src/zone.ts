@@ -60,7 +60,13 @@ export interface Fighter extends Unit {
   order: Order | null;
   work: number; // seconds spent on the current search or barricade
   repath: number;
-  asleep: number; // seconds until they're up (caught asleep at the base): they do nothing until then
+}
+
+/** Someone asleep in their quarters when the Hollows came: not out in the fight until they're up. */
+export interface Sleeper {
+  f: Fighter;
+  wake: number; // seconds until they're up and out of the door
+  house: number; // the building they sleep in (-1: out in the open, no bed)
 }
 
 export interface Shambler extends Unit {
@@ -140,7 +146,8 @@ export interface ZoneState {
   base: boolean; // a fight at your own base
   dawnIn: number; // seconds until the sky greys (base fights)
   smellIn: number; // seconds to the next time the Hollows outside catch the scent of the living
-  clawed: Map<number, number>; // building id: seconds of clawing it took (base fights)
+  clawed: Map<number, number>;
+  sleepers: Sleeper[]; // at the base: still in bed // building id: seconds of clawing it took (base fights)
   log: string[]; // messages for the player, picked up by the main loop
   nextId: number;
   notesLeft: string[]; // story notes still hidden in this zone's crates and shelves
@@ -278,7 +285,7 @@ function occupied(z: ZoneState, x: number, y: number): boolean {
 
 // ---------- Setting up ----------
 
-export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number; injury?: number; morale?: number; at?: { x: number; y: number }; asleep?: number }
+export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number; injury?: number; morale?: number; at?: { x: number; y: number }; asleep?: number; house?: number }
 
 /** What the zone remembers from earlier trips. */
 export interface ZoneMemory {
@@ -306,7 +313,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     def, w, h,
     tiles: [], under: [],
     hp: new Map(), loot: new Map(),
-    squad: [], fallen: [], zombies: [], corpses: [], fx: [],
+    squad: [], sleepers: [], fallen: [], zombies: [], corpses: [], fx: [],
     found: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 },
     materials, kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
     notesLeft: [...(mem.notes ?? [])], notesFound: [],
@@ -364,8 +371,10 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
       trait: m.trait, xp: m.xp, st, maxHp: st.maxHp, kills: 0, healT: 2,
       morale: m.morale ?? 65, bitten: false, panic: 0, shaken: false,
       x: p.x + 0.5, y: p.y + 0.5, hp: Math.max(1, Math.round(st.maxHp - (m.injury ?? 0))), path: [], cool: 0, hit: 0, moving: false, fx: 1, fy: 0,
-      order: null, work: 0, repath: 0, act: 9, actKind: null, asleep: m.asleep ?? 0,
+      order: null, work: 0, repath: 0, act: 9, actKind: null,
     });
+    // Asleep in their quarters: kept out of the fight until they wake
+    if ((m.asleep ?? 0) > 0) z.sleepers.push({ f: z.squad.pop()!, wake: m.asleep!, house: m.house ?? -1 });
   });
   // Only as many shamblers as the zone holds now: the ones killed on earlier trips stay dead,
   // and newcomers wander in on open ground away from the way in.
@@ -729,7 +738,7 @@ function hurtCheck(z: ZoneState, f: Fighter): void {
   z.log.push(rankOf(f.xp) === 2 ? `${f.name}, one of your veterans, has fallen.` : `${f.name} has fallen.`);
   sfx(z, 'fall', f);
   z.shake = Math.max(z.shake, 0.6);
-  if (!z.squad.length) z.result = 'wiped';
+  if (!z.squad.length && !z.sleepers.length) z.result = 'wiped';
   // Watching a friend go down tests everyone's nerve
   else for (const m of z.squad) nerve(z, m);
 }
@@ -1095,13 +1104,6 @@ function updateFighter(z: ZoneState, f: Fighter, dt: number): void {
   f.cool -= dt;
   f.hit -= dt;
   f.repath -= dt;
-  // Caught asleep: still pulling boots on. The first they know of a Hollow is its teeth
-  if (f.asleep > 0) {
-    f.asleep -= dt;
-    if (f.hit > 0) f.asleep = 0;
-    f.order = null;
-    return;
-  }
   // Panicking: running for the way out, deaf to orders
   if (f.panic > 0) {
     f.panic -= dt;
@@ -1615,6 +1617,19 @@ function basePass(z: ZoneState, dt: number): void {
         z.log.push('They\'re clawing at a building! Drive them off before they wreck it.');
       }
       break;
+    }
+  }
+  // The ones in bed: up when they're up, sooner if the Hollows are clawing at their walls
+  for (const sl of [...z.sleepers]) {
+    sl.wake -= dt;
+    if ((z.clawed.get(sl.house) ?? 0) > 0) sl.wake = Math.min(sl.wake, 1.5);
+    if (sl.wake > 0) continue;
+    z.sleepers = z.sleepers.filter((o) => o !== sl);
+    z.squad.push(sl.f);
+    sfx(z, 'door', sl.f);
+    if (!z.told.has('up')) {
+      z.told.add('up');
+      z.log.push('People are tumbling out of their quarters, half dressed, grabbing whatever is to hand.');
     }
   }
   if (z.result) return;
