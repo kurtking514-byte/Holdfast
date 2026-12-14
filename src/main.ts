@@ -211,6 +211,15 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     mode = { kind: 'none' };
     saveNow();
   },
+  watch: () => {
+    if (mode.kind !== 'survivor') return;
+    const id = mode.id;
+    const v = s.survivors.find((x) => x.id === id);
+    if (!v) return;
+    v.watch = !v.watch;
+    toast(v.watch ? `${v.name} will keep watch at night.` : `${v.name} will sleep at night.`);
+    saveNow();
+  },
   'survivor-back': () => {
     if (mode.kind === 'survivor') mode = mode.back;
   },

@@ -12,7 +12,7 @@ import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
 import { W as WB, moodName, moraleTarget } from './wellbeing';
 import { FORGEABLE, GEAR, GearId, GearSlot, MAKEABLE, SLOTS, SLOT_NAME, slotItem } from './gear';
 import { ZoneState, canLeave } from './zone';
-import { AttackReport, REPAIR_HOURS, listSides, repairCost } from './siege';
+import { AttackReport, PATCH_WOOD, REPAIR_HOURS, listSides, needsPatch, repairCost, waking } from './siege';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
 import {
@@ -204,11 +204,27 @@ export function buildingHtml(s: GameState, b: Building): string {
         return `<li class="tap" data-action="survivor" data-id="${v.id}">${dot(SKILLS[v.skill].color)}${v.name}${tags(v)} <small>${SKILLS[v.skill].name}</small><span class="job">${where}</span></li>`;
       })
       .join('');
+    html += fenceHtml(s);
     html += `<p><b>Survivors</b> <small class="hint">(tap someone to see who they are)</small></p><ul class="slots">${list}</ul>`;
   } else {
     html += `<div class="row"><button class="btn danger" data-action="demolish">Tear down (get back 50%)</button></div>`;
   }
   return html;
+}
+
+/** The fence, the gaps in it, and who's keeping watch: what stands between the base and the night. */
+function fenceHtml(s: GameState): string {
+  const open = s.gaps.filter(needsPatch).length;
+  const boarded = s.gaps.length - open;
+  const w = waking(s);
+  const pits = s.buildings.filter((b) => b.built && b.type === 'pit').length;
+  const fence = open
+    ? `<p class="warn">🚧 The fence has <b>${open}</b> gap${open === 1 ? '' : 's'}${boarded ? ` (${boarded} boarded up)` : ''}. Idle hands board them up, ${PATCH_WOOD} wood each${s.res.wood < PATCH_WOOD ? ': <b>no wood to spare</b>' : ''}.</p>`
+    : `<p class="good">🚧 Every gap in the fence is boarded up. The boards will hold a while, then give.</p>`;
+  const wake = w.watch.length ? `🌙 On night watch: ${w.watch.join(', ')}.`
+    : s.buildings.some((b) => b.built && b.type === 'bells') ? '🔔 Nobody on watch, but the Bell Line will wake everyone fast.'
+    : '😴 Nobody on watch and no Bell Line: an attack in the night catches everyone asleep. Tap someone to put them on watch.';
+  return `${fence}<p class="hint">${wake}${pits ? ` ${pits} spike pit${pits === 1 ? '' : 's'} dug.` : ''}</p>`;
 }
 
 function hasBonusLine(active: boolean, text: string): string {
@@ -293,7 +309,7 @@ const face = (v: { look: Survivor['look']; skill: Survivor['skill'] }) => `<img 
 /** A survivor's rank mark and trait icon, to put after their name. */
 function tags(v: Survivor): string {
   const r = RANKS[rankOf(v.xp)];
-  const worry = `${v.infected > 0 ? ' <span title="Bitten">🦠</span>' : ''}${v.injury >= 1 ? ' <span title="Hurt">🩹</span>' : ''}${v.morale < WB.LOW ? ' <span title="Unhappy">😟</span>' : ''}`;
+  const worry = `${v.infected > 0 ? ' <span title="Bitten">🦠</span>' : ''}${v.injury >= 1 ? ' <span title="Hurt">🩹</span>' : ''}${v.morale < WB.LOW ? ' <span title="Unhappy">😟</span>' : ''}${v.watch ? ' <span title="On night watch">🌙</span>' : ''}${v.tired ? ' <span title="Tired">🥱</span>' : ''}`;
   return `${r.icon ? ` <span class="rank" title="${r.name}">${r.icon}</span>` : ''} <span class="trait" title="${TRAITS[v.trait].name}">${TRAITS[v.trait].icon}</span>${worry}`;
 }
 
@@ -339,7 +355,17 @@ export function survivorHtml(s: GameState, v: Survivor): string {
     ${healthHtml(s, v, st.maxHp)}
     ${gearHtml(s, v)}
     <p class="hint">${job}</p>
+    ${watchHtml(v)}
     <div class="row"><button class="btn" data-action="survivor-back">Back</button></div>`;
+}
+
+/** Night watch: on or off, and what it costs. */
+function watchHtml(v: Survivor): string {
+  const owl = v.trait === 'nightowl';
+  const cost = owl ? 'A night owl: it doesn\'t tire them.' : `Tired the next day: works ${Math.round((1 - 0.7) * 100)}% slower until about 4 pm.`;
+  const now = v.tired ? `<p class="warn">🥱 Tired after the night on watch: ${Math.ceil(v.tired)} hours to go.</p>` : '';
+  return `${now}<p>🌙 <b>Night watch</b>: ${v.watch ? 'on. Awake all night, so the Hollows can\'t catch the base asleep.' : 'off.'} <small class="hint">${cost}</small></p>
+    <div class="row"><button class="btn${v.watch ? '' : ' primary'}" data-action="watch">${v.watch ? 'Take them off watch' : 'Put them on night watch'}</button></div>`;
 }
 
 /** The gear section of a survivor's card: one row per slot. */
@@ -553,7 +579,7 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
     .map((f) => {
       const on = z.selected.has(f.id);
       const hp = Math.max(0, f.hp / f.maxHp);
-      const doing = f.panic > 0 ? '<b class="bad">panicking</b>' : f.order ? ORDER_WORD[f.order.kind] : '';
+      const doing = f.asleep > 0 ? '<b class="warn">waking up</b>' : f.panic > 0 ? '<b class="bad">panicking</b>' : f.order ? ORDER_WORD[f.order.kind] : '';
       return `<button class="unit${on ? ' on' : ''}" data-action="sel" data-id="${f.id}">
         <span class="unit-name">${face(f)}${f.name}</span>
         <span class="hp"><span style="width:${Math.round(hp * 100)}%;background:${hp > 0.4 ? '#8fd16a' : '#e6463c'}"></span></span>
@@ -700,12 +726,28 @@ export function attackHtml(s: GameState): string {
   const ammo = Math.floor(s.res.ammo);
   return `${head('🧟 Hollows at the fence!')}
     <p>${a.warned ? 'Just as the lookout said:' : 'Out of the dark, with no warning:'} about <b>${a.size}</b> of them, from the <b>${listSides(a.sides)}</b>.</p>
-    <p class="hint">${home} at home to hold them off, 🎯 ${ammo} rounds in the stores. They'll come through the gaps in the fence. Hold out until dawn, and keep them off the buildings.</p>
+    <p class="hint">${home} at home to hold them off, 🎯 ${ammo} rounds in the stores. ${gapsLine(s)} Hold out until dawn, and keep them off the buildings.</p>
+    <p>${wakeLine(s)}</p>
     <div class="row">
       <button class="btn primary" data-action="defend">⚔ Take command</button>
       <button class="btn" data-action="auto-defend">Let them fight it out</button>
     </div>
     <p class="hint">Letting them fight it out plays the same fight without you: everyone holds where they stand.</p>`;
+}
+
+function gapsLine(s: GameState): string {
+  const open = s.gaps.filter((g) => !g.patch).length;
+  const boarded = s.gaps.length - open;
+  if (!open) return `Every gap in the fence is boarded up: they'll have to break through${boarded ? ` one of ${boarded}` : ''}.`;
+  return `They'll come through the ${open} gap${open === 1 ? '' : 's'} in the fence${boarded ? ` (${boarded} more are boarded up)` : ''}.`;
+}
+
+function wakeLine(s: GameState): string {
+  const w = waking(s);
+  if (w.how === 'lookout') return '✅ Everyone is up and waiting: the lookout warned you at dusk.';
+  if (w.how === 'watch') return `🌙 ${w.watch.join(', ')} on watch raised the alarm. The rest are scrambling out of bed: a few seconds.`;
+  if (w.how === 'bells') return '🔔 The Bell Line rattles: everyone is scrambling out of bed. A few seconds.';
+  return '<span class="bad">😴 Everyone was asleep.</span> It will take them up to half a minute to get up and grab a weapon.';
 }
 
 /** The end of a fight at the base, before the morning report. */
@@ -723,8 +765,10 @@ export function attackReportHtml(r: AttackReport): string {
   if (r.ammoUsed) parts.push(`<p>🎯 Rounds fired: ${r.ammoUsed}</p>`);
   if (r.fallen.length) parts.push(`<p class="bad">Fallen: ${r.fallen.join(', ')}</p>`);
   if (r.bitten.length) parts.push(`<p class="bad">🦠 Bitten: ${r.bitten.join(', ')}. Get them to the Clinic.</p>`);
+  if (r.broken) parts.push(`<p class="warn">🚧 They broke through ${r.broken} of the boarded-up gaps. Idle hands will board them up again, for wood.</p>`);
+  else if (r.bashed) parts.push(`<p>🚧 The boards over ${r.bashed} gap${r.bashed === 1 ? '' : 's'} took a beating, but held.</p>`);
   if (r.wrecked.length) parts.push(`<p class="warn">🏚 Damaged: ${r.wrecked.map((w) => `${w.name} (${Math.round(w.damage * 100)}%)`).join(', ')}. They work slower until idle hands mend them, for a few materials.</p>`);
-  if (!r.fallen.length && !r.bitten.length && !r.wrecked.length) parts.push('<p class="good">Nobody hurt, nothing broken.</p>');
+  if (!r.fallen.length && !r.bitten.length && !r.wrecked.length && !r.broken) parts.push('<p class="good">Nobody hurt, nothing broken.</p>');
   return `${head(r.held ? 'The fence held' : 'The night is over')}${parts.join('')}
     <div class="row"><button class="btn primary" data-action="attack-done">Continue</button></div>`;
 }

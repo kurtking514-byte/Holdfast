@@ -50,6 +50,8 @@ export interface Survivor {
   morale: number; // 0 to 100
   lowHours: number; // hours spent at breaking point
   away?: boolean; // out on a trip: not at the base, can't work
+  watch?: boolean; // on night watch: awake all night, so an attack doesn't catch the base asleep
+  tired?: number; // hours left tired after a night on watch: works slower
 }
 
 export interface Debris {

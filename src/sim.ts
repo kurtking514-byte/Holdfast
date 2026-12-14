@@ -16,9 +16,12 @@ import { directorDay } from './director';
 import { hollowsDay } from './hollows';
 import { TREE_WOOD, cutWoods, woodsDay } from './woods';
 import { FIRE_BURN, burning, cookMult, darkMult, fireTick } from './fire';
-import { REPAIR_HOURS, damageMult, duskRoll, homesAtNight, repairCost } from './siege';
+import { PATCH_HOURS, PATCH_HP, PATCH_WOOD, REPAIR_HOURS, damageMult, duskRoll, homesAtNight, needsPatch, repairCost } from './siege';
 
 const DUSK_HOUR = 18; // when the Hollows outside start gathering, if they're coming
+const DAWN_HOUR = 6; // the night watch comes off
+const TIRED_HOURS = 10; // after a night on watch
+const TIRED_WORK = 0.7; // and how fast they work meanwhile
 import { SEASON_DAYS, SEASON_TEXT, WEATHER_TEXT, farmMult, isWet, rollWeather, seasonOf, seasonOn, spoilMult } from './weather';
 
 const SEASON_NEWS = {
@@ -93,7 +96,7 @@ export function waterIn(s: GameState): number {
 }
 
 export function workerPower(v: Survivor, d: BuildingDef, night = false): number {
-  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night) * moraleWork(v.morale) * hurtWork(v);
+  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night) * moraleWork(v.morale) * hurtWork(v) * (v.tired ? TIRED_WORK : 1);
 }
 
 /** Experience: log it when someone moves up a rank. */
@@ -180,7 +183,14 @@ export function tick(s: GameState, dt: number, log: Log): void {
   if (dt <= 0) return;
   const dayBefore = Math.floor(s.time / 24);
   const duskBefore = Math.floor((s.time - DUSK_HOUR) / 24);
+  const dawnBefore = Math.floor((s.time - DAWN_HOUR) / 24);
   s.time += dt;
+  for (const v of s.survivors) if (v.tired) v.tired = Math.max(0, v.tired - dt);
+  if (Math.floor((s.time - DAWN_HOUR) / 24) !== dawnBefore) {
+    // The night watch comes off: they'll be dragging their feet all day (night owls don't mind)
+    const watched = s.survivors.filter((v) => v.watch && !v.away && v.trait !== 'nightowl');
+    for (const v of watched) v.tired = TIRED_HOURS;
+  }
   if (Math.floor((s.time - DUSK_HOUR) / 24) !== duskBefore) {
     duskRoll(s, log); // do the Hollows come for you tonight?
     homesAtNight(s, log); // and for the factions' homes: the same rules
@@ -345,6 +355,22 @@ export function tick(s: GameState, dt: number, log: Log): void {
       },
     });
   }
+  // Gaps in the fence: idle hands board them up with wood
+  for (const g of s.gaps) {
+    if (!needsPatch(g) || s.res.wood < PATCH_WOOD) continue;
+    sites.push({
+      key: `g${g.x},${g.y}`,
+      rect: { x: g.x, y: g.y, w: 1, h: 1 },
+      work: (amount) => {
+        g.work = (g.work ?? 0) + amount;
+        if (g.work < PATCH_HOURS) return;
+        s.res.wood -= PATCH_WOOD;
+        g.patch = PATCH_HP;
+        g.work = 0;
+        log(`🪵 A gap in the fence is boarded up. ${s.gaps.filter(needsPatch).length || 'No'} left open.`);
+      },
+    });
+  }
   for (const deb of s.debris) {
     if (!deb.marked) continue;
     sites.push({
@@ -366,7 +392,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
       const v = idle[next++];
       v.site = site.key;
       anchors.set(v.id, site.rect);
-      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v);
+      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v) * (v.tired ? TIRED_WORK : 1);
       gainXp(v, dt * (v.skill === 'builder' ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
     }
     if (power > 0) site.work(power * hungerMult * darkMult(s, site.rect) * dt);

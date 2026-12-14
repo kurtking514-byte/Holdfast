@@ -1,7 +1,7 @@
 // A simple player for balance tests: builds and staffs the base the way a sensible new
 // player would, with no trips. Only used from the browser console, never by the game.
 
-import { BUILDINGS, BuildingId } from '../data';
+import { BUILDINGS, BuildingId, MAP_SIZE } from '../data';
 import { canAfford, canPlace, GameState, hq, mostlyConcrete, newGame, newId, pay, totalBeds } from '../state';
 import { sparkRisk } from '../fire';
 import { isNight } from '../zones';
@@ -34,6 +34,21 @@ function place(s: GameState, type: BuildingId, near?: BuildingId): boolean {
   return true;
 }
 
+/** A spike pit on the first free tile just inside a gap that has none yet. */
+function pitByGap(s: GameState): boolean {
+  const d = BUILDINGS.pit;
+  if (!canAfford(s, d.cost)) return false;
+  for (const g of s.gaps) {
+    const x = g.x === 0 ? 1 : g.x === MAP_SIZE - 1 ? MAP_SIZE - 2 : g.x;
+    const y = g.y === 0 ? 1 : g.y === MAP_SIZE - 1 ? MAP_SIZE - 2 : g.y;
+    if (s.buildings.some((b) => b.type === 'pit' && b.x === x && b.y === y) || !canPlace(s, 'pit', x, y)) continue;
+    pay(s, d.cost);
+    s.buildings.push({ id: newId(s), type: 'pit', x, y, built: false, progress: 0, workers: [] });
+    return true;
+  }
+  return false;
+}
+
 const count = (s: GameState, t: BuildingId) => s.buildings.filter((b) => b.type === t).length;
 
 /** Keep a few rubble piles near home marked for clearing. */
@@ -60,6 +75,9 @@ function decideBuild(s: GameState): void {
   const workplaces = s.buildings.filter((b) => b.built && BUILDINGS[b.type].workers > 0).length;
   if (count(s, 'firebarrel') < Math.floor(workplaces / 4) && s.res.wood > 40) { place(s, 'firebarrel', 'workshop'); return; }
   if (!count(s, 'workshop')) { place(s, 'workshop'); return; }
+  // Against the nights: a Bell Line, then a spike pit inside each gap in the fence
+  if (people >= 8 && !count(s, 'bells')) { place(s, 'bells'); return; }
+  if (people >= 10 && s.res.wood > 30 && count(s, 'pit') < s.gaps.length && pitByGap(s)) return;
   if (totalBeds(s) <= people && count(s, 'radio')) { place(s, 'shelter'); return; }
   if (!count(s, 'kitchen') && count(s, 'farm')) { place(s, 'kitchen', 'farm'); return; }
   if (!count(s, 'commons') && people >= 6) { place(s, 'commons'); return; }

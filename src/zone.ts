@@ -60,6 +60,7 @@ export interface Fighter extends Unit {
   order: Order | null;
   work: number; // seconds spent on the current search or barricade
   repath: number;
+  asleep: number; // seconds until they're up (caught asleep at the base): they do nothing until then
 }
 
 export interface Shambler extends Unit {
@@ -80,6 +81,7 @@ export interface Shambler extends Unit {
   idleT: number;
   bash: number; // tile index it is bashing, or -1
   noiseT: number;
+  stuck: number; // seconds left caught in a spike pit
 }
 
 /** A faction member defending a zone they hold: they take cover, shoot back and run when losing. */
@@ -185,7 +187,7 @@ function sfx(z: ZoneState, name: Sfx, u: { x: number; y: number }): void {
 
 // ---------- The map ----------
 
-const GROUND = new Set(['"', ',', '.', 'E', '_', '/', '-']);
+const GROUND = new Set(['"', ',', '.', 'E', '_', '/', '-', 'p']); // 'p' a spike pit at the base: open ground, until you step in it
 const SIGHT_BLOCK = new Set(['#', '+', 'H']); // 'H': a building at your base
 
 export const idx = (z: ZoneState, x: number, y: number) => y * z.w + x;
@@ -276,7 +278,7 @@ function occupied(z: ZoneState, x: number, y: number): boolean {
 
 // ---------- Setting up ----------
 
-export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number; injury?: number; morale?: number; at?: { x: number; y: number } }
+export interface Member { sid: number; name: string; skill: SkillId; look: Look; ammo: number; trait: TraitId; xp: number; injury?: number; morale?: number; at?: { x: number; y: number }; asleep?: number }
 
 /** What the zone remembers from earlier trips. */
 export interface ZoneMemory {
@@ -362,7 +364,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
       trait: m.trait, xp: m.xp, st, maxHp: st.maxHp, kills: 0, healT: 2,
       morale: m.morale ?? 65, bitten: false, panic: 0, shaken: false,
       x: p.x + 0.5, y: p.y + 0.5, hp: Math.max(1, Math.round(st.maxHp - (m.injury ?? 0))), path: [], cool: 0, hit: 0, moving: false, fx: 1, fy: 0,
-      order: null, work: 0, repath: 0, act: 9, actKind: null,
+      order: null, work: 0, repath: 0, act: 9, actKind: null, asleep: m.asleep ?? 0,
     });
   });
   // Only as many shamblers as the zone holds now: the ones killed on earlier trips stay dead,
@@ -398,7 +400,7 @@ function makeShambler(z: ZoneState, p: P, kind: UndeadKind): Shambler {
   return {
     id: z.nextId++, kind, x: p.x + 0.5, y: p.y + 0.5, hp: UNDEAD[kind].hp, path: [], cool: 0, hit: 0, moving: false,
     fx: Math.random() < 0.5 ? -1 : 1, fy: 0, screamT: 0, windup: -1, flockT: Math.random(),
-    hidden: kind === 'crawler', led: false, falter: 0,
+    hidden: kind === 'crawler', led: false, falter: 0, stuck: 0,
     state: 'idle', goal: null, lastSeen: null, seenAgo: 0, searchLeft: 0, target: null, repath: 0,
     idleT: Math.random() * 5, bash: -1, noiseT: 0,
   };
@@ -663,7 +665,7 @@ function hurt(z: ZoneState, foe: Foe, dmg: number, by: Unit): void {
   zb.hit = 0.15;
   zb.hidden = false;
   // It knows where the hit came from
-  if (zb.state !== 'chase') startChase(z, zb, by);
+  if (zb.state !== 'chase' && by !== zb) startChase(z, zb, by);
   if (zb.hp > 0) return;
   z.zombies = z.zombies.filter((x) => x !== zb);
   z.corpses.push({ x: zb.x, y: zb.y, zombie: true, kind: zb.kind, flip: zb.fx < 0 });
@@ -674,7 +676,7 @@ function hurt(z: ZoneState, foe: Foe, dmg: number, by: Unit): void {
     z.kills++;
     by.kills++;
     if (zb.bash >= 0) z.chokeKills++;
-  }
+  } else if (by === zb) z.kills++; // a trap got it
 }
 
 function bite(z: ZoneState, zb: Shambler, h: Fighter | Raider): void {
@@ -782,6 +784,12 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
   zb.cool -= dt;
   zb.hit -= dt;
   zb.repath -= dt;
+  // Caught in a spike pit: thrashing on the stakes, going nowhere
+  if (zb.stuck > 0) {
+    zb.stuck -= dt;
+    zb.path = [];
+    return;
+  }
   zb.screamT -= dt;
   zb.flockT -= dt;
   zb.bash = -1;
@@ -1087,6 +1095,13 @@ function updateFighter(z: ZoneState, f: Fighter, dt: number): void {
   f.cool -= dt;
   f.hit -= dt;
   f.repath -= dt;
+  // Caught asleep: still pulling boots on. The first they know of a Hollow is its teeth
+  if (f.asleep > 0) {
+    f.asleep -= dt;
+    if (f.hit > 0) f.asleep = 0;
+    f.order = null;
+    return;
+  }
   // Panicking: running for the way out, deaf to orders
   if (f.panic > 0) {
     f.panic -= dt;
@@ -1553,6 +1568,9 @@ export function tickZone(z: ZoneState, dt: number): void {
   z.fx = z.fx.filter((e) => e.t < e.life);
 }
 
+/** The last spike pit each Hollow fell into, so it doesn't fall into the same one twice. */
+const pitOf = new WeakMap<Shambler, number>();
+
 /**
  * At your base: the Hollows outside keep catching the scent of the living and come on; the ones
  * with nobody to go for claw at the buildings; the last of them leave when the sky greys.
@@ -1567,6 +1585,21 @@ function basePass(z: ZoneState, dt: number): void {
     const at = who ?? (lay.sprites[0] ? { x: lay.sprites[0].x + lay.sprites[0].w / 2, y: lay.sprites[0].y + lay.sprites[0].h } : { x: z.w / 2, y: z.h / 2 });
     noise(z, at.x, at.y, 16, true);
     z.fx.pop(); // nothing to see: it's a smell on the wind, not a sound
+  }
+  // Spike pits: the first one to walk over each pit drops in, hurt and stuck for a while
+  for (const zb of [...z.zombies]) {
+    const i = idx(z, Math.floor(zb.x), Math.floor(zb.y));
+    if (z.tiles[i] !== 'p' || zb.stuck > 0 || pitOf.get(zb) === i) continue;
+    pitOf.set(zb, i);
+    zb.stuck = Z.PIT_STUCK;
+    zb.x = (i % z.w) + 0.5;
+    zb.y = Math.floor(i / z.w) + 0.5;
+    sfx(z, 'hit', zb);
+    if (!z.told.has('pit')) {
+      z.told.add('pit');
+      z.log.push('One of them drops into a spike pit! It\'s stuck there: finish it off.');
+    }
+    hurt(z, zb, Z.PIT_DAMAGE, zb);
   }
   const house = new Map(lay.houses);
   for (const zb of z.zombies) {

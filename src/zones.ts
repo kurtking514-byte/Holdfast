@@ -215,6 +215,8 @@ export const Z = {
 
   DOOR_HP: 20,
   BARRICADE_HP: 30,
+  PIT_DAMAGE: 6, // a spike pit at the base: kills most of a shambler
+  PIT_STUCK: 5, // and holds it, thrashing, this many seconds
   BASH_DPS: 1, // damage per second each bashing shambler does to a door or barricade
   BARRICADE_COST: 5,
   BARRICADE_TIME: 4,

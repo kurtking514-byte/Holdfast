@@ -128,6 +128,17 @@ function buildGround(z: ZoneState, a: Art): HTMLCanvasElement {
         }
       } else if (t === '#') {
         px(g, '#24211d', x0, y0, TILE, TILE);
+      } else if (t === 'p') {
+        // A spike pit: loose dirt round a dark hole, stakes pointing up
+        noiseTile(g, x0, y0, [74, 60, 44], 10, rnd);
+        px(g, '#14100c', x0 + 5, y0 + 6, TILE - 10, TILE - 11);
+        px(g, '#221a12', x0 + 6, y0 + 7, TILE - 12, 3);
+        for (let k = 0; k < 5; k++) {
+          const sx0 = x0 + 8 + k * 4;
+          const sy0 = y0 + 12 + ((k * 5) % 7);
+          px(g, '#6a5236', sx0, sy0, 2, 7);
+          px(g, '#c8b48a', sx0, sy0, 2, 1);
+        }
       } else {
         // Dirt and weeds (also under fences, trees and props)
         for (let k = 0; k < 4; k++) {
@@ -524,6 +535,16 @@ function drawFighter(z: ZoneState, f: Fighter, dt: number): void {
   else im = personFrame(sp, a.dir, 'idle', (clockT + f.id * 0.37) % 1.7 < 0.3 ? 1 : 0);
   rect(x - 5, y - 1, 10, 2, 'rgba(0,0,0,0.35)');
   sprite(f.hit > 0 ? white(im) : im, x - im.width / 2, y - im.height, a.dir === 'side' && a.flip);
+  if (f.asleep > 0) {
+    // Still waking up: a little "z" drifting up over their head
+    const k = (clockT * 0.8 + f.id * 0.3) % 1;
+    const zx = x + 4 + Math.round(k * 3);
+    const zy = y - im.height - 2 - Math.round(k * 6);
+    rect(zx, zy, 4, 1, '#e8e0c8');
+    rect(zx + 2, zy + 1, 1, 1, '#e8e0c8');
+    rect(zx + 1, zy + 2, 1, 1, '#e8e0c8');
+    rect(zx, zy + 3, 4, 1, '#e8e0c8');
+  }
 }
 
 /** A faction member: drawn like a survivor, in their uniform with an armband in their colour. */

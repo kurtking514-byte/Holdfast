@@ -3,7 +3,7 @@
 
 export type ResourceId = 'food' | 'materials' | 'wood' | 'ammo' | 'water';
 export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder' | 'medic' | 'shooter';
-export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed' | 'firebarrel';
+export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed' | 'firebarrel' | 'pit' | 'bells';
 export type Cost = Partial<Record<ResourceId, number>>;
 
 export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
@@ -139,6 +139,18 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     desc: 'An oil drum with holes punched in it. Burns half a wood an hour at night: everyone within 2 tiles keeps working at full speed, a Kitchen next to it cooks 25% more, and a fire at night keeps spirits up and the winter cold off. Rain puts it out. Sparks can set a wooden building next to it alight.',
     w: 1, h: 1, cost: { materials: 8, wood: 4 }, buildHours: 1, workers: 0, fire: true,
     color: '#c0602a', buildable: true,
+  },
+  pit: {
+    id: 'pit', name: 'Spike Pit', label: 'PIT',
+    desc: 'A hole full of sharpened stakes, covered over with branches. A Hollow that walks over it at night drops in: badly hurt, and stuck for a few seconds while your people finish it. Dig them just inside the gaps in the fence. Your own people know where they are.',
+    w: 1, h: 1, cost: { materials: 4, wood: 8 }, buildHours: 3, workers: 0,
+    color: '#5a4a30', buildable: true,
+  },
+  bells: {
+    id: 'bells', name: 'Bell Line', label: 'BELLS',
+    desc: 'Cans and old bells strung on a wire round the fence. When the Hollows come with no warning, it rattles as they reach the fence and gets everyone up in seconds, not half a minute. One is enough.',
+    w: 1, h: 1, cost: { materials: 12 }, buildHours: 2, workers: 0,
+    color: '#8a8070', buildable: true,
   },
   woodshed: {
     id: 'woodshed', name: 'Woodcutter\'s Shed', label: 'WOOD',

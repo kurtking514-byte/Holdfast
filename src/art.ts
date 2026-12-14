@@ -7,7 +7,7 @@ import { BuildingId, SKILLS, SiteId, SkillId } from './data';
 const ART = '/art-local/zat/';
 
 export type Img = HTMLImageElement | HTMLCanvasElement;
-export type SmallId = 'barrel' | 'well' | 'firebarrel'; // small things on the ground, not houses
+export type SmallId = 'barrel' | 'well' | 'firebarrel' | 'pit' | 'bells'; // small things on the ground, not houses
 export type HouseId = Exclude<BuildingId, 'hq' | 'farm' | SmallId>;
 
 /** Points on a house sprite (in its own pixels) where the game adds smoke and light. */
@@ -175,7 +175,7 @@ export async function loadArt(): Promise<Art | null> {
       hqs,
       concrete,
       houses,
-      smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade), firebarrel: recolor(makeFireBarrel(), grade) },
+      smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade), firebarrel: recolor(makeFireBarrel(), grade), pit: recolor(makePit(), grade), bells: recolor(makeBells(), grade) },
       trees: [0, 1, 2, 3].map((i) => recolor(makeTree(i), grade)),
       survivors,
       rubble,
@@ -292,6 +292,45 @@ function makeFireBarrel(): HTMLCanvasElement {
   px('#141210', 0, 5, 14, 2); // rim
   px('#5a4a40', 1, 5, 12, 1);
   px('#0e0a08', 2, 6, 10, 1); // the dark inside
+  return c;
+}
+
+/** A covered spike pit: a dark hole, loose branches over it, stake tips poking through. */
+function makePit(): HTMLCanvasElement {
+  const [c, x] = canvasOf(26, 16);
+  const px = (color: string, x0: number, y0: number, w: number, h: number) => {
+    x.fillStyle = color;
+    x.fillRect(x0, y0, w, h);
+  };
+  px('#5a4630', 1, 3, 24, 12); // loose dirt round it
+  px('#141010', 4, 5, 18, 8); // the hole
+  for (const [bx, by, bw] of [[3, 5, 9], [12, 7, 11], [6, 10, 12], [15, 4, 7]]) px('#4a3a24', bx, by, bw, 1); // branches across it
+  for (let k = 0; k < 5; k++) {
+    px('#7a6040', 6 + k * 3, 8 + (k % 2) * 2, 1, 3); // stakes
+    px('#d0bc90', 6 + k * 3, 8 + (k % 2) * 2, 1, 1);
+  }
+  return c;
+}
+
+/** A post with a wire running off it, tin cans and a bell hanging from the wire. */
+function makeBells(): HTMLCanvasElement {
+  const [c, x] = canvasOf(20, 24);
+  const px = (color: string, x0: number, y0: number, w: number, h: number) => {
+    x.fillStyle = color;
+    x.fillRect(x0, y0, w, h);
+  };
+  px('rgba(0,0,0,0.35)', 2, 22, 8, 2); // shadow
+  px('#1c1612', 4, 3, 4, 20); // post
+  px('#5a4430', 5, 4, 2, 18);
+  px('#2a2420', 0, 5, 20, 1); // the wire, off both ways
+  for (const [cx, cy] of [[1, 6], [10, 6], [15, 6]]) {
+    px('#2a2420', cx + 1, cy, 1, 2); // string
+    px('#7a7a78', cx, cy + 2, 3, 4); // a tin can
+    px('#a8a8a0', cx, cy + 2, 1, 4);
+  }
+  px('#8a6a2a', 9, 12, 5, 4); // a bell, rusted brass
+  px('#c09a3a', 10, 12, 2, 3);
+  px('#2a2420', 11, 6, 1, 6);
   return c;
 }
 

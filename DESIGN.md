@@ -1156,6 +1156,9 @@ We build in small slices so there's always something you can play and test.
    - *12a done: the Hollows come for the base at night, through the gaps in the fence. The
      fight is on a map made from your base, played or left to play out by the same rules.
      Buildings they claw at need mending. The factions' homes get the same nights.*
+   - *12b done: idle hands board up the gaps with wood, and in a fight the boards are
+     barricades to break down. Spike Pits. Nobody warned means everyone is asleep: a Bell
+     Line or a night watch gets them up fast, and the watch is tired the next day.*
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
@@ -1735,6 +1738,42 @@ Tests:
 - **On screen:** the warning, a fight at a bot-built base of 28 people (the base's own
   buildings, fire barrels lit, the gaps glowing), "The fence held", and the morning report
   (14 down, 31 rounds fired).
+
+**12b: the fence, traps and the night watch.**
+
+- **Boarding up the gaps:** idle hands board up each gap in the fence, 2 hours and 6 wood
+  a gap, like any building site. The fence looks whole again there. In a fight a boarded gap
+  is a barricade that takes 45 damage (half again one put up in a fight): shamblers have to
+  stop and break it down, which is where your people can hit them. Afterwards a broken one is
+  open again; one bashed below half is boarded up again.
+- **Spike Pit** (4 materials, 8 wood, 1×1): open ground to the Hollows. The first time one
+  walks over a pit it drops in: 6 damage (most of a shambler) and stuck 5 seconds, unable to
+  bite. Each Hollow only falls into the same pit once. Your people know where they are. Best
+  dug just inside a gap.
+- **Caught asleep:** if nobody warned you, everyone starts the fight asleep where they stood:
+  12 to 25 seconds before they can do anything, unless a Hollow bites them first. A little
+  "z" floats over them and their card says "waking up".
+  - The Watchtower's lookout warned you at dusk: everyone is up.
+  - Someone on **night watch**: they're up, and the rest are up in 2 to 5 seconds.
+  - A **Bell Line** (12 materials): everyone up in 2 to 5 seconds.
+- **Night watch:** a button on anyone's card. At 6 am the watch comes off tired: 30% slower at
+  any work for 10 hours (until about 4 pm). Night owls don't tire. The HQ panel shows the
+  fence, who's on watch and the pits; the attack warning says how the base woke.
+- **The test bot** builds a Bell Line at 8 people and a pit inside each gap at 10.
+
+Tests:
+
+- **The same base (16 people, no ammo), 16 attacks of 12 Hollows each way:** asleep with
+  nothing, 79 fallen; with a Bell Line, 42; warned by the lookout, 29; asleep but with boarded
+  gaps and pits, 12. (At first sleepers woke when a Hollow came near, and being asleep made no
+  difference. Now only a bite wakes them.)
+- **The bot, 9 runs of 70 days:** every base grew to 45 to 55 people; gaps were boarded and
+  boarded again after break-ins. **12 runs of 50 days:** two people fell in early attacks at the
+  Gas Station, before it had bells.
+- **On screen:** the fence and watch lines on the HQ panel, 🌙 and 🥱 on the list, the watch
+  button on a card, the "everyone was asleep" warning, sleepers with a "z" in the fight, the
+  boards and pits at the fence, and the report ("they broke through 2 of the boarded-up
+  gaps").
 
 ### 14.5 The Hum gets closer (step 13)
 

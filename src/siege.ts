@@ -51,6 +51,34 @@ export interface Attack {
 export interface Gap {
   x: number;
   y: number;
+  patch?: number; // boarded up: how much bashing the boards will take (0 or missing: open)
+  work?: number; // hours put into boarding it up so far
+}
+
+export const PATCH_HP = 45; // boards over a gap: half again a barricade put up in a fight
+export const PATCH_WOOD = 6;
+export const PATCH_HOURS = 2;
+/** A gap needs boarding (again) when it's open or its boards are half broken. */
+export const needsPatch = (g: Gap) => (g.patch ?? 0) < PATCH_HP / 2;
+
+const ASLEEP_MIN = 12; // seconds to get up, with nobody to wake them
+const ASLEEP_MAX = 25;
+const WOKEN_MIN = 2; // when the bells or the watch wake them
+const WOKEN_MAX = 5;
+
+/** How the base wakes when they come: the lookout's warning, the watch, the bells, or nothing. */
+export function waking(s: GameState): { how: 'lookout' | 'watch' | 'bells' | 'none'; watch: string[] } {
+  const watch = s.survivors.filter((v) => v.watch && !v.away).map((v) => v.name);
+  const how = s.attack?.warned ? 'lookout' : watch.length ? 'watch' : s.buildings.some((b) => b.built && b.type === 'bells') ? 'bells' : 'none';
+  return { how, watch };
+}
+
+/** Seconds each defender needs to get up (0: up already). */
+function wakeTime(s: GameState, v: { watch?: boolean }): number {
+  const { how } = waking(s);
+  if (how === 'lookout' || v.watch) return 0;
+  const [lo, hi] = how === 'none' ? [ASLEEP_MIN, ASLEEP_MAX] : [WOKEN_MIN, WOKEN_MAX];
+  return lo + Math.random() * (hi - lo);
 }
 
 /** A few holes in the fence, spread round the sides. */
@@ -137,10 +165,10 @@ export function baseZoneDef(s: GameState): ZoneDef {
   for (let i = 0; i < MAP_SIZE; i++) {
     for (const [x, y] of [[i, 0], [i, MAP_SIZE - 1], [0, i], [MAP_SIZE - 1, i]]) {
       const gap = s.gaps.find((g) => g.x === x && g.y === y);
-      rows[y + EDGE][x + EDGE] = gap ? ',' : 'f';
+      rows[y + EDGE][x + EDGE] = gap ? ',' : 'f'; // boarded gaps become barricades once the fight is set up
     }
   }
-  const lay: BaseLayout = { site: s.site, sprites: [], houses: [], lights: [], crops: [], gaps: s.gaps.map((g) => at(g.x, g.y)) };
+  const lay: BaseLayout = { site: s.site, sprites: [], houses: [], lights: [], crops: [], gaps: s.gaps.filter((g) => !g.patch).map((g) => at(g.x, g.y)) };
   for (const b of s.buildings) {
     const r = rectOf(b);
     const p = at(r.x, r.y);
@@ -149,6 +177,10 @@ export function baseZoneDef(s: GameState): ZoneDef {
       continue;
     }
     if (!b.built) continue; // a building site: scaffolding, nothing to hide behind
+    if (b.type === 'pit') {
+      rows[p.y][p.x] = 'p'; // open ground, to them
+      continue;
+    }
     const small = r.w === 1 && r.h === 1 && !BUILDINGS[b.type].workers && b.type !== 'shelter';
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
       rows[p.y + y][p.x + x] = small ? 'h' : 'H';
@@ -219,7 +251,7 @@ export function defenders(s: GameState): Member[] {
   const each = home.length ? Math.min(AMMO_EACH, Math.floor(s.res.ammo / home.length)) : 0;
   return home.map((v) => ({
     sid: v.id, name: v.name, skill: v.skill, look: v.look, ammo: each, trait: v.trait, xp: v.xp, injury: v.injury, morale: v.morale,
-    at: { x: Math.floor(v.x) + EDGE, y: Math.floor(v.y) + EDGE },
+    at: { x: Math.floor(v.x) + EDGE, y: Math.floor(v.y) + EDGE }, asleep: wakeTime(s, v),
   }));
 }
 const AMMO_EACH = 24; // what one person grabs when the alarm goes up
@@ -235,6 +267,13 @@ export function startAttack(s: GameState): ZoneState {
   const materials = Math.min(30, Math.floor(s.res.materials));
   const z = makeZone(def, team, materials, attackMemory(s, def, fightWeather(s)));
   if (ammo > 0) z.stance = 'loud'; // guns out: it's your own fence
+  // The boarded-up gaps: barricades they have to break down
+  for (const g of s.gaps) {
+    if (!g.patch) continue;
+    const i = (g.y + EDGE) * z.w + g.x + EDGE;
+    z.tiles[i] = 'B';
+    z.hp.set(i, g.patch);
+  }
   issued.set(z, { ammo, materials });
   return z;
 }
@@ -265,6 +304,8 @@ export interface AttackReport {
   bitten: string[];
   wrecked: { name: string; damage: number }[];
   ammoUsed: number;
+  broken: number; // boarded gaps they broke through
+  bashed: number; // boarded gaps they bashed at, still standing
 }
 
 /** The fight is over: who's hurt or gone, what the buildings took, what's left in the stores. */
@@ -278,9 +319,18 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
   s.res.materials = Math.max(0, s.res.materials - out.materials + z.materials);
   const report: AttackReport = {
     held: z.result === 'held', killed: z.kills, left: z.zombies.length, fallen: z.fallen.map((f) => f.name),
-    bitten: z.squad.filter((f) => f.bitten).map((f) => f.name), wrecked: [], ammoUsed: Math.max(0, out.ammo - ammoBack),
+    bitten: z.squad.filter((f) => f.bitten).map((f) => f.name), wrecked: [], ammoUsed: Math.max(0, out.ammo - ammoBack), broken: 0, bashed: 0,
   };
   fightersHome(s, z, log);
+  // What's left of the boards over the gaps
+  for (const g of s.gaps) {
+    if (!g.patch) continue;
+    const i = (g.y + EDGE) * z.w + g.x + EDGE;
+    const was = g.patch;
+    g.patch = z.tiles[i] === 'B' ? Math.max(1, Math.round(z.hp.get(i) ?? g.patch)) : 0;
+    if (!g.patch) report.broken++;
+    else if (g.patch < was) report.bashed++;
+  }
   hearGuns(s, z.shots); // the Hollows learn the sound of your guns, here as anywhere
   // The buildings they clawed at
   for (const [id, dmg] of damageFrom(z.clawed)) {

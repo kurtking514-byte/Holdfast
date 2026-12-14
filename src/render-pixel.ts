@@ -141,7 +141,8 @@ function buildWorld(s: GameState): World {
   // with holes where it's broken (the Hollows come through those)
   const pick = A.fence[9];
   const side = A.fence[11];
-  const broken = (px: number, py: number) => s.gaps.some((g) => Math.floor(px / TILE) === g.x && Math.floor(py / TILE) === g.y);
+  const open = s.gaps.filter((g) => !g.patch); // boarded-up gaps look like fence again
+  const broken = (px: number, py: number) => open.some((g) => Math.floor(px / TILE) === g.x && Math.floor(py / TILE) === g.y);
   for (let x = TILE / 2; x < WORLD - TILE / 2; x += A16) {
     if (!broken(x + 8, TILE / 2)) add(pick, x, TILE * 0.75 - pick.height);
     if (!broken(x + 8, WORLD - TILE / 2)) add(pick, x, WORLD - TILE * 0.25 - pick.height);
@@ -151,7 +152,7 @@ function buildWorld(s: GameState): World {
     if (!broken(WORLD - TILE / 2, y + 8)) add(side, WORLD - TILE / 2 - side.width / 2, y - side.height + A16);
   }
   // A few loose boards lie in each gap
-  for (const g of s.gaps) {
+  for (const g of open) {
     add(A.fence[9], g.x * TILE + 4, g.y * TILE + TILE - A.fence[9].height + 2, true);
   }
 
@@ -669,7 +670,7 @@ export function drawPixel(
   S = vp.S;
   clockT += dt;
   site = s.site;
-  const key = `${s.site}:${s.ground}:${s.gaps.map((g) => `${g.x},${g.y}`).join(';')}`;
+  const key = `${s.site}:${s.ground}:${s.gaps.filter((g) => !g.patch).map((g) => `${g.x},${g.y}`).join(';')}`;
   if (worldArt !== a || worldFor !== key) {
     world = buildWorld(s);
     worldArt = a;
