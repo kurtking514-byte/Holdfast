@@ -778,24 +778,49 @@ function drawScorch(z: ZoneState): void {
 
 /** Flames on every burning tile, and on any Hollow that's alight. Drawn over everything standing. */
 function drawFires(z: ZoneState): void {
-  // Ragged tongues of flame, tallest in the middle, each flickering on its own, embers rising off them
-  const flame = (x: number, y: number, w: number, hMax: number, seed: number) => {
-    const n = Math.max(2, Math.round(w / 5));
-    rect(x - w / 2, y - 2, w, 3, 'rgba(120,30,10,0.7)'); // the glowing bed underneath
-    for (let k = 0; k < n; k++) {
-      const mid = 1 - Math.abs(k - (n - 1) / 2) / n;
-      const flick = 0.35 + 0.65 * Math.abs(Math.sin(clockT * (6 + ((k * 7 + seed) % 5)) + seed * 0.7 + k * 2.1));
-      const h = Math.max(2, Math.round(hMax * mid * flick));
-      const fx = Math.round(x - w / 2 + ((k + 0.5) * w) / n - 1 + Math.sin(clockT * 3 + k + seed) * 0.8);
-      const tw = (k + seed) % 3 === 0 ? 3 : 2;
-      rect(fx - 1, y - h, tw + 2, h, '#8a2410');
-      rect(fx, y - h + 1, tw, h - 1, '#e8541c');
-      if (h > 4) rect(fx, y - h + 3, tw, h - 4, '#ff9a2a');
-      if (h > 7) rect(fx + (tw > 2 ? 1 : 0), y - Math.round(h * 0.55), 1, Math.round(h * 0.45), '#ffe06a');
+  // Real flame shapes: tongues built row by row, wide at the root and tapering to a point that
+  // sways, red outside, orange, then a yellow heart. Several overlap, each flickering on its own,
+  // with a glow on the ground, wisps that break off the tips and embers rising.
+  const tongue = (cx: number, base: number, w: number, h: number, ph: number) => {
+    const layers: [number, number, string][] = [[1, 1, '#9a2a12'], [0.72, 0.86, '#ee5a1e'], [0.48, 0.66, '#ffa22e'], [0.24, 0.42, '#ffe680']];
+    for (const [ws, hs, col] of layers) {
+      const lh = Math.max(2, Math.round(h * hs));
+      for (let r = 0; r < lh; r++) {
+        const u = r / lh; // 0 at the root, 1 at the tip
+        const half = (w * ws * 0.5) * Math.pow(1 - u, 0.75) * (u < 0.15 ? 0.75 + u * 1.7 : 1);
+        if (half < 0.4) continue;
+        const sway = Math.sin(clockT * 7 + ph + u * 3) * u * u * w * 0.35;
+        rect(Math.round(cx + sway - half), base - r - 1, Math.max(1, Math.round(half * 2)), 1, col);
+      }
     }
-    for (let e = 0; e < 2; e++) {
-      const p = (clockT * 0.9 + e * 0.5 + seed * 0.31) % 1;
-      rect(x + Math.sin(p * 6 + seed + e) * w * 0.35, y - hMax - p * 14, 1, 1, `rgba(255,200,90,${(1 - p).toFixed(2)})`);
+  };
+  const flame = (x: number, y: number, w: number, hMax: number, seed: number) => {
+    // Glow on the ground
+    const gr = w * 0.9 * S;
+    const glow = ctx.createRadialGradient(sx(x), sy(y - 2), 0, sx(x), sy(y - 2), gr);
+    const pulse = 0.3 + 0.08 * Math.sin(clockT * 9 + seed);
+    glow.addColorStop(0, `rgba(255,140,40,${pulse.toFixed(2)})`);
+    glow.addColorStop(1, 'rgba(255,90,20,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(sx(x) - gr, sy(y - 2) - gr, gr * 2, gr * 2);
+    rect(x - w * 0.45, y - 2, w * 0.9, 2, '#5a1a0c'); // embers at the root
+    const n = Math.max(2, Math.round(w / 7));
+    for (let k = 0; k < n; k++) {
+      const off = n === 1 ? 0 : (k / (n - 1) - 0.5) * w * 0.55;
+      const mid = 1 - Math.abs(off) / (w * 0.6);
+      const ph = seed * 1.7 + k * 2.3;
+      const flick = 0.7 + 0.3 * Math.sin(clockT * (8 + (k % 3) * 2.5) + ph) + 0.12 * Math.sin(clockT * 19 + ph * 2);
+      tongue(x + off, y, w * 0.55, Math.round(hMax * mid * flick), ph);
+    }
+    // A wisp that breaks off the top and fades
+    const wp = (clockT * 1.6 + seed * 0.37) % 1;
+    if (wp < 0.6) {
+      const a = 1 - wp / 0.6;
+      rect(x + Math.sin(clockT * 5 + seed) * w * 0.15, y - hMax - wp * 8, 2, 2, `rgba(255,150,50,${a.toFixed(2)})`);
+    }
+    for (let e = 0; e < 3; e++) {
+      const p = (clockT * 0.7 + e / 3 + seed * 0.31) % 1;
+      rect(x + Math.sin(p * 5 + seed + e * 2) * w * 0.4, y - hMax * 0.8 - p * 18, 1, 1, `rgba(255,${200 - Math.round(p * 80)},90,${(1 - p).toFixed(2)})`);
     }
   };
   for (const [i, left] of z.fires) {
@@ -804,7 +829,9 @@ function drawFires(z: ZoneState): void {
     const t = z.tiles[i];
     const big = t === 'H' || t === 'N' || t === 'T' ? 1.6 : t === 'B' || t === 'f' ? 1.25 : 1;
     const fade = Math.min(1, left / 3);
-    flame((tx + 0.5) * TILE, (ty + 1) * TILE - 4, 22 * big, 12 * big * (0.4 + 0.6 * fade), i);
+    const jx = (((i * 37) % 11) - 5) * 0.8; // not every flame dead centre on its tile, so a patch reads as one fire
+    const jy = (((i * 53) % 7) - 3) * 1.2;
+    flame((tx + 0.5) * TILE + jx, (ty + 1) * TILE - 6 + jy, 36 * big, 26 * big * (0.4 + 0.6 * fade), i);
     // Smoke rising off it
     for (let n = 0; n < 2; n++) {
       const k = (clockT * 0.5 + n * 0.5 + i * 0.13) % 1;
@@ -814,7 +841,7 @@ function drawFires(z: ZoneState): void {
       ctx.fill();
     }
   }
-  for (const zb of z.zombies) if (zb.burn > 0) flame(zb.x * TILE, zb.y * TILE - 6, 9, 9, zb.id);
+  for (const zb of z.zombies) if (zb.burn > 0) flame(zb.x * TILE, zb.y * TILE - 6, 12, 12, zb.id);
 }
 
 /** A bloater's gas: sickly green puffs that drift and thin out. */
