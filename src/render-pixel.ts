@@ -416,6 +416,20 @@ function roofOf(im: Img): number {
   return top;
 }
 
+/** A little stream of "z"s drifting up: someone asleep in there. */
+function sleepZ(x: number, y: number, seed: number): void {
+  for (let i = 0; i < 3; i++) {
+    const k = (clockT * 0.4 + seed * 0.37 + i / 3) % 1; // each z is a third of the way behind the last
+    const s = 3 + Math.round(k * 2); // they grow as they rise
+    const zx = Math.round(x + k * 9 + Math.sin(k * 6 + seed) * 1.5);
+    const zy = Math.round(y + 2 - k * 24);
+    const col = `rgba(232,224,200,${(Math.min(1, k * 5) * (1 - k)).toFixed(2)})`; // fade in, then out
+    rect(zx, zy, s, 1, col);
+    for (let r = 1; r < s - 1; r++) rect(zx + s - 1 - r, zy + r, 1, 1, col);
+    rect(zx, zy + s - 1, s, 1, col);
+  }
+}
+
 function drawBuilding(b: Building, t: number): void {
   const d = BUILDINGS[b.type];
   const im = houseOf(b.type);
@@ -424,11 +438,8 @@ function drawBuilding(b: Building, t: number): void {
   if (b.built) {
     sprite(im, p.x, p.y);
     if (sleepers.has(b.id)) {
-      // A little "z" drifting up off the roof: people asleep in there
-      const k = (clockT * 0.6 + b.id * 0.37) % 1;
-      const zx = Math.round(p.x + im.width / 2 + 4 + k * 4);
-      const zy = Math.round(p.y + roofOf(im) - 2 - k * 8);
-      for (const [dx, dy, w] of [[0, 0, 4], [2, 1, 1], [1, 2, 1], [0, 3, 4]]) rect(zx + dx, zy + dy, w, 1, '#e8e0c8');
+      // A stream of "z"s drifting up off the roof: people asleep in there
+      sleepZ(p.x + im.width / 2 + 4, p.y + roofOf(im) - 2, b.id);
     }
     if (b.damage) {
       // Claw marks and broken boards, more the worse it is

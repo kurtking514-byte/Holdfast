@@ -539,15 +539,18 @@ function drawFighter(z: ZoneState, f: Fighter, dt: number): void {
   sprite(f.hit > 0 ? white(im) : im, x - im.width / 2, y - im.height, a.dir === 'side' && a.flip);
 }
 
-/** A little "z" drifting up: someone asleep in there. */
+/** A little stream of "z"s drifting up: someone asleep in there. */
 function sleepZ(x: number, y: number, seed: number): void {
-  const k = (clockT * 0.6 + seed * 0.37) % 1;
-  const zx = Math.round(x + k * 4);
-  const zy = Math.round(y - k * 8);
-  rect(zx, zy, 4, 1, '#e8e0c8');
-  rect(zx + 2, zy + 1, 1, 1, '#e8e0c8');
-  rect(zx + 1, zy + 2, 1, 1, '#e8e0c8');
-  rect(zx, zy + 3, 4, 1, '#e8e0c8');
+  for (let i = 0; i < 3; i++) {
+    const k = (clockT * 0.4 + seed * 0.37 + i / 3) % 1; // each z is a third of the way behind the last
+    const s = 3 + Math.round(k * 2); // they grow as they rise
+    const zx = Math.round(x + k * 9 + Math.sin(k * 6 + seed) * 1.5);
+    const zy = Math.round(y + 2 - k * 24);
+    const col = `rgba(232,224,200,${(Math.min(1, k * 5) * (1 - k)).toFixed(2)})`; // fade in, then out
+    rect(zx, zy, s, 1, col);
+    for (let r = 1; r < s - 1; r++) rect(zx + s - 1 - r, zy + r, 1, 1, col);
+    rect(zx, zy + s - 1, s, 1, col);
+  }
 }
 
 /** A faction member: drawn like a survivor, in their uniform with an armband in their colour. */
