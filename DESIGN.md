@@ -1013,7 +1013,8 @@ danger level on days 2 to 14, charging the nearest undead with knives (a careles
 - **Still open:** materials and ammo keep piling up at the base, because nothing there uses
   them up yet. Undead attacks on the base (sections 2 and 5) will be the main use. Until those exist,
   the city is where you spend them. *Step 12a's attacks didn't fix it: they stay too small.
-  The hordes in 12c are meant to (see "Still to do in step 12").*
+  12c's hordes use more (the bot ends at 550 to 3,000 ammo, not 1,700 to 4,500), but a big
+  base still never runs short (see "Still to do in step 12").*
 
 ### An installable phone app (9e)
 
@@ -1162,9 +1163,12 @@ We build in small slices so there's always something you can play and test.
      night anyone without a night job sleeps there; if nobody warned you, they're slow to get
      up and out of the door. A Bell Line or a night watch gets them up fast, and the watch is
      tired the next day.*
-   - **Next: 12c, the hordes on the city map. Then 12d, nests and fire as a weapon.** What
-     each one is, and what the tests so far found, is under "Still to do in step 12" at the
-     end of "How step 12 was built" (section 14.4).
+   - *12c done: hordes walk into town every few days and roam the city map at night, toward
+     people, fires and noise. One that reaches your base is a much bigger night attack; they
+     hit the factions' homes and zones too. The radio tells you where they are. Go quiet, or
+     lure one away with a loud trip.*
+   - **Next: 12d, nests and fire as a weapon.** What it is, and what 12c left open, is under
+     "Still to do in step 12" at the end of "How step 12 was built" (section 14.4).
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
@@ -1801,19 +1805,82 @@ Tests:
   gaps"). With quarters: the z over the Shelters at night, nobody lying in the open in the
   fight, the "in bed" cards, and all 9 sleepers coming out of their doors within 17 seconds.
 
+**12c: hordes on the city map** (new file `src/hordes.ts`).
+
+- **Where they come from:** from day 8, every 5 to 9 days, a horde walks into town from
+  outside: down the highway from the north or south, or along the roads from the west. These
+  are new Hollows, not taken from the streets, so the threat grows. Size: 16 plus 1.2 a day
+  (about 50 by day 30, 90 by day 60), give or take a fifth, and up to a third bigger when the
+  director has learned you're loud with guns. At most 3 in town at once.
+- **How they move:** only at night, half a map square an hour (about 5 a night: two or three
+  nights to cross town). They stand still on the quiet days, like the rest of the Hollows.
+- **Where they go:** at dusk each horde picks the strongest pull, weakened with distance (a
+  place twice as far pulls about half as hard):
+  - your base: 0.1 for each person at home, 0.5 for each fire tonight, and the noise of your
+    last fight at the fence;
+  - a faction's home: the same, from their people and fires, and the noise of their last
+    attack;
+  - a zone with fresh noise: gunfire, a faction war, a lure.
+  - Below 0.8, nothing pulls it: after 3 dusks with nowhere to go it breaks up into the
+    streets. (A camp of a few people with no fires is too small to notice.)
+- **When it gets there:**
+  - **your base:** it's tonight's attack, from the side it walked in on (two sides for a
+    horde of 20 or more), added to any attack already coming. Warned if you knew it was
+    coming. Everything from 12a and 12b applies: the boards, the pits, the bells, the watch.
+  - **a faction's home:** they fight it like any attack on their home, but like your fence it
+    lasts one night: they face up to 4 Hollows each, and the rest drift off into the streets
+    at dawn. The news tells of it ("A horde of about 90 hit the Power Plant in the night").
+  - **a faction's zone:** their guards against all of it, and it may be overrun.
+  - **an empty zone:** it fills up (to twice its start, plus 4), and the rest moves on.
+  - Your claimed zones are never a target: hordes pass through them.
+- **What you know:** with a staffed Radio Tower you hear of every horde as it comes into
+  town, which way it's heading, when it turns, and roughly how many nights away it is. On
+  the city map it's a crowd of Hollows with its size and a dashed line to where it's going.
+  Without a radio you only see one within 3 map squares of your base. A zone's or a home's
+  panel says when a horde is heading there; the Journal lists the ones you know of.
+- **Go quiet** (a button on the city map, once you know of a horde): the fires stay out,
+  nobody goes on a trip, and the base pulls a horde at 15% of its usual strength. The hordes
+  look again at once. The cost: dark, slower work at night, cold winter nights, no trips. It
+  stays on until you light the fires again.
+- **Lure** (on any zone's or home's panel, once you know of a horde): one person, a Scout if
+  you have one (twice as fast), goes to make a racket there: as loud as fifty shots. Every
+  horde in town looks again at once. The noise halves each day like any other, and draws a
+  few Hollows in from the streets too, the way gunfire does. If a
+  horde is within a map square when they do it, each one there has a 35% chance of not
+  getting away. Lure one into a rival's zone, or away from your own fence.
+
+Tests:
+
+- **The bot, 9 runs of 70 days (3 on each site):** 35 horde attacks, 23 to 147 Hollows each
+  (the usual attacks stayed at up to 25), about 140 rounds fired a horde night. Bases still
+  grew to 43 to 57 people, except one Gas Station base that stalled early (see below); 5
+  people fell in all the attacks of all 9 runs, 4 of them at that base. Ammo at day 70: 550
+  to 3,000 over two sets of runs (1,700 to 4,500 before 12c). No faction died out.
+- **The factions over 120 days, 16 runs, with no base of yours to draw any horde away:** at
+  first homes fought every Hollow of a horde of 120 in one night, and 2 runs in 12 lost every
+  faction. With one night's fighting each (up to 4 Hollows a person), 2 factions in 64 died
+  out; the rest ended with 5 to 27 people. With your base in the world (the bot runs),
+  none died out and they ended about where they did before 12c.
+- **On screen:** two hordes on the city map with their dashed lines, the Hospital's panel ("A
+  horde of about 41 is heading here", the Lure button), a lure that turned a horde of 62 from
+  the base to the Hospital, going quiet turning a horde away to the Old Church, and a horde of
+  62 at the fence ("The horde is here", "you knew the horde was coming") and the fight it
+  made.
+
 **Still to do in step 12** (the plan for the next parts, and what they need to fix):
 
-- **12c: hordes on the city map.** Big groups of Hollows that roam the city map from zone to
-  zone, drawn by noise, whoever made it. The radio tells you where one is and which way it's
-  heading. You choose to hide (go quiet: no trips, no gunfire, fires out), fight it, or lure
-  it into a rival's zone with noise (bells, a loud trip). They hit faction zones and homes by
-  the same rules as yours, and the news says so. Hordes come from outside town and drift in,
-  so they are real Hollows, not made up: they join the street count where they settle.
-  - **This is what the attacks need.** In the bot tests the streets run almost dry by
-    midgame, so the nightly attacks stay small (2 to 13) once a base is big. A horde that
-    reaches your base should be a real night attack from it, much bigger than the usual.
-  - **Stockpiles still pile up:** by day 70 the bot sits on 1,700 to 4,500 ammo and 1,000 to
-    3,000 wood. Bigger attacks are meant to use them up (section 9d, "Still open").
+- **What 12c left open:**
+  - **Big bases still never fall.** A horde of 140 against 50 armed people at the fence costs
+    them nobody: they fire about 1.5 rounds a kill, and the bot's stockpiles end at 550 to
+    3,000 ammo. Attack size alone can't fix it. It needs the fight itself to push back on a
+    big, well-armed base (tougher kinds in a horde, an alpha leading it, climbers over the
+    fence), not just more Hollows.
+  - **Luring with bells** waits for the Choir runaway's hand bell (14.6). For now the lure is
+    a loud trip.
+  - **The bot sometimes stalls at the Gas Station:** 2 or 3 bases in 12 get stuck at 3 to 5
+    people from about day 20 and are worn down by small attacks and bites. It happened before
+    12c too; with hordes the streets hold more Hollows, so those stuck bases end worse (some
+    with nobody left).
 - **12d: nests and fire as a weapon.**
   - **Nests:** some zones hold a nest that keeps adding Hollows to the streets until someone
     burns it. The factions burn nests too, or don't.

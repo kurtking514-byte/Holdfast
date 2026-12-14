@@ -22,6 +22,7 @@ import {
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 import { portraitUrl } from './people';
 import { noiseText, streetsText } from './hollows';
+import { anyHordeKnown, hordeHereText, hordesText } from './hordes';
 import { skyText } from './weather';
 import { BED_FROM, BED_TO, Survivor, clearHours, quartersOf, touches } from './state';
 import { DARK_MULT, FIRE_BURN, FIRE_REACH, WOODEN, litAt, rainedOut } from './fire';
@@ -432,17 +433,19 @@ export function tripText(s: GameState): string {
   const z = cityZone(t.zone);
   const h = Math.ceil(t.hours);
   if (t.kind === 'scout') return `🧭 Scouting ${the(z?.name ?? '')}: back in ${h}h`;
+  if (t.kind === 'lure') return t.phase === 'out' ? `📢 On the way to make a racket at ${the(z?.name ?? '')}: ${h}h` : `📢 Running home from ${the(z?.name ?? '')}: ${h}h`;
   if (t.phase === 'out') return h > 0 ? `🧭 Squad on the way to ${the(z?.name ?? '')}: ${h}h` : `⚔ Squad at ${the(z?.name ?? '')}`;
   return `🧭 Squad coming home from ${the(z?.name ?? '')}: ${h}h`;
 }
 
 /** The bottom bar at the base and on the map. */
 export function bottomBarHtml(s: GameState, onMap: boolean): string {
-  const trip = tripText(s);
+  const trip = tripText(s) || (s.quiet ? '🤫 Keeping quiet: fires out, no trips' : '');
   const status = trip ? `<div class="trip">${trip}</div>` : '';
   const met = FACTION_IDS.some((id) => s.factions[id].met);
+  const quiet = s.quiet || anyHordeKnown(s) ? `<button class="btn big" data-action="quiet">${s.quiet ? '🔥 Light the fires' : '🤫 Go quiet'}</button>` : '';
   return onMap
-    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button>${met ? '<button class="btn big" data-action="contacts">👥 Contacts</button>' : ''}<button class="btn big" data-action="journal">📓 Journal</button>`
+    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button>${quiet}${met ? '<button class="btn big" data-action="contacts">👥 Contacts</button>' : ''}<button class="btn big" data-action="journal">📓 Journal</button>`
     : `${status}<button class="btn primary big" data-action="open-build">🔨 Build</button><button class="btn big" data-action="open-map">🗺 Map</button>`;
 }
 
@@ -469,7 +472,8 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const kinds = r.undead > 0 ? newKindsText(Math.floor(s.time / 24) + 1, z.danger) : '';
   const learned = r.undead > 0 && !holder ? expectText(s, isNight(s.time + hours)) : '';
   const noisy = noiseText(s, z.id);
-  const watch = (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '')
+  const coming = hordeHereText(s, z.id);
+  const watch = (coming ? `<p class="bad">🧟 ${coming}</p>` : '') + (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '')
     + (noisy && !r.claimed ? `<p class="hint warn">🔊 ${noisy}</p>` : '')
     + (z.woods && (r.scouted || r.claimed) ? `<p class="hint">🌲 ${woodsText(s)} Everyone cuts here, the factions too.</p>` : '');
   const claimRow = !r.claimed && !holder && r.undead === 0
@@ -477,20 +481,32 @@ export function zoneHtml(s: GameState, z: CityZone): string {
        <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🔩)</button></div>`
     : '';
   const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>`
+    : s.quiet ? '<p class="hint">🤫 The base is keeping quiet: nobody goes out. Light the fires again to send a trip.</p>'
     : holder ? `<p class="hint">⚔ They will fight back from cover, and their gunfire draws Hollows. If they see you, ${knownHolder ? nameIn(holder) : 'whoever they are'} will hate you for it. Drive them all out or down, and the zone is free to claim.</p>` : '';
   const canScout = holder ? !knownHolder : !r.scouted && r.undead > 0;
-  const scoutOk = !busy && canScout && homeIdle.length > 0;
-  const squadOk = !busy && homeIdle.length > 0 && (!r.claimed || r.undead > 0 || !!holder);
+  const scoutOk = !busy && !s.quiet && canScout && homeIdle.length > 0;
+  const squadOk = !busy && !s.quiet && homeIdle.length > 0 && (!r.claimed || r.undead > 0 || !!holder);
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
     ${state}${searched}${watch}
     <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.</p>
-    ${claimRow}${why}
+    ${claimRow}${why}${r.claimed ? '' : lureHint(s)}
     <div class="row">
       ${!canScout ? '' : `<button class="btn" data-action="scout" data-zone="${z.id}" ${scoutOk ? '' : 'disabled'}>🔭 Scout</button>`}
       ${r.claimed ? '' : `<button class="btn${r.undead > 0 || holder ? ' primary' : ''}" data-action="send-squad" data-zone="${z.id}" ${squadOk ? '' : 'disabled'}>⚔ ${holder ? 'Attack them' : 'Send a squad'}</button>`}
+      ${r.claimed ? '' : lureButton(s, z.id)}
       <button class="btn" data-action="close">Close</button>
     </div>`;
+}
+
+/** The lure: a loud trip that turns the hordes toward a place. Only once you know of a horde. */
+function lureHint(s: GameState): string {
+  return anyHordeKnown(s) ? '<p class="hint">📢 Lure: send someone fast to make a racket here. Any horde in town will turn toward it. If one is right there when they do it, they may not get away.</p>' : '';
+}
+function lureButton(s: GameState, zone: string): string {
+  if (!anyHordeKnown(s)) return '';
+  const ok = !s.trip && !s.quiet && s.survivors.some((v) => !v.away);
+  return `<button class="btn" data-action="lure" data-zone="${zone}" ${ok ? '' : 'disabled'}>📢 Lure</button>`;
 }
 
 /** Choosing who goes on a trip to a zone. */
@@ -556,7 +572,7 @@ export function journalHtml(s: GameState): string {
   const empty = !notes && !radio && !signs && !hollows
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)}</p>${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
+  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
@@ -653,14 +669,16 @@ export function homeHtml(s: GameState, z: CityZone): string {
   const busy = !!s.trip;
   const there = s.trip && s.trip.zone === z.id;
   const someone = s.survivors.some((v) => !v.away);
-  const why = busy ? `<p class="hint">${there ? 'Your scout is on the way.' : 'Someone is already out. One trip at a time for now.'}</p>` : '';
+  const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>` : '';
+  const coming = hordeHereText(s, z.id);
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
-    <p>❔ ${z.guess}</p>
+    <p>❔ ${z.guess}</p>${coming ? `<p class="bad">🧟 ${coming}</p>` : ''}
     <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.</p>
-    ${why}
+    ${why}${lureHint(s)}
     <div class="row">
-      <button class="btn primary" data-action="scout" data-zone="${z.id}" ${!busy && someone ? '' : 'disabled'}>🔭 Scout</button>
+      <button class="btn primary" data-action="scout" data-zone="${z.id}" ${!busy && !s.quiet && someone ? '' : 'disabled'}>🔭 Scout</button>
+      ${lureButton(s, z.id)}
       <button class="btn" data-action="close">Close</button>
     </div>`;
 }
@@ -735,7 +753,7 @@ export function attackHtml(s: GameState): string {
   const home = s.survivors.filter((v) => !v.away).length;
   const ammo = Math.floor(s.res.ammo);
   return `${head('🧟 Hollows at the fence!')}
-    <p>${a.warned ? 'Just as the lookout said:' : 'Out of the dark, with no warning:'} about <b>${a.size}</b> of them, from the <b>${listSides(a.sides)}</b>.</p>
+    <p>${a.horde ? (a.warned ? 'The horde is here:' : 'A horde, out of the dark:') : a.warned ? 'Just as the lookout said:' : 'Out of the dark, with no warning:'} about <b>${a.size}</b> of them, from the <b>${listSides(a.sides)}</b>.</p>
     <p class="hint">${home} at home to hold them off, 🎯 ${ammo} rounds in the stores. ${gapsLine(s)} Hold out until dawn, and keep them off the buildings.</p>
     <p>${wakeLine(s)}</p>
     <div class="row">
@@ -755,7 +773,7 @@ function gapsLine(s: GameState): string {
 function wakeLine(s: GameState): string {
   const w = waking(s);
   const abed = s.survivors.filter((v) => v.sleeping && !v.away).length;
-  if (w.how === 'lookout') return '✅ Everyone is up and waiting: the lookout warned you at dusk.';
+  if (w.how === 'lookout') return s.attack?.horde ? '✅ Everyone is up and waiting: you knew the horde was coming.' : '✅ Everyone is up and waiting: the lookout warned you at dusk.';
   if (!abed) return '✅ Nobody was in bed: everyone is up.';
   const them = `${abed} ${abed === 1 ? 'was' : 'were'} asleep in their quarters`;
   if (w.how === 'watch') return `🌙 ${w.watch.join(', ')} on watch raised the alarm. ${cap(them)}: they'll be out of the door in a few seconds.`;

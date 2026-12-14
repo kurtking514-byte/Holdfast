@@ -6,6 +6,7 @@ import { CITY_H, CITY_W, HOMES, RADIO_STATION, SITE_POS, cityZone, zonesFor } fr
 import { FACTIONS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
 import { SITES } from './data';
 import { GameState } from './state';
+import { hordeKnown, radioOn, targetPos } from './hordes';
 
 const CELL = 16; // art pixels per map cell
 const MW = CITY_W * CELL;
@@ -220,6 +221,8 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   label('Your base', bx, by + 6 * k, fontBig, '#ffe08a');
   label(SITES[s.site].name, bx, by + 6 * k + fontBig + 1, fontSmall, '#c8b890');
 
+  drawHordes(ctx, s, fit, time, label, fontSmall);
+
   // A trip on the road: a dot walking between the base and the zone
   const t = s.trip;
   const tz = t ? cityZone(t.zone) : undefined;
@@ -244,10 +247,57 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.beginPath();
     ctx.arc(dx, dy, 3 * k + 1, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = t.kind === 'scout' ? '#6ad1e3' : '#ffe08a';
+    ctx.fillStyle = t.kind === 'scout' ? '#6ad1e3' : t.kind === 'lure' ? '#ff9a4a' : '#ffe08a';
     ctx.beginPath();
     ctx.arc(dx, dy, 3 * k, 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+
+/** The hordes you know of: a dark, shuffling crowd, and where the radio says it's heading. */
+function drawHordes(ctx: CanvasRenderingContext2D, s: GameState, fit: CityFit, time: number, label: (t: string, x: number, y: number, size: number, c: string) => void, font: number): void {
+  const k = fit.k;
+  const sx = (cx: number) => fit.x + cx * CELL * k;
+  const sy = (cy: number) => fit.y + cy * CELL * k;
+  for (const h of s.hordes) {
+    if (!hordeKnown(s, h)) continue;
+    const x = sx(h.x);
+    const y = sy(h.y);
+    const p = h.target && radioOn(s) ? targetPos(s, h.target) : null;
+    if (p) {
+      ctx.strokeStyle = 'rgba(210,70,50,0.45)';
+      ctx.setLineDash([3 * k, 3 * k]);
+      ctx.lineWidth = Math.max(1, k * 0.8);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(sx(p.x), sy(p.y));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // A smudge of dark figures, more for a bigger horde, each swaying a little
+    const n = Math.min(26, 6 + Math.round(h.size / 3));
+    const r = (4 + Math.min(6, h.size / 8)) * k;
+    ctx.fillStyle = 'rgba(70,14,10,0.35)';
+    ctx.beginPath();
+    ctx.arc(x, y, r + 2 * k, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.399 + h.id;
+      const d = Math.sqrt((i + 0.5) / n) * r;
+      const wob = Math.sin(time * 2 + i * 1.7) * 0.6 * k;
+      const fx = x + Math.cos(a) * d + wob;
+      const fy = y + Math.sin(a) * d;
+      // A grey-green body with a pale head, like the Hollows in a fight
+      const w = Math.max(2, Math.round(k * 1.2));
+      const hgt = Math.max(3, Math.round(k * 2.6));
+      ctx.fillStyle = '#0c0b09';
+      ctx.fillRect(Math.round(fx - w / 2) - 1, Math.round(fy - hgt) - 1, w + 2, hgt + 2);
+      ctx.fillStyle = i % 3 ? '#5a6448' : '#6e6a56';
+      ctx.fillRect(Math.round(fx - w / 2), Math.round(fy - hgt), w, hgt);
+      ctx.fillStyle = '#a8ac8c';
+      ctx.fillRect(Math.round(fx - w / 2), Math.round(fy - hgt), w, Math.max(1, Math.round(k * 0.8)));
+    }
+    label(`Horde · ~${h.size}`, x, y - r - 4 * k - font, font, '#ff7a5a');
   }
 }
 

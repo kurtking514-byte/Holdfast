@@ -15,6 +15,7 @@ import { BROADCASTS, BROADCAST_EVERY, FIRST_BROADCAST_HOURS, noteById } from './
 import { factionsDay, factionsTrip } from './factions';
 import { directorDay } from './director';
 import { hollowsDay } from './hollows';
+import { aimHordes, hordesDay, hordesTick, lureArrive } from './hordes';
 import { TREE_WOOD, cutWoods, woodsDay } from './woods';
 import { FIRE_BURN, burning, cookMult, darkMult, fireTick } from './fire';
 import { PATCH_HOURS, PATCH_HP, PATCH_WOOD, REPAIR_HOURS, damageMult, duskRoll, homesAtNight, needsPatch, repairCost } from './siege';
@@ -195,15 +196,18 @@ export function tick(s: GameState, dt: number, log: Log): void {
   if (Math.floor((s.time - DUSK_HOUR) / 24) !== duskBefore) {
     duskRoll(s, log); // do the Hollows come for you tonight?
     homesAtNight(s, log); // and for the factions' homes: the same rules
+    aimHordes(s, log); // the hordes in town pick where to go tonight
   }
   if (Math.floor(s.time / 24) !== dayBefore) {
     skyDay(s, Math.floor(s.time / 24), log);
     hollowsDay(s, Math.floor(s.time / 24), log);
+    hordesDay(s, Math.floor(s.time / 24), log);
     woodsDay(s);
     factionsDay(s, Math.floor(s.time / 24), log);
     directorDay(s, log);
   }
   travel(s, dt, log);
+  hordesTick(s, dt, log);
 
   // Claimed zones send their share home, a little every hour
   for (const z of zonesFor(s.site)) {
@@ -504,7 +508,27 @@ function travel(s: GameState, dt: number, log: Log): void {
   const z = cityZone(t.zone);
   const name = z?.name ?? 'zone';
   const people = s.survivors.filter((v) => t.ids.includes(v.id));
-  if (t.kind === 'scout') {
+  if (t.kind === 'lure' && t.phase === 'out') {
+    // They make a racket there: pots, a car horn, a flare. Then they run for it.
+    log(`📢 ${people.map((p) => p.name).join(' and ')} made a racket at ${the(name)}. Any horde in town will have heard.`);
+    const caught = lureArrive(s, t.zone, t.ids, log);
+    for (const v of people.filter((p) => caught.includes(p.id))) {
+      removeSurvivor(s, v);
+      moraleAll(s, W.FRIEND_FELL);
+      log(`💀 The horde was right there at ${the(name)}. ${v.name} didn't get away.`);
+    }
+    t.ids = t.ids.filter((id) => !caught.includes(id));
+    if (!t.ids.length) {
+      s.trip = null;
+      return;
+    }
+    t.phase = 'back';
+    t.hours = t.leg;
+  } else if (t.kind === 'lure') {
+    for (const v of people) v.away = false;
+    s.trip = null;
+    log(`${people.map((p) => p.name).join(' and ')} ${people.length === 1 ? 'is' : 'are'} back from ${the(name)}.`);
+  } else if (t.kind === 'scout') {
     const r = s.city[t.zone];
     if (r) r.scouted = true;
     for (const v of people) v.away = false;

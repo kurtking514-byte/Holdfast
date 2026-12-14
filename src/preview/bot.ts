@@ -139,7 +139,7 @@ export function runBase(site: SiteId, days = 30) {
   const rows: DayRow[] = [];
   const logs: string[] = [];
   let left = 0, joined = 0;
-  const attacks: (AttackReport & { day: number; size: number; sides: number; people: number })[] = [];
+  const attacks: (AttackReport & { day: number; size: number; sides: number; people: number; horde: boolean })[] = [];
   const log = (m: string) => { logs.push(`d${Math.floor(s.time / 24) + 1} ${m}`); if (/left to find|leaves/.test(m)) left++; if (/joined!/.test(m)) joined++; };
   for (let h = 0; h < days * 24; h++) {
     markRubble(s);
@@ -148,7 +148,7 @@ export function runBase(site: SiteId, days = 30) {
     if (s.event) s.event = null; // faction moments ignored here
     for (let k = 0; k < 4; k++) {
       tick(s, 0.25, log);
-      if (attackDue(s)) attacks.push({ day: Math.floor(s.time / 24) + 1, size: s.attack!.size, sides: s.attack!.sides.length, people: s.survivors.length, ...attackNow(s, log) });
+      if (attackDue(s)) attacks.push({ day: Math.floor(s.time / 24) + 1, size: s.attack!.size, sides: s.attack!.sides.length, people: s.survivors.length, horde: !!s.attack!.horde, ...attackNow(s, log) });
     }
     if (h % 24 === 23) {
       rows.push({

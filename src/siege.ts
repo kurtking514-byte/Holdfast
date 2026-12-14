@@ -6,7 +6,7 @@
 import { BUILDINGS, MAP_SIZE } from './data';
 import { GameState, isConcrete, quartersOf, rectOf } from './state';
 import { BaseLayout, ZoneDef, isNight, undeadMix } from './zones';
-import { fromStreets, isCalm, theDeadRise } from './hollows';
+import { fromStreets, isCalm, makeNoise, theDeadRise } from './hollows';
 import { FACTIONS, FACTION_IDS, FactionId, nameIn, newsOf } from './factions';
 import { cityZone, the } from './city';
 import { burning } from './fire';
@@ -45,6 +45,7 @@ export interface Attack {
   size: number; // Hollows coming, already taken from the streets
   sides: Side[];
   warned: boolean; // a lookout saw them gathering
+  horde?: boolean; // a horde from the city map (hordes.ts), not just the streets
 }
 
 /** Where the fence is broken: tiles on the outer ring of the base. */
@@ -108,7 +109,7 @@ const attackSize = (people: number, fires: number, day: number) =>
 
 /** Fires that will burn tonight (counted at dusk: the barrels you have, if the weather is dry). */
 function firesTonight(s: GameState): number {
-  if (s.weather.kind === 'rain' || s.weather.kind === 'storm' || s.res.wood <= 0) return 0;
+  if (s.quiet || s.weather.kind === 'rain' || s.weather.kind === 'storm' || s.res.wood <= 0) return 0;
   return s.buildings.filter((b) => b.built && BUILDINGS[b.type].fire).length;
 }
 
@@ -187,7 +188,7 @@ export function baseZoneDef(s: GameState): ZoneDef {
       if (!small) lay.houses.push([(p.y + y) * W + p.x + x, b.id]);
     }
     lay.sprites.push({ id: b.id, type: b.type, x: p.x, y: p.y, w: r.w, h: r.h, damage: b.damage ?? 0 });
-    if (burning(s, b) || (BUILDINGS[b.type].fire && isNight(s.attack?.at ?? s.time) && s.res.wood > 0 && s.weather.kind !== 'rain' && s.weather.kind !== 'storm')) {
+    if (burning(s, b) || (BUILDINGS[b.type].fire && !s.quiet && isNight(s.attack?.at ?? s.time) && s.res.wood > 0 && s.weather.kind !== 'rain' && s.weather.kind !== 'storm')) {
       lay.lights.push({ x: p.x + 0.5, y: p.y + 0.5 });
     }
   }
@@ -341,6 +342,7 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
     else if (g.patch < was) report.bashed++;
   }
   hearGuns(s, z.shots); // the Hollows learn the sound of your guns, here as anywhere
+  makeNoise(s, 'base', z.shots); // and the next horde in town hears it
   // The buildings they clawed at
   for (const [id, dmg] of damageFrom(z.clawed)) {
     const b = s.buildings.find((o) => o.id === id);
@@ -400,6 +402,7 @@ const HOME_COVER = 0.5; // a bridge, a church, a hospital, a power plant: walls 
 const BITE_ARMED = 0.03; // as for their guards out in the zones (hollows.ts)
 const BITE_KNIFE = 0.12;
 const LOUD_HOME = 8; // an attack this big is heard across town
+const HOME_NIGHT = 4; // Hollows a night each defender can face before dawn: the rest drift off, as at your fence
 
 /** Each dusk, each faction's home rolls the same as yours: its people and its fires draw them. */
 export function homesAtNight(s: GameState, log: Log): void {
@@ -419,13 +422,17 @@ export function homesAtNight(s: GameState, log: Log): void {
   }
 }
 
-/** The fight at their gate, settled the way their guards' fights are: real bullets, real bites. */
-function homeAttack(s: GameState, id: FactionId, n: number, log: Log): void {
+/** The fight at their gate, settled the way their guards' fights are: real bullets, real bites. A horde is news even unmet. */
+export function homeAttack(s: GameState, id: FactionId, n: number, log: Log, horde = false): void {
   const f = s.factions[id];
   let shots = 0;
   let lost = 0;
   let left = 0;
-  for (let i = 0; i < n && f.people > 0; i++) {
+  // Like your fence, it lasts one night: past what they can face before dawn, the rest drift off
+  const facing = Math.min(n, Math.max(4, f.people * HOME_NIGHT));
+  s.wild += n - facing;
+  let i = 0;
+  for (; i < facing && f.people > 0; i++) {
     const armed = f.stock.ammo >= 2;
     if (armed) {
       f.stock.ammo -= 2;
@@ -439,7 +446,17 @@ function homeAttack(s: GameState, id: FactionId, n: number, log: Log): void {
   }
   s.wild += left;
   hearGuns(s, shots);
+  makeNoise(s, FACTIONS[id].home, shots / 2); // a night of gunfire there draws the next horde
   const home = cityZone(FACTIONS[id].home)!;
+  if (f.people <= 0 && !f.gone) {
+    // Nobody left to hold the gate: the rest of them wander off with the light
+    s.wild += facing - i;
+  }
+  if (horde && n >= LOUD_HOME) {
+    const who = f.met ? nameIn(id, true) : 'Whoever lives there';
+    newsOf(s, `A horde of about ${n} hit ${the(home.name)} in the night. ${f.people <= 0 ? 'Nobody was left by morning.' : lost ? `${who} lost ${lost === 1 ? 'one of their people' : `${lost} of their people`}.` : `${who} held the gate.`}`, log, f.met ? id : undefined);
+    return;
+  }
   if (!f.met) return;
   if (lost) newsOf(s, `📻 Hollows came at ${nameIn(id)} at ${the(home.name)} in the night, about ${n} of them. ${lost === 1 ? 'One of them was bitten.' : `${lost} of them were bitten.`}`, log, id);
   else if (n >= LOUD_HOME) newsOf(s, `📻 Gunfire at ${the(home.name)} all night: ${nameIn(id)} holding their gate against the Hollows. They held.`, log, id);

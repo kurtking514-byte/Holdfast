@@ -27,6 +27,7 @@ import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zo
 import { Z, isNight, undeadMix } from './zones';
 import { afterFightDirector, planFight } from './director';
 import { makeNoise } from './hollows';
+import { aimHordes } from './hordes';
 import { AttackReport, attackDue, autoFight, endAttack, listSides, startAttack } from './siege';
 import { drawWeather, lightning } from './render-weather';
 import { fightWeather, seasonOf } from './weather';
@@ -291,9 +292,33 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (FACTIONS[id]) completeRequest(s, id, toast);
     saveNow();
   },
+  quiet: () => {
+    s.quiet = !s.quiet;
+    toast(s.quiet
+      ? '🤫 The base goes quiet: fires out, nobody goes out, voices low. It draws the hordes far less, but the nights are dark and cold.'
+      : '🔥 The fires are lit again, and trips can go out.');
+    aimHordes(s, toast, false); // the hordes notice tonight, not tomorrow
+    saveNow();
+  },
+  lure: (el) => {
+    const z = cityZone(el.dataset.zone ?? '');
+    if (!z || s.trip || s.quiet) return;
+    // One person, fast on their feet: a scout if there is one
+    const here = s.survivors.filter((v) => !v.away);
+    const score = (v: (typeof here)[number]) => (v.skill === 'scout' ? 2 : 0) + (v.job === null ? 1 : 0);
+    const v = here.sort((a, b) => score(b) - score(a))[0];
+    if (!v) return;
+    takeOffJob(v.id);
+    v.away = true;
+    const leg = Math.max(1, Math.round(travelHours(s.site, z) / (v.skill === 'scout' ? 2 : 1)));
+    s.trip = { kind: 'lure', zone: z.id, ids: [v.id], phase: 'out', hours: leg, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [] };
+    mode = { kind: 'none' };
+    toast(`${v.name} heads out to make a racket at ${the(z.name)}. There in about ${leg} hour${leg > 1 ? 's' : ''}.`);
+    saveNow();
+  },
   scout: (el) => {
     const z = cityZone(el.dataset.zone ?? '');
-    if (!z || s.trip) return;
+    if (!z || s.trip || s.quiet) return;
     // An idle scout first, then anyone idle, then a scout at work
     const here = s.survivors.filter((v) => !v.away);
     const score = (v: (typeof here)[number]) => (v.job === null ? 2 : 0) + (v.skill === 'scout' ? 1 : 0);
@@ -309,7 +334,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'send-squad': (el) => {
     const id = el.dataset.zone ?? '';
-    if (!cityZone(id) || s.trip) return;
+    if (!cityZone(id) || s.trip || s.quiet) return;
     // Idle people first: they're the easiest to spare
     const idle = s.survivors.filter((v) => v.job === null && !v.away).slice(0, Z.MAX_SQUAD).map((v) => v.id);
     mode = { kind: 'squad', zone: id, picked: idle };
@@ -331,7 +356,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     else if (mode.picked.length < Z.MAX_SQUAD) mode.picked.push(id);
   },
   'set-out': () => {
-    if (mode.kind !== 'squad' || !mode.picked.length || s.trip) return;
+    if (mode.kind !== 'squad' || !mode.picked.length || s.trip || s.quiet) return;
     const z = cityZone(mode.zone);
     if (!z) return;
     const ids = mode.picked;

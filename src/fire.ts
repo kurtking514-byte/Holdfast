@@ -21,7 +21,7 @@ export const rainedOut = (s: GameState) => s.weather.kind === 'rain' || s.weathe
 
 /** Is this barrel burning right now: night, dry, and wood to burn. */
 export function burning(s: GameState, b: Building): boolean {
-  return b.built && !!BUILDINGS[b.type].fire && isNight(s.time) && !rainedOut(s) && s.res.wood > 0;
+  return b.built && !!BUILDINGS[b.type].fire && isNight(s.time) && !rainedOut(s) && s.res.wood > 0 && !s.quiet; // gone quiet: fires out
 }
 
 /** Is this spot within reach of a burning fire? */

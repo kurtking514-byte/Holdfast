@@ -12,6 +12,7 @@ import { STREETS_START } from './hollows';
 import { Weather, newWeather } from './weather';
 import { WOODS_FULL } from './woods';
 import { Attack, Gap, makeGaps } from './siege';
+import { HORDE_FROM, Horde } from './hordes';
 import { TraitId, randomTrait } from './traits';
 import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
@@ -68,7 +69,7 @@ export const clearHours = (d: Debris) => (d.tree ? CHOP_HOURS : CLEAR_HOURS);
 
 /** A squad or a scout out in the city. */
 export interface Trip {
-  kind: 'squad' | 'scout';
+  kind: 'squad' | 'scout' | 'lure'; // lure: a loud trip to draw the hordes somewhere
   zone: string; // city zone id
   ids: number[]; // survivors on the trip
   phase: 'out' | 'back';
@@ -119,6 +120,9 @@ export interface GameState {
   wild: number; // Hollows wandering the streets between zones (hollows.ts)
   noise: Record<string, number>; // zones where recent gunfire is drawing Hollows in
   calm: number; // the last day the Hollows went quiet everywhere
+  hordes: Horde[]; // big groups on the city map (hordes.ts)
+  nextHorde: number; // the day the next one walks into town
+  quiet: boolean; // the base has gone quiet: no fires, no trips, to keep the hordes away
   weather: Weather; // today's weather (weather.ts)
   gear: GearId[]; // the stash: gear nobody is using
 }
@@ -238,6 +242,9 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     wild: STREETS_START,
     noise: {},
     calm: 0,
+    hordes: [],
+    nextHorde: HORDE_FROM,
+    quiet: false,
     weather: newWeather(),
     gear: [],
   };
@@ -426,6 +433,9 @@ export function loadGame(): GameState | null {
       game.wild ??= STREETS_START;
       game.noise ??= {};
       game.calm ??= 0;
+      game.hordes ??= [];
+      game.nextHorde ??= Math.max(HORDE_FROM, Math.floor(game.time / 24) + 3);
+      game.quiet ??= false;
       game.weather ??= newWeather();
       if (game.res.water === undefined) {
         // Saves from before water: a few days' worth in jugs, and what the site has (the Farmstead's well)
