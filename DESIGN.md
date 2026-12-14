@@ -477,7 +477,8 @@ No long cutscenes. Short pieces of story turn up while you play:
 
 ## 7. Factions (other survivors)
 
-Not every survivor is on your side. Four groups have their own home zones on the city map,
+Not every survivor is on your side. Four groups (a fifth, the Ledger, comes in step 15, section
+14.7) have their own home zones on the city map,
 their own plans, and their own opinion of you. They also **hate each other**, so the city keeps
 changing even when you aren't doing anything.
 
@@ -1205,11 +1206,13 @@ We build in small slices so there's always something you can play and test.
      Mercy Ward patient who hears the Hum and hasn't turned, a Grid engineer who fears the
      plant. Keep them, hand them back, or send them on (section 14.6, "How step 14 was built").*
    - **Next:** 14b, reputation that spreads.
-15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
-    squads, stashes and rescues (14.7).
-16. **People and life at the base** (14.8).
-17. **Endings** and the town screen (14.9).
-18. **Endless mode** (its own save) and phone comfort (14.10).
+15. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
+    by trade and debt: market days, loans, scrip, hired guards (14.7).
+16. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
+    squads, stashes and rescues (14.8).
+17. **People and life at the base** (14.9).
+18. **Endings** and the town screen (14.10).
+19. **Endless mode** (its own save) and phone comfort (14.11).
 
 ---
 
@@ -2413,7 +2416,94 @@ suspicious, some as spies.
 factions spying on each other, and a stranger with a past sent back as your spy, or what they
 know traded to a rival.
 
-### 14.7 Power, travel and the city (step 15)
+### 14.7 A fifth faction: the Ledger (step 15)
+
+The four groups so far are a gang (the Tollmen), a cult (the Choir), doctors (Mercy Ward) and
+workers (the Grid). Nobody yet rules by **money**: a rich, organised group that trades, taxes,
+lends and keeps people in debt. The Ledger are that group, built our own way and tied into the
+story of the Hum.
+
+**Who they are.** Kestrel Falls' old town council, the manager of the Kestrel Savings & Loan,
+the shop owners round the square and the guards they hire. They walled off the **Town Square**
+(the Town Hall, the bank, and the shops round it, a new home zone north of the middle of town).
+They keep the town's books: who owes what, to whom. "Everybody pays in the end."
+
+- **The biggest group, and the richest,** but they farm and scavenge little. They live on trade:
+  a cut of every deal made on their market days, interest on their loans, and the debts they
+  collect.
+- **Scrip:** they pay their workers and guards in paper notes stamped with the Town Hall seal,
+  good for a meal at their storehouse. A note is only worth what the storehouse holds. When the
+  food runs low, nobody wants their notes: their workers drift off, their guards stop showing
+  up, and people defect (to you, too).
+- **Their weakness:** they need the roads. Hordes on the roads, a war or a long winter means no
+  market, and no market means no money.
+
+**How they fit with the others** (by the same rules: real people and supplies, wars, the Hum, the
+Hollows):
+
+| With | How they feel | Why |
+|---|---|---|
+| **The Tollmen** | Rivals | Both live off the travellers: the Tollmen tax the road, the Ledger tax the market. |
+| **The Choir** | Wary | The Choir give food away. That's bad for prices. |
+| **Mercy Ward** | Friendly | The bank has paid the hospital's bills for years. They sell Mercy Ward what it needs. |
+| **The Grid** | Allies | The Ledger fund the plant restart. A lit town is a busy market, and power can be sold. |
+
+- **Likes:** trading with them, paying debts on time, quiet roads, clearing zones on the market
+  roads.
+- **Hates:** unpaid debts, raids on traders and caravans, giving things away for free.
+- **People who hear the Hum:** the Ledger **sell** them to Mercy Ward for medicine. Business is
+  business.
+
+**The story they carry.** The bank's books show who paid for things before the outbreak. Their
+truth note (once they trust you) ties two old ones together: the money that paid the hospital
+for the list of names (Mercy Ward's second note) and the money that pays the power bill on the
+dead north line (the Grid's note) came from **the same account**, a company up north with a
+name the player has heard before on the radio. Nobody at the bank ever met anyone from it. The
+mystery stays open: real, a trap, or something stranger.
+
+**Meeting them.** Clues first, as with the others:
+- a price board painted on a wall: "FOOD 3 NOTES · AMMO 5 NOTES · TOWN SQUARE, MARKET EVERY
+  THIRD DAY";
+- a paper note in a dead man's pocket, stamped with the Town Hall seal: "GOOD FOR ONE MEAL";
+- a handcart of tins going down the road, with two armed guards in grey armbands.
+
+Then a trader comes by with two hired guards: "We're the Ledger. We keep the books at the Town
+Hall. Market's every third day. Come and trade, come and borrow." You can **take their notes for
+a little food** (they like you, and you're on their books) or **send them off**.
+
+**What they do with you** (each needs a part of its own):
+- **Market days**, every third day at the Town Square: the best prices in town, and the other
+  factions trade there too, so the Ledger's cut comes from real deals between real stocks. Send
+  someone (a short trip) to trade, or trade from Contacts on market days.
+- **Loans:** borrow food, ammo or materials now, and pay back a quarter more within 10 days.
+  Late, and collectors come to the gate: they take it from your stores, or take a person to work
+  it off at the Town Hall for a few days (they come back, tired and unhappy).
+- **Hired guards:** pay food or ammo to take one or two of their guards on a trip. They're real
+  people from the Ledger's count: if they die, you owe the Ledger for them.
+- **The Charter:** pay a small share of your food each week and you're "under the Charter": their
+  guards come when a horde hits your base, and the Tollmen leave Charter bases alone. Leaving the
+  Charter is allowed, but they remember. They never force it on you, unlike the Tollmen's tolls.
+- **As enemies:** no market, debts called in at once, and collectors who come armed.
+
+**For the other systems:**
+- a **defector** (a clerk sick of collecting from starving people) and a **stranger with a past**
+  (14.6): a bank clerk who ran with the old account books. Keep them and you learn who owes the
+  Ledger (leverage) and the truth note early; the Ledger send collectors for the books. Hand
+  them back and your debts are forgiven. They come when the scrip crashes.
+- **spies** (14.6): the Ledger buy information from anyone, about anyone. They're the easiest
+  buyer for what your spies learn, and the likeliest to have a spy at your base.
+- **looks:** shop clothes and suits, guards in grey armbands, with the Town Hall seal.
+
+**Build in parts:**
+- **15a:** the Ledger as a faction in every system that already exists: the Town Square home
+  zone, people and supplies, clues and meeting, mood, requests, trade, gifts, raids, wars, the
+  Hum, defectors, the stranger with a past, guards in their zones, and their truth note.
+- **15b:** market days and scrip: the factions trading with each other at the square, the
+  Ledger's cut, and scrip losing its worth when the storehouse runs low.
+- **15c:** loans, debts and collectors, and the people taken to work a debt off.
+- **15d:** hired guards and the Charter.
+
+### 14.8 Power, travel and the city (step 16)
 
 - **Generator:**
   - brighter, wider light than fire, plus power;
@@ -2435,7 +2525,7 @@ know traded to a rival.
 - **Rescue missions:** a radio call (someone trapped in the Mall) with a day to get there.
   Factions answer these calls too, and may get there first.
 
-### 14.8 People and life at the base (step 16)
+### 14.9 People and life at the base (step 17)
 
 - **Kids and elders:** they can't fight but do other things (elders teach skills faster, kids
   raise morale). Protecting them matters.
@@ -2458,7 +2548,7 @@ know traded to a rival.
 - **Fire signals:** a fire on the Watchtower calls a friendly faction for help, or signals
   North Light.
 
-### 14.9 Endings (step 17)
+### 14.10 Endings (step 18)
 
 As planned in section 9:
 - find out what the Hum is and silence it;
@@ -2469,7 +2559,7 @@ As planned in section 9:
 A faction can get there before you. If the Grid restarts the plant, or the Choir leads the
 Hollows somewhere, the city's story moves on with or without you.
 
-### 14.10 Endless mode and phone comfort (step 18)
+### 14.11 Endless mode and phone comfort (step 19)
 
 - **Endless mode:**
   - its own button on the start screen, and its **own save**: it never touches your story
