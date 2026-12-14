@@ -1012,7 +1012,8 @@ danger level on days 2 to 14, charging the nearest undead with knives (a careles
 
 - **Still open:** materials and ammo keep piling up at the base, because nothing there uses
   them up yet. Undead attacks on the base (sections 2 and 5) will be the main use. Until those exist,
-  the city is where you spend them.
+  the city is where you spend them. *Step 12a's attacks didn't fix it: they stay too small.
+  The hordes in 12c are meant to (see "Still to do in step 12").*
 
 ### An installable phone app (9e)
 
@@ -1157,10 +1158,13 @@ We build in small slices so there's always something you can play and test.
      fight is on a map made from your base, played or left to play out by the same rules.
      Buildings they claw at need mending. The factions' homes get the same nights.*
    - *12b done: idle hands board up the gaps with wood, and in a fight the boards are
-     barricades to break down. Spike Pits. Nobody warned means everyone is asleep: a Bell
-     Line or a night watch gets them up fast, and the watch is tired the next day.*
-     *Everyone has a bed: at night, anyone without a night job sleeps in their quarters, and in
-     an attack they come out of the door when they wake.*
+     barricades to break down. Spike Pits. Everyone has a bed in the HQ or a Shelter, and at
+     night anyone without a night job sleeps there; if nobody warned you, they're slow to get
+     up and out of the door. A Bell Line or a night watch gets them up fast, and the watch is
+     tired the next day.*
+   - **Next: 12c, the hordes on the city map. Then 12d, nests and fire as a weapon.** What
+     each one is, and what the tests so far found, is under "Still to do in step 12" at the
+     end of "How step 12 was built" (section 14.4).
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
@@ -1661,9 +1665,9 @@ Tests:
 
 - Dirty water, boiling it over a fire and sickness from it (with the river).
 - The river (fishing, water you fetch, floods), hunting, herbs for medicine, crows.
-- Wildfires in the woods, and smoke and firelight drawing the Hollows to the base (step 12,
-  when they come for the base).
-- Fire as a weapon: torches, burning barricades, burning nests (step 12).
+- Wildfires in the woods (step 12d). *Firelight drawing the Hollows to the base was done in
+  12a: every fire burning at night adds to the chance they come, and to how many.*
+- Fire as a weapon: torches, burning barricades, burning nests (step 12d).
 
 ### 14.4 The undead come for the base (step 12)
 
@@ -1752,12 +1756,14 @@ Tests:
   walks over a pit it drops in: 6 damage (most of a shambler) and stuck 5 seconds, unable to
   bite. Each Hollow only falls into the same pit once. Your people know where they are. Best
   dug just inside a gap.
-- **Caught asleep:** if nobody warned you, everyone starts the fight asleep where they stood:
-  12 to 25 seconds before they can do anything, unless a Hollow bites them first. A little
-  "z" floats over them and their card says "waking up".
-  - The Watchtower's lookout warned you at dusk: everyone is up.
-  - Someone on **night watch**: they're up, and the rest are up in 2 to 5 seconds.
-  - A **Bell Line** (12 materials): everyone up in 2 to 5 seconds.
+- **Caught asleep:** whoever is in bed when the Hollows come (see Quarters below) needs time
+  to get up and out of the door:
+  - nobody warned you: 12 to 25 seconds;
+  - the Watchtower's lookout warned you at dusk: everyone is already up;
+  - someone on **night watch**: they're up, and the ones in bed are out in 2 to 5 seconds;
+  - a **Bell Line** (12 materials): the ones in bed are out in 2 to 5 seconds.
+  (The first version had everyone asleep out in the open where they stood; Quarters replaced
+  that.)
 - **Night watch:** a button on anyone's card. At 6 am the watch comes off tired: 30% slower at
   any work for 10 hours (until about 4 pm). Night owls don't tire. The HQ panel shows the
   fence, who's on watch and the pits; the attack warning says how the base woke.
@@ -1794,6 +1800,42 @@ Tests:
   boards and pits at the fence, and the report ("they broke through 2 of the boarded-up
   gaps"). With quarters: the z over the Shelters at night, nobody lying in the open in the
   fight, the "in bed" cards, and all 9 sleepers coming out of their doors within 17 seconds.
+
+**Still to do in step 12** (the plan for the next parts, and what they need to fix):
+
+- **12c: hordes on the city map.** Big groups of Hollows that roam the city map from zone to
+  zone, drawn by noise, whoever made it. The radio tells you where one is and which way it's
+  heading. You choose to hide (go quiet: no trips, no gunfire, fires out), fight it, or lure
+  it into a rival's zone with noise (bells, a loud trip). They hit faction zones and homes by
+  the same rules as yours, and the news says so. Hordes come from outside town and drift in,
+  so they are real Hollows, not made up: they join the street count where they settle.
+  - **This is what the attacks need.** In the bot tests the streets run almost dry by
+    midgame, so the nightly attacks stay small (2 to 13) once a base is big. A horde that
+    reaches your base should be a real night attack from it, much bigger than the usual.
+  - **Stockpiles still pile up:** by day 70 the bot sits on 1,700 to 4,500 ammo and 1,000 to
+    3,000 wood. Bigger attacks are meant to use them up (section 9d, "Still open").
+- **12d: nests and fire as a weapon.**
+  - **Nests:** some zones hold a nest that keeps adding Hollows to the streets until someone
+    burns it. The factions burn nests too, or don't.
+  - **Fire:** torches in fights, a burning barricade, and the **fire trap** (from the 14.4
+    traps list, left out of 12b). Burning a nest needs fire. Fire spreads to wooden things
+    and can burn your own buildings (the sparks rule from 11d).
+  - **Wildfires** in the woods (left for later from 14.3).
+- **Keep to the rules in 14.1:** the factions live by the same rules as you, with real
+  people and supplies.
+
+**Testing it** (how 12a and 12b were checked):
+
+- Run the dev server and open the game in the browser. In the browser console, the game's
+  files can be loaded directly, for example `await import('/src/preview/bot.ts')`.
+- `runBase(site, days)` in src/preview/bot.ts plays a base without trips and returns its
+  state and every attack's report (`attacks`). `attackNow` in src/siege.ts settles an attack
+  without the screen.
+- The faction side: run `hollowsDay`, `factionsDay`, `directorDay`, `woodsDay`, `rollWeather`
+  and `homesAtNight` once a day for 120 days or more.
+- To look at a base on screen, write its state to the save (`holdfast-save-v1` in
+  localStorage) and reload. Block saving first, or the game saves over it as the page closes.
+  `window.game()` and `window.zone()` give the running game and fight.
 
 ### 14.5 The Hum gets closer (step 13)
 
