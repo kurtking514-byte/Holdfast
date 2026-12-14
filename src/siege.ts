@@ -3,7 +3,7 @@
 // They come at night from one side or several, through the gaps in the fence, and the fight
 // plays out on a map made from the base itself. The factions' homes get the same nights.
 
-import { BUILDINGS, MAP_SIZE } from './data';
+import { BRASS_BACK, BUILDINGS, MAP_SIZE } from './data';
 import { GameState, isConcrete, quartersOf, rectOf } from './state';
 import { BaseLayout, UndeadKind, Z, ZoneDef, isNight, undeadMix } from './zones';
 import { fromStreets, isCalm, makeNoise, theDeadRise } from './hollows';
@@ -390,6 +390,8 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
     bitten: z.squad.filter((f) => f.bitten).map((f) => f.name), wrecked: [], ammoUsed: Math.max(0, out.ammo + restocked - ammoBack), broken: 0, bashed: 0,
     burned: [], fenceBurned: 0, traps: z.sprung.length, fenceDown: 0, alphas: alphasIn(s.attack?.size ?? 0),
   };
+  // Come morning, the spent cases are picked up off the ground for the Armory to reload
+  s.brass += Math.round(report.ammoUsed * BRASS_BACK);
   fightersHome(s, z, log);
   // What's left of the boards over the gaps
   for (const g of s.gaps) {

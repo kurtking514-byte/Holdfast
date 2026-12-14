@@ -1178,9 +1178,16 @@ We build in small slices so there's always something you can play and test.
      rounds, filling up again at the Armory or the HQ. Big bases now lose people.*
    - *12f done: the bot no longer stalls at the Gas Station (it was the bot's staffing, not the
      game), and a careless bot shows how often fires take a base's own buildings.*
-   - **Next:** step 13. What step 12 still leaves open (torches, the auto fight never refilling,
-     a fast-growing base meeting the first horde) is under "Still to do in step 12" at the end
-     of "How step 12 was built" (section 14.4).
+   - *12g done: nothing comes from nowhere, but nothing runs out for good. The Workshop salvages
+     the scrap round the base, then ranges further at half speed; the Armory makes ammo slowly at
+     3 materials a round, half that to reload the cases picked up after a fight; a new farm takes
+     three days to come into full crop. The factions by the same rules.*
+   - **Next:** 12h, the rest of the realism pass (the list under "Still to do in step 12" at the
+     end of "How step 12 was built", section 14.4): hordes that wander and only turn toward what
+     they can hear, see or smell; strangers who find the base on foot, beds or not; night attacks
+     sized by the Hollows really out there. And the smaller ones on that list, all of them:
+     hunger and thirst that wear people down over days, not hours; a Well that takes days to
+     dig; a Kitchen that makes food go further instead of making it from nothing. Then step 13.
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
@@ -1701,9 +1708,10 @@ Tests:
 
 #### How step 12 was built
 
-Step 12 comes in five parts: the attacks themselves (12a), then what you build against them
+Step 12 comes in parts: the attacks themselves (12a), then what you build against them
 (12b: barricades, traps, night watch), then the big hordes that roam the city (12c), then nests
-and fire as a weapon (12d), then making a big crowd dangerous to a big base (12e).
+and fire as a weapon (12d), then making a big crowd dangerous to a big base (12e), then fixing the bot (12f) and a realism
+pass on materials, ammo and farms (12g).
 
 **12a: the Hollows come for the base** (new file `src/siege.ts`).
 
@@ -2025,7 +2033,75 @@ of 45 nobody.
   whole run: 0 to 27 (before: 0 to 5). Ammo at the end: 120 to 1,800 (before: 550 to 3,000).
   Bases still ended at 16 to 55 people; none fell.
 
+**12g: controlled, but never runs out** (`src/data.ts`, `src/sim.ts`, `src/factions.ts`,
+`src/siege.ts`, `src/ui.ts`).
+
+A realism pass, asked for after 12f. Three things came from nowhere: the Workshop made materials
+out of thin air forever (the bot ended runs with 4,500 to 7,000), the Armory turned one material
+into one round, and a farm gave a full harvest the hour it was built. Making them fully realistic
+(ammo only from powder and primers found in town) was turned down: it would run dry and the
+fights would stop being fun. The rule instead: **resources are controlled, but never run out
+for good.** A steady trickle with a real cost, not a hard limit.
+
+- **Scrap round the base.** Each site has a stock of scrap for the Workshop to salvage: 1,200 at
+  the Farmstead, 2,000 at the Warehouse (pallets and crates), 1,400 at the Gas Station. Every
+  material a Workshop makes takes one from it. Once it's gone ("The scrap round the base is picked
+  clean"), the Workshop's hands range further for it, at half speed, for good. Rubble, claimed
+  zones and trips still bring materials as before. The Workshop's panel shows what's left.
+- **The Armory:** 0.6 rounds an hour a worker (was 1), at **3 materials a round** (was 1).
+- **Spent cases:** after a fight at the fence, 60% of the rounds used come back as cases.
+  Reloading one costs 1.5 materials instead of 3. The Armory's panel shows the cases on hand.
+  Trips don't bring cases back: out in the city nobody stops to pick them up.
+- **A new farm** gives 40% at first and comes into full crop over three days ("A new Farm has
+  come into full crop"). Farms from older saves are already grown. Seasons work as before.
+- **The factions, by the same rules.** Each starts with 1,400 scrap round its home; their
+  salvage slows to half once it's gone. Their ammo is made at the Armory's speed and cost, with
+  cases for 60% of what they used since yesterday (counted from how far their rounds fell, so
+  ammo they trade away counts too: a small error in their favour). Rounds found in the zones they
+  hold cost nothing (before, those cost materials too). Their fields have no buildings, so they
+  don't have the new-farm wait.
+- **The bot** builds another Workshop for every 12 people once the scrap is gone, and a second
+  Armory at 25 people, as a player short of materials would.
+
+**How it was tested** (the bot, 3 or 4 runs of 70 days at each site):
+
+| | Before 12g | 12g, first try | 12g as built |
+| --- | --- | --- | --- |
+| Scrap gone by | (no scrap) | | day 16 to 25 |
+| People at day 70 | 37 to 53 | 10 to 48, 2 bases of 12 wiped out | 30 to 51 |
+| Deaths at the fence, a whole run | 0 to 27 | 1 to 50 | 0 to 10 |
+| Ammo at day 70 | 120 to 1,800 | 0 to 400 | 250 to 1,900 |
+| Materials at day 70 | 4,500 to 7,000 | | 0 to 3,200 |
+
+The first try (scrap 500 to 900, a third as fast once it's gone, 0.5 rounds an hour) starved the
+Armory: bases ran out of ammo and the fights went badly. The bot's Armory keeps working even
+with 1,800 rounds in store and can leave it short of materials for beds; a player would move that
+worker. All four factions lived in every run, at 10 to 28 people. Early wipes by the first horde
+(1 base in 60 short runs) are no more common than before 12g.
+
 **Still to do in step 12** (what's left open):
+
+- **The rest of the realism pass (12h).** From a list of rules that don't make sense in a real
+  outbreak, made after 12f:
+  - **Hordes know where everyone is.** Each night a horde scores every group in the city by its
+    people and fires and walks to the best one. They can't know that from across town. Fix:
+    hordes drift along the roads more or less at random, and only turn toward what they can
+    hear, see or smell nearby (gunfire, firelight, voices). A big base still gets found more,
+    by chance. This also fixes the fast-growing base meeting the first horde (below).
+  - **Newcomers only come by radio, and only to a free bed.** People would find a base on foot:
+    down the road (the Gas Station most of all), by its smoke or firelight, or running from a
+    faction. Fix: strangers turn up at the gate now and then on their own; the radio brings
+    them faster. With no bed free they still come, and you take them in (crowded, worse sleep
+    and morale) or turn them away.
+  - **Night attacks grow with your headcount** (`SIZE_PER_PERSON`) and with days at the base
+    ("they know the way"), as if Hollows appear because you're there. Fix: the size comes from
+    the Hollows really in the streets nearby; your people and fires only make it likelier they
+    notice you.
+  - Smaller: hunger and thirst bite too fast (half speed the hour food runs out; someone leaves
+    after a day without food or 16 hours without water; real people last weeks and about three
+    days). A Well takes 14 hours to dig (days, really). The Kitchen still makes food from
+    nothing (it could make food go further instead). Strangers who trust you at once wait for
+    step 14.
 
 - **What 12c to 12e left open:**
   - **Big bases can lose people now, but none fell in testing.** The worst night took 17 of

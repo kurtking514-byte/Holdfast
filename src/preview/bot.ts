@@ -92,6 +92,9 @@ function decideBuild(s: GameState): void {
   if (!count(s, 'clinic') && people >= 6) { place(s, 'clinic'); return; }
   if (!count(s, 'armory') && people >= 7) { place(s, 'armory', 'workshop'); return; }
   if (count(s, 'workshop') < 2 && people >= 8) { place(s, 'workshop'); return; }
+  // Once the scrap round the base runs out, more hands on salvage; a second Armory for a big base
+  if (s.scrap <= 0 && count(s, 'workshop') < 2 + Math.floor(people / 12)) { place(s, 'workshop'); return; }
+  if (people >= 25 && count(s, 'armory') < 2) { place(s, 'armory', 'workshop'); return; }
 }
 
 function assign(v: Survivor, b: GameState['buildings'][number]): void {

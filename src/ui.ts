@@ -1,11 +1,11 @@
 // Builds the HTML for the panels on top of the map. These functions only
 // produce text; main.ts puts it on the page and handles the button taps.
 
-import { BUILDINGS, BuildingId, CHOP_HOURS, CLEAR_HOURS, CONCRETE_FARM_MULT, RADIO_EASY_UP_TO, RESOURCES, ResourceId, SITES, SKILLS, SiteId, WATCH_HOURS, WATCH_RANGE } from './data';
+import { AMMO_COST_BRASS, BUILDINGS, BuildingId, CHOP_HOURS, CLEAR_HOURS, CONCRETE_FARM_MULT, SCRAP_TRICKLE, RADIO_EASY_UP_TO, RESOURCES, ResourceId, SITES, SKILLS, SiteId, WATCH_HOURS, WATCH_RANGE } from './data';
 import {
   Building, Debris, GameState, bedsOf, buildingName, canAfford, costText, mostlyConcrete, rectOf, siteOf, totalBeds,
 } from './state';
-import { buildingRates, isHungry, isThirsty, netRates, thirst, waterCap, waterIn, radioHours, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
+import { ammoCost, farmGrowth, buildingRates, isHungry, isThirsty, netRates, thirst, waterCap, waterIn, radioHours, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
 import { Z, isNight, newKindsText } from './zones';
 import { expectText } from './director';
 import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
@@ -186,7 +186,17 @@ export function buildingHtml(s: GameState, b: Building): string {
     html += hasBonusLine(buildingRates(s, b).bonus, d.bonus.text);
   }
 
+  if (b.type === 'workshop' && b.built) {
+    html += s.scrap > 0
+      ? `<p>Scrap round the base: <b>${Math.ceil(s.scrap)}</b> left to salvage.</p>`
+      : `<p class="bad">The scrap round the base is picked clean: ranging further for it, ${pct(SCRAP_TRICKLE)} slower. Trips into town bring more.</p>`;
+  }
+  if (b.type === 'armory' && b.built) {
+    const brass = Math.floor(s.brass);
+    html += `<p>${ammoCost(s)} materials a round. Spent cases to reload: <b>${brass}</b>${brass ? ` (${AMMO_COST_BRASS} materials each)` : '. They\'re picked up after a fight at the fence.'}</p>`;
+  }
   if (b.type === 'farm') {
+    if (b.built && farmGrowth(b) < 1) html += `<p class="hint">🌱 A new farm: the crop is coming in, ${Math.round(farmGrowth(b) * 100)}% of a full harvest so far.</p>`;
     if (siteOf(s).farmMult > 1) html += `<p class="good">✓ Rich soil: +${pct(siteOf(s).farmMult)}</p>`;
     if (mostlyConcrete(s, rectOf(b))) html += `<p class="bad">On concrete (raised beds): −${pct(CONCRETE_FARM_MULT)}</p>`;
   }

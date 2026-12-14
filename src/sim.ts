@@ -18,6 +18,7 @@ import { hollowsDay } from './hollows';
 import { aimHordes, hordesDay, hordesTick, lureArrive } from './hordes';
 import { TREE_WOOD, burningWoods, cutWoods, wildfireDay, woodsDay } from './woods';
 import { nestsDay, seeNest } from './nests';
+import { AMMO_COST, AMMO_COST_BRASS, FARM_GROW_HOURS, FARM_START, SCRAP_TRICKLE } from './data';
 import { FIRE_BURN, burnDown, burning, cookMult, darkMult, fireTick } from './fire';
 import { PATCH_HOURS, PATCH_HP, PATCH_WOOD, REPAIR_HOURS, TRAP_HOURS, TRAP_WOOD, damageMult, duskRoll, homesAtNight, needsPatch, repairCost } from './siege';
 
@@ -144,12 +145,24 @@ export function buildingRates(s: GameState, b: Building): Rates {
     const v = s.survivors.find((x) => x.id === id);
     if (v) power += workerPower(v, d, isNight(s.time));
   }
-  const mult = (bonus ? d.bonus!.mult : 1) * needMult(s) * darkMult(s, rectOf(b)) * cookMult(s, b) * damageMult(b.damage) * groundMult(s, b) * (b.type === 'farm' ? farmMult(s) : 1);
+  const mult = (bonus ? d.bonus!.mult : 1) * needMult(s) * darkMult(s, rectOf(b)) * cookMult(s, b) * damageMult(b.damage) * groundMult(s, b)
+    * (b.type === 'farm' ? farmMult(s) * farmGrowth(b) : 1)
+    * (b.type === 'workshop' && s.scrap <= 0 ? SCRAP_TRICKLE : 1);
+  const out = power * d.produces.perWorker * mult;
   return {
-    out: power * d.produces.perWorker * mult,
-    inp: d.consumes ? power * d.consumes.perWorker * mult : 0,
+    out,
+    // The Armory: each round costs materials, less when there's a spent case to reload
+    inp: b.type === 'armory' ? out * ammoCost(s) : d.consumes ? power * d.consumes.perWorker * mult : 0,
     bonus,
   };
+}
+
+/** Materials for one round at the Armory: a new one, or a spent case reloaded. */
+export const ammoCost = (s: GameState) => (s.brass >= 1 ? AMMO_COST_BRASS : AMMO_COST);
+
+/** A new farm starts small and comes into full crop over a few days. */
+export function farmGrowth(b: Building): number {
+  return b.grown === undefined ? 1 : FARM_START + (1 - FARM_START) * Math.min(1, b.grown / FARM_GROW_HOURS);
 }
 
 /** Net change per game hour for each resource, for the top bar. */
@@ -226,6 +239,11 @@ export function tick(s: GameState, dt: number, log: Log): void {
   for (const b of s.buildings) {
     const d = BUILDINGS[b.type];
     if (!d.produces) continue;
+    // A new farm grows into its crop, worked or not
+    if (b.type === 'farm' && b.built && b.grown !== undefined && b.grown < FARM_GROW_HOURS) {
+      b.grown = Math.min(FARM_GROW_HOURS, b.grown + dt);
+      if (b.grown >= FARM_GROW_HOURS) log('🌱 A new Farm has come into full crop.');
+    }
     const r = buildingRates(s, b);
     if (r.out <= 0) continue;
     let frac = 1;
@@ -234,7 +252,14 @@ export function tick(s: GameState, dt: number, log: Log): void {
       frac = Math.min(1, s.res[d.consumes.res] / need);
       s.res[d.consumes.res] -= need * frac;
     }
-    s.res[d.produces.res] += r.out * dt * frac;
+    const made = r.out * dt * frac;
+    s.res[d.produces.res] += made;
+    // The Workshop picks the scrap round the base clean; the Armory uses up the spent cases
+    if (b.type === 'workshop' && s.scrap > 0) {
+      s.scrap = Math.max(0, s.scrap - made);
+      if (s.scrap <= 0) log('🔧 The scrap round the base is picked clean. The Workshop\'s hands have to range further for it now: half as fast. Trips into town bring more.');
+    }
+    if (b.type === 'armory') s.brass = Math.max(0, s.brass - made);
   }
 
   // 1b. Experience from work
@@ -337,6 +362,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
         if (b.progress >= d.buildHours) {
           b.built = true;
           b.progress = d.buildHours;
+          if (b.type === 'farm') b.grown = 0; // a new farm: the crop takes a few days to come in
           log(`${d.name} finished!`);
         }
       },

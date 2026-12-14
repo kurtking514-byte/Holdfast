@@ -63,7 +63,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   },
   farm: {
     id: 'farm', name: 'Farm', label: 'FARM',
-    desc: 'Grows food. Needs workers.',
+    desc: 'Grows food. Needs workers. A new farm starts small: it takes about three days to come into full crop.',
     w: 2, h: 2, cost: { materials: 5, wood: 10 }, buildHours: 4, workers: 2,
     produces: { res: 'food', perWorker: 1 }, skill: 'farmer',
     color: '#5d8a3e', buildable: true,
@@ -78,16 +78,16 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   },
   workshop: {
     id: 'workshop', name: 'Workshop', label: 'WORK',
-    desc: 'Salvages and shapes materials for building.',
+    desc: 'Salvages and shapes materials for building, from the scrap lying round the base. Once that is picked clean, its workers have to range further for it: half as fast.',
     w: 1, h: 1, cost: { materials: 20 }, buildHours: 3, workers: 2,
     produces: { res: 'materials', perWorker: 1 }, skill: 'mechanic',
     color: '#7d6a5a', buildable: true,
   },
   armory: {
     id: 'armory', name: 'Armory', label: 'ARMS',
-    desc: 'Turns materials into ammo for the fights to come.',
+    desc: 'Makes ammo from scrap, slowly: 3 materials a round, or half that when it reloads a spent case picked up after a fight at the fence.',
     w: 1, h: 1, cost: { materials: 40 }, buildHours: 5, workers: 1,
-    produces: { res: 'ammo', perWorker: 1 }, consumes: { res: 'materials', perWorker: 1 },
+    produces: { res: 'ammo', perWorker: 0.6 }, consumes: { res: 'materials', perWorker: 1.5 }, // the cost a round is set in sim.ts: AMMO_COST, or AMMO_COST_BRASS with a case
     skill: 'mechanic',
     bonus: { near: 'workshop', mult: 1.5, text: 'Touching a Workshop: +50%' },
     color: '#8a4a4a', buildable: true,
@@ -202,6 +202,13 @@ export const RADIO_EASY_UP_TO = 6; // past this many people, each new one takes 
 export const FOOD_KEEP_DAYS = 10; // food beyond this many days' worth for everyone starts to spoil
 export const FOOD_SPOIL_PER_DAY = 0.05; // the share of that extra food lost each day
 export const CLEAR_HOURS = 2;
+// Materials, ammo and food (step 12g): they cost something and come slower, but never run out
+export const SCRAP_TRICKLE = 0.5; // a Workshop's speed once the scrap round the base is picked clean
+export const AMMO_COST = 3; // materials a round, made new
+export const AMMO_COST_BRASS = 1.5; // reloading a spent case: powder, a primer and a bullet
+export const BRASS_BACK = 0.6; // the share of the cases picked up after a fight (at your fence, or a faction's)
+export const FARM_GROW_HOURS = 72; // a new farm comes into full crop over three days
+export const FARM_START = 0.4; // what a new farm gives at first
 export const CHOP_HOURS = 3; // cutting down a tree and sawing it up
 export const WALK_SPEED = 4; // tiles per game hour
 export const CONCRETE_FARM_MULT = 0.6; // farms on concrete use raised beds: 40% less food
@@ -224,6 +231,7 @@ export interface SiteDef {
   rubble: number; // rubble piles on the map at the start
   trees: number; // trees on the map at the start: wood, and cover
   clearReward: number; // materials from clearing one pile
+  scrap: number; // what the Workshop can salvage round the base before its hands have to range further
   farmMult: number; // every farm's output
   radioMult: number; // how fast the radio tower finds survivors
   ground: 'soil' | 'yard' | 'forecourt'; // soil everywhere / concrete yard with a soil strip / concrete around the HQ
@@ -239,7 +247,7 @@ export const SITES: Record<SiteId, SiteDef> = {
     later: ['Only a wooden fence', 'Far from town: small early hordes, less loot nearby'],
     hq: { name: 'Barn', desc: 'Your home and command post: a big old barn with 4 beds. If it falls, the game is over.', w: 3, h: 3, beds: 4 },
     start: { food: 40, materials: 50, wood: 20, ammo: 0, water: 30 }, startWith: ['well'],
-    rubble: 24, trees: 14, clearReward: 8, farmMult: 1.25, radioMult: 1, ground: 'soil',
+    rubble: 24, trees: 14, clearReward: 8, scrap: 1200, farmMult: 1.25, radioMult: 1, ground: 'soil',
     crew: ['farmer', 'mechanic', 'scout', 'builder'],
   },
   warehouse: {
@@ -250,7 +258,7 @@ export const SITES: Record<SiteId, SiteDef> = {
     later: ['Thick walls, few openings: easy choke points', 'Close to town: more undead, bigger hordes'],
     hq: { name: 'Warehouse', desc: 'Your home and command post: a concrete warehouse with 6 beds. If it falls, the game is over.', w: 4, h: 3, beds: 6 },
     start: { food: 20, materials: 110, wood: 40, ammo: 0, water: 30 }, startWith: ['barrel', 'barrel'],
-    rubble: 34, trees: 4, clearReward: 12, farmMult: 1, radioMult: 1, ground: 'yard',
+    rubble: 34, trees: 4, clearReward: 12, scrap: 2000, farmMult: 1, radioMult: 1, ground: 'yard',
     crew: ['farmer', 'mechanic', 'scout', 'builder'],
   },
   gasstation: {
@@ -261,7 +269,7 @@ export const SITES: Record<SiteId, SiteDef> = {
     later: ['Fuel from day one: generators, fire traps, a vehicle', 'Hordes wander along the road, and noise carries'],
     hq: { name: 'Gas Station', desc: 'Your home and command post: a roadside station and its pumps, with 3 beds. If it falls, the game is over.', w: 3, h: 4, beds: 3 },
     start: { food: 60, materials: 40, wood: 15, ammo: 0, water: 90 },
-    rubble: 28, trees: 8, clearReward: 8, farmMult: 1, radioMult: 1.5, ground: 'forecourt',
+    rubble: 28, trees: 8, clearReward: 8, scrap: 1400, farmMult: 1, radioMult: 1.5, ground: 'forecourt',
     crew: ['mechanic', 'scout', 'builder'],
   },
 };

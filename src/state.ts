@@ -30,6 +30,7 @@ export interface Building {
   damage?: number; // 0 to 0.9: how badly the undead have wrecked it; slows work until repaired
   repair?: number; // hours of repair work done on the current damage
   spent?: boolean; // a fire trap that went off: needs re-laying
+  grown?: number; // a farm: hours since it was built, up to FARM_GROW_HOURS (missing: full crop)
 }
 
 export interface Survivor {
@@ -119,6 +120,8 @@ export interface GameState {
   event: FactionEvent | null; // a meeting or a demand waiting for your answer
   rumours: Rumour[]; // signs of others and city news, for the Journal
   director: Director; // what the Hollows have learned about how you fight
+  scrap: number; // what's left for the Workshop to salvage round the base (step 12g)
+  brass: number; // spent cases picked up after fights, for the Armory to reload
   wild: number; // Hollows wandering the streets between zones (hollows.ts)
   noise: Record<string, number>; // zones where recent gunfire is drawing Hollows in
   calm: number; // the last day the Hollows went quiet everywhere
@@ -211,6 +214,8 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     version: 2,
     time: START_HOUR,
     res: { ...site.start },
+    scrap: site.scrap,
+    brass: 0,
     buildings: [],
     survivors: [],
     debris: [],
@@ -435,6 +440,8 @@ export function loadGame(): GameState | null {
       game.rumours ??= [];
       game.director ??= newDirector();
       game.wild ??= STREETS_START;
+      game.scrap ??= SITES[game.site].scrap;
+      game.brass ??= 0;
       game.noise ??= {};
       game.calm ??= 0;
       game.hordes ??= [];

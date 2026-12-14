@@ -2,7 +2,7 @@
 // and everything they do: clues before you meet them, the first meeting, requests, trade,
 // demands, raids and gifts. All of it works on the saved GameState.
 
-import { WATER_PER_SURVIVOR_HOUR, FOOD_KEEP_DAYS, FOOD_PER_SURVIVOR_HOUR, FOOD_SPOIL_PER_DAY, RADIO_EASY_UP_TO, RADIO_HOURS, ResourceId, SkillId } from './data';
+import { AMMO_COST, AMMO_COST_BRASS, BRASS_BACK, BUILDINGS, SCRAP_TRICKLE, WATER_PER_SURVIVOR_HOUR, FOOD_KEEP_DAYS, FOOD_PER_SURVIVOR_HOUR, FOOD_SPOIL_PER_DAY, RADIO_EASY_UP_TO, RADIO_HOURS, ResourceId, SkillId } from './data';
 import { CITY, cityZone, the, zonesFor } from './city';
 import { GameState, makeSurvivor, totalBeds } from './state';
 import { W, moraleAll } from './wellbeing';
@@ -173,6 +173,9 @@ export interface FactionRecord {
   recruit: number; // hours spent looking for newcomers toward the next one
   beds: number; // how many their home holds; they build more with spare materials
   gone: boolean; // scattered: nothing is left of them
+  scrap: number; // what's left to salvage round their home before their hands range further (step 12g)
+  brass: number; // spent cases to reload
+  lastAmmo?: number; // their rounds at the end of yesterday, to tell how many they've used since
 }
 
 export interface FactionEvent {
@@ -196,6 +199,7 @@ export function newFactions(): Record<FactionId, FactionRecord> {
       met: false, score: START_SCORE, clues: 0, knowLikes: false, knowRivals: false,
       request: null, nextRequest: 0, nextDemand: 0, tradesToday: 0, truth: 0,
       people: LIFE[id].people, stock: { ...LIFE[id].stock }, hungry: 0, recruit: 0, beds: LIFE[id].beds, gone: false,
+      scrap: FACTION_SCRAP, brass: 0,
     };
   }
   return out;
@@ -252,6 +256,7 @@ const WORK_PER_DAY = 16; // what one worker makes in a day: two thirds of yours,
 const SEARCH_MULT = 1.5; // they look for newcomers on foot, a bit slower than a staffed Radio Tower
 const UPKEEP = 1; // materials a day for each person: fires, repairs, tools
 const BED_COST = 40; // materials, like your Shelter's beds
+const FACTION_SCRAP = 1400; // what's lying round each home to salvage, like round your base
 const MAX_BEDS = 40; // what their home can be made to hold
 const FED_DAYS = 3;
 const WINTER_STORE = 14; // days of food they try to have by the end of autumn // they only take people in with this many days of food put by
@@ -268,6 +273,8 @@ export function fillLife(f: FactionRecord, id: FactionId): void {
   f.recruit ??= 0;
   f.beds ??= LIFE[id].beds;
   f.gone ??= false;
+  f.scrap ??= FACTION_SCRAP;
+  f.brass ??= 0;
 }
 
 /** How many of a faction's people are posted in zones (the rest are at home). */
@@ -373,10 +380,14 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   // Winter: their fields give little, like yours, and fewer travellers pay the Tollmen's toll
   const cold = farmMult(s);
   const homeFood = (L.home.food ?? 0) * (id === 'tollmen' ? (cold < 1 ? 0.6 : 1) : cold);
-  const make = (r: ResourceId) => workers * WORK_PER_DAY * split[r] * k * (r === 'food' ? cold : 1)
-    + (r === 'food' ? homeFood : (L.home[r] ?? 0)) + held(s, id, r);
+  const worked = (r: ResourceId) => workers * WORK_PER_DAY * split[r] * k * (r === 'food' ? cold : 1);
+  const found = (r: ResourceId) => (r === 'food' ? homeFood : (L.home[r] ?? 0)) + held(s, id, r);
+  const make = (r: ResourceId) => worked(r) + found(r);
   f.stock.food += make('food');
-  f.stock.materials += make('materials');
+  // Salvage: quick while there's scrap round their home, half as fast once it's picked clean
+  const salvaged = worked('materials') * (f.scrap > 0 ? 1 : SCRAP_TRICKLE);
+  f.scrap = Math.max(0, f.scrap - salvaged);
+  f.stock.materials += salvaged + found('materials');
   // Water from their own source, and bottles from the zones they hold. They drink like you do.
   // Wood from the woods everyone shares, by their own hands or from a Sawmill they hold
   // They stack what they can use and leave the rest standing: no more than half again their winter store
@@ -391,10 +402,17 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   f.stock.water -= f.people * DRINK_PER_DAY * (s.weather.kind === 'heat' ? 1.5 : 1);
   const dry = f.stock.water < 0;
   if (dry) f.stock.water = 0;
-  // Ammo is made from materials, one for one, like your Armory
-  const ammo = Math.min(make('ammo'), f.stock.materials);
-  f.stock.ammo += ammo;
-  f.stock.materials -= ammo;
+  // Ammo, by your Armory's rules: slow, 3 materials a round, half that to reload a spent case.
+  // The cases come from what they shot since yesterday (counted from how far their rounds fell).
+  if (f.lastAmmo !== undefined && f.stock.ammo < f.lastAmmo) f.brass += (f.lastAmmo - f.stock.ammo) * BRASS_BACK;
+  const want = worked('ammo') * BUILDINGS.armory.produces!.perWorker;
+  const cased = Math.min(want, f.brass);
+  const cost = cased * AMMO_COST_BRASS + (want - cased) * AMMO_COST;
+  const frac = cost > 0 ? Math.min(1, f.stock.materials / cost) : 0;
+  f.stock.ammo += want * frac + found('ammo'); // rounds found in the zones they hold cost nothing
+  f.stock.materials -= cost * frac;
+  f.brass -= cased * frac;
+  f.lastAmmo = f.stock.ammo;
   // Spare materials go into their home: walls, fires, tools, and a new bed now and then
   f.stock.materials = Math.max(0, f.stock.materials - f.people * UPKEEP);
   if (f.stock.materials > f.people * 15 + BED_COST && f.beds < MAX_BEDS) {
