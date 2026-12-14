@@ -131,6 +131,8 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   label('Radio station', rx, ry + 7 * k, fontSmall, '#b8b4a4');
   label('too far, for now', rx, ry + 7 * k + fontSmall + 1, fontSmall - 1, '#7a786c');
 
+  if (s.wildfire > 0) drawWildfire(ctx, fit, time);
+
   // Zones
   for (const z of zonesFor(s.site)) {
     const r = s.city[z.id];
@@ -160,9 +162,27 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     if (holder) ctx.fillStyle = color;
     ctx.fillText(holder ? (known ? holder.icon : '⚑') : r.claimed ? '⚑' : r.undead === 0 ? '✓' : r.scouted ? '☠' : '?', x, y + k * 0.5);
     label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
+    const nest = !!r.nest?.known && !holder && !r.claimed;
     const status = holder ? (known ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
-      : r.claimed ? 'Claimed' : r.undead === 0 ? 'Cleared' : r.scouted ? `${r.undead} undead` : 'Not scouted';
-    label(status, x, y + size / 2 + 4 + fontBig, fontSmall, color);
+      : r.claimed ? 'Claimed' : nest ? `Nest · ${r.undead} undead` : r.undead === 0 ? 'Cleared' : r.scouted ? `${r.undead} undead` : 'Not scouted';
+    label(status, x, y + size / 2 + 4 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
+    if (nest) {
+      // A dark mound on the corner of the square, flies circling over it
+      const nx = x + size / 2;
+      const ny = y - size / 2;
+      ctx.fillStyle = '#0c0b09';
+      ctx.fillRect(nx - 3 * k - 1, ny - k - 1, 6 * k + 2, 3 * k + 2);
+      ctx.fillStyle = '#5a4434';
+      ctx.fillRect(nx - 3 * k, ny - k, 6 * k, 3 * k);
+      ctx.fillStyle = '#7a6250';
+      ctx.fillRect(nx - 2 * k, ny - 2 * k, 4 * k, 2 * k);
+      ctx.fillStyle = '#1a1210';
+      ctx.fillRect(nx - k, ny, 2 * k, k);
+      for (let f = 0; f < 3; f++) {
+        ctx.fillStyle = '#d0c8b0';
+        ctx.fillRect(nx + Math.cos(time * (3 + f) + f * 2) * 4 * k, ny - 4 * k + Math.sin(time * (4 + f)) * 2 * k, Math.max(1, k * 0.6), Math.max(1, k * 0.6));
+      }
+    }
   }
 
   // The factions' homes: an unscouted place until you meet who lives there
@@ -251,6 +271,36 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.beginPath();
     ctx.arc(dx, dy, 3 * k, 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+
+/** The woods north of the river on fire: an orange glow through the trees, embers, and smoke drifting off. */
+function drawWildfire(ctx: CanvasRenderingContext2D, fit: CityFit, time: number): void {
+  const k = fit.k;
+  const sx = (cx: number) => fit.x + cx * CELL * k;
+  const sy = (cy: number) => fit.y + cy * CELL * k;
+  const spots = [[2.6, 1.6], [3.4, 2.6], [4.6, 1.4], [5.2, 2.4], [2.2, 2.8], [4.0, 0.9], [3.0, 1.0]];
+  for (const [i, [cx, cy]] of spots.entries()) {
+    const x = sx(cx);
+    const y = sy(cy);
+    const flick = 0.7 + 0.3 * Math.sin(time * (5 + i) + i);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 14 * k);
+    g.addColorStop(0, `rgba(255,120,40,${(0.45 * flick).toFixed(2)})`);
+    g.addColorStop(1, 'rgba(255,90,30,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 14 * k, y - 14 * k, 28 * k, 28 * k);
+    for (let e = 0; e < 3; e++) {
+      ctx.fillStyle = e % 2 ? '#ffb24a' : '#ff6a2a';
+      ctx.fillRect(x + Math.sin(time * 3 + e * 2 + i) * 5 * k, y - ((time * 6 + e * 4 + i * 3) % 10) * k, Math.max(1, k * 0.8), Math.max(1, k * 0.8));
+    }
+    // Smoke, drifting east with the wind
+    for (let n = 0; n < 3; n++) {
+      const p = (time * 0.15 + n / 3 + i * 0.17) % 1;
+      ctx.fillStyle = `rgba(70,66,60,${(0.4 * (1 - p)).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(x + p * 30 * k, y - p * 26 * k, (3 + p * 9) * k, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }
 

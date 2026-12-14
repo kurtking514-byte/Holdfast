@@ -7,7 +7,7 @@ import {
   newId, pay, rectOf, refund, saveGame,
 } from './state';
 import { gainXp, removeSurvivor, tick } from './sim';
-import { sparkRisk } from './fire';
+import { sparkRisk, trapRisk } from './fire';
 import { XP } from './traits';
 import { GEAR, GearId, GearSlot, equip, unequip } from './gear';
 import { W as WB, letGo, moraleAll } from './wellbeing';
@@ -28,6 +28,8 @@ import { Z, isNight, undeadMix } from './zones';
 import { afterFightDirector, planFight } from './director';
 import { makeNoise } from './hollows';
 import { aimHordes } from './hordes';
+import { nestBurned, seeNest } from './nests';
+import { burningWoods } from './woods';
 import { AttackReport, attackDue, autoFight, endAttack, listSides, startAttack } from './siege';
 import { drawWeather, lightning } from './render-weather';
 import { fightWeather, seasonOf } from './weather';
@@ -90,6 +92,7 @@ interface Fight {
   z: ZoneState;
   zone: string; // city zone id
   barricade: boolean; // the next tap places a barricade
+  fire: boolean; // the next tap sets a fire
   baseCam: Camera;
   base?: boolean; // the fight is at your own fence
 }
@@ -162,8 +165,8 @@ function onTap(sx: number, sy: number): void {
   const w = screenToWorld(cam, W, H, sx, sy);
   if (fight) {
     if (fight.z.result || mode.kind === 'menu') return;
-    const msg = tapZone(fight.z, w.x / TILE, w.y / TILE, fight.barricade);
-    if (!msg) fight.barricade = false;
+    const msg = tapZone(fight.z, w.x / TILE, w.y / TILE, fight.barricade, fight.fire);
+    if (!msg) fight.barricade = fight.fire = false;
     if (msg) toast(msg);
     renderUI();
     return;
@@ -302,7 +305,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   lure: (el) => {
     const z = cityZone(el.dataset.zone ?? '');
-    if (!z || s.trip || s.quiet) return;
+    if (!z || s.trip || s.quiet || burningWoods(s, z.id)) return;
     // One person, fast on their feet: a scout if there is one
     const here = s.survivors.filter((v) => !v.away);
     const score = (v: (typeof here)[number]) => (v.skill === 'scout' ? 2 : 0) + (v.job === null ? 1 : 0);
@@ -318,7 +321,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   scout: (el) => {
     const z = cityZone(el.dataset.zone ?? '');
-    if (!z || s.trip || s.quiet) return;
+    if (!z || s.trip || s.quiet || burningWoods(s, z.id)) return;
     // An idle scout first, then anyone idle, then a scout at work
     const here = s.survivors.filter((v) => !v.away);
     const score = (v: (typeof here)[number]) => (v.job === null ? 2 : 0) + (v.skill === 'scout' ? 1 : 0);
@@ -334,7 +337,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'send-squad': (el) => {
     const id = el.dataset.zone ?? '';
-    if (!cityZone(id) || s.trip || s.quiet) return;
+    if (!cityZone(id) || s.trip || s.quiet || burningWoods(s, id)) return;
     // Idle people first: they're the easiest to spare
     const idle = s.survivors.filter((v) => v.job === null && !v.away).slice(0, Z.MAX_SQUAD).map((v) => v.id);
     mode = { kind: 'squad', zone: id, picked: idle };
@@ -342,7 +345,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   claim: (el) => {
     const z = cityZone(el.dataset.zone ?? '');
     const r = z && s.city[z.id];
-    if (!z || !r || r.claimed || r.undead > 0 || s.res.materials < CLAIM_COST) return;
+    if (!z || !r || r.claimed || r.undead > 0 || r.nest || s.res.materials < CLAIM_COST) return;
     s.res.materials -= CLAIM_COST;
     r.claimed = true;
     toast(`${the(z.name, true)} is yours. Supplies from it will arrive every day.`);
@@ -364,14 +367,16 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (!team.length) return;
     const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / team.length));
     const materials = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
+    const wood = Math.min(Z.WOOD_PACK, Math.floor(s.res.wood));
     s.res.ammo -= ammoEach * team.length;
     s.res.materials -= materials;
+    s.res.wood -= wood;
     for (const v of team) {
       takeOffJob(v.id);
       v.away = true;
     }
     const leg = travelHours(s.site, z);
-    s.trip = { kind: 'squad', zone: z.id, ids: team.map((v) => v.id), phase: 'out', hours: leg, leg, ammoEach, materials, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [] };
+    s.trip = { kind: 'squad', zone: z.id, ids: team.map((v) => v.id), phase: 'out', hours: leg, leg, ammoEach, materials, wood, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [] };
     mode = { kind: 'none' };
     toast(`The squad sets out for ${the(z.name)}. About ${leg} hour${leg > 1 ? 's' : ''} on the road.`);
     saveNow();
@@ -397,7 +402,13 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const rounds = z.squad.reduce((n, f) => n + f.ammo, 0);
     if (z.stance === 'loud') toast(rounds ? 'Guns out. Every shot will be heard far away.' : 'Nobody has any ammo left.');
   },
+  torch: () => {
+    if (!fight) return;
+    fight.fire = !fight.fire;
+    fight.barricade = false;
+  },
   barricade: () => {
+    if (fight) fight.fire = false;
     if (fight) fight.barricade = !fight.barricade;
   },
   'fall-back': () => {
@@ -573,7 +584,7 @@ function startBaseFight(): void {
   if (!a) return;
   const z = startAttack(s);
   if (onMap) leaveMap();
-  fight = { z, zone: 'base', barricade: false, baseCam: { ...cam }, base: true };
+  fight = { z, zone: 'base', barricade: false, fire: false, baseCam: { ...cam }, base: true };
   mode = { kind: 'none' };
   paused = false;
   resetZoneArt();
@@ -608,9 +619,10 @@ function startFight(): void {
   const z = makeZone(zoneDef(s.seed, cz), members, t.materials, {
     undead: plan.undead, searched: r.searched, notes, people, night, mix: plan.mix, sightBonus: plan.sightBonus, horde: plan.horde, alpha: plan.alpha,
     gearKind: cz.kind, dropped: (r.dropped ?? []) as GearId[], street: Math.floor(s.wild), weather: fightWeather(s),
+    nest: !!r.nest, candles: !!r.nest?.candles, wood: t.wood ?? 0,
   });
   if (onMap) leaveMap();
-  fight = { z, zone: cz.id, barricade: false, baseCam: { ...cam } };
+  fight = { z, zone: cz.id, barricade: false, fire: false, baseCam: { ...cam } };
   s.tutorialFought = true;
   mode = { kind: 'none' };
   paused = false;
@@ -628,6 +640,7 @@ function startFight(): void {
   else if (sky === 'fog') toast("Fog. Nobody sees far in here, not you, not them. Watch the corners.");
   else if (seasonOf(s) === 'winter') toast('The cold makes the Hollows slow.');
   if (r.dropped?.length) toast('What your fallen carried is still in here somewhere, in one of the crates or shelves.');
+  if (r.nest) toast(r.nest.known ? 'The nest is in here somewhere, deep in. Set it alight with 🔥, and be ready: every Hollow in the place will come.' : 'Something has been building a mound of rags and bodies in here: a nest. Burn it with 🔥 and no more will gather here.');
   if (people) toast(`The squad reaches ${the(cz.name)}. ${z.people.length} armed people hold it. Keep to cover, and keep quiet until you're close.`);
   else toast(left ? `The squad reaches ${the(cz.name)}. ${left} undead in there. Tap the ground to move.` : `The squad reaches ${the(cz.name)}. It's quiet.`);
 }
@@ -652,6 +665,8 @@ function endFight(): void {
     s.wild = Math.max(0, s.wild - z.drawn); // the ones your gunfire drew in from the streets
     makeNoise(s, fight.zone, z.shots); // and more will come over the next days
     r.scouted = true;
+    seeNest(s, fight.zone);
+    if (z.nestBurned) nestBurned(s, fight.zone, toast);
     r.searched = [...z.loot.entries()].filter(([, v]) => v === null).map(([i]) => i);
     // Gear stays where it fell; a wiped squad leaves what it found too
     r.dropped = [...z.leftover, ...z.dropped, ...(z.result === 'wiped' ? z.foundGear : [])];
@@ -693,7 +708,7 @@ function endFight(): void {
       materials: z.found.materials + z.materials,
       ammo: z.found.ammo + z.squad.reduce((n, f) => n + f.ammo, 0),
       water: z.found.water,
-      wood: z.found.wood,
+      wood: z.found.wood + z.wood,
     };
     t.notes = [...z.notesFound];
     t.gear = [...z.foundGear];
@@ -751,7 +766,7 @@ function renderUI(): void {
     const chosen = mode.x !== null && mode.y !== null;
     const d = BUILDINGS[mode.type];
     const concrete = chosen && mostlyConcrete(s, { x: mode.x!, y: mode.y!, w: d.w, h: d.h });
-    const sparks = chosen && sparkRisk(s, mode.type, { x: mode.x!, y: mode.y!, w: d.w, h: d.h });
+    const sparks = chosen && (sparkRisk(s, mode.type, { x: mode.x!, y: mode.y!, w: d.w, h: d.h }) || trapRisk(s, mode.type, { x: mode.x!, y: mode.y!, w: d.w, h: d.h }));
     sheet = placeHtml(mode.type, chosen, chosen && canPlace(s, mode.type, mode.x!, mode.y!), concrete, sparks);
   } else if (mode.kind === 'building') sheet = buildingHtml(s, selectedBuilding()!);
   else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
@@ -781,7 +796,7 @@ function renderUI(): void {
   const bottom = sheet
     ? ''
     : fight
-      ? fightBarHtml(fight.z, fight.barricade)
+      ? fightBarHtml(fight.z, fight.barricade, fight.fire)
       : bottomBarHtml(s, onMap);
   if (bottom !== lastBottom) {
     bottomEl.innerHTML = lastBottom = bottom;
@@ -854,7 +869,7 @@ function frame(now: number): void {
       if (soundOn() && (e.name === 'fall' || e.name === 'break')) navigator.vibrate?.(e.name === 'fall' ? [80, 60, 120] : 60);
     }
     z.sfx.length = 0;
-    drawZone(ctx, W, H, z, cam, art, dt, { barricadeMode: fight.barricade });
+    drawZone(ctx, W, H, z, cam, art, dt, { barricadeMode: fight.barricade || fight.fire });
     drawWeather(ctx, z.weather.kind, dt);
   } else {
     // Time stands still while the player is choosing a starting site.

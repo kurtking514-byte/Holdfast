@@ -29,6 +29,7 @@ export interface Building {
   h?: number;
   damage?: number; // 0 to 0.9: how badly the undead have wrecked it; slows work until repaired
   repair?: number; // hours of repair work done on the current damage
+  spent?: boolean; // a fire trap that went off: needs re-laying
 }
 
 export interface Survivor {
@@ -77,6 +78,7 @@ export interface Trip {
   leg: number; // hours one leg takes
   ammoEach: number; // packed for the fight
   materials: number;
+  wood?: number; // packed for fires
   carry: Record<ResourceId, number>; // coming home with them
   notes: string[]; // story notes coming home
   gear?: GearId[]; // gear coming home
@@ -123,6 +125,7 @@ export interface GameState {
   hordes: Horde[]; // big groups on the city map (hordes.ts)
   nextHorde: number; // the day the next one walks into town
   quiet: boolean; // the base has gone quiet: no fires, no trips, to keep the hordes away
+  wildfire: number; // days the woods have left to burn (0: no fire) (woods.ts)
   weather: Weather; // today's weather (weather.ts)
   gear: GearId[]; // the stash: gear nobody is using
 }
@@ -245,6 +248,7 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     hordes: [],
     nextHorde: HORDE_FROM,
     quiet: false,
+    wildfire: 0,
     weather: newWeather(),
     gear: [],
   };
@@ -436,6 +440,7 @@ export function loadGame(): GameState | null {
       game.hordes ??= [];
       game.nextHorde ??= Math.max(HORDE_FROM, Math.floor(game.time / 24) + 3);
       game.quiet ??= false;
+      game.wildfire ??= 0;
       game.weather ??= newWeather();
       if (game.res.water === undefined) {
         // Saves from before water: a few days' worth in jugs, and what the site has (the Farmstead's well)

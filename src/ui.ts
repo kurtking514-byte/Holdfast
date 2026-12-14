@@ -12,7 +12,7 @@ import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
 import { W as WB, moodName, moraleTarget } from './wellbeing';
 import { FORGEABLE, GEAR, GearId, GearSlot, MAKEABLE, SLOTS, SLOT_NAME, slotItem } from './gear';
 import { ZoneState, canLeave } from './zone';
-import { AttackReport, PATCH_WOOD, REPAIR_HOURS, listSides, needsPatch, repairCost, waking } from './siege';
+import { AttackReport, PATCH_WOOD, REPAIR_HOURS, TRAP_WOOD, listSides, needsPatch, repairCost, waking } from './siege';
 import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
 import {
@@ -26,7 +26,8 @@ import { anyHordeKnown, hordeHereText, hordesText } from './hordes';
 import { skyText } from './weather';
 import { BED_FROM, BED_TO, Survivor, clearHours, quartersOf, touches } from './state';
 import { DARK_MULT, FIRE_BURN, FIRE_REACH, WOODEN, litAt, rainedOut } from './fire';
-import { TREE_WOOD, woodsText } from './woods';
+import { TREE_WOOD, burningWoods, woodsText } from './woods';
+import { nestText, nestsText } from './nests';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
 
@@ -88,7 +89,7 @@ export function placeHtml(type: BuildingId, chosen: boolean, ok: boolean, onConc
       : '<p class="good">✓ On soil.</p>'
     : '';
   return `${head(`Place ${d.name} (${d.w}×${d.h})`)}
-    <p class="hint">${msg}</p>${ground}${chosen && ok && sparks ? `<p class="bad">⚠ Right next to ${BUILDINGS[type].fire ? 'a wooden building' : 'a Fire Barrel'}: sparks could set it alight. Leave a tile between them.</p>` : ''}
+    <p class="hint">${msg}</p>${ground}${chosen && ok && sparks ? `<p class="bad">⚠ Right next to ${BUILDINGS[type].fire || type === 'firetrap' ? 'a wooden building' : 'a Fire Barrel or a fire trap'}: ${type === 'firetrap' ? 'when the trap goes off, the fire could catch it' : BUILDINGS[type].fire ? 'sparks could set it alight' : 'it could catch fire'}. Leave a tile between them.</p>` : ''}
     <div class="row">
       <button class="btn primary" data-action="place-ok" ${chosen && ok ? '' : 'disabled'}>✓ Build here</button>
       <button class="btn" data-action="close">Cancel</button>
@@ -134,6 +135,14 @@ export function buildingHtml(s: GameState, b: Building): string {
     const r = rectOf(b);
     const risky = s.buildings.filter((o) => o.built && WOODEN.includes(o.type) && touches(r, rectOf(o)));
     if (risky.length) html += `<p class="hint warn">⚠ Right next to the ${risky.map((o) => BUILDINGS[o.type].name).join(' and ')}: sparks could set ${risky.length > 1 ? 'them' : 'it'} alight. Keep a tile between them.</p>`;
+  }
+  if (b.type === 'firetrap' && b.built) {
+    html += b.spent
+      ? `<p class="warn">🔥 Burnt out: it went off in the last attack. Idle hands re-lay it with ${TRAP_WOOD} wood${s.res.wood < TRAP_WOOD ? ': <b>no wood to spare</b>' : ''}.</p>`
+      : '<p class="good">🔥 Laid and ready. The first Hollow to step on it sets it off.</p>';
+    const r = rectOf(b);
+    const risky = s.buildings.filter((o) => o.built && WOODEN.includes(o.type) && touches(r, rectOf(o)));
+    if (risky.length) html += `<p class="hint warn">⚠ Right next to the ${risky.map((o) => BUILDINGS[o.type].name).join(' and ')}: when it goes off, the fire could catch ${risky.length > 1 ? 'them' : 'it'}.</p>`;
   }
   if (d.workers > 0 && b.type !== 'hq' && isNight(s.time) && !litAt(s, rectOf(b))) {
     html += `<p class="hint">🌙 Dark out here: they work at ${Math.round(DARK_MULT * 100)}% speed at night. A burning Fire Barrel within ${FIRE_REACH} tiles keeps them going.</p>`;
@@ -224,13 +233,16 @@ function fenceHtml(s: GameState): string {
   const boarded = s.gaps.length - open;
   const w = waking(s);
   const pits = s.buildings.filter((b) => b.built && b.type === 'pit').length;
+  const traps = s.buildings.filter((b) => b.built && b.type === 'firetrap');
+  const spent = traps.filter((b) => b.spent).length;
   const fence = open
     ? `<p class="warn">🚧 The fence has <b>${open}</b> gap${open === 1 ? '' : 's'}${boarded ? ` (${boarded} boarded up)` : ''}. Idle hands board them up, ${PATCH_WOOD} wood each${s.res.wood < PATCH_WOOD ? ': <b>no wood to spare</b>' : ''}.</p>`
     : `<p class="good">🚧 Every gap in the fence is boarded up. The boards will hold a while, then give.</p>`;
   const wake = w.watch.length ? `🌙 On night watch: ${w.watch.join(', ')}.`
     : s.buildings.some((b) => b.built && b.type === 'bells') ? '🔔 Nobody on watch, but the Bell Line will wake everyone fast.'
     : '😴 Nobody on watch and no Bell Line: an attack in the night catches everyone in bed asleep. Tap someone to put them on watch.';
-  return `${fence}<p class="hint">${wake}${pits ? ` ${pits} spike pit${pits === 1 ? '' : 's'} dug.` : ''}</p>`;
+  const trapText = traps.length ? ` ${traps.length} fire trap${traps.length === 1 ? '' : 's'}${spent ? ` (${spent} burnt out)` : ''}.` : '';
+  return `${fence}<p class="hint">${wake}${pits ? ` ${pits} spike pit${pits === 1 ? '' : 's'} dug.` : ''}${trapText}</p>`;
 }
 
 function hasBonusLine(active: boolean, text: string): string {
@@ -473,10 +485,14 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const learned = r.undead > 0 && !holder ? expectText(s, isNight(s.time + hours)) : '';
   const noisy = noiseText(s, z.id);
   const coming = hordeHereText(s, z.id);
-  const watch = (coming ? `<p class="bad">🧟 ${coming}</p>` : '') + (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '')
+  const nest = nestText(s, z.id);
+  const fire = burningWoods(s, z.id) ? '<p class="bad">🔥 A wildfire is burning all round it. Nobody can get in or out until it burns out.</p>' : '';
+  const watch = fire + (nest ? `<p class="bad">☣ ${nest}</p>` : '') + (coming ? `<p class="bad">🧟 ${coming}</p>` : '') + (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '')
     + (noisy && !r.claimed ? `<p class="hint warn">🔊 ${noisy}</p>` : '')
     + (z.woods && (r.scouted || r.claimed) ? `<p class="hint">🌲 ${woodsText(s)} Everyone cuts here, the factions too.</p>` : '');
-  const claimRow = !r.claimed && !holder && r.undead === 0
+  const claimRow = !r.claimed && !holder && r.undead === 0 && r.nest
+    ? '<p class="hint">The nest is still here. Burn it before you can claim the place, or the Hollows will be back by morning.</p>'
+    : !r.claimed && !holder && r.undead === 0
     ? `<p class="hint">Claim it to get ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''} Unclaimed zones fill up with undead again.</p>
        <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🔩)</button></div>`
     : '';
@@ -484,8 +500,9 @@ export function zoneHtml(s: GameState, z: CityZone): string {
     : s.quiet ? '<p class="hint">🤫 The base is keeping quiet: nobody goes out. Light the fires again to send a trip.</p>'
     : holder ? `<p class="hint">⚔ They will fight back from cover, and their gunfire draws Hollows. If they see you, ${knownHolder ? nameIn(holder) : 'whoever they are'} will hate you for it. Drive them all out or down, and the zone is free to claim.</p>` : '';
   const canScout = holder ? !knownHolder : !r.scouted && r.undead > 0;
-  const scoutOk = !busy && !s.quiet && canScout && homeIdle.length > 0;
-  const squadOk = !busy && !s.quiet && homeIdle.length > 0 && (!r.claimed || r.undead > 0 || !!holder);
+  const cut = burningWoods(s, z.id);
+  const scoutOk = !busy && !s.quiet && !cut && canScout && homeIdle.length > 0;
+  const squadOk = !busy && !s.quiet && !cut && homeIdle.length > 0 && (!r.claimed || r.undead > 0 || !!holder || !!r.nest);
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
     ${state}${searched}${watch}
@@ -493,7 +510,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
     ${claimRow}${why}${r.claimed ? '' : lureHint(s)}
     <div class="row">
       ${!canScout ? '' : `<button class="btn" data-action="scout" data-zone="${z.id}" ${scoutOk ? '' : 'disabled'}>🔭 Scout</button>`}
-      ${r.claimed ? '' : `<button class="btn${r.undead > 0 || holder ? ' primary' : ''}" data-action="send-squad" data-zone="${z.id}" ${squadOk ? '' : 'disabled'}>⚔ ${holder ? 'Attack them' : 'Send a squad'}</button>`}
+      ${r.claimed ? '' : `<button class="btn${r.undead > 0 || holder || r.nest ? ' primary' : ''}" data-action="send-squad" data-zone="${z.id}" ${squadOk ? '' : 'disabled'}>⚔ ${holder ? 'Attack them' : 'Send a squad'}</button>`}
       ${r.claimed ? '' : lureButton(s, z.id)}
       <button class="btn" data-action="close">Close</button>
     </div>`;
@@ -525,13 +542,14 @@ export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
     .join('');
   const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / Math.max(1, picked.length)));
   const mats = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
+  const wood = Math.min(Z.WOOD_PACK, Math.floor(s.res.wood));
   const hours = travelHours(s.site, z);
   const attack = !!s.city[z.id]?.holder;
   return `${head(`${attack ? 'Attack on' : 'Squad to'} ${the(z.name)}`)}
     <p><b>Who goes?</b> <small class="hint">(up to ${Z.MAX_SQUAD}; they leave their jobs)</small></p>
     <ul class="slots picks">${rows}</ul>
     ${arrival(s, hours)}
-    <p class="hint">They pack ${ammoEach} rounds each and ${mats} materials for barricades. ${hours} hour${hours > 1 ? 's' : ''} there and ${hours} back; the base keeps working meanwhile, and waits while they fight.</p>
+    <p class="hint">They pack ${ammoEach} rounds each, ${mats} materials for barricades and ${wood} wood for fires${s.city[z.id]?.nest?.known ? ' (the nest needs 3)' : ''}. ${hours} hour${hours > 1 ? 's' : ''} there and ${hours} back; the base keeps working meanwhile, and waits while they fight.</p>
     <div class="row">
       <button class="btn primary" data-action="set-out" ${picked.length ? '' : 'disabled'}>Set out (${picked.length})</button>
       <button class="btn" data-action="close">Cancel</button>
@@ -572,7 +590,7 @@ export function journalHtml(s: GameState): string {
   const empty = !notes && !radio && !signs && !hollows
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
+  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
@@ -590,12 +608,13 @@ export function fightTopHtml(z: ZoneState): string {
   }
   const alarm = z.alarm ? ' <span class="res warn">🚨 Alarm</span>' : '';
   const armed = z.peopleStart ? ` · ${z.people.length} armed` : '';
+  const nest = z.nest >= 0 ? (z.nestBurned ? ' <span class="res">🔥 Nest burning</span>' : ' <span class="res warn">☣ Nest</span>') : '';
   return `<div class="clock">${z.night ? '🌙 ' : ''}${z.def.name} · ${z.zombies.length} undead${armed}</div>
-    <div class="res-row"><span class="res">🎒 ${lootText(z.found)}</span><span class="res">💀 ${z.kills}</span>${alarm}</div>`;
+    <div class="res-row"><span class="res">🎒 ${lootText(z.found)}</span><span class="res">💀 ${z.kills}</span>${alarm}${nest}</div>`;
 }
 
 /** The squad cards and order buttons at the bottom during a fight. */
-export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
+export function fightBarHtml(z: ZoneState, barricadeMode: boolean, fireMode = false): string {
   const cards = z.squad
     .map((f) => {
       const on = z.selected.has(f.id);
@@ -615,13 +634,17 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
     .join('');
   const quiet = z.stance === 'quiet';
   const leave = canLeave(z);
-  const tip = barricadeMode ? `<div class="fight-tip">Tap a doorway or open ground to barricade it (${Z.BARRICADE_COST} 🔩).</div>` : '';
+  const tip = barricadeMode ? `<div class="fight-tip">Tap a doorway or open ground to barricade it (${Z.BARRICADE_COST} 🔩).</div>`
+    : fireMode ? `<div class="fight-tip">Tap a barricade, ${z.nest >= 0 && !z.nestBurned ? 'the nest, ' : ''}a fence, a tree or open ground to set it alight (${Z.FIRE_COST} 🪵).</div>` : '';
+  const wet = z.weather.kind === 'rain' || z.weather.kind === 'storm';
+  const torch = z.wood > 0 || fireMode ? `<button class="btn${fireMode ? ' primary' : ''}" data-action="torch" ${(z.wood >= Z.FIRE_COST && !wet) || fireMode ? '' : 'disabled'}>🔥 ${z.wood}</button>` : '';
   return `${tip}<div class="fight">
     <div class="units${z.squad.length > 8 ? ' many' : ''}">${cards}</div>
     <div class="orders">
       <button class="btn" data-action="sel-all">All</button>
       <button class="btn${quiet ? '' : ' loud'}" data-action="stance">${quiet ? '🔪 Quiet' : '🔫 Loud'}</button>
       <button class="btn${barricadeMode ? ' primary' : ''}" data-action="barricade" ${z.materials >= Z.BARRICADE_COST || barricadeMode ? '' : 'disabled'}>🧱 ${z.materials}</button>
+      ${torch}
       ${z.base ? '' : `<button class="btn" data-action="fall-back">↩ Fall back</button>
       <button class="btn${leave ? ' primary' : ''}" data-action="leave" ${leave ? '' : 'disabled'}>Leave</button>`}
     </div>
@@ -629,7 +652,7 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean): string {
 }
 
 const ORDER_WORD: Record<string, string> = {
-  move: 'moving', attack: 'attacking', door: 'to the door', search: 'searching', alarm: 'to the car', barricade: 'building',
+  move: 'moving', attack: 'attacking', door: 'to the door', search: 'searching', alarm: 'to the car', barricade: 'building', fire: 'lighting a fire',
 };
 
 /** What happened, shown when the fight ends. */
@@ -641,7 +664,7 @@ export function resultHtml(z: ZoneState): string {
   return `<div class="sheet-head"><b>${wiped ? "The squad is lost" : "Leaving " + the(z.def.name)}</b></div>
     ${wiped ? '<p class="bad">Nobody made it out. Everything they carried is gone.</p>' : `<p class="good">Made it out: ${back}</p>`}
     ${lost ? `<p class="bad">Fallen: ${lost}</p>` : ''}
-    ${wiped ? '' : `<p>Found: ${lootText(z.found)}</p><p class="hint">Also carrying home: 🎯 ${ammo} unused rounds, 🔩 ${z.materials} materials.</p>`}
+    ${wiped ? '' : `<p>Found: ${lootText(z.found)}</p><p class="hint">Also carrying home: 🎯 ${ammo} unused rounds, 🔩 ${z.materials} materials${z.wood ? `, 🪵 ${z.wood} wood` : ''}.</p>`}${z.nestBurned && !wiped ? '<p class="good">🔥 The nest is burned. No more Hollows will gather here.</p>' : z.nest >= 0 && !wiped ? '<p class="warn">☣ The nest is still here. More of them will gather every night.</p>' : ''}
     <p>💀 Undead put down: ${z.kills}</p>
     ${z.peopleStart ? `<p>⚔ ${z.factionName.charAt(0).toUpperCase() + z.factionName.slice(1)}: ${z.peopleKilled} down, ${z.peopleFled} ran off${z.people.length ? `, ${z.people.length} still there` : ''}.${z.peopleGone ? ' <b class="good">The zone is free.</b>' : ''}</p>` : ''}
     ${!wiped && z.foundGear.length ? `<p>Gear: ${z.foundGear.map((g) => `${GEAR[g].icon} ${GEAR[g].name}`).join(', ')}</p>` : ''}
@@ -798,8 +821,11 @@ export function attackReportHtml(r: AttackReport): string {
   if (r.bitten.length) parts.push(`<p class="bad">🦠 Bitten: ${r.bitten.join(', ')}. Get them to the Clinic.</p>`);
   if (r.broken) parts.push(`<p class="warn">🚧 They broke through ${r.broken} of the boarded-up gaps. Idle hands will board them up again, for wood.</p>`);
   else if (r.bashed) parts.push(`<p>🚧 The boards over ${r.bashed} gap${r.bashed === 1 ? '' : 's'} took a beating, but held.</p>`);
+  if (r.traps) parts.push(`<p>🔥 ${r.traps === 1 ? 'A fire trap' : `${r.traps} fire traps`} went off. Idle hands will lay ${r.traps === 1 ? 'it' : 'them'} again, for wood.</p>`);
+  if (r.burned.length) parts.push(`<p class="bad">🔥 Burned to the ground: ${r.burned.join(', ')}.</p>`);
+  if (r.fenceBurned) parts.push(`<p class="warn">🔥 ${r.fenceBurned} stretch${r.fenceBurned === 1 ? '' : 'es'} of fence burned: new gap${r.fenceBurned === 1 ? '' : 's'} to board up.</p>`);
   if (r.wrecked.length) parts.push(`<p class="warn">🏚 Damaged: ${r.wrecked.map((w) => `${w.name} (${Math.round(w.damage * 100)}%)`).join(', ')}. They work slower until idle hands mend them, for a few materials.</p>`);
-  if (!r.fallen.length && !r.bitten.length && !r.wrecked.length && !r.broken) parts.push('<p class="good">Nobody hurt, nothing broken.</p>');
+  if (!r.fallen.length && !r.bitten.length && !r.wrecked.length && !r.broken && !r.burned.length && !r.fenceBurned) parts.push('<p class="good">Nobody hurt, nothing broken.</p>');
   return `${head(r.held ? 'The fence held' : 'The night is over')}${parts.join('')}
     <div class="row"><button class="btn primary" data-action="attack-done">Continue</button></div>`;
 }

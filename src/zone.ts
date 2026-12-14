@@ -19,11 +19,11 @@ type Who = 'survivor' | 'zombie' | 'climber';
 const CLIMB = new Set(['f', 'B', 'c', 'a', 'b', 'h', 'R']); // 'h' barrels and wells at the base, 'R' rubble
 
 export interface Order {
-  kind: 'move' | 'attack' | 'door' | 'search' | 'alarm' | 'barricade';
+  kind: 'move' | 'attack' | 'door' | 'search' | 'alarm' | 'barricade' | 'fire';
   x: number; // the tile it's about
   y: number;
   id?: number; // the shambler, for 'attack'
-  started?: boolean; // barricade: materials already used
+  started?: boolean; // barricade or fire: materials or wood already used
 }
 
 interface Unit {
@@ -88,6 +88,7 @@ export interface Shambler extends Unit {
   bash: number; // tile index it is bashing, or -1
   noiseT: number;
   stuck: number; // seconds left caught in a spike pit
+  burn: number; // seconds left on fire
 }
 
 /** A faction member defending a zone they hold: they take cover, shoot back and run when losing. */
@@ -110,7 +111,7 @@ export const isRaider = (u: object): u is Raider => 'faction' in u;
 const isFighter = (u: object): u is Fighter => 'sid' in u;
 
 export interface Fx {
-  kind: 'slash' | 'shot' | 'noise' | 'blood' | 'scream' | 'heal' | 'smoke' | 'splinters' | 'pop';
+  kind: 'slash' | 'shot' | 'noise' | 'blood' | 'scream' | 'heal' | 'smoke' | 'splinters' | 'pop' | 'flare';
   x: number;
   y: number;
   x2: number;
@@ -137,6 +138,14 @@ export interface ZoneState {
   fx: Fx[];
   found: Record<ResourceId, number>;
   materials: number; // carried, for barricades
+  wood: number; // carried, for fires
+  fires: Map<number, number>; // burning tiles, and seconds each has left
+  burnt: Map<number, string>; // tiles that burned out, and what they were ('f' fence, 'B', 'T', 'N', 'H')
+  wooden: Set<number>; // at your base: tiles of wooden buildings, which fire can catch
+  nest: number; // the nest's tile (-1: none)
+  nestBurned: boolean; // set alight in this fight
+  candles: boolean; // the Choir left candles round it
+  sprung: number[]; // fire traps that went off (building ids)
   kills: number;
   shots: number; // guns fired (the factions hear about it)
   stance: Stance;
@@ -194,7 +203,7 @@ function sfx(z: ZoneState, name: Sfx, u: { x: number; y: number }): void {
 
 // ---------- The map ----------
 
-const GROUND = new Set(['"', ',', '.', 'E', '_', '/', '-', 'p']); // 'p' a spike pit at the base: open ground, until you step in it
+const GROUND = new Set(['"', ',', '.', 'E', '_', '/', '-', 'p', 'q']); // 'p' a spike pit, 'q' a fire trap at the base: open ground, until you step in it
 const SIGHT_BLOCK = new Set(['#', '+', 'H']); // 'H': a building at your base
 
 export const idx = (z: ZoneState, x: number, y: number) => y * z.w + x;
@@ -247,9 +256,9 @@ export function findPath(z: ZoneState, from: P, isGoal: (x: number, y: number) =
         if (!inside(z, nx, ny)) continue;
         // Diagonal steps only between two open tiles, so nobody slips through a wall corner or past a door
         if (dx && dy && (!isGround(z, x + dx, y) || !isGround(z, x, y + dy) || !isGround(z, nx, ny))) continue;
-        const c = stepCost(tileAt(z, nx, ny), who);
-        if (c === Infinity) continue;
         const ni = idx(z, nx, ny);
+        const c = stepCost(tileAt(z, nx, ny), who) + (z.fires.has(ni) ? (who === 'survivor' ? 20 : Z.FIRE_AVOID) : 0);
+        if (c === Infinity) continue;
         const ng = g.get(i)! + c * (dx && dy ? 1.41 : 1);
         if (ng < (g.get(ni) ?? Infinity)) {
           g.set(ni, ng);
@@ -304,6 +313,9 @@ export interface ZoneMemory {
   alpha?: boolean; // an alpha leads the undead here
   spawnAt?: { x: number; y: number }[]; // where the undead start (a base attack: outside the fence)
   dawn?: number; // seconds until dawn, for a base attack
+  nest?: boolean; // the Hollows have made a nest here (nests.ts)
+  candles?: boolean; // and the Choir has left candles round it
+  wood?: number; // carried, for fires
 }
 
 export function makeZone(def: ZoneDef, members: Member[], materials: number, mem: ZoneMemory = {}): ZoneState {
@@ -315,7 +327,8 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     hp: new Map(), loot: new Map(),
     squad: [], sleepers: [], fallen: [], zombies: [], corpses: [], fx: [],
     found: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 },
-    materials, kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
+    materials, wood: mem.wood ?? 0, fires: new Map(), burnt: new Map(), wooden: new Set(def.base?.wooden ?? []), nest: -1, nestBurned: false, candles: !!mem.candles, sprung: [],
+    kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
     notesLeft: [...(mem.notes ?? [])], notesFound: [],
     people: [], faction: null, factionName: '', peopleStart: 0, peopleKilled: 0, peopleFled: 0, peopleShots: 0, peopleAmmoLost: 0, peopleAlerted: false, peopleGone: false, gunfire: 0,
     night: mem.night ?? false, weather: mem.weather ?? CLEAR, thunderIn: 15 + Math.random() * 20, mix: mem.mix ?? undeadMix(1, 1), pushWarned: new Set(),
@@ -401,15 +414,36 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     a.hidden = false;
   }
   if (mem.people) placePeople(z, mem.people, spawns);
+  if (mem.nest) placeNest(z);
   for (const f of z.squad) z.selected.add(f.id);
   return z;
+}
+
+/** The nest: a mound on open ground deep in the zone, away from the way in. */
+function placeNest(z: ZoneState): void {
+  const spots: P[] = [];
+  for (let y = 1; y < z.h - 1; y++) {
+    for (let x = Math.floor(z.w * 0.55); x < z.w - 1; x++) {
+      const t = z.tiles[idx(z, x, y)];
+      if (t === '"' || t === ',' || t === '.') spots.push({ x, y });
+    }
+  }
+  if (!spots.length) return;
+  // The same spot every trip: picked by a hash of where it is, not by chance
+  let seed = 2166136261;
+  for (const ch of z.def.id) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
+  const h = (p: P) => Math.imul(Math.imul(p.x + 1, 73856093) ^ Math.imul(p.y + 1, 19349663) ^ seed, 2246822519) >>> 0;
+  spots.sort((a, b) => h(a) - h(b));
+  const p = spots[0];
+  z.nest = idx(z, p.x, p.y);
+  z.tiles[z.nest] = 'N';
 }
 
 function makeShambler(z: ZoneState, p: P, kind: UndeadKind): Shambler {
   return {
     id: z.nextId++, kind, x: p.x + 0.5, y: p.y + 0.5, hp: UNDEAD[kind].hp, path: [], cool: 0, hit: 0, moving: false,
     fx: Math.random() < 0.5 ? -1 : 1, fy: 0, screamT: 0, windup: -1, flockT: Math.random(),
-    hidden: kind === 'crawler', led: false, falter: 0, stuck: 0,
+    hidden: kind === 'crawler', led: false, falter: 0, stuck: 0, burn: 0,
     state: 'idle', goal: null, lastSeen: null, seenAgo: 0, searchLeft: 0, target: null, repath: 0,
     idleT: Math.random() * 5, bash: -1, noiseT: 0,
   };
@@ -1020,6 +1054,126 @@ function burst(z: ZoneState, zb: Shambler): void {
   }
 }
 
+// ---------- Fire (step 12d) ----------
+
+/** Rain or a storm: no fire catches, and the ones burning go out sooner. */
+const wet = (z: ZoneState) => z.weather.kind === 'rain' || z.weather.kind === 'storm';
+
+/** Can fire catch this tile? Barricades, fences, trees, a nest, and the wooden buildings at your base. */
+function flammable(z: ZoneState, i: number): boolean {
+  const t = z.tiles[i];
+  return t === 'B' || t === 'f' || t === 'T' || t === 'N' || (t === 'H' && z.wooden.has(i));
+}
+
+/** How long a tile burns once it catches. */
+function burnTime(z: ZoneState, i: number): number {
+  const t = z.tiles[i];
+  return t === 'N' ? Z.FIRE_NEST : t === 'B' ? Z.FIRE_BARRICADE : t === 'f' || t === 'T' ? Z.FIRE_WOOD : t === 'H' ? Z.FIRE_HOUSE : Z.FIRE_GROUND;
+}
+
+/** Sets a tile burning (open ground, or something that burns). */
+export function ignite(z: ZoneState, i: number, secs = burnTime(z, i)): void {
+  if (i < 0 || i >= z.tiles.length) return;
+  const t = z.tiles[i];
+  if (!GROUND.has(t) && !flammable(z, i)) return;
+  z.fires.set(i, Math.max(z.fires.get(i) ?? 0, secs));
+  if (t === 'H' && !z.told.has('house-fire')) {
+    z.told.add('house-fire');
+    z.log.push('One of the wooden buildings has caught fire! It will burn to the ground.');
+  }
+}
+
+/** Someone with a torch sets a fire. A nest going up is heard by every Hollow in the place. */
+function light(z: ZoneState, i: number, by: Fighter): void {
+  const t = z.tiles[i];
+  const x = (i % z.w) + 0.5;
+  const y = Math.floor(i / z.w) + 0.5;
+  ignite(z, i);
+  sfx(z, 'burst', { x, y });
+  z.fx.push({ kind: 'flare', x, y, x2: 0, y2: 0, r: 1, t: 0, life: 0.6 });
+  if (t === 'N') {
+    z.nestBurned = true;
+    z.shake = Math.max(z.shake, 0.5);
+    z.log.push(`${by.name} sets the nest alight! It goes up with a roar, and every Hollow in here heard it.`);
+    noise(z, x, y, Z.NEST_NOISE);
+  } else if (t === 'B') z.log.push('The barricade is burning. Anything pushing on it burns too.');
+  else if (!z.told.has('fire')) {
+    z.told.add('fire');
+    z.log.push('A fire is burning. The Hollows go round it if they can; any that walk into it burn. So do your people.');
+  }
+}
+
+/** A tile has burned out: what was there is gone. */
+function burnOut(z: ZoneState, i: number): void {
+  const t = z.tiles[i];
+  if (!flammable(z, i)) return;
+  z.burnt.set(i, t);
+  if (t === 'B') {
+    z.tiles[i] = z.under[i] === 'B' ? ',' : z.under[i];
+    z.hp.delete(i);
+  } else if (t === 'f') z.tiles[i] = z.under[i] = ',';
+  else if (t === 'T') z.tiles[i] = z.under[i] = '"';
+  else if (t === 'N') z.tiles[i] = GROUND.has(z.under[i]) ? z.under[i] : ',';
+  // a wooden building ('H') stays standing as a burnt-out shell until the fight is over
+}
+
+/** The fires burn down, spread to the wooden things touching them, and burn whoever is in them. */
+function firePass(z: ZoneState, dt: number): void {
+  const rain = wet(z);
+  for (const [i, left] of [...z.fires]) {
+    const rest = left - dt * (rain ? Z.FIRE_RAIN : 1);
+    if (rest <= 0) {
+      z.fires.delete(i);
+      burnOut(z, i);
+      continue;
+    }
+    z.fires.set(i, rest);
+    const x = i % z.w;
+    const y = Math.floor(i / z.w);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (!inside(z, x + dx, y + dy)) continue;
+      const j = idx(z, x + dx, y + dy);
+      if (z.fires.has(j) || !flammable(z, j) || z.burnt.has(j)) continue;
+      if (Math.random() < Z.FIRE_SPREAD * dt * (rain ? 0.5 : 1)) ignite(z, j);
+    }
+  }
+  const hot = (u: { x: number; y: number }) => z.fires.has(idx(z, Math.floor(u.x), Math.floor(u.y)));
+  for (const zb of [...z.zombies]) {
+    if (hot(zb) || (zb.bash >= 0 && z.fires.has(zb.bash))) {
+      if (zb.burn <= 0 && !z.told.has('burning')) {
+        z.told.add('burning');
+        z.log.push(zb.kind === 'brute' ? 'A brute is burning! Fire is the thing for brutes.' : 'One of them walks into the flames and catches fire.');
+      }
+      zb.burn = Z.FIRE_AFTER;
+    }
+    if (zb.burn <= 0) continue;
+    zb.burn -= dt;
+    zb.hp -= Z.FIRE_DPS * (zb.kind === 'brute' ? Z.FIRE_BRUTE : 1) * dt;
+    zb.hidden = false;
+    if (zb.hp <= 0) hurt(z, zb, 0, zb);
+  }
+  for (const f of [...z.squad]) {
+    if (!hot(f)) continue;
+    f.hp -= Z.FIRE_DPS * dt;
+    if (Math.random() < dt * 2) f.hit = 0.1;
+    if (!z.told.has(`burn${f.id}`)) {
+      z.told.add(`burn${f.id}`);
+      z.log.push(`${f.name} is in the fire!`);
+    }
+    // Unless you told them to run somewhere, they get out of it first
+    if (f.order?.kind !== 'move' && f.panic <= 0) {
+      const here = tileOf(f);
+      const p = findPath(z, here, (x, y) => isGround(z, x, y) && !z.fires.has(idx(z, x, y)), here, 'survivor', 300);
+      if (p?.length) {
+        f.path = p;
+        f.order = { kind: 'move', x: p[p.length - 1].x, y: p[p.length - 1].y };
+      }
+    }
+    hurtCheck(z, f);
+  }
+  for (const r of [...z.people]) if (z.people.includes(r) && hot(r)) hurtRaider(z, r, Z.FIRE_DPS * dt);
+}
+
 /** The gas hurts anyone breathing it. Your people step out of it on their own if they have no orders. */
 function gasPass(z: ZoneState, dt: number): void {
   for (const g of z.gas) g.t -= dt;
@@ -1275,6 +1429,30 @@ function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
     z.tiles[i] = 'B';
     z.hp.set(i, Z.BARRICADE_HP);
     sfx(z, 'bash', o);
+    f.order = null;
+    f.work = 0;
+  } else if (o.kind === 'fire') {
+    if (wet(z)) {
+      z.log.push('Everything is soaked. A fire won\'t catch in this rain.');
+      f.order = null;
+      return;
+    }
+    if (z.fires.has(i) || !(GROUND.has(t) || flammable(z, i)) || t === 'E') {
+      f.order = null;
+      return;
+    }
+    if (!o.started) {
+      if (z.wood < Z.FIRE_COST) {
+        z.log.push('Not enough wood to light a fire.');
+        f.order = null;
+        return;
+      }
+      z.wood -= Z.FIRE_COST;
+      o.started = true;
+    }
+    f.work += dt;
+    if (f.work < Z.FIRE_LIGHT) return;
+    light(z, i, f);
     f.order = null;
     f.work = 0;
   }
@@ -1554,6 +1732,7 @@ export function tickZone(z: ZoneState, dt: number): void {
   if (z.base) basePass(z, dt);
   spotPass(z);
   gasPass(z, dt);
+  firePass(z, dt);
   separate(z);
   if (z.alarm) {
     z.alarm.t -= dt;
@@ -1603,6 +1782,25 @@ function basePass(z: ZoneState, dt: number): void {
     }
     hurt(z, zb, Z.PIT_DAMAGE, zb);
   }
+  // Fire traps: the first Hollow onto one sets it off, and everything round it burns
+  for (const [i, id] of lay.traps ?? []) {
+    if (z.tiles[i] !== 'q' || !z.zombies.some((zb) => idx(z, Math.floor(zb.x), Math.floor(zb.y)) === i)) continue;
+    z.tiles[i] = z.under[i] === 'q' ? ',' : z.under[i];
+    z.sprung.push(id);
+    const x = i % z.w;
+    const y = Math.floor(i / z.w);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(z, x + dx, y + dy)) {
+      const j = idx(z, x + dx, y + dy);
+      ignite(z, j, flammable(z, j) ? undefined : Z.FIRE_TRAP);
+    }
+    sfx(z, 'burst', { x: x + 0.5, y: y + 0.5 });
+    z.shake = Math.max(z.shake, 0.4);
+    z.fx.push({ kind: 'flare', x: x + 0.5, y: y + 0.5, x2: 0, y2: 0, r: 1.8, t: 0, life: 0.8 });
+    if (!z.told.has('trap')) {
+      z.told.add('trap');
+      z.log.push('A fire trap goes up under them! The ground round it is burning.');
+    }
+  }
   const house = new Map(lay.houses);
   for (const zb of z.zombies) {
     if (zb.state === 'chase' || zb.hidden) continue;
@@ -1623,6 +1821,7 @@ function basePass(z: ZoneState, dt: number): void {
   for (const sl of [...z.sleepers]) {
     sl.wake -= dt;
     if ((z.clawed.get(sl.house) ?? 0) > 0) sl.wake = Math.min(sl.wake, 1.5);
+    if (lay.houses.some(([i, id]) => id === sl.house && z.fires.has(i))) sl.wake = Math.min(sl.wake, 0.5); // the roof is on fire
     if (sl.wake > 0) continue;
     z.sleepers = z.sleepers.filter((o) => o !== sl);
     z.squad.push(sl.f);
@@ -1673,10 +1872,23 @@ function give(f: Fighter, o: Order): void {
 }
 
 /** The player tapped the map at x,y (in tiles). Returns a message to show, if any. */
-export function tapZone(z: ZoneState, x: number, y: number, barricade: boolean): string | null {
+export function tapZone(z: ZoneState, x: number, y: number, barricade: boolean, fire = false): string | null {
   const tx = Math.floor(x);
   const ty = Math.floor(y);
   const picked = chosen(z);
+
+  if (fire) {
+    if (!picked.length) return 'Select a survivor first.';
+    if (wet(z)) return 'Everything is soaked. A fire won\'t catch in this rain.';
+    if (!inside(z, tx, ty)) return null;
+    const i = idx(z, tx, ty);
+    const t = tileAt(z, tx, ty);
+    if (t === 'E' || (!GROUND.has(t) && !flammable(z, i))) return 'Fire goes on open ground, a barricade, a fence, a tree or a nest.';
+    if (z.fires.has(i)) return 'That is already burning.';
+    if (z.wood < Z.FIRE_COST) return `A fire needs ${Z.FIRE_COST} wood. You have ${z.wood}.`;
+    give(closest(picked, tx + 0.5, ty + 0.5), { kind: 'fire', x: tx, y: ty });
+    return null;
+  }
 
   if (barricade) {
     if (!picked.length) return 'Select a survivor first.';

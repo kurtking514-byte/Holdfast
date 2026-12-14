@@ -128,6 +128,12 @@ function buildGround(z: ZoneState, a: Art): HTMLCanvasElement {
         }
       } else if (t === '#') {
         px(g, '#24211d', x0, y0, TILE, TILE);
+      } else if (t === 'q') {
+        // A fire trap: a trench of brush and split wood, dark with oil
+        noiseTile(g, x0, y0, [70, 56, 40], 10, rnd);
+        px(g, '#2a1c10', x0 + 4, y0 + 8, TILE - 8, TILE - 14);
+        for (let k = 0; k < 6; k++) px(g, k % 2 ? '#6a4a2a' : '#4a3018', x0 + 5 + ((k * 7) % (TILE - 14)), y0 + 9 + ((k * 5) % 10), 9, 2);
+        px(g, 'rgba(30,20,10,0.6)', x0 + 6, y0 + TILE - 8, TILE - 12, 2);
       } else if (t === 'p') {
         // A spike pit: loose dirt round a dark hole, stakes pointing up
         noiseTile(g, x0, y0, [74, 60, 44], 10, rnd);
@@ -259,6 +265,7 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
   } else drawFlatGround(z);
 
   drawExit(z, t);
+  drawScorch(z);
   if (view.barricadeMode) drawBarricadeSpots(z);
 
   // Corpses lie flat, under everyone
@@ -282,7 +289,7 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
   for (let ty = 0; ty < z.h; ty++) {
     for (let tx = 0; tx < z.w; tx++) {
       const tile = z.tiles[idx(z, tx, ty)];
-      if ('fTbcaLS+/-BR'.includes(tile)) list.push({ y: (ty + 1) * TILE - (tile === '/' || tile === '-' ? 30 : 1), draw: () => drawThing(z, tile, tx, ty, t) });
+      if ('fTbcaLS+/-BRN'.includes(tile)) list.push({ y: (ty + 1) * TILE - (tile === '/' || tile === '-' ? 30 : 1), draw: () => drawThing(z, tile, tx, ty, t) });
     }
   }
   if (z.def.base) drawBase(z, list, t);
@@ -295,6 +302,7 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
   // Bars over heads
   for (const f of z.squad) {
     bar(f.x * TILE - 7, f.y * TILE - 21, 14, f.hp / f.maxHp, f.hp > 4 ? '#8fd16a' : '#e6463c');
+    if (f.work > 0 && f.order?.kind === 'fire') bar(f.x * TILE - 7, f.y * TILE - 25, 14, f.work / Z.FIRE_LIGHT, '#ff8a2a');
     if (f.work > 0 && f.order && (f.order.kind === 'search' || f.order.kind === 'barricade')) {
       const need = f.order.kind === 'search' ? Z.LOOT_TIME * f.st.searchTime : Z.BARRICADE_TIME / (f.skill === 'builder' ? 2 : 1);
       bar(f.x * TILE - 7, f.y * TILE - 25, 14, (f.work * (f.order.kind === 'barricade' && f.skill === 'builder' ? 0.5 : 1)) / need, '#e8c24a');
@@ -319,6 +327,7 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
   }
 
   drawGas(z);
+  drawFires(z);
   if (z.night) drawNight(z);
   drawFx(z);
   if (z.night) drawEyes(z);
@@ -387,6 +396,7 @@ function drawBarricadeSpots(z: ZoneState): void {
     for (let tx = 0; tx < z.w; tx++) {
       const t = z.tiles[idx(z, tx, ty)];
       if (t === '/' || t === '-') rect(tx * TILE + 2, ty * TILE + 2, TILE - 4, TILE - 4, 'rgba(232,194,74,0.35)');
+      if (t === 'N') rect(tx * TILE, ty * TILE, TILE, TILE, `rgba(255,120,40,${0.25 + 0.15 * Math.sin(clockT * 5)})`);
     }
   }
 }
@@ -465,6 +475,31 @@ function drawThing(z: ZoneState, t: string, tx: number, ty: number, time: number
     // A rubble pile at the base
     const im = art!.rubble[(tx * 7 + ty * 13) % art!.rubble.length];
     sprite(im, x0, y0);
+  } else if (t === 'N') {
+    // The nest: a heaped mound of rags, bones and bodies, a dark hollow in it, flies over it
+    const cx = x0 + 16;
+    const cy = y0 + 22;
+    for (let dy = -12; dy <= 8; dy++) {
+      const half = Math.round(20 * Math.sqrt(Math.max(0, 1 - (dy / (dy < 0 ? 13 : 9)) ** 2)) + ((dy * 7 + tx) % 3) - 1);
+      if (half <= 0) continue;
+      const col = dy > 4 ? '#1e1812' : dy > 0 ? '#2e2419' : dy > -5 ? '#3e3226' : '#4a3c2c';
+      rect(cx - half, cy + dy, half * 2, 1, col);
+    }
+    for (let k = 0; k < 11; k++) rect(cx - 16 + ((k * 13) % 30), cy - 9 + ((k * 7) % 14), 4 + (k % 3), 2, ['#5a4a3a', '#6a5a48', '#4a2a22', '#7a6e5a', '#3a4a3a'][k % 5]); // rags
+    for (let k = 0; k < 4; k++) rect(cx - 13 + k * 8, cy - 6 + (k % 2) * 5, 4, 1, '#c8bca0'); // bones
+    rect(cx - 3, cy - 8, 3, 2, '#d8ccb0'); // a skull
+    rect(cx - 6, cy - 2, 12, 5, '#0e0a08'); // the hollow
+    rect(cx - 4, cy - 3, 8, 1, '#0e0a08');
+    for (let k = 0; k < 4; k++) {
+      const fx = x0 + 16 + Math.cos(time * (3 + k) + k * 2) * (8 + k * 2);
+      const fy = y0 + 2 + Math.sin(time * (4 + k) + k) * 4;
+      rect(fx, fy, 1, 1, '#1a1a16');
+    }
+    if (z.candles) for (let k = 0; k < 3; k++) {
+      const cx0 = x0 - 2 + k * 14;
+      rect(cx0, y0 + 26, 2, 4, '#e8e0c8');
+      rect(cx0, y0 + 24 - (Math.sin(time * 8 + k) > 0 ? 1 : 0), 2, 2, '#ffd25a');
+    }
   } else if (t === 'B') {
     const hp = z.hp.get(i) ?? Z.BARRICADE_HP;
     for (let k = 0; k < 3; k++) {
@@ -501,6 +536,13 @@ function drawBase(z: ZoneState, list: { y: number; draw: () => void }[], t: numb
         const x = b.x * TILE + Math.round((b.w * TILE - im.width) / 2);
         const y = bottom - im.height - (b.type === 'hq' ? 1 : 0);
         sprite(im, x, y);
+        // Burning, or burned out: black with soot
+        const burnt = lay.houses.some(([i, id]) => id === b.id && (z.burnt.has(i) || z.fires.has(i)));
+        if (burnt) {
+          const done = lay.houses.filter(([i, id]) => id === b.id && z.burnt.has(i)).length;
+          const all = lay.houses.filter(([, id]) => id === b.id).length;
+          rect(x, y + im.height * 0.2, im.width, im.height * 0.8, `rgba(16,12,10,${(0.3 + 0.55 * (done / Math.max(1, all))).toFixed(2)})`);
+        }
         // People still asleep in there
         if (z.sleepers.some((sl) => sl.house === b.id)) sleepZ(x + im.width / 2 + 4, y + 6, b.id);
         // Claw marks and broken boards where it's been wrecked
@@ -671,6 +713,8 @@ function drawNight(z: ZoneState): void {
   for (const e of z.fx) if (e.kind === 'shot') hole(e.x * TILE, e.y * TILE - 8, 3 * TILE * (1 - e.t / e.life), 0.9);
   // Fire barrels at the base light everything round them
   for (const l of z.def.base?.lights ?? []) hole(l.x * TILE, l.y * TILE, 3.2 * TILE * flick, 1);
+  // Anything burning lights the dark round it
+  for (const i of z.fires.keys()) hole(((i % z.w) + 0.5) * TILE, (Math.floor(i / z.w) + 0.5) * TILE, 2.6 * TILE * flick, 1);
   // The holes in the fence, faintly, so you know where they'll come through
   for (const g of z.def.base?.gaps ?? []) hole((g.x + 0.5) * TILE, (g.y + 0.5) * TILE, 1.6 * TILE, 0.45);
   // The way out, so you can always find it
@@ -704,6 +748,73 @@ function drawWindups(z: ZoneState): void {
       rect(x + r, y - 2 - n * 2, 1, 3, col);
     }
   }
+}
+
+
+/** Burned ground: soot where fires have been, and round anything still burning. */
+function drawScorch(z: ZoneState): void {
+  for (const i of [...z.burnt.keys(), ...z.fires.keys()]) {
+    const tx = i % z.w;
+    const ty = Math.floor(i / z.w);
+    const x0 = tx * TILE;
+    const y0 = ty * TILE;
+    // Soot runs on into a burnt neighbour with no seam, and frays at the edge of the burn
+    const sooty = (j: number) => z.burnt.has(j) || z.fires.has(j);
+    const soot = 'rgba(14,10,8,0.55)';
+    const W = tx > 0 && sooty(i - 1), E = tx < z.w - 1 && sooty(i + 1);
+    const N = ty > 0 && sooty(i - z.w), S = ty < z.h - 1 && sooty(i + z.w);
+    const l = W ? 0 : 4, r = E ? TILE : TILE - 4, tp = N ? 0 : 4, bt = S ? TILE : TILE - 4;
+    rect(x0 + l, y0 + tp, r - l, bt - tp, soot);
+    for (let k = 0; k < 3; k++) {
+      const o = 4 + ((k * 11 + tx * 7 + ty * 3) % (TILE - 12));
+      if (!W) rect(x0 + 1, y0 + o, 3, 4 + (k % 2) * 3, soot);
+      if (!E) rect(x0 + TILE - 4, y0 + o, 3, 3 + (k % 2) * 4, soot);
+      if (!N) rect(x0 + o, y0 + 1, 5 + (k % 2) * 2, 3, soot);
+      if (!S) rect(x0 + o, y0 + TILE - 4, 4 + (k % 2) * 3, 3, soot);
+    }
+    for (let k = 0; k < 4; k++) rect(x0 + 3 + ((k * 9 + tx * 5) % (TILE - 8)), y0 + 5 + ((k * 7 + ty * 3) % (TILE - 10)), 4, 2, 'rgba(60,50,44,0.6)'); // ash
+  }
+}
+
+/** Flames on every burning tile, and on any Hollow that's alight. Drawn over everything standing. */
+function drawFires(z: ZoneState): void {
+  // Ragged tongues of flame, tallest in the middle, each flickering on its own, embers rising off them
+  const flame = (x: number, y: number, w: number, hMax: number, seed: number) => {
+    const n = Math.max(2, Math.round(w / 5));
+    rect(x - w / 2, y - 2, w, 3, 'rgba(120,30,10,0.7)'); // the glowing bed underneath
+    for (let k = 0; k < n; k++) {
+      const mid = 1 - Math.abs(k - (n - 1) / 2) / n;
+      const flick = 0.35 + 0.65 * Math.abs(Math.sin(clockT * (6 + ((k * 7 + seed) % 5)) + seed * 0.7 + k * 2.1));
+      const h = Math.max(2, Math.round(hMax * mid * flick));
+      const fx = Math.round(x - w / 2 + ((k + 0.5) * w) / n - 1 + Math.sin(clockT * 3 + k + seed) * 0.8);
+      const tw = (k + seed) % 3 === 0 ? 3 : 2;
+      rect(fx - 1, y - h, tw + 2, h, '#8a2410');
+      rect(fx, y - h + 1, tw, h - 1, '#e8541c');
+      if (h > 4) rect(fx, y - h + 3, tw, h - 4, '#ff9a2a');
+      if (h > 7) rect(fx + (tw > 2 ? 1 : 0), y - Math.round(h * 0.55), 1, Math.round(h * 0.45), '#ffe06a');
+    }
+    for (let e = 0; e < 2; e++) {
+      const p = (clockT * 0.9 + e * 0.5 + seed * 0.31) % 1;
+      rect(x + Math.sin(p * 6 + seed + e) * w * 0.35, y - hMax - p * 14, 1, 1, `rgba(255,200,90,${(1 - p).toFixed(2)})`);
+    }
+  };
+  for (const [i, left] of z.fires) {
+    const tx = i % z.w;
+    const ty = Math.floor(i / z.w);
+    const t = z.tiles[i];
+    const big = t === 'H' || t === 'N' || t === 'T' ? 1.6 : t === 'B' || t === 'f' ? 1.25 : 1;
+    const fade = Math.min(1, left / 3);
+    flame((tx + 0.5) * TILE, (ty + 1) * TILE - 4, 22 * big, 12 * big * (0.4 + 0.6 * fade), i);
+    // Smoke rising off it
+    for (let n = 0; n < 2; n++) {
+      const k = (clockT * 0.5 + n * 0.5 + i * 0.13) % 1;
+      ctx.fillStyle = `rgba(60,56,52,${(0.35 * (1 - k)).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx((tx + 0.5) * TILE + Math.sin(k * 4 + i) * 4), sy(ty * TILE - k * 26 * big), (3 + k * 7) * S, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  for (const zb of z.zombies) if (zb.burn > 0) flame(zb.x * TILE, zb.y * TILE - 6, 9, 9, zb.id);
 }
 
 /** A bloater's gas: sickly green puffs that drift and thin out. */
@@ -811,6 +922,12 @@ function drawFx(z: ZoneState): void {
     } else if (e.kind === 'pop') {
       // A bloater bursting: a green flash that swells out to the edge of the gas
       ctx.fillStyle = `rgba(150,200,90,${0.45 * (1 - k)})`;
+      ctx.beginPath();
+      ctx.arc(sx(e.x * TILE), sy(e.y * TILE - 6), e.r * TILE * S * (0.3 + 0.7 * k), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.kind === 'flare') {
+      // Fire catching: a bright orange whoosh
+      ctx.fillStyle = `rgba(255,150,60,${(0.6 * (1 - k)).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(sx(e.x * TILE), sy(e.y * TILE - 6), e.r * TILE * S * (0.3 + 0.7 * k), 0, Math.PI * 2);
       ctx.fill();

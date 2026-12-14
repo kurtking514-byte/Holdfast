@@ -4,6 +4,7 @@
 import { Cost, ResourceId, SiteId } from './data';
 import { ZoneKind, generateZone } from './zonegen';
 import { CORNER_STORE, LootBias, ZoneDef } from './zones';
+import type { Nest } from './nests';
 
 export interface CityZone {
   id: string;
@@ -150,6 +151,7 @@ export interface ZoneRecord {
   holder?: string | null; // a faction that has moved in (a FactionId)
   guards?: number; // how many of the holder's people are posted here (real members)
   dropped?: string[]; // gear the fallen left here (GearIds)
+  nest?: Nest; // the Hollows have made a nest here (nests.ts)
 }
 
 export const cityZone = (id: string) => CITY.find((z) => z.id === id);

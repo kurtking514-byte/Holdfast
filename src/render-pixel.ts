@@ -437,6 +437,11 @@ function drawBuilding(b: Building, t: number): void {
   const p = spritePosOf(b);
   if (b.built) {
     sprite(im, p.x, p.y);
+    if (b.spent) {
+      // A fire trap that went off: a black scorched trench, waiting to be laid again
+      rect(p.x + 2, p.y + 4, im.width - 4, im.height - 5, 'rgba(14,10,8,0.8)');
+      for (let k = 0; k < 4; k++) rect(p.x + 4 + k * 5, p.y + 7 + (k % 2) * 3, 3, 1, '#4a4440');
+    }
     if (sleepers.has(b.id)) {
       // A stream of "z"s drifting up off the roof: people asleep in there
       sleepZ(p.x + im.width / 2 + 4, p.y + roofOf(im) - 2, b.id);

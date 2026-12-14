@@ -3,7 +3,7 @@
 
 export type ResourceId = 'food' | 'materials' | 'wood' | 'ammo' | 'water';
 export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder' | 'medic' | 'shooter';
-export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed' | 'firebarrel' | 'pit' | 'bells';
+export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed' | 'firebarrel' | 'pit' | 'bells' | 'firetrap';
 export type Cost = Partial<Record<ResourceId, number>>;
 
 export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
@@ -145,6 +145,12 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     desc: 'A hole full of sharpened stakes, covered over with branches. A Hollow that walks over it at night drops in: badly hurt, and stuck for a few seconds while your people finish it. Dig them just inside the gaps in the fence. Your own people know where they are.',
     w: 1, h: 1, cost: { materials: 4, wood: 8 }, buildHours: 3, workers: 0,
     color: '#5a4a30', buildable: true,
+  },
+  firetrap: {
+    id: 'firetrap', name: 'Fire Trap', label: 'TRAP',
+    desc: 'Brush and split wood soaked in lamp oil, buried in a shallow trench. The first Hollow to step on it at night sets it off: everything within a tile burns for a while, and brutes burn fastest. One use, then idle hands re-lay it with 3 wood. Fire spreads: keep it away from wooden buildings and the fence.',
+    w: 1, h: 1, cost: { materials: 4, wood: 6 }, buildHours: 1, workers: 0,
+    color: '#7a3a1a', buildable: true,
   },
   bells: {
     id: 'bells', name: 'Bell Line', label: 'BELLS',

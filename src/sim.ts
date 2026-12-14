@@ -16,9 +16,10 @@ import { factionsDay, factionsTrip } from './factions';
 import { directorDay } from './director';
 import { hollowsDay } from './hollows';
 import { aimHordes, hordesDay, hordesTick, lureArrive } from './hordes';
-import { TREE_WOOD, cutWoods, woodsDay } from './woods';
-import { FIRE_BURN, burning, cookMult, darkMult, fireTick } from './fire';
-import { PATCH_HOURS, PATCH_HP, PATCH_WOOD, REPAIR_HOURS, damageMult, duskRoll, homesAtNight, needsPatch, repairCost } from './siege';
+import { TREE_WOOD, burningWoods, cutWoods, wildfireDay, woodsDay } from './woods';
+import { nestsDay, seeNest } from './nests';
+import { FIRE_BURN, burnDown, burning, cookMult, darkMult, fireTick } from './fire';
+import { PATCH_HOURS, PATCH_HP, PATCH_WOOD, REPAIR_HOURS, TRAP_HOURS, TRAP_WOOD, damageMult, duskRoll, homesAtNight, needsPatch, repairCost } from './siege';
 
 const DUSK_HOUR = 18; // when the Hollows outside start gathering, if they're coming
 const DAWN_HOUR = 6; // the night watch comes off
@@ -162,7 +163,7 @@ export function netRates(s: GameState): Record<ResourceId, number> {
     if (d.consumes) net[d.consumes.res] -= r.inp;
   }
   for (const z of zonesFor(s.site)) {
-    if (!s.city[z.id]?.claimed) continue;
+    if (!s.city[z.id]?.claimed || burningWoods(s, z.id)) continue;
     for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += (k === 'wood' && z.woods && s.woods <= 0 ? 0 : v ?? 0) / 24;
   }
   net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR;
@@ -202,7 +203,9 @@ export function tick(s: GameState, dt: number, log: Log): void {
     skyDay(s, Math.floor(s.time / 24), log);
     hollowsDay(s, Math.floor(s.time / 24), log);
     hordesDay(s, Math.floor(s.time / 24), log);
+    nestsDay(s, Math.floor(s.time / 24), log);
     woodsDay(s);
+    wildfireDay(s, Math.floor(s.time / 24), log);
     factionsDay(s, Math.floor(s.time / 24), log);
     directorDay(s, log);
   }
@@ -211,7 +214,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
 
   // Claimed zones send their share home, a little every hour
   for (const z of zonesFor(s.site)) {
-    if (!s.city[z.id]?.claimed) continue;
+    if (!s.city[z.id]?.claimed || burningWoods(s, z.id)) continue; // a wildfire round the Sawmill: nothing comes
     for (const [k, v] of Object.entries(z.income)) {
       const n = ((v ?? 0) / 24) * dt;
       s.res[k as ResourceId] += k === 'wood' && z.woods ? cutWoods(s, n) : n; // the Sawmill cuts from the woods everyone shares
@@ -257,6 +260,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
       s.watch = 0;
       const z = near[0];
       s.city[z.id].scouted = true;
+      seeNest(s, z.id);
       const who = s.survivors.find((x) => x.id === tower.workers[0]);
       log(`🔭 From the Watchtower, ${who?.name ?? 'the lookout'} counted ${s.city[z.id].undead} Hollows at ${the(z.name)}.`);
     }
@@ -308,10 +312,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   }
 
   // 2a. Fires: they burn wood at night, and sparks may catch a wooden building
-  fireTick(s, dt, log, (b) => {
-    for (const v of s.survivors) if (v.job === b.id) v.job = null;
-    s.buildings = s.buildings.filter((o) => o !== b);
-  });
+  fireTick(s, dt, log, (b) => burnDown(s, b));
 
   // 2b. Wounds, bites and morale
   wellbeingTick(s, dt, log, (v) => removeSurvivor(s, v));
@@ -357,6 +358,22 @@ export function tick(s: GameState, dt: number, log: Log): void {
           b.repair = 0;
           log(`🔨 The ${BUILDINGS[b.type].name} is mended.`);
         }
+      },
+    });
+  }
+  // Fire traps that went off: idle hands re-lay them with wood
+  for (const b of s.buildings) {
+    if (b.type !== 'firetrap' || !b.spent || s.res.wood < TRAP_WOOD) continue;
+    sites.push({
+      key: `t${b.id}`,
+      rect: rectOf(b),
+      work: (amount) => {
+        b.repair = (b.repair ?? 0) + amount;
+        if (b.repair < TRAP_HOURS) return;
+        s.res.wood -= TRAP_WOOD;
+        b.spent = false;
+        b.repair = 0;
+        log('🪵 A fire trap is laid again.');
       },
     });
   }
@@ -531,9 +548,10 @@ function travel(s: GameState, dt: number, log: Log): void {
   } else if (t.kind === 'scout') {
     const r = s.city[t.zone];
     if (r) r.scouted = true;
+    seeNest(s, t.zone);
     for (const v of people) v.away = false;
     s.trip = null;
-    log(`${people[0]?.name ?? 'The scout'} is back from ${the(name)}${r ? `: ${r.undead} undead inside. Tap it on the map.` : '.'}`);
+    log(`${people[0]?.name ?? 'The scout'} is back from ${the(name)}${r ? `: ${r.undead} undead inside.${r.nest ? ' The Hollows have made a nest there.' : ''} Tap it on the map.` : '.'}`);
     factionsTrip(s, t.zone, log);
   } else if (t.phase === 'back') {
     for (const v of people) v.away = false;

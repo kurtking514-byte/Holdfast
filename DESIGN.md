@@ -1167,8 +1167,13 @@ We build in small slices so there's always something you can play and test.
      people, fires and noise. One that reaches your base is a much bigger night attack; they
      hit the factions' homes and zones too. The radio tells you where they are. Go quiet, or
      lure one away with a loud trip.*
-   - **Next: 12d, nests and fire as a weapon.** What it is, and what 12c left open, is under
-     "Still to do in step 12" at the end of "How step 12 was built" (section 14.4).
+   - *12d done: nests grow in zones left full of Hollows and keep adding more until somebody
+     burns one; the factions burn the ones near home, and the Choir leaves candles. Squads carry
+     wood and set fires in a fight (a nest, a barricade, open ground). The Fire Trap at the
+     fence. Wildfires in the woods past the Sawmill in summer.*
+   - **Next:** what step 12 left open (big bases never falling, the bot stalling at the Gas
+     Station) is under "Still to do in step 12" at the end of "How step 12 was built" (section
+     14.4). Then step 13.
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
@@ -1669,9 +1674,9 @@ Tests:
 
 - Dirty water, boiling it over a fire and sickness from it (with the river).
 - The river (fishing, water you fetch, floods), hunting, herbs for medicine, crows.
-- Wildfires in the woods (step 12d). *Firelight drawing the Hollows to the base was done in
+- *Wildfires in the woods: done in 12d. Firelight drawing the Hollows to the base was done in
   12a: every fire burning at night adds to the chance they come, and to how many.*
-- Fire as a weapon: torches, burning barricades, burning nests (step 12d).
+- *Fire as a weapon (burning barricades, burning nests, the Fire Trap): done in 12d.*
 
 ### 14.4 The undead come for the base (step 12)
 
@@ -1867,9 +1872,92 @@ Tests:
   62 at the fence ("The horde is here", "you knew the horde was coming") and the fight it
   made.
 
-**Still to do in step 12** (the plan for the next parts, and what they need to fix):
+**12d: nests and fire as a weapon** (new file `src/nests.ts`; the fire is in `src/zone.ts`, the
+wildfires in `src/woods.ts`).
 
-- **What 12c left open:**
+- **Nests:**
+  - **Where they start:** from day 10, each night a zone nobody holds or has claimed, still
+    full of Hollows (at least as many as it started with, and at least 3), has a 3% chance of
+    growing one. Not the zone your squad is in. A horde that settles in an empty zone and stays
+    (4 or more of it) leaves one 30% of the time. At most 3 in the city at once.
+  - **What one does:** every night it draws more Hollows in from the country round the city:
+    1 a night the first week, 2 the second, then 3. They fill the zone up to two and a half
+    times its start, plus 4; once it's packed, 1 a night spills out into the streets. Nothing
+    happens on the calm days, like the rest of the Hollows.
+  - **What you know:** with a staffed Radio Tower you hear when one starts. Otherwise you find
+    it with a scout, a Watchtower count or a squad in the zone. On the city map a known nest's
+    zone says "Nest · N undead" in orange, with a mound and flies. The zone's panel explains it.
+  - **You can't claim a zone with a nest in it.** Burn it first.
+  - **Burning it yourself:** in the fight there (below). The nest is somewhere deep in the
+    map, away from the way in. It takes 3 wood and goes up with a roar that every Hollow in
+    the zone hears. When the squad leaves, the sheet says whether it's burned.
+  - **The factions burn them too,** with their own people and wood (rule 14.1): a faction with
+    6 people to spare and 6 wood, whose home is within 4 map squares, has a 15% chance a day.
+    It costs them the wood and some ammo, up to 2 may be bitten, half the Hollows die and the
+    rest scatter into the streets. The news tells of the smoke at dawn. A faction that moves
+    into a zone with a nest spends 6 wood burning it first.
+  - **The Choir doesn't burn them.** They leave candles round one instead (once), and the news
+    says so. The candles show in the fight.
+- **Fire in fights:**
+  - A squad takes 8 wood with it (from the stores; what's left comes home). At the base, the
+    people get up to 12 from the stores when the Hollows come.
+  - The 🔥 button, then tap a barricade, the nest, a fence, a tree or open ground. The person
+    walks there and lights it: 3 wood, about a second. Not in rain.
+  - A fire burns 15 seconds on open ground, 25 on a barricade, 30 on the nest, 20 on a fence or
+    tree, 40 on a wooden building. Anyone in it loses 3 health a second; brutes burn twice as
+    fast, and a Hollow keeps burning 2 seconds after it walks out. Your people step out of it.
+    Hollows go round it when they can, but the ones pushing on a burning barricade burn.
+  - It spreads: each wooden thing touching it (fence, barricade, tree, a wooden building at
+    the base) has a 4% chance a second of catching, about half over a fence's 20 seconds. Half
+    as likely in rain, and rain puts fires out twice as fast.
+  - What burns is gone: a barricade, a tree or a fence becomes open ground. At the base, after
+    the fight, a wooden building that burned (or is still burning at dawn) is lost, a burned
+    piece of fence is a new gap, and a burned tree is gone. The night's report lists them.
+    Sleepers in a burning building wake up and get out.
+  - Auto fights (when you don't take command) never light fires.
+- **The Fire Trap** (a base building): 4 materials and 6 wood, 1 square, an hour to build. A
+  trench of oil and kindling. When a Hollow steps on it, it and the 8 squares round it catch
+  fire. One use: after that it's spent, and idle hands lay it again with 3 wood. It can set
+  wooden buildings next to it alight, and the build screen warns you, the same way it warns of
+  sparks from a fire barrel. The bot lays one inside each gap once it has 14 people.
+- **Wildfires:** the woods past the Sawmill can catch fire on a dry summer day (1.5% a day; 8%
+  in a heat wave), from day 4, and only while the woods hold at least half their wood. It burns
+  2 to 4 days and eats a quarter of what's left in the woods each day; rain or snow puts it out.
+  While it burns, nobody can scout, send a squad to or lure at the Sawmill, and its wood
+  income stops. A faction holding the Sawmill leaves it. The Hollows in the woods, 15 to 30 of
+  them plus the Sawmill's own, are driven out as a horde. On the city map the Sawmill glows,
+  with embers and smoke.
+
+Tests:
+
+- **The bot, 9 runs of 70 days (3 on each site), with the last numbers:** up to 7 nests a run
+  that the radio heard of, the factions burned 0 to 3 of them, and 0 to 3 were standing at day 70. 4 wildfires in the 9
+  runs. Traps went off 0 to 3 times a run. No building or fence burned at the base (the bot
+  keeps traps away from wooden buildings). Bases grew to 42 to 59 people; 2 people fell in all
+  the attacks of all 9 runs. No faction died out (they ended with 9 to 28 people).
+- **The factions over 120 days, 16 runs, no base of yours:** the first numbers (up to 5 a
+  night, a full zone emptying 2 a day into the streets) made 5 factions in 48 die out, with
+  about twice as many Hollows in the streets. With the numbers above: 43.6 people a faction on
+  average (51 with no nests), the smallest 27, 1 faction gone in 16 runs (the same as with no
+  nests), 147 Hollows in the streets (155 with no nests: the burned nests scatter them, but
+  the factions kill some on the way); the factions burned about 5 a run and 1 or 2 stood at
+  any time.
+- **Burning a nest (the Motel, 6 runs):** 4 of 6 lit within 10 to 16 seconds and stirred 12 of
+  13 to 17 of 19 Hollows. The other 2 never got there: they were caught fighting, and one
+  person died. Every one of the 12 zone maps has a way to its nest.
+- **Fire at the base:** a burning barricade burned the 1 or 2 Hollows pushing on it, and once
+  caught the fence. A trap next to a Shelter burned the Shelter down every time it went off
+  (5 runs), once with 2 pieces of fence (3 gaps became 5). Every trap that went off was spent.
+- **On screen:** the High School's panel (the nest, the candles), a squad there with "☣ Nest",
+  the 🔥 8 button and its hint, the nest lighting up orange to tap, "Bea sets the nest
+  alight!", the flames by day and at night, and the leaving sheet ("🪵 5 wood", "The nest is
+  burned"); the nest gone from the map after. A night attack where a trap went up under a
+  brute on the east side ("A fire trap goes up under them!", "A brute is burning!"). The
+  Sawmill glowing and smoking on the city map, with the horde it drove out.
+
+**Still to do in step 12** (what's left open):
+
+- **What 12c and 12d left open:**
   - **Big bases still never fall.** A horde of 140 against 50 armed people at the fence costs
     them nobody: they fire about 1.5 rounds a kill, and the bot's stockpiles end at 550 to
     3,000 ammo. Attack size alone can't fix it. It needs the fight itself to push back on a
@@ -1881,17 +1969,15 @@ Tests:
     people from about day 20 and are worn down by small attacks and bites. It happened before
     12c too; with hordes the streets hold more Hollows, so those stuck bases end worse (some
     with nobody left).
-- **12d: nests and fire as a weapon.**
-  - **Nests:** some zones hold a nest that keeps adding Hollows to the streets until someone
-    burns it. The factions burn nests too, or don't.
-  - **Fire:** torches in fights, a burning barricade, and the **fire trap** (from the 14.4
-    traps list, left out of 12b). Burning a nest needs fire. Fire spreads to wooden things
-    and can burn your own buildings (the sparks rule from 11d).
-  - **Wildfires** in the woods (left for later from 14.3).
+  - **Fire is a tool, not yet a danger you have to watch:** the bot never burned its own
+    base, because it keeps traps away from wooden buildings. A player who doesn't will lose
+    buildings, which is right, but nothing yet tests how often that happens.
+  - **Torches** to carry (light in the dark, keeping Hollows back) weren't built: the fire is
+    something you set, not something you hold.
 - **Keep to the rules in 14.1:** the factions live by the same rules as you, with real
   people and supplies.
 
-**Testing it** (how 12a and 12b were checked):
+**Testing it** (how 12a to 12d were checked):
 
 - Run the dev server and open the game in the browser. In the browser console, the game's
   files can be loaded directly, for example `await import('/src/preview/bot.ts')`.

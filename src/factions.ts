@@ -11,6 +11,7 @@ import { fromStreets, makeNoise, theDeadRise } from './hollows';
 import { hearGuns } from './director';
 import { farmMult, isWet, seasonOf, spoilMult } from './weather';
 import { cutWoods } from './woods';
+import { BURN_WOOD } from './nests';
 
 export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
 export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid'];
@@ -294,6 +295,12 @@ function post(s: GameState, id: FactionId, zone: string): boolean {
   if (n < 2) return false;
   const r = s.city[zone];
   const f = s.factions[id];
+  // A nest has to be burned before anyone can live there: that takes wood
+  if (r.nest) {
+    if (f.stock.wood < BURN_WOOD) return false;
+    f.stock.wood -= BURN_WOOD;
+    delete r.nest;
+  }
   // Clearing the Hollows out costs them: two bullets a Hollow if they have them, and a bite now and then
   const shots = Math.min(Math.floor(f.stock.ammo), r.undead * 2);
   f.stock.ammo -= shots;

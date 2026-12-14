@@ -5,11 +5,11 @@
 
 import { BUILDINGS, MAP_SIZE } from './data';
 import { GameState, isConcrete, quartersOf, rectOf } from './state';
-import { BaseLayout, ZoneDef, isNight, undeadMix } from './zones';
+import { BaseLayout, Z, ZoneDef, isNight, undeadMix } from './zones';
 import { fromStreets, isCalm, makeNoise, theDeadRise } from './hollows';
 import { FACTIONS, FACTION_IDS, FactionId, nameIn, newsOf } from './factions';
 import { cityZone, the } from './city';
-import { burning } from './fire';
+import { WOODEN, burning, burnDown } from './fire';
 import { seasonOf } from './weather';
 import type { FightWeather } from './weather';
 import { Member, ZoneMemory, ZoneState, makeZone, tickZone } from './zone';
@@ -59,6 +59,8 @@ export interface Gap {
 export const PATCH_HP = 45; // boards over a gap: half again a barricade put up in a fight
 export const PATCH_WOOD = 6;
 export const PATCH_HOURS = 2;
+export const TRAP_WOOD = 3; // re-laying a fire trap that went off
+export const TRAP_HOURS = 1;
 /** A gap needs boarding (again) when it's open or its boards are half broken. */
 export const needsPatch = (g: Gap) => (g.patch ?? 0) < PATCH_HP / 2;
 
@@ -169,7 +171,7 @@ export function baseZoneDef(s: GameState): ZoneDef {
       rows[y + EDGE][x + EDGE] = gap ? ',' : 'f'; // boarded gaps become barricades once the fight is set up
     }
   }
-  const lay: BaseLayout = { site: s.site, sprites: [], houses: [], lights: [], crops: [], gaps: s.gaps.filter((g) => !g.patch).map((g) => at(g.x, g.y)) };
+  const lay: BaseLayout = { site: s.site, sprites: [], houses: [], lights: [], crops: [], gaps: s.gaps.filter((g) => !g.patch).map((g) => at(g.x, g.y)), wooden: [], traps: [] };
   for (const b of s.buildings) {
     const r = rectOf(b);
     const p = at(r.x, r.y);
@@ -182,10 +184,18 @@ export function baseZoneDef(s: GameState): ZoneDef {
       rows[p.y][p.x] = 'p'; // open ground, to them
       continue;
     }
+    if (b.type === 'firetrap') {
+      if (!b.spent) {
+        rows[p.y][p.x] = 'q'; // open ground too, until one steps on it
+        lay.traps!.push([p.y * W + p.x, b.id]);
+      }
+      continue;
+    }
     const small = r.w === 1 && r.h === 1 && !BUILDINGS[b.type].workers && b.type !== 'shelter';
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
       rows[p.y + y][p.x + x] = small ? 'h' : 'H';
       if (!small) lay.houses.push([(p.y + y) * W + p.x + x, b.id]);
+      if (WOODEN.includes(b.type)) lay.wooden!.push((p.y + y) * W + p.x + x);
     }
     lay.sprites.push({ id: b.id, type: b.type, x: p.x, y: p.y, w: r.w, h: r.h, damage: b.damage ?? 0 });
     if (burning(s, b) || (BUILDINGS[b.type].fire && !s.quiet && isNight(s.attack?.at ?? s.time) && s.res.wood > 0 && s.weather.kind !== 'rain' && s.weather.kind !== 'storm')) {
@@ -272,7 +282,8 @@ export function startAttack(s: GameState): ZoneState {
   // The stores aren't touched until it's over, so a save in the middle of the fight is from before it
   const ammo = team.reduce((n, m) => n + m.ammo, 0);
   const materials = Math.min(30, Math.floor(s.res.materials));
-  const z = makeZone(def, team, materials, attackMemory(s, def, fightWeather(s)));
+  const wood = Math.min(Z.WOOD_BASE, Math.floor(s.res.wood));
+  const z = makeZone(def, team, materials, { ...attackMemory(s, def, fightWeather(s)), wood });
   if (ammo > 0) z.stance = 'loud'; // guns out: it's your own fence
   // The boarded-up gaps: barricades they have to break down
   for (const g of s.gaps) {
@@ -281,7 +292,7 @@ export function startAttack(s: GameState): ZoneState {
     z.tiles[i] = 'B';
     z.hp.set(i, g.patch);
   }
-  issued.set(z, { ammo, materials });
+  issued.set(z, { ammo, materials, wood });
   return z;
 }
 
@@ -313,6 +324,9 @@ export interface AttackReport {
   ammoUsed: number;
   broken: number; // boarded gaps they broke through
   bashed: number; // boarded gaps they bashed at, still standing
+  burned: string[]; // buildings the fire took
+  fenceBurned: number; // stretches of fence that burned: new gaps
+  traps: number; // fire traps that went off
 }
 
 /** The fight is over: who's hurt or gone, what the buildings took, what's left in the stores. */
@@ -324,12 +338,14 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
   s.wild += z.zombies.length;
   // What they fired and built with comes out of the stores; the fallen's bullets are lost with them
   const ammoBack = z.squad.reduce((n, f) => n + f.ammo, 0);
-  const out = issued.get(z) ?? { ammo: 0, materials: 0 };
+  const out = issued.get(z) ?? { ammo: 0, materials: 0, wood: 0 };
   s.res.ammo = Math.max(0, s.res.ammo - out.ammo + ammoBack);
   s.res.materials = Math.max(0, s.res.materials - out.materials + z.materials);
+  s.res.wood = Math.max(0, s.res.wood - out.wood + z.wood);
   const report: AttackReport = {
     held: z.result === 'held', killed: z.kills, left: z.zombies.length, fallen: z.fallen.map((f) => f.name),
     bitten: z.squad.filter((f) => f.bitten).map((f) => f.name), wrecked: [], ammoUsed: Math.max(0, out.ammo - ammoBack), broken: 0, bashed: 0,
+    burned: [], fenceBurned: 0, traps: z.sprung.length,
   };
   fightersHome(s, z, log);
   // What's left of the boards over the gaps
@@ -341,6 +357,7 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
     if (!g.patch) report.broken++;
     else if (g.patch < was) report.bashed++;
   }
+  burnedAtBase(s, z, report, log);
   hearGuns(s, z.shots); // the Hollows learn the sound of your guns, here as anywhere
   makeNoise(s, 'base', z.shots); // and the next horde in town hears it
   // The buildings they clawed at
@@ -357,8 +374,43 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
   return report;
 }
 
+/**
+ * What the fire did: wooden buildings it caught are gone, burned stretches of fence are new
+ * gaps, trees inside the fence are stumps, and the traps that went off need re-laying.
+ */
+function burnedAtBase(s: GameState, z: ZoneState, report: AttackReport, log: Log): void {
+  const lay = z.def.base!;
+  const gone = new Set<number>();
+  for (const [i, what] of z.burnt) {
+    const x = (i % z.w) - EDGE;
+    const y = Math.floor(i / z.w) - EDGE;
+    if (what === 'H') {
+      const id = lay.houses.find(([t]) => t === i)?.[1];
+      if (id !== undefined) gone.add(id);
+    } else if (what === 'f' && x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && !s.gaps.some((g) => g.x === x && g.y === y)) {
+      s.gaps.push({ x, y });
+      report.fenceBurned++;
+    } else if (what === 'T') {
+      s.debris = s.debris.filter((d) => !(d.tree && d.x === x && d.y === y));
+    }
+  }
+  // A building still burning at dawn burns to the ground too
+  for (const [i, id] of lay.houses) if (z.fires.has(i) && z.wooden.has(i)) gone.add(id);
+  for (const id of gone) {
+    const b = s.buildings.find((o) => o.id === id);
+    if (!b) continue;
+    burnDown(s, b);
+    report.burned.push(BUILDINGS[b.type].name);
+  }
+  if (report.burned.length) log(`🔥 The fire took the ${report.burned.join(' and the ')}. Burned to the ground.`);
+  for (const id of z.sprung) {
+    const b = s.buildings.find((o) => o.id === id);
+    if (b) b.spent = true;
+  }
+}
+
 /** What was handed out at the start: bullets, and materials for barricades. */
-const issued = new WeakMap<ZoneState, { ammo: number; materials: number }>();
+const issued = new WeakMap<ZoneState, { ammo: number; materials: number; wood: number }>();
 
 /**
  * Those who fought come home from it: experience, wounds, bites, and the fallen gone for good.

@@ -34,6 +34,8 @@ export interface BaseLayout {
   lights: { x: number; y: number }[]; // burning fire barrels (tile centres)
   crops: { x: number; y: number }[]; // farm tiles, drawn as crops on the ground
   gaps: { x: number; y: number }[]; // holes in the fence (fight-map tiles), shown faintly in the dark
+  wooden?: number[]; // fight-map tiles of wooden buildings: fire can catch them
+  traps?: [number, number][]; // fight-map tile index, building id: fire traps ready to go off
 }
 
 export const CORNER_STORE: ZoneDef = {
@@ -248,6 +250,25 @@ export const Z = {
   FALTER_TIME: 6, // seconds the ones it led stand lost after it dies
   SCREAM_WINDUP: 1.2, // seconds a screamer stands drawing breath: kill it now and it never screams
   SNEAK_MULT: 2, // melee on undead that aren't chasing you, or people still on guard
+
+  // Fire (step 12d)
+  WOOD_PACK: 8, // wood a squad takes for fires
+  WOOD_BASE: 12, // wood handed out from the stores when they come for the base
+  FIRE_COST: 3, // wood to light a fire
+  FIRE_LIGHT: 1.2, // seconds to get it going
+  FIRE_GROUND: 15, // seconds a fire on open ground burns
+  FIRE_BARRICADE: 25,
+  FIRE_NEST: 30,
+  FIRE_WOOD: 20, // a fence or a tree
+  FIRE_HOUSE: 40, // a wooden building at the base
+  FIRE_TRAP: 20, // a fire trap going off
+  FIRE_DPS: 3, // health lost per second in the flames
+  FIRE_AFTER: 2, // seconds a Hollow keeps burning after it's out of the flames
+  FIRE_BRUTE: 2, // brutes burn twice as fast
+  FIRE_SPREAD: 0.04, // a second: the chance a fire catches each wooden thing touching it (about half, over a fence's 20 seconds)
+  FIRE_RAIN: 2, // in rain, fires burn out this much faster (and spread half as well)
+  FIRE_AVOID: 8, // what stepping into fire costs a Hollow, when planning a way round
+  NEST_NOISE: 30, // a nest going up: every Hollow in the zone hears it
 
   // Night
   NIGHT_FROM: 20, // hours

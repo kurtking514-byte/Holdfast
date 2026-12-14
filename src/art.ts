@@ -7,7 +7,7 @@ import { BuildingId, SKILLS, SiteId, SkillId } from './data';
 const ART = '/art-local/zat/';
 
 export type Img = HTMLImageElement | HTMLCanvasElement;
-export type SmallId = 'barrel' | 'well' | 'firebarrel' | 'pit' | 'bells'; // small things on the ground, not houses
+export type SmallId = 'barrel' | 'well' | 'firebarrel' | 'pit' | 'bells' | 'firetrap'; // small things on the ground, not houses
 export type HouseId = Exclude<BuildingId, 'hq' | 'farm' | SmallId>;
 
 /** Points on a house sprite (in its own pixels) where the game adds smoke and light. */
@@ -175,7 +175,7 @@ export async function loadArt(): Promise<Art | null> {
       hqs,
       concrete,
       houses,
-      smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade), firebarrel: recolor(makeFireBarrel(), grade), pit: recolor(makePit(), grade), bells: recolor(makeBells(), grade) },
+      smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade), firebarrel: recolor(makeFireBarrel(), grade), pit: recolor(makePit(), grade), bells: recolor(makeBells(), grade), firetrap: recolor(makeFireTrap(), grade) },
       trees: [0, 1, 2, 3].map((i) => recolor(makeTree(i), grade)),
       survivors,
       rubble,
@@ -309,6 +309,22 @@ function makePit(): HTMLCanvasElement {
     px('#7a6040', 6 + k * 3, 8 + (k % 2) * 2, 1, 3); // stakes
     px('#d0bc90', 6 + k * 3, 8 + (k % 2) * 2, 1, 1);
   }
+  return c;
+}
+
+/** A fire trap: a shallow trench of brush and split wood, dark and glistening with oil. */
+function makeFireTrap(): HTMLCanvasElement {
+  const [c, x] = canvasOf(26, 16);
+  const px = (color: string, x0: number, y0: number, w: number, h: number) => {
+    x.fillStyle = color;
+    x.fillRect(x0, y0, w, h);
+  };
+  px('#5a4630', 1, 4, 24, 11); // turned earth
+  px('#20160e', 3, 6, 20, 7); // the trench
+  for (const [bx, by, bw, col] of [[4, 6, 8, '#6a4a2a'], [11, 8, 10, '#5a3a1e'], [5, 10, 9, '#7a5634'], [14, 5, 7, '#4a3018'], [16, 11, 6, '#6a4a2a']] as const) px(col, bx, by, bw, 2); // split wood
+  for (const [tx, ty] of [[7, 4], [12, 3], [18, 4], [9, 12]]) px('#3a4a22', tx, ty, 2, 3); // brush
+  px('rgba(140,120,80,0.6)', 8, 9, 3, 1); // a glint of oil
+  px('rgba(140,120,80,0.6)', 15, 7, 2, 1);
   return c;
 }
 

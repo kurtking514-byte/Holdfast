@@ -13,6 +13,7 @@ import { FACTIONS, FACTION_IDS, FactionId, factionAt, nameIn, newsOf } from './f
 import { isCalm, siege, theDeadRise } from './hollows';
 import { Side, homeAttack } from './siege';
 import { isNight } from './zones';
+import { HORDE_NEST, startNest } from './nests';
 
 type Log = (msg: string) => void;
 
@@ -181,6 +182,17 @@ export function hordesDay(s: GameState, day: number, log: Log): void {
   }
 }
 
+/** A horde that didn't walk in from outside town: Hollows driven out of the woods by a wildfire. */
+export function spawnHorde(s: GameState, x: number, y: number, size: number, log: Log, news: string): void {
+  const h: Horde = { id: s.nextId++, x, y, size, target: null, idle: 0, told: null, seen: false };
+  s.hordes.push(h);
+  h.target = aim(s, h);
+  h.seen = true; // everyone sees the smoke, and what comes out of it
+  h.told = h.target;
+  newsOf(s, `${news}${h.target ? ` They're heading for ${targetName(s, h.target)}.` : ''}`, log);
+  if (h.target === 'base') log(`🧟 They're coming your way. ${etaText(s, h)}`);
+}
+
 /** Every hour of the night, the hordes walk; the ones that get where they're going strike. */
 export function hordesTick(s: GameState, dt: number, log: Log): void {
   if (!s.hordes.length || !isNight(s.time) || isCalm(s)) return; // on the quiet days they stand still too
@@ -262,6 +274,7 @@ function strike(s: GameState, h: Horde, from: { x: number; y: number }, log: Log
   r.undead += stay;
   h.size -= stay;
   if (stay && hordeKnown(s, h)) newsOf(s, `A horde swept through ${the(cityZone(target)?.name ?? '')}. ${stay} of them stayed.`, log);
+  if (stay >= 4 && Math.random() < HORDE_NEST) startNest(s, target, log, 'The horde that settled there has bedded down.');
   if (h.size < 4) {
     s.wild += h.size;
     gone();

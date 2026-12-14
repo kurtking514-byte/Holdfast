@@ -54,6 +54,18 @@ export function sparkRisk(s: GameState, type: BuildingId, r: Rect): boolean {
   return s.buildings.some((b) => (isFire ? WOODEN.includes(b.type) : !!BUILDINGS[b.type].fire) && touches(r, rectOf(b)));
 }
 
+/** A building burns to the ground: it's gone, and whoever worked there has no job. */
+export function burnDown(s: GameState, b: Building): void {
+  for (const v of s.survivors) if (v.job === b.id) v.job = null;
+  s.buildings = s.buildings.filter((o) => o !== b);
+}
+
+/** Would a building here put a fire trap and a wooden building side by side? */
+export function trapRisk(s: GameState, type: BuildingId, r: Rect): boolean {
+  if (type !== 'firetrap' && !WOODEN.includes(type)) return false;
+  return s.buildings.some((b) => (type === 'firetrap' ? WOODEN.includes(b.type) : b.type === 'firetrap') && touches(r, rectOf(b)));
+}
+
 /** Each hour: the fires eat wood, may catch a wooden building, and we note whether they burned tonight. */
 export function fireTick(s: GameState, dt: number, log: Log, burnDown: (b: Building) => void): void {
   const night = isNight(s.time);

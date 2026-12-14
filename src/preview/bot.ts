@@ -3,7 +3,7 @@
 
 import { BUILDINGS, BuildingId, MAP_SIZE } from '../data';
 import { canAfford, canPlace, GameState, hq, mostlyConcrete, newGame, newId, pay, totalBeds } from '../state';
-import { sparkRisk } from '../fire';
+import { sparkRisk, trapRisk } from '../fire';
 import { isNight } from '../zones';
 import { AttackReport, attackDue, attackNow } from '../siege';
 import { netRates, tick } from '../sim';
@@ -34,16 +34,18 @@ function place(s: GameState, type: BuildingId, near?: BuildingId): boolean {
   return true;
 }
 
-/** A spike pit on the first free tile just inside a gap that has none yet. */
-function pitByGap(s: GameState): boolean {
-  const d = BUILDINGS.pit;
+/** A spike pit (1 tile in) or a fire trap (3 in, clear of the fence) inside a gap that has none yet. */
+function byGap(s: GameState, type: 'pit' | 'firetrap'): boolean {
+  const d = BUILDINGS[type];
   if (!canAfford(s, d.cost)) return false;
+  const k = type === 'pit' ? 1 : 3;
   for (const g of s.gaps) {
-    const x = g.x === 0 ? 1 : g.x === MAP_SIZE - 1 ? MAP_SIZE - 2 : g.x;
-    const y = g.y === 0 ? 1 : g.y === MAP_SIZE - 1 ? MAP_SIZE - 2 : g.y;
-    if (s.buildings.some((b) => b.type === 'pit' && b.x === x && b.y === y) || !canPlace(s, 'pit', x, y)) continue;
+    const x = g.x === 0 ? k : g.x === MAP_SIZE - 1 ? MAP_SIZE - 1 - k : g.x;
+    const y = g.y === 0 ? k : g.y === MAP_SIZE - 1 ? MAP_SIZE - 1 - k : g.y;
+    if (s.buildings.some((b) => b.type === type && b.x === x && b.y === y) || !canPlace(s, type, x, y)) continue;
+    if (type === 'firetrap' && trapRisk(s, type, { x, y, w: 1, h: 1 })) continue;
     pay(s, d.cost);
-    s.buildings.push({ id: newId(s), type: 'pit', x, y, built: false, progress: 0, workers: [] });
+    s.buildings.push({ id: newId(s), type, x, y, built: false, progress: 0, workers: [] });
     return true;
   }
   return false;
@@ -77,7 +79,8 @@ function decideBuild(s: GameState): void {
   if (!count(s, 'workshop')) { place(s, 'workshop'); return; }
   // Against the nights: a Bell Line, then a spike pit inside each gap in the fence
   if (people >= 8 && !count(s, 'bells')) { place(s, 'bells'); return; }
-  if (people >= 10 && s.res.wood > 30 && count(s, 'pit') < s.gaps.length && pitByGap(s)) return;
+  if (people >= 10 && s.res.wood > 30 && count(s, 'pit') < s.gaps.length && byGap(s, 'pit')) return;
+  if (people >= 14 && s.res.wood > 40 && count(s, 'firetrap') < s.gaps.length && byGap(s, 'firetrap')) return;
   if (totalBeds(s) <= people && count(s, 'radio')) { place(s, 'shelter'); return; }
   if (!count(s, 'kitchen') && count(s, 'farm')) { place(s, 'kitchen', 'farm'); return; }
   if (!count(s, 'commons') && people >= 6) { place(s, 'commons'); return; }
