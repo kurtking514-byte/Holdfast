@@ -5,6 +5,7 @@
 // tells people to come while there's room.
 
 import { BUILDINGS, SKILLS, SiteId } from './data';
+import type { FactionId } from './factions';
 import { GameState, Survivor, makeSurvivor, totalBeds } from './state';
 import { TRAITS } from './traits';
 import { W, moraleAll } from './wellbeing';
@@ -16,6 +17,7 @@ export interface Stranger {
   v: Survivor;
   how: string; // how they found you, to tell the player
   hum?: boolean; // thrown out by the Tollmen: they hear the Hum (hum.ts)
+  past?: FactionId; // a stranger with a past: they ran from this faction, and know its secret (pasts.ts)
 }
 
 const WALK_IN: Record<SiteId, number> = { farmstead: 0.05, warehouse: 0.07, gasstation: 0.12 }; // a day, before smoke and fires

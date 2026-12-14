@@ -103,7 +103,7 @@ export function humTick(s: GameState, dt: number, log: Log, remove: (v: Survivor
   for (const v of [...s.survivors]) {
     if (v.hum === undefined) continue;
     const was = humStage(v);
-    v.hum += dt * clockRate(s, dark);
+    v.hum += dt * clockRate(s, dark) * (v.humSlow ? 0.5 : 1);
     const now = humStage(v);
     if (now !== was && now === 'quiet') log(`🎧 ${v.name} has gone quiet. They sit apart and barely answer when spoken to.`);
     if (now !== was && now === 'far') log(`🎧 ${v.name} sat up all night facing north, humming along. They're far gone: any night now. Mercy Ward or the Choir would take them.`);
@@ -195,6 +195,7 @@ export function humFactionsDay(s: GameState, day: number, log: Log): void {
       if (list[i] < HUM.FAR_H / 24 || Math.random() >= HUM.TURN * (dark ? 2 : 1)) continue;
       list.splice(i, 1);
       loseOne(s, id);
+      f.humLost = s.time;
       if (id === 'mercy') f.research = (f.research ?? 0) + 1; // what they learn from it
       else s.wild += 1; // they walk out north, into the streets
       if (f.met && Math.random() < 0.5) {

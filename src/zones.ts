@@ -214,6 +214,8 @@ export const Z = {
   NOISE_BASH: 5,
   NOISE_ALARM: 16,
   ALARM_TIME: 12,
+  NOISE_BELL: 14, // the Choir's hand bell: nearly as far as a car alarm
+  BELL_TIME: 12, // seconds it's rung for
 
   DOOR_HP: 20,
   BARRICADE_HP: 30,

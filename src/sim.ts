@@ -21,6 +21,7 @@ import { nestsDay, seeNest } from './nests';
 import { strangersTick } from './strangers';
 import { humDusk, humFactionsDay, humTick, humWork } from './hum';
 import { cutArrive, plantDay } from './plant';
+import { pastsDay } from './pasts';
 import { AMMO_COST, AMMO_COST_BRASS, FARM_GROW_HOURS, FARM_START, KITCHEN_SAVE, SCRAP_TRICKLE } from './data';
 import { FIRE_BURN, burnDown, burning, cookMult, darkMult, fireTick } from './fire';
 import { PATCH_HOURS, PATCH_HP, PATCH_WOOD, REPAIR_HOURS, TRAP_HOURS, TRAP_WOOD, damageMult, duskRoll, homesAtNight, needsPatch, repairCost } from './siege';
@@ -252,6 +253,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     factionsDay(s, Math.floor(s.time / 24), log);
     humFactionsDay(s, Math.floor(s.time / 24), log);
     plantDay(s, log);
+    pastsDay(s, Math.floor(s.time / 24));
     directorDay(s, log);
   }
   travel(s, dt, log);

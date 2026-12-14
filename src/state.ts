@@ -59,6 +59,7 @@ export interface Survivor {
   sleeping?: boolean; // in bed in their quarters (night, no night job, not on watch)
   hum?: number; // hours since they started hearing the Hum (missing: they don't) (hum.ts)
   humTurn?: number; // the game hour tonight when it takes them
+  humSlow?: boolean; // Mercy Ward's runaway patient: their clock runs at half speed (pasts.ts)
 }
 
 export interface Debris {
@@ -137,6 +138,11 @@ export interface GameState {
   gear: GearId[]; // the stash: gear nobody is using
   humSeen?: boolean; // one of yours has heard the Hum (the first time is explained)
   humGiven?: number; // people who hear it you've handed to Mercy Ward
+  pasts?: FactionId[]; // strangers with a past who have come to the gate already, by the faction they ran from (pasts.ts)
+  alarmTrick?: boolean; // you know the Tollmen's car-alarm trick: safer, louder lures that work on the streets too
+  bell?: boolean; // you have the Choir's hand bell: ring it in a fight to pull the Hollows
+  bells?: number; // nights left of the Choir ringing bells outside your fence
+  engineer?: 'kept' | 'back'; // the Grid's runaway engineer: kept here (the plant goes slower) or handed back (faster)
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }

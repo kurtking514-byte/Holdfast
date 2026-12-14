@@ -185,6 +185,9 @@ export interface FactionRecord {
   plantOn?: boolean; // running
   cut?: number; // days left mending a cut feeder: no work on it meanwhile
   cuts?: number; // times someone cut it: they guard the line better
+  beaten?: number; // game hour they last lost a fight with another faction
+  humLost?: number; // game hour one of theirs last walked off to the Hum
+  tells?: number; // the Choir: they tell you where the hordes go, until this game hour
 }
 
 export interface FactionEvent {
@@ -368,7 +371,7 @@ export function canSpare(f: FactionRecord, r: ResourceId): number {
 }
 
 /** Takes up to `want` from a faction's stock; returns what it got. */
-function takeFrom(f: FactionRecord, r: ResourceId, want: number): number {
+export function takeFrom(f: FactionRecord, r: ResourceId, want: number): number {
   const got = Math.max(0, Math.min(want, Math.floor(f.stock[r])));
   f.stock[r] -= got;
   return got;
@@ -726,7 +729,7 @@ export const truced = (s: GameState, a: FactionId, b: FactionId) =>
   s.truces.some((t) => ((t.a === a && t.b === b) || (t.a === b && t.b === a)) && t.until > s.time);
 
 /** Someone who leaves each faction, what they bring, and what they say at your gate. */
-const DEFECTOR: Record<FactionId, { skill: SkillId; gear: Partial<Look>; text: string }> = {
+export const DEFECTOR: Record<FactionId, { skill: SkillId; gear: Partial<Look>; text: string }> = {
   tollmen: {
     skill: 'shooter', gear: { gun: 'shotgun' },
     text: '{name}, a young Tollman, walks up to your gate with their hands up. "I\'m done taking food off scared people. Let me in and I\'ll work. I brought my own gun."',
@@ -954,6 +957,7 @@ function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone:
   const z = cityZone(zone)!;
   const b = battle(s, attacker, defender, zone, help);
   const won = b.won;
+  s.factions[won ? defender : attacker].beaten = s.time; // a beaten faction: some of them lose heart (pasts.ts)
   // Gunfire carries: Hollows head for it over the next days, and they learn the sound of guns
   makeNoise(s, zone, b.shots);
   theDeadRise(s, b.deadA + b.deadD);
@@ -1308,7 +1312,7 @@ export function trade(s: GameState, id: FactionId, i: number, log: Log): void {
 
 // ---------- Enemies ----------
 
-function raid(s: GameState, id: FactionId, log: Log): void {
+export function raid(s: GameState, id: FactionId, log: Log): void {
   const d = FACTIONS[id];
   if (id === 'tollmen') {
     const food = Math.min(30, Math.floor(s.res.food * 0.25));

@@ -22,6 +22,7 @@ import { W, moraleAll } from './wellbeing';
 import { hearGuns } from './director';
 import { hearerHome } from './hum';
 import { PLANT, plantOn } from './plant';
+import { choirBells } from './pasts';
 
 type Log = (msg: string) => void;
 
@@ -173,6 +174,7 @@ export function duskRoll(s: GameState, log: Log): void {
   else if (s.weather.kind === 'rain') chance *= 0.7; // they hear less
   if (seasonOf(s) === 'winter') chance *= 0.8; // slow in the cold
   if (plantOn(s)) chance *= PLANT.RESTLESS; // the plant is running: the Hollows are restless
+  chance += choirBells(s, log); // the Choir ringing bells outside the fence
   if (Math.random() >= chance) return;
   const size = gatherNear(s, SITE_POS[s.site], people, fires);
   if (size < 2) {
@@ -362,6 +364,7 @@ export function startAttack(s: GameState): ZoneState {
   const materials = Math.min(30, Math.floor(s.res.materials));
   const wood = Math.min(Z.WOOD_BASE, Math.floor(s.res.wood));
   const z = makeZone(def, team, materials, { ...attackMemory(s, def, fightWeather(s)), wood });
+  z.bell = !!s.bell;
   z.store = { left: Math.max(0, Math.floor(s.res.ammo) - ammo), taken: 0, each: AMMO_EACH };
   if (ammo > 0) z.stance = 'loud'; // guns out: it's your own fence
   // The boarded-up gaps: barricades they have to break down

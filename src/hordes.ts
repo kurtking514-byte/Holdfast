@@ -58,6 +58,8 @@ const DRIFT_FAR = 5; // ...and no further
 const ROAD_PULL = 2; // a place on the highway or the main roads is twice as likely to be next
 export const LURE_NOISE = 10; // a loud trip: like fifty shots
 const LURE_CAUGHT = 0.35; // the chance the lure is caught, with a horde right there
+const ALARM_CAUGHT = 0.08; // with the Tollmen's trick: a car alarm on a timer, and they're long gone when it goes off
+const ALARM_LOUD = 1.5; // and it's louder: a car alarm carries further than pots and a horn
 const GATHER = 1.5; // on the last stretch, Hollows from the streets it pulls along for each person at the place it's going
 const SEE_FROM_BASE = 3; // map cells: close enough for your people to see it without a radio
 
@@ -76,6 +78,7 @@ export const radioOn = (s: GameState) => s.buildings.some((b) => b.built && BUIL
  * someone at the base who hears the Hum feeling it near, or coming their way. */
 function knownBy(s: GameState, h: Horde): 'radio' | 'see' | 'hum' | null {
   if (radioOn(s)) return 'radio';
+  if ((s.factions.choir.tells ?? 0) > s.time && !s.factions.choir.gone) return 'radio'; // the Choir tell you, as thanks (pasts.ts)
   const b = SITE_POS[s.site];
   const d = Math.hypot(h.x - b.x, h.y - b.y);
   if (d <= SEE_FROM_BASE) return 'see';
@@ -389,12 +392,12 @@ function strike(s: GameState, h: Horde, from: { x: number; y: number }, log: Log
 
 /** A loud trip got there: the noise goes up, the hordes turn, and the one making it may be caught. */
 export function lureArrive(s: GameState, zone: string, ids: number[], log: Log): number[] {
-  s.noise[zone] = (s.noise[zone] ?? 0) + LURE_NOISE;
+  s.noise[zone] = (s.noise[zone] ?? 0) + LURE_NOISE * (s.alarmTrick ? ALARM_LOUD : 1);
   aimHordes(s, log, false);
   const z = targetPos(s, zone);
   const near = z && s.hordes.some((h) => Math.hypot(h.x - z.x, h.y - z.y) <= 1);
   const caught: number[] = [];
-  if (near) for (const id of ids) if (Math.random() < LURE_CAUGHT) caught.push(id);
+  if (near) for (const id of ids) if (Math.random() < (s.alarmTrick ? ALARM_CAUGHT : LURE_CAUGHT)) caught.push(id);
   theDeadRise(s, caught.length);
   return caught;
 }

@@ -61,7 +61,9 @@ export function plantDay(s: GameState, log: Log): void {
     return;
   }
   if (f.hungry > 0 || spare(s, 'grid') < PLANT.HANDS) return; // everyone's needed elsewhere
-  const put = Math.min(PLANT.DAY, Math.max(0, f.stock.materials - f.people * PLANT.KEEP));
+  // Without their engineer (you kept them) they're slow; with them back, quicker (pasts.ts)
+  const pace = s.engineer === 'kept' ? 0.5 : s.engineer === 'back' ? 1.5 : 1;
+  const put = Math.min(PLANT.DAY * pace, Math.max(0, f.stock.materials - f.people * PLANT.KEEP));
   if (put <= 0) return;
   const before = plantDone(s);
   f.stock.materials -= put;

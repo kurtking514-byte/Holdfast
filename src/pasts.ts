@@ -1,0 +1,194 @@
+// Strangers with a past (step 14a). Each faction has someone who runs from it, and each carries a
+// piece of the story: a secret about how their people deal with the Hollows or the Hum. They come
+// because of something that happened to their faction (beaten in a fight, starving, the Hum taking
+// their own, the plant nearly running), not at random, and each only once. You keep them (and learn
+// what they know, and anger the ones they ran from), hand them back (and be thanked), or send them on.
+
+import { GameState, makeSurvivor } from './state';
+import { DEFECTOR, FACTIONS, FactionId, FACTION_IDS, loseOne, moodChange, moodOf, nameIn, raid, takeFrom } from './factions';
+import { W, moraleAll } from './wellbeing';
+import { aimHordes } from './hordes';
+import { HUM_NOTES } from './story';
+import { PLANT, plantDone } from './plant';
+import type { Stranger } from './strangers';
+
+type Log = (msg: string) => void;
+
+export const PAST = {
+  FROM_DAY: 6,
+  CHANCE: 0.3, // a day, while what drives them out holds
+  RECENT: 72, // hours: a fight lost, or one of theirs taken by the Hum, this recently
+  ANGER: -15, // keeping someone who ran from them
+  THANKS: 20, // handing them back
+  TOLL_PAY: 15, // ammo the Tollmen pay for their deserter
+  BELL_NIGHTS: 3, // the Choir ring bells outside your fence this many nights
+  BELL_DRAW: 0.2, // and each of those nights a night attack is this much likelier
+  TELLS_DAYS: 10, // the Choir tell you where the hordes go for this long
+  ENGINEER_SLOW: 0.5, // the Grid work this fast on the plant without their engineer
+  ENGINEER_FAST: 1.5, // and this fast with them back
+  ENGINEER_BOOST: 100, // materials of work the engineer gets done in their first days back
+};
+
+/** Who they are, what they say at the gate, and what they know. */
+const WHO: Record<FactionId, { title: string; text: string; keep: string; give: string }> = {
+  tollmen: {
+    title: 'A Tollmen deserter',
+    text: '{name}, a Tollman, comes to your gate with a rifle held over their head. "I\'m done. You know how they keep the bridge? Car alarms. Set one off on a timer and walk away, and every Hollow for blocks goes to it. They drive the hordes onto whoever they don\'t like. I can show you how."',
+    keep: 'Keep them: you learn the trick. Your lures get safer and louder, and work on the Hollows in the streets too, onto a rival if you like. The Tollmen will come for you over it.',
+    give: `Hand them back: the Tollmen pay you ${15} ammo and trust you more.`,
+  },
+  choir: {
+    title: 'A Choir runaway with a hand bell',
+    text: '{name} slipped away from the Lantern Choir and stands at your gate, a brass hand bell wrapped in a rag so it can\'t ring. "This is how they lead them. Ring it and they turn and come, like sleepers to a voice. I don\'t want to lead them any more."',
+    keep: 'Keep them: the bell is yours. Ring it in a fight to pull the Hollows to whoever rings it. The Choir will ring bells outside your fence for it.',
+    give: 'Hand them back: the Choir trust you, and tell you where the hordes are heading for the next days.',
+  },
+  mercy: {
+    title: 'A Mercy Ward "patient"',
+    text: '{name} is at your gate in a hospital gown, with a cut strap still on one wrist. "I got out of Ward 3. I hear it, the Hum. I\'ve heard it for weeks, and I haven\'t turned. They want to know why. So do I."',
+    keep: 'Keep them: they hear what the Hollows hear, and their clock runs at half speed. But it still runs.',
+    give: 'Hand them back: Mercy Ward\'s cure research moves on, with a new page of what they find.',
+  },
+  grid: {
+    title: 'A Grid engineer',
+    text: '{name} is at your gate in a Grid vest, with a tool bag and a ring binder of wiring plans. "I ran. They\'re going to restart the plant, and I think that\'s what makes the Hum louder. I\'ve seen the meters on the north line. Nobody listens."',
+    keep: 'Keep them: without their engineer, the Grid work on the plant at half speed.',
+    give: 'Hand them back: the Grid like you for it, and restart the plant sooner.',
+  },
+};
+
+/** What drives someone out of each faction now. */
+function driven(s: GameState, id: FactionId): boolean {
+  const f = s.factions[id];
+  const recent = (t?: number) => t !== undefined && s.time - t <= PAST.RECENT;
+  switch (id) {
+    case 'tollmen': return f.hungry > 0 || recent(f.beaten);
+    case 'choir': return f.hungry > 0 || !!f.cold || recent(f.humLost);
+    case 'mercy': return (f.hum?.length ?? 0) > 0; // someone in Ward 3 gets out
+    case 'grid': return plantDone(s) >= 0.4 && !f.plantOn; // close enough to scare the one who knows
+  }
+}
+
+/** Once a day, at midnight: someone with a past may come to your gate. */
+export function pastsDay(s: GameState, day: number): void {
+  if (day + 1 < PAST.FROM_DAY || s.stranger || s.event) return;
+  const done = (s.pasts ??= []);
+  const ready = FACTION_IDS.filter((id) => !done.includes(id) && !s.factions[id].gone && s.factions[id].people > 2 && driven(s, id));
+  if (!ready.length || Math.random() >= PAST.CHANCE) return;
+  const id = ready[Math.floor(Math.random() * ready.length)];
+  done.push(id);
+  const def = DEFECTOR[id];
+  const v = makeSurvivor(s, def.skill);
+  Object.assign(v.look, def.gear);
+  v.morale = 70;
+  if (id === 'mercy') {
+    v.hum = 24 * 14; // two weeks of it, at half speed: about where anyone else would be after a week
+    v.humSlow = true;
+  }
+  loseOne(s, id); // they left
+  s.stranger = { v, how: '', past: id };
+}
+
+export const pastTitle = (st: Stranger) => WHO[st.past!].title;
+export const pastText = (st: Stranger) => WHO[st.past!].text.replace('{name}', st.v.name);
+
+/** Can you hand them back? Only to a faction you know how to find, that will talk to you. */
+export function canHandBack(s: GameState, id: FactionId): boolean {
+  const f = s.factions[id];
+  return f.met && !f.gone && moodOf(f.score) !== 'Hostile';
+}
+
+/** The three choices, with what each does. */
+export function pastChoices(s: GameState, st: Stranger): { label: string; hint: string; ok: boolean }[] {
+  const w = WHO[st.past!];
+  const name = nameIn(st.past!);
+  return [
+    { label: 'Keep them', hint: w.keep, ok: true },
+    { label: `Hand them back to ${name}`, hint: canHandBack(s, st.past!) ? w.give : `${w.give} (You'd need to know ${name}, and not be at war with them.)`, ok: canHandBack(s, st.past!) },
+    { label: 'Send them on', hint: 'Turn them away: they walk on, and take what they know with them.', ok: true },
+  ];
+}
+
+/** 0: keep them, 1: hand them back, 2: send them on. */
+export function answerPast(s: GameState, choice: number, log: Log): void {
+  const st = s.stranger;
+  if (!st?.past) return;
+  const id = st.past;
+  const f = s.factions[id];
+  const d = FACTIONS[id];
+  const v = st.v;
+  if (choice === 1 && !canHandBack(s, id)) return;
+  s.stranger = null;
+  if (choice === 2) {
+    log(`🚶 You sent ${v.name} on. They walked off down the road with what they know.`);
+    return;
+  }
+  if (choice === 1) {
+    f.people++;
+    moodChange(s, id, PAST.THANKS, log);
+    switch (id) {
+      case 'tollmen': {
+        const got = takeFrom(f, 'ammo', PAST.TOLL_PAY);
+        s.res.ammo += got;
+        log(`${d.icon} The Tollmen came for ${v.name} and paid you ${Math.floor(got)} ammo. Nobody saw ${v.name} again.`);
+        break;
+      }
+      case 'choir':
+        f.tells = s.time + PAST.TELLS_DAYS * 24;
+        log(`${d.icon} The Choir walked ${v.name} home, singing. For the next ${PAST.TELLS_DAYS} days they'll tell you where the hordes are heading.`);
+        aimHordes(s, log, false); // and what they know now, they tell you now
+        break;
+      case 'mercy': {
+        log(`${d.icon} Mercy Ward took ${v.name} back to Ward 3.`);
+        const n = s.humGiven ?? 0;
+        s.humGiven = n + 1;
+        const note = HUM_NOTES[n];
+        if (note && !s.notes.includes(note.id)) {
+          s.notes.push(note.id);
+          log(`${d.icon} Their cure research moves on. They sent back a page of what they've found: it's in the Journal.`);
+        }
+        break;
+      }
+      case 'grid':
+        s.engineer = 'back';
+        f.plant = Math.min(PLANT.COST - 1, (f.plant ?? 0) + PAST.ENGINEER_BOOST);
+        log(`${d.icon} The Grid took ${v.name} back. Work on the plant picks up.`);
+        break;
+    }
+    return;
+  }
+  // Keep them
+  s.survivors.push(v);
+  moraleAll(s, W.JOINED);
+  log(`🚶 ${v.name} is in.`);
+  moodChange(s, id, PAST.ANGER, log, false);
+  switch (id) {
+    case 'tollmen':
+      s.alarmTrick = true;
+      log('🚨 You know the car-alarm trick now: lures are louder and safer, and pull the Hollows from the streets too, onto anyone you like.');
+      moodChange(s, 'tollmen', -15, log, false);
+      if (f.met) raid(s, 'tollmen', log); // they come for their secret
+      break;
+    case 'choir':
+      s.bell = true;
+      s.bells = PAST.BELL_NIGHTS;
+      log('🔔 The hand bell is yours. Ring it in a fight to pull the Hollows to whoever rings it.');
+      break;
+    case 'mercy':
+      log('🎧 They hear the Hum, slower than anyone you\'ve seen. They hear what the Hollows hear.');
+      break;
+    case 'grid':
+      s.engineer = 'kept';
+      log('⚡ Without their engineer, the Grid will be slow with the plant.');
+      break;
+  }
+}
+
+/** At dusk, after you kept the Choir's runaway: bells outside your fence, calling the Hollows. */
+export function choirBells(s: GameState, log: Log): number {
+  if (!s.bells || s.factions.choir.gone) return 0;
+  s.bells--;
+  s.noise.base = (s.noise.base ?? 0) + 2;
+  log('🔔 Bells in the dark outside the fence, slow and patient. The Choir want their bell back, and they\'re calling the Hollows to your gate.');
+  return PAST.BELL_DRAW;
+}

@@ -30,6 +30,7 @@ import { skyText } from './weather';
 import { BED_FROM, BED_TO, Survivor, clearHours, quartersOf, touches } from './state';
 import { STAGE_TEXT, humStage, moonless, takers } from './hum';
 import { PLANT, cutCaught, plantDone } from './plant';
+import { pastChoices, pastText, pastTitle } from './pasts';
 import { DARK_MULT, FIRE_BURN, FIRE_REACH, WOODEN, litAt, rainedOut } from './fire';
 import { TREE_WOOD, burningWoods, woodsText } from './woods';
 import { nestText, nestsText } from './nests';
@@ -553,10 +554,11 @@ function nearText(s: GameState): string {
 
 /** The lure: a loud trip that turns the hordes toward a place. Only once you know of a horde. */
 function lureHint(s: GameState): string {
+  if (s.alarmTrick) return '<p class="hint">📢 Lure: send someone to rig a car alarm here on a timer, the Tollmen\'s way. Any horde in town turns toward it, and the Hollows in the streets come to it over the next days, onto whoever is there. They\'re long gone when it goes off, nearly always.</p>';
   return anyHordeKnown(s) ? '<p class="hint">📢 Lure: send someone fast to make a racket here. Any horde in town will turn toward it. If one is right there when they do it, they may not get away.</p>' : '';
 }
 function lureButton(s: GameState, zone: string): string {
-  if (!anyHordeKnown(s)) return '';
+  if (!anyHordeKnown(s) && !s.alarmTrick) return '';
   const ok = !s.trip && !s.quiet && s.survivors.some((v) => !v.away);
   return `<button class="btn" data-action="lure" data-zone="${zone}" ${ok ? '' : 'disabled'}>📢 Lure</button>`;
 }
@@ -680,6 +682,7 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean, fireMode = fa
       <button class="btn${quiet ? '' : ' loud'}" data-action="stance">${quiet ? '🔪 Quiet' : '🔫 Loud'}</button>
       <button class="btn${barricadeMode ? ' primary' : ''}" data-action="barricade" ${z.materials >= Z.BARRICADE_COST || barricadeMode ? '' : 'disabled'}>🧱 ${z.materials}</button>
       ${torch}
+      ${z.bell ? `<button class="btn${z.ring ? ' primary' : ''}" data-action="ring" ${z.ring ? 'disabled' : ''}>🔔</button>` : ''}
       ${z.base ? '' : `<button class="btn" data-action="fall-back">↩ Fall back</button>
       <button class="btn${leave ? ' primary' : ''}" data-action="leave" ${leave ? '' : 'disabled'}>Leave</button>`}
     </div>
@@ -886,6 +889,13 @@ export function attackReportHtml(r: AttackReport): string {
 
 /** A meeting or a demand: you have to answer before time goes on. */
 export function eventHtml(s: GameState): string {
+  if (s.stranger?.past) {
+    const choices = pastChoices(s, s.stranger);
+    return `<div class="sheet-head"><b>🚶 ${pastTitle(s.stranger)}</b></div>
+    <p>${pastText(s.stranger)}</p>
+    ${choices.map((c) => `<p class="hint">${c.hint}</p>`).join('')}
+    <div class="row">${choices.map((c, i) => `<button class="btn${i === 0 ? ' primary' : ''}" data-action="answer" data-choice="${i}" ${c.ok ? '' : 'disabled'}>${c.label}</button>`).join('')}</div>`;
+  }
   if (s.stranger) {
     return `<div class="sheet-head"><b>🚶 Someone at the gate</b></div>
     <p>${strangerText(s)}</p>

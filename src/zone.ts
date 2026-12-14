@@ -152,6 +152,8 @@ export interface ZoneState {
   stance: Stance;
   selected: Set<number>;
   alarm: { x: number; y: number; t: number; pulse: number } | null;
+  bell?: boolean; // the squad has the Choir's hand bell (pasts.ts)
+  ring?: { id: number; t: number; pulse: number } | null; // someone is ringing it: the Hollows come to them
   result: null | 'left' | 'wiped' | 'held' | 'dawn'; // held: every Hollow at the base is down; dawn: the rest drift off
   base: boolean; // a fight at your own base
   dawnIn: number; // seconds until the sky greys (base fights)
@@ -1800,6 +1802,18 @@ export function tickZone(z: ZoneState, dt: number): void {
     }
     if (z.alarm.t <= 0) z.alarm = null;
   }
+  if (z.ring) {
+    // The bell goes where its ringer goes: the Hollows turn toward it like sleepers to a voice
+    const f = z.squad.find((x) => x.id === z.ring!.id);
+    z.ring.t -= dt;
+    z.ring.pulse -= dt;
+    if (!f || z.ring.t <= 0) z.ring = null;
+    else if (z.ring.pulse <= 0) {
+      z.ring.pulse = 2;
+      sfx(z, 'bell', f);
+      noise(z, f.x, f.y, Z.NOISE_BELL);
+    }
+  }
   for (const e of z.fx) e.t += dt;
   z.shake = Math.max(0, z.shake - dt * 2.5);
   z.fx = z.fx.filter((e) => e.t < e.life);
@@ -2081,6 +2095,16 @@ function moveGroup(z: ZoneState, group: Fighter[], tx: number, ty: number, only?
     f.path = path ?? [];
     if (!path) f.order = null;
   }
+}
+
+/** The one selected (or the first of the squad) rings the Choir's bell where they stand. */
+export function ringBell(z: ZoneState): string | null {
+  if (!z.bell || z.ring) return null;
+  const f = z.squad.find((x) => z.selected.has(x.id)) ?? z.squad[0];
+  if (!f) return null;
+  z.ring = { id: f.id, t: Z.BELL_TIME, pulse: 0 };
+  z.log.push(`${f.name} rings the Choir's bell. Every Hollow that hears it turns toward them.`);
+  return f.name;
 }
 
 /** Everyone selected runs for the way out. */

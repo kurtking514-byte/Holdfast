@@ -1199,8 +1199,12 @@ We build in small slices so there's always something you can play and test.
      more people hear the Hum, the clock runs faster and the Hollows are restless, everywhere.
      It's loud and lit, and draws the Hollows to the plant. Send the Grid materials, or cut the
      north feeder at night to set them back. Step 13 is done.*
-   - **Next:** step 14, strangers, reputation and spies (section 14.6).
 14. **Strangers, reputation and spies** (14.6).
+   - *14a done: a stranger with a past from each faction, who comes when something goes wrong
+     for them: a Tollmen deserter with the car-alarm trick, a Choir runaway with a hand bell, a
+     Mercy Ward patient who hears the Hum and hasn't turned, a Grid engineer who fears the
+     plant. Keep them, hand them back, or send them on (section 14.6, "How step 14 was built").*
+   - **Next:** 14b, reputation that spreads.
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
     squads, stashes and rescues (14.7).
 16. **People and life at the base** (14.8).
@@ -2369,6 +2373,45 @@ back as your spy.
 - **Double agents:** a caught spy can be fed false information, like a fake supply run that
   sends a faction into a trap.
 - **Factions spy on each other too.** You may only hear about it when one of them falls.
+
+#### How step 14 was built
+
+Step 14 comes in parts: strangers with a past (14a), reputation that spreads (14b), then spies
+both ways, double agents, and trading what a stranger knows (14c).
+
+**14a: strangers with a past** (new file `src/pasts.ts`).
+
+- **When they come:** from day 6, once a day there's a 30% chance, but only while something has
+  gone wrong for their faction. Each comes once a game, from a faction that isn't gone and has more
+  than 2 people. They leave their faction when they set out (one fewer of them).
+  - the **Tollmen deserter:** the Tollmen are starving, or lost a fight in the last 3 days;
+  - the **Choir runaway:** the Choir are starving or freezing, or the Hum took one of theirs in
+    the last 3 days;
+  - the **Mercy Ward patient:** someone is locked up in Ward 3 (they got out);
+  - the **Grid engineer:** the plant is 40% repaired and not running yet.
+- **At the gate** you get three choices. Keeping them angers the ones they ran from (15 less), and
+  handing them back makes them like you 20 more (only if you've met them and aren't at war).
+  Sending them on does nothing.
+
+| Stranger | Keep them | Hand them back |
+|---|---|---|
+| **Tollmen deserter** (Shooter) | You learn the car-alarm trick: a lure is half again as loud, and only 8% of lures are caught instead of 35%. You can lure without knowing of a horde, because the noise pulls the Hollows in the streets too, onto whoever is there, a rival included. The Tollmen like you 15 less again and raid you at once | The Tollmen pay 15 ammo from their own stock |
+| **Choir runaway** (Scout) | The hand bell: a 🔔 button in every fight. Whoever is selected rings it for 12 seconds, and the Hollows go to them wherever they move. For 3 nights the Choir ring bells outside your fence: night attacks 20% likelier, and noise at your base for the hordes | For 10 days the Choir tell you where every horde is going, like a radio |
+| **Mercy Ward patient** (Medic) | Hears the Hum (two weeks in, but their clock runs at half speed): they warn of attacks and hordes and hear crawlers, and one night it still takes them | Mercy Ward's next page of research (the same three notes as handing over someone who hears it) |
+| **Grid engineer** (Builder) | The Grid work on the plant at half speed | The Grid get 100 materials of work done at once, and work half again as fast |
+
+- **Tests:** the bot over 60 days at each site, keeping everyone (it never meets the factions):
+  2 to 4 of the 4 came, between day 17 and day 43. Keeping the engineer slowed the plant: it ran
+  on days 44 to 54, against 43 to 44 before. The Choir's bells rang 3 nights after the runaway
+  stayed.
+
+**14b: reputation that spreads** (next). How you treat people (helping, raiding, handing
+people over, keeping runaways) builds a name. Strangers and newcomers arrive friendlier or more
+suspicious, some as spies.
+
+**14c: spies** (after that). Your spies in factions, theirs at your base, double agents,
+factions spying on each other, and a stranger with a past sent back as your spy, or what they
+know traded to a rival.
 
 ### 14.7 Power, travel and the city (step 15)
 

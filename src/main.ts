@@ -3,6 +3,7 @@
 import { answerStranger } from './strangers';
 import { darkest, giveHearer, humLevel } from './hum';
 import { helpPlant, plantOn } from './plant';
+import { answerPast } from './pasts';
 import './style.css';
 import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId } from './data';
 import {
@@ -26,7 +27,7 @@ import {
   fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml,
 } from './ui';
 import { FactionId, FACTIONS, afterAttack, answerEvent, completeRequest, factionAt, factionsAfterFight, guardsFor, trade } from './factions';
-import { ZoneState, canLeave, fallBack, makeZone, tapZone, tickZone } from './zone';
+import { ZoneState, canLeave, fallBack, makeZone, ringBell, tapZone, tickZone } from './zone';
 import { Z, isNight, undeadMix } from './zones';
 import { afterFightDirector, planFight } from './director';
 import { makeNoise } from './hollows';
@@ -287,6 +288,12 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (FACTIONS[id] && s.factions[id].met) mode = { kind: 'faction', id };
   },
   answer: (el) => {
+    if (s.stranger?.past) {
+      answerPast(s, Number(el.dataset.choice), toast);
+      mode = { kind: 'none' };
+      saveNow();
+      return;
+    }
     if (s.stranger) {
       answerStranger(s, el.dataset.choice !== '1', toast);
       mode = { kind: 'none' };
@@ -446,6 +453,9 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   barricade: () => {
     if (fight) fight.fire = false;
     if (fight) fight.barricade = !fight.barricade;
+  },
+  ring: () => {
+    if (fight) ringBell(fight.z);
   },
   'fall-back': () => {
     if (fight) fallBack(fight.z);
@@ -657,6 +667,7 @@ function startFight(): void {
     gearKind: cz.kind, dropped: (r.dropped ?? []) as GearId[], street: Math.floor(s.wild), weather: fightWeather(s),
     nest: !!r.nest, candles: !!r.nest?.candles, wood: t.wood ?? 0,
   });
+  z.bell = !!s.bell; // the Choir's hand bell goes with the squad
   if (onMap) leaveMap();
   fight = { z, zone: cz.id, barricade: false, fire: false, baseCam: { ...cam } };
   s.tutorialFought = true;
