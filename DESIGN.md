@@ -1014,7 +1014,8 @@ danger level on days 2 to 14, charging the nearest undead with knives (a careles
   them up yet. Undead attacks on the base (sections 2 and 5) will be the main use. Until those exist,
   the city is where you spend them. *Step 12a's attacks didn't fix it: they stay too small.
   12c's hordes use more (the bot ends at 550 to 3,000 ammo, not 1,700 to 4,500), but a big
-  base still never runs short (see "Still to do in step 12").*
+  base still never runs short (see "Still to do in step 12"). 12e: people grab only 16 rounds
+  each in the night and big crowds cost more of them; the bot ends at 120 to 1,800.*
 
 ### An installable phone app (9e)
 
@@ -1171,8 +1172,12 @@ We build in small slices so there's always something you can play and test.
      burns one; the factions burn the ones near home, and the Choir leaves candles. Squads carry
      wood and set fires in a fight (a nest, a barricade, open ground). The Fire Trap at the
      fence. Wildfires in the woods past the Sawmill in summer.*
-   - **Next:** what step 12 left open (big bases never falling, the bot stalling at the Gas
-     Station) is under "Still to do in step 12" at the end of "How step 12 was built" (section
+   - *12e done: big crowds at the base fight like a horde: alphas lead them, they carry more
+     brutes and climbers, gather out in the dark and come on all at once, and lean on the fence
+     until it goes down. Shots at Hollows out in the dark mostly miss, and everyone grabs 16
+     rounds, filling up again at the Armory or the HQ. Big bases now lose people.*
+   - **Next:** what step 12 still leaves open (the bot stalling at the Gas Station, and smaller
+     things) is under "Still to do in step 12" at the end of "How step 12 was built" (section
      14.4). Then step 13.
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
 14. **Strangers, reputation and spies** (14.6).
@@ -1694,9 +1699,9 @@ Tests:
 
 #### How step 12 was built
 
-Step 12 comes in four parts: the attacks themselves (12a), then what you build against them
+Step 12 comes in five parts: the attacks themselves (12a), then what you build against them
 (12b: barricades, traps, night watch), then the big hordes that roam the city (12c), then nests
-and fire as a weapon (12d).
+and fire as a weapon (12d), then making a big crowd dangerous to a big base (12e).
 
 **12a: the Hollows come for the base** (new file `src/siege.ts`).
 
@@ -1719,6 +1724,7 @@ and fire as a weapon (12d).
   - the map is your base: its buildings (their own pictures, solid, cover), crops, rubble,
     trees, burning fire barrels that light the dark, and open ground outside the fence;
   - everyone at home fights from where they were, taking up to 24 rounds each from the stores
+    (16 since 12e, with more at the Armory or the HQ)
     (guns out from the start) and up to 30 materials for barricades. Nothing leaves the stores
     until it's over, so a save mid-fight is from before it;
   - the Hollows keep catching the scent of the living and come on, through the gaps;
@@ -1955,14 +1961,76 @@ Tests:
   brute on the east side ("A fire trap goes up under them!", "A brute is burning!"). The
   Sawmill glowing and smoking on the city map, with the horde it drove out.
 
+**12e: a big crowd is a horde, not just more Hollows** (`src/siege.ts`, `src/zone.ts`,
+`src/hordes.ts`).
+
+Before this, a horde of 140 against 50 armed people at the fence cost them nobody. Traced
+second by second, the Hollows came at the fence a few at a time, so only 4 or 5 people were
+shooting at any moment, and every shot hit, even in the dark. A crowd of 70 pouring in at once
+was still shot down in 6 seconds, because each person carried 24 rounds and nobody ran dry.
+More Hollows wasn't the answer: by day 70 the bot's bases have killed nearly every Hollow in the
+streets. So the fight itself changed:
+
+- **A crowd of 25 or more** (a horde, or a big night's gathering) is led by **alphas**: one, and
+  one more for every 40, spread through it. It carries **more of the hard kinds**, in place of
+  plain shamblers: the bigger the crowd, the more, up to about 90. A crowd that big has about 20
+  more brutes in every 100, 16 more climbers and 9 more runners than a small one.
+- **It gathers, then comes on all at once.** For 12 seconds it gathers out in the dark in the
+  middle of each side it came from, and noise doesn't pull it apart (only seeing someone does).
+  Then a howl goes up and every one of them comes on at a run toward one place: whoever they
+  smell (a random person at the base). "A big crowd is gathering out in the dark, an alpha among
+  them. When they come, they'll come all at once."
+- **40 or more lean on the fence.** A stretch of fence takes 40 bashing (a crowd pushes harder
+  than the same number one at a time), and a Hollow plans its way in through it as if it were
+  8 steps of open ground. A stretch pushed down is a gap after the fight; idle hands stand it
+  back up for 6 wood (2 hours), and then it's fence again, not a gap to board.
+- **Too many for the ground outside:** one side of the base only has room for about 100.
+  Before, the rest were lost. Now they come up out of the dark behind the first, 12 every 4
+  seconds as room clears. Any still waiting at dawn go back to the streets.
+- **Shooting in the dark:** at night you can only aim at what's in the light, the same light
+  the fight map draws: the glow round each of your people (4.5 tiles), a fire barrel or a lit
+  window (3.2), anything burning (2.5). A Hollow out past every light is a shape, hit 25% of the
+  time (plus the shooter's aim) instead of 85%. This is true of every night fight, in the city
+  too.
+- **16 rounds each:** at the alarm everyone grabs a magazine and some loose rounds, not 24.
+  The rest stays in the stores. Anyone with 2 rounds or fewer who stands next to the Armory or
+  the HQ fills up again from them ("Send them to the Armory or the HQ for more"). The auto fight
+  doesn't do this (everyone holds where they stand); a player can.
+- **On the way in**, a horde headed for a place full of people pulls the Hollows from the streets
+  round it along too: 1.5 for each person there (none if you've gone quiet). In practice the
+  streets are nearly empty by the time bases are big, so this adds little.
+- **The factions' homes:** a crowd of 25 or more bites half as often again at their gate.
+- **The morning report** says how many stretches of fence went down.
+
+**How it was tested** (the bot, `runBase`, and single fights replayed many times on copies of
+the same 4 bases of 43 to 54 people, two sides, a crowd of 140):
+
+| What changed | People killed by a crowd of 140 (average) |
+| --- | --- |
+| Before 12e | 0 |
+| Alphas, harder kinds, the rush, the fence | 0.1 |
+| ...and shots in the dark miss | 0.4 to 0.8 |
+| ...and the crowd gathers first | 0.8 to 1.6 (from one side) |
+| ...with 16 rounds each instead of 24 | 1.3 (12 rounds: 7.2) |
+
+Firing faster or slower made almost no difference; how many rounds each person had made all the
+difference (a base with 10 each lost 14 to 17 every time). Crowds of 40 to 80 still cost a base
+of 45 nobody.
+
+- **The bot, 12 runs of 70 days** (4 at each site): crowds of 100 or more against 40 to 55
+  people cost nobody 4 times in 5, and 2 to 17 people the other time (one night, 17 of 41).
+  Mid-sized bases (28 to 32 people) facing 75 to 127 lost 2 to 8. Deaths at the fence over a
+  whole run: 0 to 27 (before: 0 to 5). Ammo at the end: 120 to 1,800 (before: 550 to 3,000).
+  Bases still ended at 16 to 55 people; none fell.
+
 **Still to do in step 12** (what's left open):
 
-- **What 12c and 12d left open:**
-  - **Big bases still never fall.** A horde of 140 against 50 armed people at the fence costs
-    them nobody: they fire about 1.5 rounds a kill, and the bot's stockpiles end at 550 to
-    3,000 ammo. Attack size alone can't fix it. It needs the fight itself to push back on a
-    big, well-armed base (tougher kinds in a horde, an alpha leading it, climbers over the
-    fence), not just more Hollows.
+- **What 12c to 12e left open:**
+  - **Big bases can lose people now, but none fell in testing.** The worst night took 17 of
+    41. If it's still too easy in play, the next things to try: fewer rounds each (12 is much
+    harder), or crowds that also come from more sides.
+  - **The auto fight never refills at the Armory:** everyone holds where they stand. A player
+    who sends people back for rounds will do better than the bot.
   - **Luring with bells** waits for the Choir runaway's hand bell (14.6). For now the lure is
     a loud trip.
   - **The bot sometimes stalls at the Gas Station:** 2 or 3 bases in 12 get stuck at 3 to 5
@@ -1977,7 +2045,7 @@ Tests:
 - **Keep to the rules in 14.1:** the factions live by the same rules as you, with real
   people and supplies.
 
-**Testing it** (how 12a to 12d were checked):
+**Testing it** (how 12a to 12e were checked):
 
 - Run the dev server and open the game in the browser. In the browser console, the game's
   files can be loaded directly, for example `await import('/src/preview/bot.ts')`.
@@ -1989,6 +2057,10 @@ Tests:
 - To look at a base on screen, write its state to the save (`holdfast-save-v1` in
   localStorage) and reload. Block saving first, or the game saves over it as the page closes.
   `window.game()` and `window.zone()` give the running game and fight.
+- To replay one fight many times: play a base with `runBase`, then for each try take a copy of
+  its state (`structuredClone`), set `s.attack`, and run `startAttack` and `tickZone` from
+  src/siege.ts and src/zone.ts. The numbers in `Z` (src/zones.ts) can be changed from the
+  console between tries.
 
 ### 14.5 The Hum gets closer (step 13)
 

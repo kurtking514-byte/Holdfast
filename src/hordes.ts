@@ -10,7 +10,7 @@ import { BUILDINGS } from './data';
 import type { GameState } from './state';
 import { SITE_POS, cityZone, the } from './city';
 import { FACTIONS, FACTION_IDS, FactionId, factionAt, nameIn, newsOf } from './factions';
-import { isCalm, siege, theDeadRise } from './hollows';
+import { fromStreets, isCalm, siege, theDeadRise } from './hollows';
 import { Side, homeAttack } from './siege';
 import { isNight } from './zones';
 import { HORDE_NEST, startNest } from './nests';
@@ -43,6 +43,7 @@ const MIN_DRAW = 0.8; // below this, nothing draws it: it milling about
 const BREAK_UP = 3; // dusks with nothing to draw it before it breaks up into the streets
 export const LURE_NOISE = 10; // a loud trip: like fifty shots
 const LURE_CAUGHT = 0.35; // the chance the lure is caught, with a horde right there
+const GATHER = 1.5; // on the last stretch, Hollows from the streets it pulls along for each person at the place it's going
 const SEE_FROM_BASE = 3; // map cells: close enough for your people to see it without a radio
 
 /** Where they walk in from: the highway at either end, and the roads from the west. */
@@ -233,6 +234,14 @@ const NEXT: Record<Side, Side[]> = { north: ['east', 'west'], south: ['east', 'w
 function strike(s: GameState, h: Horde, from: { x: number; y: number }, log: Log): void {
   const target = h.target!;
   const gone = () => (s.hordes = s.hordes.filter((o) => o !== h));
+  // The last stretch to a home full of people: the voices and the smell pull in the streets round it too
+  const fid = factionAt(target);
+  const people = target === 'base' ? (s.quiet ? 0 : s.survivors.length) : fid ? s.factions[fid as FactionId].people : 0;
+  const pulled = fromStreets(s, people * GATHER);
+  if (pulled) {
+    h.size += pulled;
+    if (target === 'base' && hordeKnown(s, h)) log(`🧟 On its way in, the horde pulled the Hollows from the streets round you along with it: about ${h.size} of them now.`);
+  }
   if (target === 'base') {
     gone();
     // Tonight's attack: much bigger than the usual, from the way it came
@@ -248,7 +257,6 @@ function strike(s: GameState, h: Horde, from: { x: number; y: number }, log: Log
     } else s.attack = { at: s.time + 0.25, size: h.size, sides, warned: lookout || h.seen, horde: true };
     return;
   }
-  const fid = factionAt(target);
   if (fid) {
     // A faction's home: they hold the gate with what they have
     gone();

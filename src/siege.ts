@@ -5,7 +5,7 @@
 
 import { BUILDINGS, MAP_SIZE } from './data';
 import { GameState, isConcrete, quartersOf, rectOf } from './state';
-import { BaseLayout, Z, ZoneDef, isNight, undeadMix } from './zones';
+import { BaseLayout, UndeadKind, Z, ZoneDef, isNight, undeadMix } from './zones';
 import { fromStreets, isCalm, makeNoise, theDeadRise } from './hollows';
 import { FACTIONS, FACTION_IDS, FactionId, nameIn, newsOf } from './factions';
 import { cityZone, the } from './city';
@@ -35,6 +35,12 @@ const SIZE_PER_FIRE = 0.6;
 export const DAWN_SECONDS = 240; // a base fight lasts until dawn: about four minutes
 const CLAW_FULL = 60; // seconds of clawing (one shambler) that wreck a building
 export const DAMAGE_MAX = 0.9; // a building can be wrecked to this, never quite gone
+// A big crowd at the fence (a horde, or a big night's gathering) is more than more of the same
+export const CROWD = 25; // this many and they come on at a run, with an alpha leading them
+const ALPHA_EVERY = 40; // and one more alpha for every this many
+const LEANS = 40; // this many and they lean on the fence until it goes down
+const TOUGH_PER = 1 / 150; // the share of brutes, climbers and runners grows with the crowd...
+const TOUGH_MAX = 0.45; // ...up to this much more
 const GAPS: Record<string, number> = { farmstead: 6, warehouse: 3, gasstation: 4 }; // holes in the fence
 
 export type Side = 'north' | 'east' | 'south' | 'west';
@@ -54,6 +60,7 @@ export interface Gap {
   y: number;
   patch?: number; // boarded up: how much bashing the boards will take (0 or missing: open)
   work?: number; // hours put into boarding it up so far
+  down?: boolean; // a stretch a crowd pushed down: once it's mended, it's fence again
 }
 
 export const PATCH_HP = 45; // boards over a gap: half again a barricade put up in a fight
@@ -229,14 +236,41 @@ export function spawnPoints(def: ZoneDef, n: number, sides: Side[]): { x: number
   return out;
 }
 
+/** All the open ground outside the fence on these sides, where the rest of a big crowd comes up. */
+function edgeGround(def: ZoneDef, sides: Side[]): { x: number; y: number }[] {
+  const W = def.map.length;
+  const out: { x: number; y: number }[] = [];
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+    const near = Math.min(...sides.map((sd) => (sd === 'north' ? y : sd === 'south' ? W - 1 - y : sd === 'west' ? x : W - 1 - x)));
+    if (near < EDGE - 1 && def.map[y][x] === '"') out.push({ x, y });
+  }
+  return out;
+}
+
 /** What the fight remembers from the city: the kinds of Hollows by now, the weather. */
 export function attackMemory(s: GameState, def: ZoneDef, weather: FightWeather): ZoneMemory {
   const a = s.attack!;
   const day = Math.floor(s.time / 24) + 1;
+  const at = spawnPoints(def, a.size, a.sides);
   return {
-    night: true, weather, mix: undeadMix(day, Math.min(3, 1 + Math.floor(day / 15))),
-    spawnAt: spawnPoints(def, a.size, a.sides), dawn: DAWN_SECONDS, street: 0, horde: { every: 0, size: 0 },
+    more: a.size > at.length ? { n: a.size - at.length, at: edgeGround(def, a.sides) } : undefined,
+    night: true, weather, mix: crowdMix(undeadMix(day, Math.min(3, 1 + Math.floor(day / 15))), a.size),
+    spawnAt: at, dawn: DAWN_SECONDS, street: 0, horde: { every: 0, size: 0 },
+    alphas: alphasIn(a.size), rush: a.size >= CROWD, fenceHp: a.size >= LEANS ? Z.FENCE_HP : 0,
   };
+}
+
+/** How many alphas lead a crowd this big (none for a small one). */
+export const alphasIn = (size: number) => (size >= CROWD ? Math.ceil(size / ALPHA_EVERY) : 0);
+
+/**
+ * A big crowd carries more of the hard kinds: the brutes and climbers a whole street of them
+ * picks up on the way, and the runners out in front. Plain shamblers make up the difference.
+ */
+export function crowdMix(mix: Record<UndeadKind, number>, size: number): Record<UndeadKind, number> {
+  const extra = Math.min(TOUGH_MAX, Math.max(0, size - CROWD) * TOUGH_PER, Math.max(0, mix.shambler - 0.2));
+  if (!extra) return mix;
+  return { ...mix, shambler: mix.shambler - extra, brute: mix.brute + extra * 0.45, climber: mix.climber + extra * 0.35, runner: mix.runner + extra * 0.2 };
 }
 
 /** After the fight: what the clawing did to the buildings, as a share of each wrecked. */
@@ -271,7 +305,11 @@ export function defenders(s: GameState): Member[] {
     };
   });
 }
-const AMMO_EACH = 24; // what one person grabs when the alarm goes up
+/**
+ * What one person grabs when the alarm goes up: a magazine and a few loose rounds. The rest stays
+ * in the stores, and anyone who runs dry can fill up again at the Armory or the HQ (zone.ts).
+ */
+export const AMMO_EACH = 16;
 
 /** The fight at the fence, set up and ready to run. */
 export function startAttack(s: GameState): ZoneState {
@@ -284,6 +322,7 @@ export function startAttack(s: GameState): ZoneState {
   const materials = Math.min(30, Math.floor(s.res.materials));
   const wood = Math.min(Z.WOOD_BASE, Math.floor(s.res.wood));
   const z = makeZone(def, team, materials, { ...attackMemory(s, def, fightWeather(s)), wood });
+  z.store = { left: Math.max(0, Math.floor(s.res.ammo) - ammo), taken: 0, each: AMMO_EACH };
   if (ammo > 0) z.stance = 'loud'; // guns out: it's your own fence
   // The boarded-up gaps: barricades they have to break down
   for (const g of s.gaps) {
@@ -327,6 +366,8 @@ export interface AttackReport {
   burned: string[]; // buildings the fire took
   fenceBurned: number; // stretches of fence that burned: new gaps
   traps: number; // fire traps that went off
+  fenceDown: number; // stretches of fence the crowd pushed down: new gaps
+  alphas: number; // alphas that led them
 }
 
 /** The fight is over: who's hurt or gone, what the buildings took, what's left in the stores. */
@@ -335,17 +376,19 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
   z.squad.push(...z.sleepers.map((sl) => sl.f));
   z.sleepers = [];
   // The undead still standing drift back into the streets with the light
-  s.wild += z.zombies.length;
+  const behind = z.more?.n ?? 0; // and the ones that never got up to the fence
+  s.wild += z.zombies.length + behind;
   // What they fired and built with comes out of the stores; the fallen's bullets are lost with them
   const ammoBack = z.squad.reduce((n, f) => n + f.ammo, 0);
   const out = issued.get(z) ?? { ammo: 0, materials: 0, wood: 0 };
-  s.res.ammo = Math.max(0, s.res.ammo - out.ammo + ammoBack);
+  const restocked = z.store?.taken ?? 0; // filled up again at the Armory or the HQ
+  s.res.ammo = Math.max(0, s.res.ammo - out.ammo - restocked + ammoBack);
   s.res.materials = Math.max(0, s.res.materials - out.materials + z.materials);
   s.res.wood = Math.max(0, s.res.wood - out.wood + z.wood);
   const report: AttackReport = {
-    held: z.result === 'held', killed: z.kills, left: z.zombies.length, fallen: z.fallen.map((f) => f.name),
-    bitten: z.squad.filter((f) => f.bitten).map((f) => f.name), wrecked: [], ammoUsed: Math.max(0, out.ammo - ammoBack), broken: 0, bashed: 0,
-    burned: [], fenceBurned: 0, traps: z.sprung.length,
+    held: z.result === 'held', killed: z.kills, left: z.zombies.length + behind, fallen: z.fallen.map((f) => f.name),
+    bitten: z.squad.filter((f) => f.bitten).map((f) => f.name), wrecked: [], ammoUsed: Math.max(0, out.ammo + restocked - ammoBack), broken: 0, bashed: 0,
+    burned: [], fenceBurned: 0, traps: z.sprung.length, fenceDown: 0, alphas: alphasIn(s.attack?.size ?? 0),
   };
   fightersHome(s, z, log);
   // What's left of the boards over the gaps
@@ -358,6 +401,14 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
     else if (g.patch < was) report.bashed++;
   }
   burnedAtBase(s, z, report, log);
+  // Stretches of fence pushed down: new gaps, as with the ones that burned
+  for (let k = 0; k < MAP_SIZE; k++) {
+    for (const [x, y] of [[k, 0], [k, MAP_SIZE - 1], [0, k], [MAP_SIZE - 1, k]]) {
+      if (z.def.map[y + EDGE][x + EDGE] !== 'f' || z.tiles[(y + EDGE) * z.w + x + EDGE] === 'f' || s.gaps.some((g) => g.x === x && g.y === y)) continue;
+      s.gaps.push({ x, y, down: true });
+      report.fenceDown++;
+    }
+  }
   hearGuns(s, z.shots); // the Hollows learn the sound of your guns, here as anywhere
   makeNoise(s, 'base', z.shots); // and the next horde in town hears it
   // The buildings they clawed at
@@ -454,6 +505,7 @@ const HOME_COVER = 0.5; // a bridge, a church, a hospital, a power plant: walls 
 const BITE_ARMED = 0.03; // as for their guards out in the zones (hollows.ts)
 const BITE_KNIFE = 0.12;
 const LOUD_HOME = 8; // an attack this big is heard across town
+const HOME_CROWD = 1.5; // a big crowd (alphas, brutes and all) bites half as often again at their gate
 const HOME_NIGHT = 4; // Hollows a night each defender can face before dawn: the rest drift off, as at your fence
 
 /** Each dusk, each faction's home rolls the same as yours: its people and its fires draw them. */
@@ -490,7 +542,7 @@ export function homeAttack(s: GameState, id: FactionId, n: number, log: Log, hor
       f.stock.ammo -= 2;
       shots += 2;
     } else if (Math.random() < 0.2) left++; // a knife doesn't always finish it
-    if (Math.random() < (armed ? BITE_ARMED : BITE_KNIFE) * HOME_COVER) {
+    if (Math.random() < (armed ? BITE_ARMED : BITE_KNIFE) * HOME_COVER * (n >= CROWD ? HOME_CROWD : 1)) {
       f.people--;
       lost++;
       theDeadRise(s, 1);

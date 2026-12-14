@@ -387,8 +387,14 @@ export function tick(s: GameState, dt: number, log: Log): void {
         g.work = (g.work ?? 0) + amount;
         if (g.work < PATCH_HOURS) return;
         s.res.wood -= PATCH_WOOD;
-        g.patch = PATCH_HP;
         g.work = 0;
+        if (g.down) {
+          // A stretch they pushed down: stood back up and wired, it's fence again
+          s.gaps = s.gaps.filter((o) => o !== g);
+          log(`🪵 A stretch of fence the Hollows pushed down is standing again. ${s.gaps.filter(needsPatch).length || 'No'} gaps left open.`);
+          return;
+        }
+        g.patch = PATCH_HP;
         log(`🪵 A gap in the fence is boarded up. ${s.gaps.filter(needsPatch).length || 'No'} left open.`);
       },
     });

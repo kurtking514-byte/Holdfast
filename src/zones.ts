@@ -248,6 +248,11 @@ export const Z = {
   ALPHA_SPEED: 1.2,
   ALPHA_SIGHT: 2,
   FALTER_TIME: 6, // seconds the ones it led stand lost after it dies
+  FENCE_HP: 40, // a stretch of your fence, when a big crowd leans on it (base fights)
+  FENCE_COST: 8, // what pushing through the fence costs a Hollow, when planning a way in
+  MUSTER_TIME: 12, // seconds a big crowd gathers out in the dark before it comes on together
+  WAVE_EVERY: 4, // seconds: the rest of a crowd too big for the ground outside the fence comes up this often...
+  WAVE_SIZE: 12, // ...this many at a time
   SCREAM_WINDUP: 1.2, // seconds a screamer stands drawing breath: kill it now and it never screams
   SNEAK_MULT: 2, // melee on undead that aren't chasing you, or people still on guard
 
@@ -278,6 +283,9 @@ export const Z = {
   NIGHT_SIGHT: -1.5, // but see less (tiles)
   NIGHT_PEOPLE_SIGHT: 4.5, // faction people's sight at night
   LIGHT_RADIUS: 4.5, // tiles lit around each survivor at night
+  LAMP_RADIUS: 3.2, // round a fire barrel or a lit window at the base
+  FIRE_GLOW: 2.5, // round anything burning
+  DARK_HIT: 0.25, // the chance to hit a Hollow out in the dark, past every light (aim adds to it)
 
   // Faction people defending a zone they hold
   RAIDER_HP: 14,

@@ -808,7 +808,7 @@ function wakeLine(s: GameState): string {
 export function attackResultHtml(z: ZoneState): string {
   const msg = z.result === 'held' ? '<p class="good">The last of them is down. The fence held.</p>'
     : z.result === 'wiped' ? '<p class="bad">Nobody is left standing.</p>'
-    : `<p>The sky greys, and the last ${z.zombies.length} drift off into the streets.</p>`;
+    : `<p>The sky greys, and the last ${z.zombies.length + (z.more?.n ?? 0)} drift off into the streets.</p>`;
   return `${head(z.result === 'wiped' ? 'The base has fallen' : z.result === 'held' ? 'The fence held' : 'Dawn')}${msg}
     <div class="row"><button class="btn primary" data-action="fight-done">Continue</button></div>`;
 }
@@ -824,8 +824,9 @@ export function attackReportHtml(r: AttackReport): string {
   if (r.traps) parts.push(`<p>🔥 ${r.traps === 1 ? 'A fire trap' : `${r.traps} fire traps`} went off. Idle hands will lay ${r.traps === 1 ? 'it' : 'them'} again, for wood.</p>`);
   if (r.burned.length) parts.push(`<p class="bad">🔥 Burned to the ground: ${r.burned.join(', ')}.</p>`);
   if (r.fenceBurned) parts.push(`<p class="warn">🔥 ${r.fenceBurned} stretch${r.fenceBurned === 1 ? '' : 'es'} of fence burned: new gap${r.fenceBurned === 1 ? '' : 's'} to board up.</p>`);
+  if (r.fenceDown) parts.push(`<p class="warn">🚧 The crowd pushed down ${r.fenceDown} stretch${r.fenceDown === 1 ? '' : 'es'} of fence. Idle hands will stand ${r.fenceDown === 1 ? 'it' : 'them'} back up, ${PATCH_WOOD} wood each.</p>`);
   if (r.wrecked.length) parts.push(`<p class="warn">🏚 Damaged: ${r.wrecked.map((w) => `${w.name} (${Math.round(w.damage * 100)}%)`).join(', ')}. They work slower until idle hands mend them, for a few materials.</p>`);
-  if (!r.fallen.length && !r.bitten.length && !r.wrecked.length && !r.broken && !r.burned.length && !r.fenceBurned) parts.push('<p class="good">Nobody hurt, nothing broken.</p>');
+  if (!r.fallen.length && !r.bitten.length && !r.wrecked.length && !r.broken && !r.burned.length && !r.fenceBurned && !r.fenceDown) parts.push('<p class="good">Nobody hurt, nothing broken.</p>');
   return `${head(r.held ? 'The fence held' : 'The night is over')}${parts.join('')}
     <div class="row"><button class="btn primary" data-action="attack-done">Continue</button></div>`;
 }

@@ -154,6 +154,12 @@ export interface ZoneState {
   result: null | 'left' | 'wiped' | 'held' | 'dawn'; // held: every Hollow at the base is down; dawn: the rest drift off
   base: boolean; // a fight at your own base
   dawnIn: number; // seconds until the sky greys (base fights)
+  fenceHp: number; // base fights: a big crowd can push the fence down (0: it holds)
+  rush: boolean; // base fights: they come on at a run
+  more: { n: number; at: P[]; t: number } | null; // base fights: the rest of a big crowd, still coming up behind
+  muster: number; // base fights: seconds a big crowd spends gathering out in the dark before it comes on together
+  rushAt: P | null; // where it's going once it does
+  store?: { left: number; taken: number; each: number }; // base fights: the rounds still in the stores, for anyone who runs dry
   smellIn: number; // seconds to the next time the Hollows outside catch the scent of the living
   clawed: Map<number, number>;
   sleepers: Sleeper[]; // at the base: still in bed // building id: seconds of clawing it took (base fights)
@@ -257,7 +263,8 @@ export function findPath(z: ZoneState, from: P, isGoal: (x: number, y: number) =
         // Diagonal steps only between two open tiles, so nobody slips through a wall corner or past a door
         if (dx && dy && (!isGround(z, x + dx, y) || !isGround(z, x, y + dy) || !isGround(z, nx, ny))) continue;
         const ni = idx(z, nx, ny);
-        const c = stepCost(tileAt(z, nx, ny), who) + (z.fires.has(ni) ? (who === 'survivor' ? 20 : Z.FIRE_AVOID) : 0);
+        const t = tileAt(z, nx, ny);
+        const c = (t === 'f' && who === 'zombie' && z.fenceHp ? Z.FENCE_COST : stepCost(t, who)) + (z.fires.has(ni) ? (who === 'survivor' ? 20 : Z.FIRE_AVOID) : 0);
         if (c === Infinity) continue;
         const ng = g.get(i)! + c * (dx && dy ? 1.41 : 1);
         if (ng < (g.get(ni) ?? Infinity)) {
@@ -311,6 +318,10 @@ export interface ZoneMemory {
   gearKind?: string; // which kind of zone, for the gear that can turn up
   dropped?: GearId[]; // gear the fallen left here on earlier trips
   alpha?: boolean; // an alpha leads the undead here
+  alphas?: number; // a base attack: this many alphas lead the crowd, spread round its sides
+  fenceHp?: number; // a base attack big enough to lean on the fence: each stretch takes this much (0: it holds)
+  rush?: boolean; // a base attack that knows where it's going: they come on at a run, not a search
+  more?: { n: number; at: { x: number; y: number }[] }; // a base attack too big for the ground outside: the rest, and where they come up from
   spawnAt?: { x: number; y: number }[]; // where the undead start (a base attack: outside the fence)
   dawn?: number; // seconds until dawn, for a base attack
   nest?: boolean; // the Hollows have made a nest here (nests.ts)
@@ -337,7 +348,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     street: mem.street ?? 999, drawn: 0,
     gearAt: new Map(), foundGear: [], dropped: [], leftover: [], dropBox: -1,
     gas: [], told: new Set(), sfx: [], shake: 0,
-    base: !!def.base, dawnIn: mem.dawn ?? 0, smellIn: 1, clawed: new Map(),
+    base: !!def.base, dawnIn: mem.dawn ?? 0, fenceHp: mem.fenceHp ?? 0, rush: !!mem.rush, more: mem.more?.n ? { ...mem.more, t: Z.WAVE_EVERY } : null, muster: 0, rushAt: null, smellIn: 1, clawed: new Map(),
   };
   const raw = def.map.join('');
   const spawns: P[] = [];
@@ -355,6 +366,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
   for (let i = 0; i < z.tiles.length; i++) {
     const t = z.tiles[i];
     if (t === '+' || t === '/') z.hp.set(i, Z.DOOR_HP);
+    if (t === 'f' && z.fenceHp) z.hp.set(i, z.fenceHp);
     if (t === 'L' || t === 'S') z.loot.set(i, rollLoot(t, Math.random, def.loot));
   }
   for (const i of mem.searched ?? []) if (z.loot.has(i)) z.loot.set(i, null);
@@ -412,6 +424,24 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     a.kind = 'alpha';
     a.hp = UNDEAD.alpha.hp;
     a.hidden = false;
+  }
+  // At the base, a big crowd has alphas of its own, spread through it (the spawn points go round the sides in turn)
+  const nA = Math.min(mem.alphas ?? 0, z.zombies.length);
+  for (let k = 0; k < nA; k++) {
+    const a = z.zombies[Math.floor(((k + 0.5) * z.zombies.length) / nA)];
+    a.kind = 'alpha';
+    a.hp = UNDEAD.alpha.hp;
+    a.hidden = false;
+  }
+  // A big crowd at the base gathers first, out in the dark in the middle of each side it came from
+  if (mem.rush && mem.spawnAt) {
+    z.muster = Z.MUSTER_TIME;
+    z.log.push(`A big crowd is gathering out in the dark${mem.alphas ? `, ${mem.alphas === 1 ? 'an alpha' : `${mem.alphas} alphas`} among them` : ''}. When they come, they'll come all at once.`);
+    for (const zb of z.zombies) {
+      zb.state = 'search';
+      zb.goal = musterPoint(z, zb);
+      zb.searchLeft = Z.MUSTER_TIME * 2;
+    }
   }
   if (mem.people) placePeople(z, mem.people, spawns);
   if (mem.nest) placeNest(z);
@@ -517,6 +547,7 @@ export function noise(z: ZoneState, x: number, y: number, r: number, byUndead = 
   // Guards hear it too
   if (!byUndead) for (const p of z.people) if (p.state === 'guard' && dist(p.x, p.y, x, y) <= r * 0.7) alertPeople(z, p);
   const goal = { x: Math.floor(x), y: Math.floor(y) };
+  if (z.muster > 0) return; // a crowd gathering holds together: only what it sees sets one off
   for (const zb of z.zombies) {
     if (zb.state === 'chase' || (byUndead && zb.state !== 'idle')) continue;
     let d = dist(zb.x, zb.y, x, y);
@@ -563,7 +594,7 @@ function follow(z: ZoneState, u: Unit, speed: number, dt: number, who: Who): voi
         (u as Shambler).bash = i;
         return;
       }
-    } else if (t === 'B') {
+    } else if (t === 'B' || (t === 'f' && z.fenceHp && who === 'zombie')) {
       if (who === 'zombie') (u as Shambler).bash = i;
       else u.path = [];
       return;
@@ -684,7 +715,8 @@ function shoot(z: ZoneState, f: Fighter, zb: Foe): void {
   f.ammo--;
   f.fx = zb.x - f.x;
   f.fy = zb.y - f.y;
-  const hit = Math.random() < Math.min(0.97, f.st.aim + (!isRaider(zb) ? 0.85 : inCover(z, zb, f) ? Z.SURVIVOR_COVER_HIT : Z.SURVIVOR_HIT_PERSON));
+  const base = !isRaider(zb) ? (lit(z, zb) ? 0.85 : Z.DARK_HIT) : inCover(z, zb, f) ? Z.SURVIVOR_COVER_HIT : Z.SURVIVOR_HIT_PERSON;
+  const hit = Math.random() < Math.min(0.97, f.st.aim + base);
   const miss = hit ? 0 : 0.6;
   z.fx.push({ kind: 'shot', x: f.x, y: f.y, x2: zb.x + miss, y2: zb.y - miss, r: 0, t: 0, life: 0.12 });
   noise(z, f.x, f.y, Z.NOISE_SHOT * f.st.shotNoise);
@@ -694,7 +726,20 @@ function shoot(z: ZoneState, f: Fighter, zb: Foe): void {
   if (gun === 'shotgun') z.shake = Math.max(z.shake, 0.25);
   gunfire(z);
   if (hit) hurt(z, zb, f.st.shotDmg, f);
-  if (f.ammo === 0) z.log.push(`${f.name} is out of ammo.`);
+  if (f.ammo === 0) z.log.push(`${f.name} is out of ammo.${z.store?.left ? ' Send them to the Armory or the HQ for more.' : ''}`);
+}
+
+/**
+ * Can you see it to aim at it? By day, yes. At night only inside a light: the glow round each of
+ * your people (as drawn), the base's fires and lamps, or anything burning. Out in the dark it's a
+ * shape, and most shots at a shape miss.
+ */
+export function lit(z: ZoneState, p: { x: number; y: number }): boolean {
+  if (!z.night) return true;
+  if (z.squad.some((f) => dist(f.x, f.y, p.x, p.y) < Z.LIGHT_RADIUS * f.st.light)) return true;
+  if ((z.def.base?.lights ?? []).some((l) => dist(l.x, l.y, p.x, p.y) < Z.LAMP_RADIUS)) return true;
+  for (const i of z.fires.keys()) if (dist((i % z.w) + 0.5, Math.floor(i / z.w) + 0.5, p.x, p.y) < Z.FIRE_GLOW) return true;
+  return false;
 }
 
 function hurt(z: ZoneState, foe: Foe, dmg: number, by: Unit): void {
@@ -929,7 +974,7 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
       zb.path = findPath(z, here, (x, y) => x === goal.x && y === goal.y, goal, who) ?? [];
       if (!zb.path.length) zb.goal = here; // can't get there: search where it stands
     }
-    follow(z, zb, pace(z, zb, 'search'), dt, who);
+    follow(z, zb, pace(z, zb, z.rush ? 'speed' : 'search'), dt, who);
     if (!zb.path.length && (here.x !== goal.x || here.y !== goal.y)) zb.searchLeft -= dt;
     // Flocking: one on the move pulls the idle ones near it along
     if (zb.moving && zb.flockT <= 0) {
@@ -976,7 +1021,7 @@ function bashPass(z: ZoneState, dt: number): void {
     const dmg = list.reduce((a, zb) => a + UNDEAD[zb.kind].bash, 0) * (1 + Z.PUSH_BONUS * (n - 1)) * dt;
     const left = (z.hp.get(i) ?? 0) - dmg;
     z.hp.set(i, left);
-    const what = z.tiles[i] === 'B' ? 'barricade' : 'door';
+    const what = z.tiles[i] === 'B' ? 'barricade' : z.tiles[i] === 'f' ? 'fence' : 'door';
     if (n >= 3 && !z.pushWarned.has(i)) {
       z.pushWarned.add(i);
       z.log.push(`${n} of them are pushing on the ${what}. It won't hold long!`);
@@ -986,9 +1031,9 @@ function bashPass(z: ZoneState, dt: number): void {
     }
     if (left <= 0) {
       const was = z.tiles[i];
-      z.tiles[i] = was === '+' ? '-' : z.under[i];
+      z.tiles[i] = was === '+' ? '-' : was === 'f' ? ',' : z.under[i];
       z.hp.delete(i);
-      z.log.push(was === '+' ? 'The undead broke a door down!' : 'A barricade gave way!');
+      z.log.push(was === '+' ? 'The undead broke a door down!' : was === 'f' ? 'They\'ve pushed a stretch of the fence down!' : 'A barricade gave way!');
       sfx(z, 'break', { x: i % z.w, y: Math.floor(i / z.w) });
       z.shake = Math.max(z.shake, 0.5);
       z.fx.push({ kind: 'splinters', x: (i % z.w) + 0.5, y: Math.floor(i / z.w) + 0.5, x2: 0, y2: 0, r: 0, t: 0, life: 0.7 });
@@ -1749,6 +1794,29 @@ export function tickZone(z: ZoneState, dt: number): void {
   z.fx = z.fx.filter((e) => e.t < e.life);
 }
 
+/** The middle of the side of the base nearest it, out past the fence: where a big crowd gathers. */
+function musterPoint(z: ZoneState, p: { x: number; y: number }): P {
+  const spots = [{ x: z.w >> 1, y: 1 }, { x: z.w >> 1, y: z.h - 2 }, { x: 1, y: z.h >> 1 }, { x: z.w - 2, y: z.h >> 1 }];
+  return spots.reduce((a, b) => (dist(p.x, p.y, b.x, b.y) < dist(p.x, p.y, a.x, a.y) ? b : a));
+}
+
+/** The crowd has gathered: every one of them comes on at once, at the same place. */
+function charge(z: ZoneState): void {
+  z.muster = 0;
+  const who = z.squad.length ? z.squad[Math.floor(Math.random() * z.squad.length)] : null;
+  const s = z.def.base!.sprites[0];
+  z.rushAt = tileOf(who ?? (s ? { x: s.x + s.w / 2, y: s.y + s.h } : { x: z.w / 2, y: z.h / 2 }));
+  for (const zb of z.zombies) {
+    if (zb.state === 'chase') continue;
+    zb.state = 'search';
+    zb.goal = z.rushAt;
+    zb.searchLeft = Z.SEARCH_TIME * 3;
+    zb.path = [];
+    zb.repath = Math.random() * 0.5;
+  }
+  z.log.push(z.zombies.some((zb) => zb.kind === 'alpha') ? 'A howl goes up out in the dark, and they all come on at once!' : 'They all come on at once!');
+}
+
 /** The last spike pit each Hollow fell into, so it doesn't fall into the same one twice. */
 const pitOf = new WeakMap<Shambler, number>();
 
@@ -1758,14 +1826,54 @@ const pitOf = new WeakMap<Shambler, number>();
  */
 function basePass(z: ZoneState, dt: number): void {
   const lay = z.def.base!;
+  // A big crowd gathers, then comes on all together at the one place
+  if (z.muster > 0) {
+    z.muster -= dt;
+    if (z.muster <= 0) charge(z);
+  }
   z.smellIn -= dt;
-  if (z.smellIn <= 0) {
+  if (z.smellIn <= 0 && z.muster <= 0) {
     z.smellIn = 5;
     const who = z.squad.length ? z.squad[Math.floor(Math.random() * z.squad.length)] : null;
     // Nobody home: it's the smell of the place itself, the beds and the food
     const at = who ?? (lay.sprites[0] ? { x: lay.sprites[0].x + lay.sprites[0].w / 2, y: lay.sprites[0].y + lay.sprites[0].h } : { x: z.w / 2, y: z.h / 2 });
     noise(z, at.x, at.y, 16, true);
     z.fx.pop(); // nothing to see: it's a smell on the wind, not a sound
+  }
+  // Out of rounds and standing at the Armory or the HQ: fill up again from the stores
+  if (z.store && z.store.left > 0) {
+    for (const f of z.squad) {
+      if (f.ammo > 2 || !lay.sprites.some((b) => (b.type === 'armory' || b.type === 'hq') && f.x > b.x - 1.2 && f.x < b.x + b.w + 1.2 && f.y > b.y - 1.2 && f.y < b.y + b.h + 1.2)) continue;
+      const n = Math.min(z.store.each - f.ammo, z.store.left);
+      if (n <= 0) continue;
+      f.ammo += n;
+      z.store.left -= n;
+      z.store.taken += n;
+      sfx(z, 'door', f);
+      z.log.push(`${f.name} grabs more rounds from the stores.${z.store.left ? '' : ' That was the last of them.'}`);
+    }
+  }
+  // The rest of a big crowd comes up behind, as room clears outside the fence
+  if (z.more && z.more.n > 0) {
+    z.more.t -= dt;
+    if (z.more.t <= 0) {
+      z.more.t = Z.WAVE_EVERY;
+      const free = z.more.at.filter((p) => !z.zombies.some((zb) => Math.abs(zb.x - p.x - 0.5) < 1 && Math.abs(zb.y - p.y - 0.5) < 1));
+      for (let k = 0; k < Z.WAVE_SIZE && z.more.n > 0 && free.length; k++) {
+        const p = free.splice(Math.floor(Math.random() * free.length), 1)[0];
+        const zb = makeShambler(z, p, rollKind(z.mix));
+        z.zombies.push(zb);
+        z.more.n--;
+        // They know the way: after the ones in front
+        zb.state = 'search';
+        zb.goal = z.rushAt ?? musterPoint(z, zb);
+        zb.searchLeft = Z.SEARCH_TIME * 3;
+      }
+      if (!z.told.has('more')) {
+        z.told.add('more');
+        z.log.push('More of them are coming up out of the dark behind the first.');
+      }
+    }
   }
   // Spike pits: the first one to walk over each pit drops in, hurt and stuck for a while
   for (const zb of [...z.zombies]) {
@@ -1832,7 +1940,7 @@ function basePass(z: ZoneState, dt: number): void {
     }
   }
   if (z.result) return;
-  if (!z.zombies.length) z.result = 'held';
+  if (!z.zombies.length && !z.more?.n) z.result = 'held';
   else {
     z.dawnIn -= dt;
     if (z.dawnIn <= 0) z.result = 'dawn';

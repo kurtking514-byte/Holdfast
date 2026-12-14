@@ -712,7 +712,7 @@ function drawNight(z: ZoneState): void {
   for (const f of z.squad) hole(f.x * TILE, f.y * TILE - 6, Z.LIGHT_RADIUS * f.st.light * TILE * flick, 1);
   for (const e of z.fx) if (e.kind === 'shot') hole(e.x * TILE, e.y * TILE - 8, 3 * TILE * (1 - e.t / e.life), 0.9);
   // Fire barrels at the base light everything round them
-  for (const l of z.def.base?.lights ?? []) hole(l.x * TILE, l.y * TILE, 3.2 * TILE * flick, 1);
+  for (const l of z.def.base?.lights ?? []) hole(l.x * TILE, l.y * TILE, Z.LAMP_RADIUS * TILE * flick, 1);
   // Anything burning lights the dark round it
   for (const i of z.fires.keys()) hole(((i % z.w) + 0.5) * TILE, (Math.floor(i / z.w) + 0.5) * TILE, 2.6 * TILE * flick, 1);
   // The holes in the fence, faintly, so you know where they'll come through
