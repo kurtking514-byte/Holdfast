@@ -11,6 +11,7 @@ import { W, moraleAll } from './wellbeing';
 import { isNight } from './zones';
 import { the } from './city';
 import { HUM_NOTES } from './story';
+import { PLANT, plantOn } from './plant';
 
 type Log = (msg: string) => void;
 
@@ -46,7 +47,10 @@ export function humLevel(day: number): number {
 }
 
 /** The chance someone starts hearing it tonight. */
-export const catchChance = (day: number) => HUM.CATCH * humLevel(day) * (moonless(day) ? HUM.DARK : 1);
+export const catchChance = (s: GameState, day: number) => HUM.CATCH * humLevel(day) * (moonless(day) ? HUM.DARK : 1) * (plantOn(s) ? PLANT.HUM : 1);
+
+/** How fast the clock runs tonight: twice as fast with no moon, faster again with the plant running. */
+const clockRate = (s: GameState, dark: boolean) => (dark ? 2 : 1) * (plantOn(s) ? PLANT.HUM_FAST : 1);
 
 export const hears = (v: Survivor) => v.hum !== undefined;
 export const humWork = (v: Survivor) => (hears(v) ? HUM.WORK : 1);
@@ -79,7 +83,7 @@ export function humDusk(s: GameState, log: Log): void {
   }
   for (const v of s.survivors) {
     if (!hears(v)) {
-      if (Math.random() < catchChance(day)) {
+      if (Math.random() < catchChance(s, day)) {
         v.hum = 0;
         const first = !s.humSeen;
         s.humSeen = true;
@@ -99,7 +103,7 @@ export function humTick(s: GameState, dt: number, log: Log, remove: (v: Survivor
   for (const v of [...s.survivors]) {
     if (v.hum === undefined) continue;
     const was = humStage(v);
-    v.hum += dt * (dark ? 2 : 1);
+    v.hum += dt * clockRate(s, dark);
     const now = humStage(v);
     if (now !== was && now === 'quiet') log(`🎧 ${v.name} has gone quiet. They sit apart and barely answer when spoken to.`);
     if (now !== was && now === 'far') log(`🎧 ${v.name} sat up all night facing north, humming along. They're far gone: any night now. Mercy Ward or the Choir would take them.`);
@@ -178,14 +182,14 @@ const HOW: Record<FactionId, string> = {
 export function humFactionsDay(s: GameState, day: number, log: Log): void {
   const level = humLevel(day);
   if (level <= 0) return;
-  const chance = catchChance(day);
+  const chance = catchChance(s, day);
   const dark = moonless(day);
   for (const id of FACTION_IDS) {
     const f = s.factions[id];
     if (f.gone) continue;
     const list = (f.hum ??= []);
     // Last night's clock, twice as fast with no moon (counted in days)
-    for (let i = 0; i < list.length; i++) list[i] += dark ? 2 : 1;
+    for (let i = 0; i < list.length; i++) list[i] += clockRate(s, dark);
     // Someone far gone may go
     for (let i = list.length - 1; i >= 0; i--) {
       if (list[i] < HUM.FAR_H / 24 || Math.random() >= HUM.TURN * (dark ? 2 : 1)) continue;

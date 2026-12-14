@@ -1194,7 +1194,12 @@ We build in small slices so there's always something you can play and test.
      The Choir keeps theirs, Mercy Ward locks theirs up, the Tollmen throw theirs out (to your
      gate, sometimes), the Grid works theirs. You can hand yours to Mercy Ward (a page of its
      research each time) or the Choir (section 14.5, "How step 13 was built").*
-   - **Next:** 13b, the Grid's power plant.
+   - *13b done: the Grid put their spare materials into restarting the power plant, and get it
+     running around the start of winter. A rumour says it makes the Hum louder; once it runs,
+     more people hear the Hum, the clock runs faster and the Hollows are restless, everywhere.
+     It's loud and lit, and draws the Hollows to the plant. Send the Grid materials, or cut the
+     north feeder at night to set them back. Step 13 is done.*
+   - **Next:** step 14, strangers, reputation and spies (section 14.6).
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
     squads, stashes and rescues (14.7).
@@ -2302,10 +2307,36 @@ Step 13 comes in two parts: people hearing the Hum (13a), then the Grid's power 
   each game; every faction but the Tollmen had one to four hearing it at a time, and Mercy Ward's
   Ward 3 saw 1 to 4 turn.
 
-**13b: the Grid's power plant** (next). The Grid gathers materials (and later fuel) to restart
-it. A rumour, never confirmed, says that makes the Hum louder. If they get it running, nights
-are worse for everyone: more people hear it, faster, and the Hollows are restless. You can help,
-stall or stop them.
+**13b: the Grid's power plant** (new file `src/plant.ts`).
+
+- **The repairs:** it takes 700 materials of work. Each day, while the Grid are fed and have 4
+  people at home not on guard, they put in up to 20 materials, keeping 10 a person for themselves.
+  Their own real stock: nothing comes from nowhere. Left alone, it runs around day 43 to 60, "by
+  winter", as their crew said in the warehouse log.
+- **What you hear:** news at a quarter, half and four fifths done (from the Grid once you've met
+  them, from the sounds and lights if not), and on the day it runs, which everyone sees. At half
+  done comes the rumour (in the Journal) that a running plant makes the Hum louder. Nobody
+  confirms it, and the mystery stays open.
+- **While it runs:**
+  - it costs the Grid 8 materials a day; without them it stops, and needs some work to restart;
+  - 1.5 times as many people start hearing the Hum, yours and everyone's, and their clock runs
+    1.25 times as fast;
+  - night attacks are 1.3 times as likely at every base and home;
+  - it's loud: noise at the plant every day draws the Hollows and the hordes to the Grid's gate;
+  - the night Hum sound is louder, and its floodlights glow over the plant on the city map;
+  - if the Grid are gone, it goes dark: nobody is left to run it.
+- **What you can do** (on the Grid's card, once you've met them):
+  - **send 20 materials** toward the repairs: they like you 4 more;
+  - **cut the north feeder:** one person goes (a scout if you have one, twice as fast). Not
+    caught, it undoes 120 materials of work (a running plant goes dark until it's mended) and
+    stops the work for 3 days; the Grid suspect everyone a little. Caught (40% at night, twice
+    that by day, half with a scout, 15% more for every cut before, since they guard the line),
+    they come home beaten and the Grid like you 35 less.
+  - (Strangers from the Grid who know more about the plant come in step 14.)
+- **Tests:** the bot over 60 days at each site, with the Grid left alone: the plant ran on day 43
+  at the Farmstead and day 44 at the Gas Station, and was 97% done at the Warehouse on day 60. The
+  first runs made the Hum too strong with the plant on (15 of a 45-person base heard it in 60
+  days), so its effect was halved to 1.5 times and 1.25 times faster.
 
 ### 14.6 Strangers, reputation and spies (step 14)
 

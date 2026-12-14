@@ -21,6 +21,7 @@ import { XP } from './traits';
 import { W, moraleAll } from './wellbeing';
 import { hearGuns } from './director';
 import { hearerHome } from './hum';
+import { PLANT, plantOn } from './plant';
 
 type Log = (msg: string) => void;
 
@@ -171,6 +172,7 @@ export function duskRoll(s: GameState, log: Log): void {
   if (s.weather.kind === 'storm') chance *= 1.5; // thunder sets them moving
   else if (s.weather.kind === 'rain') chance *= 0.7; // they hear less
   if (seasonOf(s) === 'winter') chance *= 0.8; // slow in the cold
+  if (plantOn(s)) chance *= PLANT.RESTLESS; // the plant is running: the Hollows are restless
   if (Math.random() >= chance) return;
   const size = gatherNear(s, SITE_POS[s.site], people, fires);
   if (size < 2) {
@@ -560,6 +562,7 @@ export function homesAtNight(s: GameState, log: Log): void {
     if (s.weather.kind === 'storm') chance *= 1.5;
     else if (s.weather.kind === 'rain') chance *= 0.7;
     if (seasonOf(s) === 'winter') chance *= 0.8;
+    if (plantOn(s)) chance *= PLANT.RESTLESS;
     if (Math.random() >= chance) continue;
     const home = FACTIONS[id].home;
     const size = gatherNear(s, cityZone(home)!, f.people, fires, home);

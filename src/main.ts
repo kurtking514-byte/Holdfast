@@ -2,6 +2,7 @@
 
 import { answerStranger } from './strangers';
 import { darkest, giveHearer, humLevel } from './hum';
+import { helpPlant, plantOn } from './plant';
 import './style.css';
 import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId } from './data';
 import {
@@ -316,6 +317,26 @@ const actions: Record<string, (el: HTMLElement) => void> = {
       ? '🤫 The base goes quiet: fires out, nobody goes out, voices low. It draws the hordes far less, but the nights are dark and cold.'
       : '🔥 The fires are lit again, and trips can go out.');
     aimHordes(s, toast, false); // the hordes notice tonight, not tomorrow
+    saveNow();
+  },
+  'plant-help': () => {
+    helpPlant(s, toast);
+    saveNow();
+  },
+  'plant-cut': () => {
+    const z = cityZone(FACTIONS.grid.home);
+    if (!z || s.trip || s.quiet || !s.factions.grid.met || s.factions.grid.gone) return;
+    // One person, quiet and quick: a scout if there is one
+    const here = s.survivors.filter((v) => !v.away);
+    const score = (v: (typeof here)[number]) => (v.skill === 'scout' ? 2 : 0) + (v.job === null ? 1 : 0);
+    const v = here.sort((a, b) => score(b) - score(a))[0];
+    if (!v) return;
+    takeOffJob(v.id);
+    v.away = true;
+    const leg = Math.max(1, Math.round(travelHours(s.site, z) / (v.skill === 'scout' ? 2 : 1)));
+    s.trip = { kind: 'cut', zone: z.id, ids: [v.id], phase: 'out', hours: leg, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [] };
+    mode = { kind: 'none' };
+    toast(`${v.name} slips out with a pair of cutters, for the Grid's north feeder. There in about ${leg} hour${leg > 1 ? 's' : ''}.`);
     saveNow();
   },
   lure: (el) => {
@@ -913,7 +934,7 @@ function frame(now: number): void {
     // Wind always, the Hum at night
     const night = fight ? fight.z.night : isNight(s.time);
     // Louder as the Hum grows through the year, and on nights with no moon
-    const loud = (0.6 + 0.4 * humLevel(Math.floor(s.time / 24) + 1)) * (darkest(s) ? 1.4 : 1);
+    const loud = (0.6 + 0.4 * humLevel(Math.floor(s.time / 24) + 1)) * (darkest(s) ? 1.4 : 1) * (plantOn(s) ? 1.3 : 1);
     setAmbience(fight ? 0.6 : onMap ? 0.4 : 1, night ? (fight ? 0.8 : onMap ? 0.3 : 0.5) * loud : 0);
     renderUI();
   }

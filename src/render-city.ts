@@ -2,6 +2,7 @@
 // trip on the road. Drawn small in pixels, then scaled up whole, with the labels on top.
 
 import { canvasOf, seeded } from './art';
+import { plantOn } from './plant';
 import { CITY_H, CITY_W, HOMES, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
 import { FACTIONS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
 import { SITES } from './data';
@@ -201,6 +202,15 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
       ctx.beginPath();
       ctx.arc(x, y, size * 0.95, 0, Math.PI * 2);
       ctx.stroke();
+    }
+    if (id === 'grid' && plantOn(s)) {
+      // The plant is running: its floodlights light up the sky over it, for anyone to see
+      const r = size * (2.2 + 0.15 * Math.sin(time * 1.3));
+      const glow = ctx.createRadialGradient(x, y, size * 0.3, x, y, r);
+      glow.addColorStop(0, 'rgba(255,235,150,0.45)');
+      glow.addColorStop(1, 'rgba(255,235,150,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(x - size / 2 - k, y - size / 2 - k, size + 2 * k, size + 2 * k);

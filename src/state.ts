@@ -74,7 +74,7 @@ export const clearHours = (d: Debris) => (d.tree ? CHOP_HOURS : CLEAR_HOURS);
 
 /** A squad or a scout out in the city. */
 export interface Trip {
-  kind: 'squad' | 'scout' | 'lure'; // lure: a loud trip to draw the hordes somewhere
+  kind: 'squad' | 'scout' | 'lure' | 'cut'; // lure: a loud trip to draw the hordes somewhere; cut: the Grid's north feeder
   zone: string; // city zone id
   ids: number[]; // survivors on the trip
   phase: 'out' | 'back';

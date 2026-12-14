@@ -29,6 +29,7 @@ import { anyHordeKnown, hordeHereText, hordesText } from './hordes';
 import { skyText } from './weather';
 import { BED_FROM, BED_TO, Survivor, clearHours, quartersOf, touches } from './state';
 import { STAGE_TEXT, humStage, moonless, takers } from './hum';
+import { PLANT, cutCaught, plantDone } from './plant';
 import { DARK_MULT, FIRE_BURN, FIRE_REACH, WOODEN, litAt, rainedOut } from './fire';
 import { TREE_WOOD, burningWoods, woodsText } from './woods';
 import { nestText, nestsText } from './nests';
@@ -472,6 +473,7 @@ export function tripText(s: GameState): string {
   const z = cityZone(t.zone);
   const h = Math.ceil(t.hours);
   if (t.kind === 'scout') return `🧭 Scouting ${the(z?.name ?? '')}: back in ${h}h`;
+  if (t.kind === 'cut') return t.phase === 'out' ? `⚡ On the way to cut the Grid's north feeder: ${h}h` : `⚡ Coming home from the power plant: ${h}h`;
   if (t.kind === 'lure') return t.phase === 'out' ? `📢 On the way to make a racket at ${the(z?.name ?? '')}: ${h}h` : `📢 Running home from ${the(z?.name ?? '')}: ${h}h`;
   if (t.phase === 'out') return h > 0 ? `🧭 Squad on the way to ${the(z?.name ?? '')}: ${h}h` : `⚔ Squad at ${the(z?.name ?? '')}`;
   return `🧭 Squad coming home from ${the(z?.name ?? '')}: ${h}h`;
@@ -784,8 +786,26 @@ export function factionHtml(s: GameState, id: FactionId): string {
     <p>Mood: ${moodBadge(f.score)} ${moodBar(f.score)}</p>
     <p class="hint">${d.who}</p>
     <p>🏠 Home: ${the(home.name)} · 🚶 ${hours} hour${hours > 1 ? 's' : ''} away</p>
-    ${lifeRow}${likes}${rivals}${standing}${req}${trades}
+    ${lifeRow}${likes}${rivals}${standing}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
+}
+
+/** The Grid's power plant: how far along it is, and what you can do about it. */
+function plantHtml(s: GameState): string {
+  const f = s.factions.grid;
+  const heard = s.rumours.some((r) => r.text.includes('make the Hum louder'));
+  const rumour = heard ? ' People say a running plant makes the Hum louder.' : '';
+  const busy = !!s.trip || s.quiet || !s.survivors.some((v) => !v.away);
+  const scout = s.survivors.some((v) => !v.away && v.skill === 'scout');
+  const risk = Math.round(cutCaught(s, scout, true) * 50); // at night: half the daytime chance
+  const cut = `<button class="btn danger" data-action="plant-cut" ${busy ? 'disabled' : ''}>Cut the north feeder</button>`;
+  const cutHint = `<p class="hint">Send someone to cut the line in the dark: the work is set back${f.plantOn ? ', and the plant goes dark until they mend it' : ''}. About ${risk}% they're caught at night (twice that by day)${scout ? ', with a scout' : ''}; caught, they come home beaten and the Grid turn against you. Every cut makes them guard the line better.</p>`;
+  if (f.plantOn) return `<p class="warn">⚡ <b>The plant is running.</b> The nights are worse: more people hear the Hum, and the Hollows are restless.${rumour}</p>
+    <div class="row">${cut}</div>${cutHint}`;
+  const pct = Math.floor(plantDone(s) * 100);
+  return `<p>⚡ <b>The plant:</b> about ${pct}% of the repairs done${(f.cut ?? 0) > 0 ? ', but stopped while they mend the cut feeder' : ''}.${rumour}</p>
+    <div class="row"><button class="btn" data-action="plant-help" ${s.res.materials >= PLANT.GIVE ? '' : 'disabled'}>Send ${PLANT.GIVE} materials</button>${cut}</div>
+    <p class="hint">Help them and they'll like you for it.</p>${cutHint}`;
 }
 
 /** Everyone you've met, and a hint about the ones you haven't. */

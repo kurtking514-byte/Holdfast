@@ -20,6 +20,7 @@ import { TREE_WOOD, burningWoods, cutWoods, wildfireDay, woodsDay } from './wood
 import { nestsDay, seeNest } from './nests';
 import { strangersTick } from './strangers';
 import { humDusk, humFactionsDay, humTick, humWork } from './hum';
+import { cutArrive, plantDay } from './plant';
 import { AMMO_COST, AMMO_COST_BRASS, FARM_GROW_HOURS, FARM_START, KITCHEN_SAVE, SCRAP_TRICKLE } from './data';
 import { FIRE_BURN, burnDown, burning, cookMult, darkMult, fireTick } from './fire';
 import { PATCH_HOURS, PATCH_HP, PATCH_WOOD, REPAIR_HOURS, TRAP_HOURS, TRAP_WOOD, damageMult, duskRoll, homesAtNight, needsPatch, repairCost } from './siege';
@@ -250,6 +251,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     wildfireDay(s, Math.floor(s.time / 24), log);
     factionsDay(s, Math.floor(s.time / 24), log);
     humFactionsDay(s, Math.floor(s.time / 24), log);
+    plantDay(s, log);
     directorDay(s, log);
   }
   travel(s, dt, log);
@@ -608,7 +610,13 @@ function travel(s: GameState, dt: number, log: Log): void {
     }
     t.phase = 'back';
     t.hours = t.leg;
-  } else if (t.kind === 'lure') {
+  } else if (t.kind === 'cut' && t.phase === 'out') {
+    // At the north feeder, in the dark, with a pair of cutters
+    const v = people[0];
+    if (v && cutArrive(s, v.name, v.skill === 'scout', isNight(s.time), log)) v.injury += 4;
+    t.phase = 'back';
+    t.hours = t.leg;
+  } else if (t.kind === 'lure' || t.kind === 'cut') {
     for (const v of people) v.away = false;
     s.trip = null;
     log(`${people.map((p) => p.name).join(' and ')} ${people.length === 1 ? 'is' : 'are'} back from ${the(name)}.`);

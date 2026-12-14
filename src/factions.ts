@@ -180,6 +180,11 @@ export interface FactionRecord {
   hum?: number[]; // days each of their people has heard the Hum (hum.ts); the Tollmen keep none
   humNews?: boolean; // you've heard that some of them hear it
   research?: number; // Mercy Ward: Ward 3 patients who turned, and what they learned from it
+  // The Grid's power plant (plant.ts)
+  plant?: number; // materials of repairs put in so far
+  plantOn?: boolean; // running
+  cut?: number; // days left mending a cut feeder: no work on it meanwhile
+  cuts?: number; // times someone cut it: they guard the line better
 }
 
 export interface FactionEvent {
@@ -645,7 +650,7 @@ function clueChance(s: GameState, id: FactionId): number {
   return id === 'mercy' ? p * 0.6 : p; // the hospital is in the middle of town: everyone meets them later
 }
 
-function addRumour(s: GameState, text: string, faction?: FactionId): void {
+export function addRumour(s: GameState, text: string, faction?: FactionId): void {
   s.rumours.push({ day: Math.floor(s.time / 24) + 1, text, faction });
   if (s.rumours.length > 40) s.rumours.shift();
 }

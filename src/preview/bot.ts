@@ -203,5 +203,8 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
   }
   // The Hum: yours who heard it and who it took, and each faction's (hearing it now, gone to it in Ward 3)
   const hum = { heard, gone: humGone, factions: Object.fromEntries(Object.entries(s.factions).map(([id, f]) => [id, `${f.people} people, ${f.hum?.length ?? 0} hear it${f.research ? `, ${f.research} turned in Ward 3` : ''}`])) };
-  return { rows, logs, left, joined, burned, s, attacks, hum };
+  // The Grid's plant: the day it started running, if it did
+  const plantStart = logs.find((m) => m.includes('The power plant is running'))?.split(' ')[0] ?? null;
+  const plant = { start: plantStart, done: Math.round((s.factions.grid.plant ?? 0) / 7) + '%', on: !!s.factions.grid.plantOn, gridMats: Math.round(s.factions.grid.stock.materials) };
+  return { rows, logs, left, joined, burned, s, attacks, hum, plant };
 }
