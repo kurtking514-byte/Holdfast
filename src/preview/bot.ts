@@ -9,6 +9,11 @@ import { AttackReport, attackDue, attackNow } from '../siege';
 import { netRates, tick } from '../sim';
 import type { SiteId } from '../data';
 
+type Survivor = GameState['survivors'][number];
+
+/** A careless player: fires and fire traps go anywhere, even right next to wooden buildings. */
+let careless = false;
+
 function spot(s: GameState, type: BuildingId, near?: BuildingId): { x: number; y: number } | null {
   const d = BUILDINGS[type];
   const anchor = (near && s.buildings.find((b) => b.type === near && b.built)) || hq(s);
@@ -18,7 +23,7 @@ function spot(s: GameState, type: BuildingId, near?: BuildingId): { x: number; y
     let score = Math.hypot(x - anchor.x, y - anchor.y);
     if (type === 'farm' && mostlyConcrete(s, { x, y, w: d.w, h: d.h })) score += 30;
     // A fire is kept a tile away from anything wooden
-    if (sparkRisk(s, type, { x, y, w: d.w, h: d.h })) continue;
+    if (!careless && sparkRisk(s, type, { x, y, w: d.w, h: d.h })) continue;
     if (!best || score < best.score) best = { x, y, score };
   }
   return best;
@@ -43,7 +48,7 @@ function byGap(s: GameState, type: 'pit' | 'firetrap'): boolean {
     const x = g.x === 0 ? k : g.x === MAP_SIZE - 1 ? MAP_SIZE - 1 - k : g.x;
     const y = g.y === 0 ? k : g.y === MAP_SIZE - 1 ? MAP_SIZE - 1 - k : g.y;
     if (s.buildings.some((b) => b.type === type && b.x === x && b.y === y) || !canPlace(s, type, x, y)) continue;
-    if (type === 'firetrap' && trapRisk(s, type, { x, y, w: 1, h: 1 })) continue;
+    if (!careless && type === 'firetrap' && trapRisk(s, type, { x, y, w: 1, h: 1 })) continue;
     pay(s, d.cost);
     s.buildings.push({ id: newId(s), type, x, y, built: false, progress: 0, workers: [] });
     return true;
@@ -89,45 +94,70 @@ function decideBuild(s: GameState): void {
   if (count(s, 'workshop') < 2 && people >= 8) { place(s, 'workshop'); return; }
 }
 
-function assign(v: GameState['survivors'][number], b: GameState['buildings'][number]): void {
+function assign(v: Survivor, b: GameState['buildings'][number]): void {
   v.job = b.id;
   v.site = null;
   b.workers.push(v.id);
 }
 
-/** Food first (just enough), then the radio while beds are free, then the rest. Builders stay
- * free to build and clear rubble while there is any. */
+function unassign(v: Survivor, b: GameState['buildings'][number]): void {
+  b.workers = b.workers.filter((id) => id !== v.id);
+  v.job = null;
+}
+
+/**
+ * Take someone off a job that can wait, to build or to man the radio: the workshop, armory and
+ * tower first, then wood if there's plenty, and food only if it still holds up without them.
+ * For building, a builder comes off first; for the radio, a builder comes off last.
+ */
+function spareOne(s: GameState, need: 'build' | 'radio'): boolean {
+  const jobOf = (v: Survivor) => s.buildings.find((b) => b.id === v.job);
+  const bedsFree = totalBeds(s) > s.survivors.length;
+  const order: BuildingId[] = [...(bedsFree ? [] : ['radio' as const]), 'workshop', 'armory', 'tower', ...(s.res.wood > 60 ? ['woodshed' as const] : []), 'farm', 'kitchen'];
+  const builderFirst = (v: Survivor) => (v.skill === 'builder' ? (need === 'build' ? 0 : 1) : need === 'build' ? 1 : 0);
+  const pool = s.survivors
+    .filter((v) => !v.away && jobOf(v) && order.includes(jobOf(v)!.type))
+    .sort((a, b) => builderFirst(a) - builderFirst(b) || order.indexOf(jobOf(a)!.type) - order.indexOf(jobOf(b)!.type));
+  for (const v of pool) {
+    const b = jobOf(v)!;
+    unassign(v, b);
+    if (b.type !== 'farm' && b.type !== 'kitchen') return true;
+    if (netRates(s).food >= 1 && s.res.food > s.survivors.length * 5) return true;
+    assign(v, b); // the food can't spare them
+  }
+  return false;
+}
+
+/** Food first (just enough), then the radio while beds are free, then the rest. While there is
+ * anything to build or clear, builders stay free for it, and if there is no free builder, one
+ * other hand does (two while there is a lot of rubble). */
 function staff(s: GameState): void {
   const work = s.buildings.some((b) => !b.built) || s.debris.length > 0;
-  // Something to build and everyone busy: free the builder (or a workshop hand) to do it
-  if (work && !s.survivors.some((v) => v.job === null && !v.away)) {
-    const jobOf = (v: GameState['survivors'][number]) => s.buildings.find((b) => b.id === v.job);
-    const v = s.survivors.find((x) => x.skill === 'builder' && x.job !== null) ?? s.survivors.find((x) => jobOf(x)?.type === 'workshop');
-    const b = v && jobOf(v);
-    if (v && b) {
-      b.workers = b.workers.filter((id) => id !== v.id);
-      v.job = null;
-    }
-  }
-  const idle = () => s.survivors.filter((v) => v.job === null && !v.away && !(work && v.skill === 'builder'));
+  const free = () => s.survivors.filter((v) => v.job === null && !v.away);
+  // Something to build and everyone busy: take someone off a job that can wait
+  if (work && !free().length) spareOne(s, 'build');
+  const idle = () => free().filter((v) => !(work && v.skill === 'builder'));
+  const reserve = () => (s.debris.length > 6 ? 1 : 0) + (work && !free().some((v) => v.skill === 'builder') ? 1 : 0);
   const open = (t: BuildingId) => s.buildings.find((b) => b.built && b.type === t && b.workers.length < BUILDINGS[t].workers);
   const best = (t: BuildingId) => idle().sort((a, b) => (b.skill === BUILDINGS[t].skill ? 1 : 0) - (a.skill === BUILDINGS[t].skill ? 1 : 0))[0];
-  // Rates drop after dark (work is slower away from a fire): judge food by day, unless it's running out
-  while (netRates(s).food < 0.8 && (!isNight(s.time) || s.res.food < 30)) {
+  // Rates drop after dark (work is slower away from a fire): judge food by day, unless it's
+  // running out. The hand kept for building is only taken when food is short.
+  while (netRates(s).food < 0.8 && (!isNight(s.time) || s.res.food < 30) && (idle().length > reserve() || s.res.food < s.survivors.length * 4)) {
     const b = open('kitchen') ?? open('farm');
     const v = b && best(b.type);
     if (!b || !v) break;
     assign(v, b);
   }
+  // Free beds and nobody at the radio: nobody new will ever come. Someone goes to it.
+  const bedsFree = totalBeds(s) > s.survivors.length;
+  if (bedsFree && open('radio') && idle().length <= reserve()) spareOne(s, 'radio');
   const wants: BuildingId[] = [];
-  if (totalBeds(s) > s.survivors.length) wants.push('radio');
+  if (bedsFree) wants.push('radio');
   if (s.survivors.some((v) => v.injury || v.infected)) wants.push('clinic');
-  // Keep one more person free for rubble while there is a lot of it
-  const spare = s.debris.length > 6 ? 1 : 0;
   if (s.res.wood < 60) wants.push('woodshed');
   wants.push('workshop', 'armory', 'tower', 'workshop');
   for (const t of wants) {
-    if (idle().length <= spare) return;
+    if (idle().length <= reserve()) return;
     const b = open(t);
     const v = b && best(t);
     if (b && v) assign(v, b);
@@ -136,14 +166,17 @@ function staff(s: GameState): void {
 
 export interface DayRow { debris: number; day: number; people: number; beds: number; food: number; water: number; mats: number; ammo: number; foodRate: number; morale: number; built: string }
 
-export function runBase(site: SiteId, days = 30) {
+/** Play a base for some days with no trips. `opts.careless` places fires and traps without keeping
+ * them away from wooden buildings, to see how often a base burns. */
+export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = {}) {
+  careless = !!opts.careless;
   const s = newGame(site);
   s.tutorial = -1;
   const rows: DayRow[] = [];
   const logs: string[] = [];
-  let left = 0, joined = 0;
+  let left = 0, joined = 0, burned = 0;
   const attacks: (AttackReport & { day: number; size: number; sides: number; people: number; horde: boolean })[] = [];
-  const log = (m: string) => { logs.push(`d${Math.floor(s.time / 24) + 1} ${m}`); if (/left to find|leaves/.test(m)) left++; if (/joined!/.test(m)) joined++; };
+  const log = (m: string) => { logs.push(`d${Math.floor(s.time / 24) + 1} ${m}`); if (/left to find|leaves/.test(m)) left++; if (/joined!/.test(m)) joined++; if (/burned to the ground/i.test(m)) burned += m.startsWith('🔥 The fire took') ? m.split(' and the ').length : 1; };
   for (let h = 0; h < days * 24; h++) {
     markRubble(s);
     decideBuild(s);
@@ -162,5 +195,5 @@ export function runBase(site: SiteId, days = 30) {
     }
     if (!s.survivors.length) break;
   }
-  return { rows, logs, left, joined, s, attacks };
+  return { rows, logs, left, joined, burned, s, attacks };
 }

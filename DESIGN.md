@@ -1176,9 +1176,11 @@ We build in small slices so there's always something you can play and test.
      brutes and climbers, gather out in the dark and come on all at once, and lean on the fence
      until it goes down. Shots at Hollows out in the dark mostly miss, and everyone grabs 16
      rounds, filling up again at the Armory or the HQ. Big bases now lose people.*
-   - **Next:** what step 12 still leaves open (the bot stalling at the Gas Station, and smaller
-     things) is under "Still to do in step 12" at the end of "How step 12 was built" (section
-     14.4). Then step 13.
+   - *12f done: the bot no longer stalls at the Gas Station (it was the bot's staffing, not the
+     game), and a careless bot shows how often fires take a base's own buildings.*
+   - **Next:** step 13. What step 12 still leaves open (torches, the auto fight never refilling,
+     a fast-growing base meeting the first horde) is under "Still to do in step 12" at the end
+     of "How step 12 was built" (section 14.4).
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
@@ -2033,13 +2035,28 @@ of 45 nobody.
     who sends people back for rounds will do better than the bot.
   - **Luring with bells** waits for the Choir runaway's hand bell (14.6). For now the lure is
     a loud trip.
-  - **The bot sometimes stalls at the Gas Station:** 2 or 3 bases in 12 get stuck at 3 to 5
-    people from about day 20 and are worn down by small attacks and bites. It happened before
-    12c too; with hordes the streets hold more Hollows, so those stuck bases end worse (some
-    with nobody left).
-  - **Fire is a tool, not yet a danger you have to watch:** the bot never burned its own
-    base, because it keeps traps away from wooden buildings. A player who doesn't will lose
-    buildings, which is right, but nothing yet tests how often that happens.
+  - *Done in 12f:* **the bot stalling at the Gas Station** (2 or 3 bases in 12 stuck at 2 to 6
+    people). It was the bot, not the game: with 3 beds and 3 people it gave everyone a job, and
+    then either nobody sat at the radio while beds were free (so nobody new ever came), or a
+    building site waited forever because nobody was free to build it. Now the bot takes
+    someone off a job that can wait (workshop, armory, tower, then wood, and food only if it
+    holds up without them) to keep one hand free while there's building to do, and to put
+    someone at the radio while there are free beds. 12 runs of 70 days at the Gas Station:
+    none stalled, all ended at 42 to 53 people (before: 3 of 12 stuck, one at 2 people all
+    game). Every site now has 14 to 17 people by day 10 (before: about 10). The other sites
+    end where they did (37 to 52).
+  - *Tested in 12f:* **how often fire takes a careless base's buildings.** `runBase(site,
+    days, { careless: true })` places Fire Barrels and Fire Traps with no gap from wooden
+    buildings. Over 12 runs of 70 days: a careful bot lost 6 buildings to fire, all in fights
+    (fires set in the fight spreading); a careless one lost 21, 0 to 4 a run. None fell.
+    It's a real cost but not a ruin, which seems right; if it should hurt more, sparks
+    (`CATCH_CHANCE` in src/fire.ts) are the knob.
+  - **A fast-growing base can meet the first horde too soon.** The first horde can walk in on
+    day 8 (`HORDE_FROM`), about 40 to 50 strong, and it heads for whoever has the most people.
+    With the bot growing faster, 1 Warehouse base in 40 (and 1 in 60 short runs across all
+    sites) had 13 people and no ammo when one came, and nobody lived (the old bot: 0 in 40).
+    The bot never goes quiet or lures it off, and a player gets the radio's warning, so this
+    may be fine; if new players get wiped by it, start hordes later or smaller.
   - **Torches** to carry (light in the dark, keeping Hollows back) weren't built: the fire is
     something you set, not something you hold.
 - **Keep to the rules in 14.1:** the factions live by the same rules as you, with real
@@ -2049,6 +2066,9 @@ of 45 nobody.
 
 - Run the dev server and open the game in the browser. In the browser console, the game's
   files can be loaded directly, for example `await import('/src/preview/bot.ts')`.
+- Quicker, with no browser (12f): the bot runs in Node through Vite. A small script makes a
+  server with `createServer({ server: { middlewareMode: true }, appType: 'custom' })` from
+  node_modules/vite and loads the bot with `server.ssrLoadModule('/src/preview/bot.ts')`.
 - `runBase(site, days)` in src/preview/bot.ts plays a base without trips and returns its
   state and every attack's report (`attacks`). `attackNow` in src/siege.ts settles an attack
   without the screen.
