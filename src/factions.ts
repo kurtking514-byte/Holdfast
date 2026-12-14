@@ -168,7 +168,8 @@ export interface FactionRecord {
   // Their own life (section 14.2): real people and real supplies, by the same rules as yours
   people: number; // everyone alive, at home and posted in zones
   stock: Record<ResourceId, number>; // what they have: nothing comes from nowhere
-  hungry: number; // days in a row with no food
+  hungry: number; // days in a row with no food (or water)
+  thirsty?: number; // days in a row with no water
   cold?: boolean; // out of wood in winter
   recruit: number; // hours spent looking for newcomers toward the next one
   beds: number; // how many their home holds; they build more with spare materials
@@ -374,7 +375,8 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   const f = s.factions[id];
   if (f.gone) return;
   const L = LIFE[id];
-  const k = f.hungry > 0 ? 0.5 : 1; // hungry people work at half speed, like yours
+  // Hunger slows them bit by bit over three days, thirst over one, like yours
+  const k = (1 - 0.5 * Math.min(1, f.hungry / 3)) * (1 - 0.6 * Math.min(1, f.thirsty ?? 0));
   const workers = spare(s, id);
   const split = workSplit(f, id, s);
   // Winter: their fields give little, like yours, and fewer travellers pay the Tollmen's toll
@@ -428,9 +430,10 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   if (starving) f.stock.food = 0;
   if (starving || dry) f.hungry++; // no water is as bad as no food, and faster
   else f.hungry = 0;
+  f.thirsty = dry ? (f.thirsty ?? 0) + 1 : 0;
   if (f.met && f.hungry === 1 && !wasHungry) news(s, `Word is ${nameIn(id)} have run out of ${dry && !starving ? 'water' : 'food'}.`, log, id);
-  // Hunger drives one away each day, like at your base
-  if (f.hungry > 0 && f.people > 0) leaves(s, id, log);
+  // After four days with no food, or two with no water, one gives up each day, like at your base
+  if ((f.hungry >= 4 || f.thirsty >= 2) && f.people > 0) leaves(s, id, log);
   // Fires: a little wood every day, much more in winter. With none in winter, they freeze.
   const winter = seasonOf(s) === 'winter';
   f.stock.wood -= f.people * (BURN_PER_DAY + (winter ? BURN_WINTER : 0));

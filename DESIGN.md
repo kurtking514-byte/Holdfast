@@ -40,7 +40,7 @@ build.
 
 ### Buildings (first set)
 - **Shelter:** housing. More survivors need more beds.
-- **Farm / Kitchen:** food. Kitchens turn raw food into more meals.
+- **Farm / Kitchen:** food. Farms grow it; a Kitchen makes it go further (hot meals waste less).
 - **Workshop:** materials and repairs.
 - **Armory:** turns materials into ammo and weapons.
 - **Clinic:** heals injuries and treats bites before they turn.
@@ -1182,12 +1182,12 @@ We build in small slices so there's always something you can play and test.
      the scrap round the base, then ranges further at half speed; the Armory makes ammo slowly at
      3 materials a round, half that to reload the cases picked up after a fight; a new farm takes
      three days to come into full crop. The factions by the same rules.*
-   - **Next:** 12h, the rest of the realism pass (the list under "Still to do in step 12" at the
-     end of "How step 12 was built", section 14.4): hordes that wander and only turn toward what
-     they can hear, see or smell; strangers who find the base on foot, beds or not; night attacks
-     sized by the Hollows really out there. And the smaller ones on that list, all of them:
-     hunger and thirst that wear people down over days, not hours; a Well that takes days to
-     dig; a Kitchen that makes food go further instead of making it from nothing. Then step 13.
+   - *12h done: the rest of the realism pass. Hordes drift along the roads and only turn toward
+     what they can hear, see or smell; night attacks are sized by the Hollows really near the
+     base; strangers find the base on foot, beds or not; hunger and thirst wear people down over
+     days; a Well takes two days to dig; the Kitchen makes food go further instead of making it.
+     The factions by the same rules. Step 12 is done.*
+   - **Next:** step 13, the Hum gets closer (section 14.5).
 13. **The Hum gets closer:** people of every group start hearing it, and the Grid's plant (14.5).
 14. **Strangers, reputation and spies** (14.6).
 15. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
@@ -1488,7 +1488,7 @@ for everyone):
 - **Gives:**
   - light: people near it keep working at night, and attacks are seen sooner;
   - morale: gathering round it at night helps against the Hum;
-  - cooking: a Kitchen next to a fire makes more meals;
+  - cooking: a Kitchen next to a fire feeds more people;
   - boiling: dirty water becomes safe to drink;
   - a weapon: Hollows hesitate at fire, a barricade can be set alight when a horde piles up
     against it, and nests (14.4) can be burned.
@@ -1579,7 +1579,7 @@ Tests:
   | Building | Cost | Gives | Catch |
   |---|---|---|---|
   | Rain Barrel | 10 materials, 1 hour | 2 an hour in rain, 3 in a storm; holds 40 more | Dry days give nothing; frozen in winter |
-  | Well | 45 materials, 14 hours | 1.5 an hour, always (enough for 9 people) | Half in a heat wave |
+  | Well | 45 materials, 48 hours (12h: it took 14) | 1.5 an hour, always (enough for 9 people) | Half in a heat wave |
 
   Tapping either shows the store, what's coming in and what everyone drinks.
 - **Where you start:** the Farmstead has an old well that still works, the Warehouse's gutters
@@ -1653,7 +1653,7 @@ Tests:
   night. Night owls still work faster at night.
 - **Fire Barrel:** 8 materials and 4 wood, 1 hour to build, 1 tile, no workers. At night it
   burns half a wood an hour from the base's store and lights everything within 2 tiles.
-  - **Cooking:** a Kitchen touching a burning barrel cooks 25% more.
+  - **Cooking:** a Kitchen touching a burning barrel cooks for 25% more people.
   - **Morale:** if a fire burned last night, everyone's mood is 5 higher ("sitting round the
     fire"). A winter night with no fire is 15 lower ("a freezing night").
   - **Catches:** rain and storms put it out (it's lit again when they pass). With no wood
@@ -1710,8 +1710,8 @@ Tests:
 
 Step 12 comes in parts: the attacks themselves (12a), then what you build against them
 (12b: barricades, traps, night watch), then the big hordes that roam the city (12c), then nests
-and fire as a weapon (12d), then making a big crowd dangerous to a big base (12e), then fixing the bot (12f) and a realism
-pass on materials, ammo and farms (12g).
+and fire as a weapon (12d), then making a big crowd dangerous to a big base (12e), then fixing the bot (12f), a realism
+pass on materials, ammo and farms (12g), and the rest of the realism pass (12h).
 
 **12a: the Hollows come for the base** (new file `src/siege.ts`).
 
@@ -1828,7 +1828,7 @@ Tests:
 
 **12c: hordes on the city map** (new file `src/hordes.ts`).
 
-- **Where they come from:** from day 8, every 5 to 9 days, a horde walks into town from
+- **Where they come from:** from day 12 (day 8 before 12h), every 5 to 9 days, a horde walks into town from
   outside: down the highway from the north or south, or along the roads from the west. These
   are new Hollows, not taken from the streets, so the threat grows. Size: 16 plus 1.2 a day
   (about 50 by day 30, 90 by day 60), give or take a fifth, and up to a third bigger when the
@@ -2079,10 +2079,76 @@ with 1,800 rounds in store and can leave it short of materials for beds; a playe
 worker. All four factions lived in every run, at 10 to 28 people. Early wipes by the first horde
 (1 base in 60 short runs) are no more common than before 12g.
 
+**12h: the rest of the realism pass** (`src/hordes.ts`, `src/siege.ts`, new file
+`src/strangers.ts`, `src/sim.ts`, `src/wellbeing.ts`, `src/factions.ts`, `src/data.ts`). Six rules
+from the list made after 12f (kept below, under "What 12h fixed"):
+
+- **Hordes don't know where anyone is.** A horde drifts at night from place to place a few blocks
+  off (1.5 to 5 map cells), twice as often along the highway and the main roads, which now have
+  stops of their own. It only turns toward what it can sense from where it is: gunfire and
+  racket 0.7 cells for each point of noise (a loud trip, 10: up to 8 cells, most of the town);
+  firelight and smoke 1.6 cells, more with more fires; voices and the smell of the living 0.6
+  cells, a little more for a crowd (about 2.5 for 40 people). A quiet base only smells of the
+  few. While it drifts it checks every hour, so it can stumble on you. Of what it can sense, it
+  picks as before (the strongest pull, weakened with distance). It breaks up after 6 dusks with
+  nothing to draw it (was 3, when hordes always knew where to go). The radio and the Journal say
+  where a drifting horde is ("drifting through the streets near the Mall").
+- **The first horde comes on day 12** (was 8). With drifting hordes, the ones walking in by the
+  road found young bases right next to it: in the first test 3 bases in 12 were wiped out on day
+  6 or 7 with no ammo yet. From day 12: none in 12.
+- **Night attacks are sized by the Hollows really near the base.** "Nearby" is the zones within
+  4.5 map cells that nobody holds or keeps down (a zone next door counts nearly whole, one 4 cells
+  off a tenth) plus 15% of the street Hollows. On a night they notice you, 20% of those come, 1%
+  more for each person and 5% for each fire, up to 70%, give or take 30%; they are taken from
+  those zones and the streets. Clear the zones next door and the nights get quieter; the
+  Farmstead, far from town, has the fewest nearby (about 17 at the start, against 27 to 29 for
+  the others). The chance they notice is 10% a night plus your people and fires as before; the
+  0.4% a day for "knowing the way" is gone. The factions' homes by the same rule, round their
+  own homes. The Journal says how many lurk round the base.
+- **Strangers find the base on foot.** Now and then someone walks up: 0.05 a day at the
+  Farmstead, 0.07 at the Warehouse, 0.12 at the Gas Station on the highway, 15% more for each
+  fire burning (up to 4: smoke by day, light by night), a third as often when the base has gone
+  quiet. With a bed free they stay. With none they wait at the gate ("Someone at the gate"):
+  take them in to sleep on the floor, or turn them away. Sleeping on the floor costs that person
+  10 morale until a bed is free. The radio is different: whoever is on it only calls people in
+  while there's room. The bot takes them in while there's food and fewer than 3 on the floor.
+- **Hunger and thirst wear people down over days.** Work slows bit by bit to half speed over 3
+  days without food, and to 40% over a day without water (both together multiply). The first
+  person leaves after 4 days without food (was 1) or 2 without water (was 16 hours), then one a
+  day for food, one every 12 hours for water. Morale falls with it, a third of the blow at first.
+  Once there's food and water again, it wears off twice as fast as it came. The factions the
+  same: slower bit by bit, and one leaves each day after 4 days without food or 2 without water
+  (before: one a day from the first day).
+- **A Well takes 48 hours of digging** (was 14): about two days with two people on it.
+- **The Kitchen makes no food.** Its cook's hot meals waste less: everyone it cooks for eats a
+  quarter less. One cook feeds 8 people (more with the farmer skill, touching a Farm or a
+  burning fire). Its panel says how many of everyone it cooks for. Before, one cook next to a
+  Farm made 2.25 food an hour out of nothing, enough for 9 people.
+
+**How it was tested** (the bot, 4 runs of 70 days at each site, after the last change):
+
+| | Before 12h | 12h |
+| --- | --- | --- |
+| People at day 70 | Farmstead 10 to 11, the others 35 to 53 | 29 to 66 (Farmstead 29 to 51) |
+| Bases wiped out | 0 in 9 | 0 in 12 |
+| Night attacks a run (not hordes) | 7 to 12, about 7 Hollows each | 11 to 25, about 4 to 8 each |
+| Hordes at the base a run | 0 to 6 | 0 to 5 (Gas Station 0 to 2) |
+| Deaths at the fence, a whole run | 0 to 16 | 0 to 16 |
+| Strangers who walked up | | 3 to 9 |
+| People who left hungry or thirsty | 0 to 21 | 0 to 11 |
+
+All four factions lived in every run, at 6 to 26 people. The Farmstead bases that stayed at about
+10 people before 12h (all 3 baseline runs; the cause wasn't looked into) now grow like the others.
+
 **Still to do in step 12** (what's left open):
 
-- **The rest of the realism pass (12h).** From a list of rules that don't make sense in a real
-  outbreak, made after 12f:
+- **The Gas Station sees few hordes** (0 to 2 a run, against 3 to 5 at the other sites), though
+  it's on the highway and hordes favour the roads. Most hordes come in from the west, or turn
+  toward a faction first. If it plays too easy, give the highway more stops, or more hordes in
+  from the north and south.
+- **Big bases are bigger.** The Gas Station can reach 66 people by day 70 (the radio is 50%
+  faster there, and strangers walk up). If it's too easy to grow, slow the walk-ins or the radio.
+- **What 12h fixed** (the list from after 12f, kept for the record):
   - **Hordes know where everyone is.** Each night a horde scores every group in the city by its
     people and fires and walks to the best one. They can't know that from across town. Fix:
     hordes drift along the roads more or less at random, and only turn toward what they can
@@ -2127,7 +2193,8 @@ worker. All four factions lived in every run, at 10 to 28 people. Early wipes by
     (fires set in the fight spreading); a careless one lost 21, 0 to 4 a run. None fell.
     It's a real cost but not a ruin, which seems right; if it should hurt more, sparks
     (`CATCH_CHANCE` in src/fire.ts) are the knob.
-  - **A fast-growing base can meet the first horde too soon.** The first horde can walk in on
+  - *Fixed in 12h (the first horde comes on day 12, and hordes drift):* **A fast-growing base
+    can meet the first horde too soon.** The first horde could walk in on
     day 8 (`HORDE_FROM`), about 40 to 50 strong, and it heads for whoever has the most people.
     With the bot growing faster, 1 Warehouse base in 40 (and 1 in 60 short runs across all
     sites) had 13 people and no ammo when one came, and nobody lived (the old bot: 0 in 40).

@@ -1,5 +1,7 @@
-// The undead come for the base (step 12a, section 14.4). At dusk the Hollows in the streets
-// may gather on your base: more of them when it's full of people, bright with fires and loud.
+// The undead come for the base (step 12a, section 14.4). At dusk the Hollows near the base may
+// notice it and gather: likelier when it's full of people, bright with fires and loud. How many
+// come depends on how many are really out there nearby (12h): in the zones round the base and
+// the streets between them. Clear the zones next door and the nights get quieter.
 // They come at night from one side or several, through the gaps in the fence, and the fight
 // plays out on a map made from the base itself. The factions' homes get the same nights.
 
@@ -8,7 +10,7 @@ import { GameState, isConcrete, quartersOf, rectOf } from './state';
 import { BaseLayout, UndeadKind, Z, ZoneDef, isNight, undeadMix } from './zones';
 import { fromStreets, isCalm, makeNoise, theDeadRise } from './hollows';
 import { FACTIONS, FACTION_IDS, FactionId, nameIn, newsOf } from './factions';
-import { cityZone, the } from './city';
+import { CITY, SITE_POS, cityZone, the } from './city';
 import { WOODEN, burning, burnDown } from './fire';
 import { seasonOf } from './weather';
 import type { FightWeather } from './weather';
@@ -23,15 +25,17 @@ type Log = (msg: string) => void;
 
 export const EDGE = 5; // tiles of open ground drawn around the fence in a base fight
 export const ATTACK_FROM = 4; // the first day they can come
-const ATTACK_BASE = 0.06; // chance a night, before anything draws them
+const ATTACK_BASE = 0.1; // chance a night that the Hollows nearby notice the place, before anything draws them
 const PER_PERSON = 0.008; // each person at the base: voices, cooking, the smell of the living
 const PER_FIRE = 0.03; // each fire burning at night: seen for miles
-const PER_DAY = 0.004; // and the longer you've been there, the better they know the way
 const ATTACK_MAX = 0.45;
-const SIZE_BASE = 2;
-const SIZE_PER_PERSON = 0.3;
-const SIZE_PER_DAY = 0.08;
-const SIZE_PER_FIRE = 0.6;
+// Who comes: the Hollows nearby, in the zones round the base and the streets between them
+const NEAR = 4.5; // map cells: a zone this far off adds nothing, one right next door nearly all it holds
+const STREETS_NEAR = 0.15; // the share of the city's street Hollows wandering round any one place
+const NOTICE_BASE = 0.2; // the share of those nearby that come, on a night they notice...
+const NOTICE_PER_PERSON = 0.01; // ...more of them for each person...
+const NOTICE_PER_FIRE = 0.05; // ...and each fire...
+const NOTICE_MAX = 0.7; // ...but never all of them
 export const DAWN_SECONDS = 240; // a base fight lasts until dawn: about four minutes
 const CLAW_FULL = 60; // seconds of clawing (one shambler) that wreck a building
 export const DAMAGE_MAX = 0.9; // a building can be wrecked to this, never quite gone
@@ -108,13 +112,44 @@ export function makeGaps(site: string): Gap[] {
   return out;
 }
 
-/** How much a place draws the Hollows tonight: its people and its fires, and how long it's stood. */
-function draw(people: number, fires: number, day: number): number {
-  return Math.min(ATTACK_MAX, ATTACK_BASE + people * PER_PERSON + fires * PER_FIRE + day * PER_DAY);
+/** How likely the Hollows nearby notice a place tonight: its people and its fires. */
+function draw(people: number, fires: number): number {
+  return Math.min(ATTACK_MAX, ATTACK_BASE + people * PER_PERSON + fires * PER_FIRE);
 }
 
-const attackSize = (people: number, fires: number, day: number) =>
-  Math.round(SIZE_BASE + people * SIZE_PER_PERSON + day * SIZE_PER_DAY + fires * SIZE_PER_FIRE);
+/** The zones near a place that hold Hollows nobody keeps down, and how much of each counts as nearby. */
+function nearZones(s: GameState, pos: { x: number; y: number }, skip?: string): { id: string; w: number }[] {
+  const out: { id: string; w: number }[] = [];
+  for (const z of CITY) {
+    const r = s.city[z.id];
+    if (!r || z.id === skip || z.site === s.site || r.claimed || r.holder || z.home || r.undead <= 0) continue;
+    if (s.trip?.zone === z.id) continue; // your squad is fighting there
+    const w = 1 - Math.hypot(z.x - pos.x, z.y - pos.y) / NEAR;
+    if (w > 0) out.push({ id: z.id, w });
+  }
+  return out;
+}
+
+/** About how many Hollows are near a place: for the Journal, and to size a night. */
+export function hollowsNear(s: GameState, pos: { x: number; y: number }, skip?: string): number {
+  return nearZones(s, pos, skip).reduce((n, z) => n + s.city[z.id].undead * z.w, 0) + s.wild * STREETS_NEAR;
+}
+
+/**
+ * The night's crowd: a share of the Hollows near a place, more of them the more people and fires
+ * there are, taken from the zones round it and the streets. Returns how many came.
+ */
+function gatherNear(s: GameState, pos: { x: number; y: number }, people: number, fires: number, skip?: string): number {
+  const share = Math.min(NOTICE_MAX, NOTICE_BASE + people * NOTICE_PER_PERSON + fires * NOTICE_PER_FIRE) * (0.7 + Math.random() * 0.6);
+  let got = 0;
+  for (const z of nearZones(s, pos, skip)) {
+    const r = s.city[z.id];
+    const n = Math.min(r.undead, Math.round(r.undead * z.w * share));
+    r.undead -= n;
+    got += n;
+  }
+  return got + fromStreets(s, Math.round(s.wild * STREETS_NEAR * share));
+}
 
 /** Fires that will burn tonight (counted at dusk: the barrels you have, if the weather is dry). */
 function firesTonight(s: GameState): number {
@@ -131,12 +166,12 @@ export function duskRoll(s: GameState, log: Log): void {
   if (s.attack || day < ATTACK_FROM || isCalm(s) || !s.survivors.length) return;
   const people = s.survivors.length;
   const fires = firesTonight(s);
-  let chance = draw(people, fires, day);
+  let chance = draw(people, fires);
   if (s.weather.kind === 'storm') chance *= 1.5; // thunder sets them moving
   else if (s.weather.kind === 'rain') chance *= 0.7; // they hear less
   if (seasonOf(s) === 'winter') chance *= 0.8; // slow in the cold
   if (Math.random() >= chance) return;
-  const size = fromStreets(s, attackSize(people, fires, day));
+  const size = gatherNear(s, SITE_POS[s.site], people, fires);
   if (size < 2) {
     s.wild += size;
     return;
@@ -518,12 +553,13 @@ export function homesAtNight(s: GameState, log: Log): void {
     const f = s.factions[id];
     if (f.gone || f.people <= 0) continue;
     const fires = f.stock.wood > 0 && s.weather.kind !== 'rain' && s.weather.kind !== 'storm' ? Math.ceil(f.people / 8) : 0;
-    let chance = draw(f.people, fires, day);
+    let chance = draw(f.people, fires);
     if (s.weather.kind === 'storm') chance *= 1.5;
     else if (s.weather.kind === 'rain') chance *= 0.7;
     if (seasonOf(s) === 'winter') chance *= 0.8;
     if (Math.random() >= chance) continue;
-    const size = fromStreets(s, attackSize(f.people, fires, day));
+    const home = FACTIONS[id].home;
+    const size = gatherNear(s, cityZone(home)!, f.people, fires, home);
     if (size) homeAttack(s, id, size, log);
   }
 }

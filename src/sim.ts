@@ -2,7 +2,7 @@
 
 import {
   BUILDINGS, BuildingDef, CONCRETE_FARM_MULT, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
-  HUNGRY_MULT, THIRSTY_MULT, THIRST_LEAVE_HOURS, WATER_PER_SURVIVOR_HOUR, WATER_STORE, STORM_RAIN, MAP_SIZE, RADIO_HOURS, RADIO_EASY_UP_TO, FOOD_KEEP_DAYS, FOOD_SPOIL_PER_DAY, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED, WATCH_HOURS, WATCH_RANGE,
+  HUNGRY_MULT, THIRSTY_MULT, THIRST_LEAVE_HOURS, HUNGER_WEAK_HOURS, HUNGER_LEAVE_EVERY, THIRST_WEAK_HOURS, THIRST_LEAVE_EVERY, NEED_RECOVER, WATER_PER_SURVIVOR_HOUR, WATER_STORE, STORM_RAIN, MAP_SIZE, RADIO_HOURS, RADIO_EASY_UP_TO, FOOD_KEEP_DAYS, FOOD_SPOIL_PER_DAY, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED, WATCH_HOURS, WATCH_RANGE,
 } from './data';
 import {
   Building, GameState, clearHours, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
@@ -18,7 +18,8 @@ import { hollowsDay } from './hollows';
 import { aimHordes, hordesDay, hordesTick, lureArrive } from './hordes';
 import { TREE_WOOD, burningWoods, cutWoods, wildfireDay, woodsDay } from './woods';
 import { nestsDay, seeNest } from './nests';
-import { AMMO_COST, AMMO_COST_BRASS, FARM_GROW_HOURS, FARM_START, SCRAP_TRICKLE } from './data';
+import { strangersTick } from './strangers';
+import { AMMO_COST, AMMO_COST_BRASS, FARM_GROW_HOURS, FARM_START, KITCHEN_SAVE, SCRAP_TRICKLE } from './data';
 import { FIRE_BURN, burnDown, burning, cookMult, darkMult, fireTick } from './fire';
 import { PATCH_HOURS, PATCH_HP, PATCH_WOOD, REPAIR_HOURS, TRAP_HOURS, TRAP_WOOD, damageMult, duskRoll, homesAtNight, needsPatch, repairCost } from './siege';
 
@@ -71,9 +72,13 @@ export function isThirsty(s: GameState): boolean {
   return s.res.water <= 0.001;
 }
 
-/** How fast everyone works with what they're short of: half speed hungry, 40% with no water. */
+/** How far hunger (0 to 1) and thirst have set in: they build up over days, not all at once. */
+export const hungerLevel = (s: GameState) => Math.min(1, s.hungerHours / HUNGER_WEAK_HOURS);
+export const thirstLevel = (s: GameState) => Math.min(1, s.thirstHours / THIRST_WEAK_HOURS);
+
+/** How fast everyone works with what they're short of: down to half speed hungry, 40% with no water. */
 export function needMult(s: GameState): number {
-  return (isHungry(s) ? HUNGRY_MULT : 1) * (isThirsty(s) ? THIRSTY_MULT : 1);
+  return (1 - (1 - HUNGRY_MULT) * hungerLevel(s)) * (1 - (1 - THIRSTY_MULT) * thirstLevel(s));
 }
 
 /** How much water the base can hold: jugs and a tank, and 40 more for every barrel. */
@@ -157,6 +162,28 @@ export function buildingRates(s: GameState, b: Building): Rates {
   };
 }
 
+/** How many people the Kitchens cook for (12h): it makes no food, but hot meals waste less. */
+export function cookedFor(s: GameState): number {
+  let n = 0;
+  for (const b of s.buildings) {
+    const d = BUILDINGS[b.type];
+    if (!b.built || !d.cooks || !b.workers.length) continue;
+    let power = 0;
+    for (const id of b.workers) {
+      const v = s.survivors.find((x) => x.id === id);
+      if (v) power += workerPower(v, d, isNight(s.time));
+    }
+    n += power * d.cooks * (hasBonus(s, b) ? d.bonus!.mult : 1) * cookMult(s, b) * darkMult(s, rectOf(b)) * damageMult(b.damage) * needMult(s);
+  }
+  return n;
+}
+
+/** What share of the usual food everyone eats: less, for those the Kitchen cooks for. */
+export function eatShare(s: GameState): number {
+  const people = s.survivors.length;
+  return people ? 1 - KITCHEN_SAVE * Math.min(1, cookedFor(s) / people) : 1;
+}
+
 /** Materials for one round at the Armory: a new one, or a spent case reloaded. */
 export const ammoCost = (s: GameState) => (s.brass >= 1 ? AMMO_COST_BRASS : AMMO_COST);
 
@@ -179,7 +206,7 @@ export function netRates(s: GameState): Record<ResourceId, number> {
     if (!s.city[z.id]?.claimed || burningWoods(s, z.id)) continue;
     for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += (k === 'wood' && z.woods && s.woods <= 0 ? 0 : v ?? 0) / 24;
   }
-  net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR;
+  net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR * eatShare(s);
   net.water += (s.res.water < waterCap(s) ? waterIn(s) : 0) - thirst(s);
   net.wood -= s.buildings.filter((b) => burning(s, b)).length * FIRE_BURN;
   // Spoiling shows in the rate, so a big pile that stops growing makes sense
@@ -294,20 +321,20 @@ export function tick(s: GameState, dt: number, log: Log): void {
   // 2. Eating, and food going off when there's far more than anyone can eat
   const extra = s.res.food - foodKeeps(s);
   if (extra > 0) s.res.food -= extra * (FOOD_SPOIL_PER_DAY / 24) * spoilMult(s) * dt;
-  const eat = s.survivors.reduce((n, v) => n + eatMult(v), 0) * FOOD_PER_SURVIVOR_HOUR * dt;
+  const eat = s.survivors.reduce((n, v) => n + eatMult(v), 0) * FOOD_PER_SURVIVOR_HOUR * eatShare(s) * dt;
   if (s.res.food >= eat) {
     s.res.food -= eat;
-    s.hungerHours = Math.max(0, s.hungerHours - dt);
+    s.hungerHours = Math.max(0, s.hungerHours - NEED_RECOVER * dt);
     if (s.res.food > 1) s.hungryWarned = false;
   } else {
     s.res.food = 0;
     s.hungerHours += dt;
     if (!s.hungryWarned) {
       s.hungryWarned = true;
-      log('Food has run out! Everyone works at half speed. Build or staff a Farm.');
+      log('Food has run out! Hunger will slow everyone down over the next days, and after four days people start leaving. Build or staff a Farm.');
     }
     if (s.hungerHours >= HUNGER_LEAVE_HOURS && s.survivors.length > 0) {
-      s.hungerHours = HUNGER_LEAVE_HOURS / 2;
+      s.hungerHours = HUNGER_LEAVE_HOURS - HUNGER_LEAVE_EVERY;
       const leaver = s.survivors.find((v) => v.job === null && !v.away) ?? s.survivors[s.survivors.length - 1];
       removeSurvivor(s, leaver);
       log(`${leaver.name} left to find food somewhere else.`);
@@ -319,17 +346,18 @@ export function tick(s: GameState, dt: number, log: Log): void {
   const drink = thirst(s) * dt;
   if (s.res.water >= drink) {
     s.res.water -= drink;
-    s.thirstHours = Math.max(0, s.thirstHours - dt);
+    s.thirstHours = Math.max(0, s.thirstHours - NEED_RECOVER * dt);
     if (s.res.water > thirst(s) * 24) s.thirstWarned = false;
     else if (!s.thirstWarned && s.survivors.length) {
       s.thirstWarned = true;
       log('💧 Water is running low: less than a day left. Build a Well, or Rain Barrels for when it rains.');
     }
   } else {
+    if (s.thirstHours === 0 && s.survivors.length) log('💧 The water has run out! Thirst will slow everyone down within a day, and after two days people start leaving.');
     s.res.water = 0;
     s.thirstHours += dt;
     if (s.thirstHours >= THIRST_LEAVE_HOURS && s.survivors.length > 0) {
-      s.thirstHours = THIRST_LEAVE_HOURS / 2;
+      s.thirstHours = THIRST_LEAVE_HOURS - THIRST_LEAVE_EVERY;
       const leaver = s.survivors.find((v) => v.job === null && !v.away) ?? s.survivors[s.survivors.length - 1];
       removeSurvivor(s, leaver);
       log(`${leaver.name} left to find water somewhere else.`);
@@ -475,6 +503,9 @@ export function tick(s: GameState, dt: number, log: Log): void {
       log('Someone answered the radio, but there are no free beds. Build a Shelter.');
     }
   }
+
+  // 4a. Strangers find the base on foot now and then, beds or not
+  strangersTick(s, dt, log);
 
   // 4b. The radio picks up North Light now and then
   if (radio) {

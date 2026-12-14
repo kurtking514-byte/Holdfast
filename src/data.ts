@@ -39,6 +39,7 @@ export interface BuildingDef {
   skill?: SkillId; // this skill works 50% better here
   bonus?: { near: BuildingId; mult: number; text: string };
   recruit?: boolean; // radio tower: brings new survivors
+  cooks?: number; // kitchen: how many people one cook's meals feed
   heals?: boolean; // clinic: treats wounds and bites
   trains?: boolean; // training hall: workers gain experience fast, and make nothing
   watches?: boolean; // watchtower: a lookout counts the undead in zones nearby
@@ -57,7 +58,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   },
   shelter: {
     id: 'shelter', name: 'Shelter', label: 'BEDS',
-    desc: 'Adds 3 beds. New survivors only join if there is a free bed.',
+    desc: 'Adds 3 beds. The radio only calls people in while a bed is free, and anyone without one sleeps on the floor.',
     w: 1, h: 1, cost: { materials: 10, wood: 10 }, buildHours: 3, workers: 0, beds: 3,
     color: '#5f7598', buildable: true,
   },
@@ -70,10 +71,10 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   },
   kitchen: {
     id: 'kitchen', name: 'Kitchen', label: 'KITCH',
-    desc: 'Cooks meals that go further than raw food.',
+    desc: 'Hot meals waste less: everyone the cook feeds eats a quarter less food. Makes no food itself. One cook feeds about 8, more touching a Farm or a burning fire.',
     w: 1, h: 1, cost: { materials: 30 }, buildHours: 3, workers: 1,
-    produces: { res: 'food', perWorker: 1.5 }, skill: 'farmer',
-    bonus: { near: 'farm', mult: 1.5, text: 'Touching a Farm: +50%' },
+    cooks: 8, skill: 'farmer',
+    bonus: { near: 'farm', mult: 1.5, text: 'Touching a Farm: feeds 50% more' },
     color: '#b0663a', buildable: true,
   },
   workshop: {
@@ -130,8 +131,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   },
   well: {
     id: 'well', name: 'Well', label: 'WELL',
-    desc: 'Hard work to dig, then a steady 1.5 water an hour, enough for 9 people. A heat wave drops the water table: half as much.',
-    w: 1, h: 1, cost: { materials: 35, wood: 10 }, buildHours: 14, workers: 0, water: { steady: 1.5 },
+    desc: 'Days of hard digging, then a steady 1.5 water an hour, enough for 9 people. A heat wave drops the water table: half as much.',
+    w: 1, h: 1, cost: { materials: 35, wood: 10 }, buildHours: 48, workers: 0, water: { steady: 1.5 },
     color: '#7a7a80', buildable: true,
   },
   firebarrel: {
@@ -184,13 +185,21 @@ export const START_HOUR = 8;
 
 // Survival
 export const FOOD_PER_SURVIVOR_HOUR = 0.25; // 6 food per survivor per day
-export const HUNGRY_MULT = 0.5; // work speed when food has run out
-export const HUNGER_LEAVE_HOURS = 24; // a survivor leaves after this long with no food
+// Real people last weeks without food and about three days without water (12h): it wears them
+// down over days, and after a while people give up and go looking elsewhere.
+export const HUNGRY_MULT = 0.5; // work speed once hunger has really set in...
+export const HUNGER_WEAK_HOURS = 72; // ...after this long with no food (it slows them bit by bit until then)
+export const HUNGER_LEAVE_HOURS = 96; // the first leaves after this long with no food...
+export const HUNGER_LEAVE_EVERY = 24; // ...then another every day
 
 // Water: everyone drinks, every day
 export const WATER_PER_SURVIVOR_HOUR = 1 / 6; // 4 water per survivor per day, half again in a heat wave
-export const THIRSTY_MULT = 0.4; // work speed with no water: worse than hunger
-export const THIRST_LEAVE_HOURS = 16; // a survivor leaves after this long with no water
+export const THIRSTY_MULT = 0.4; // work speed once thirst has set in: worse than hunger...
+export const THIRST_WEAK_HOURS = 24; // ...after a day with no water
+export const THIRST_LEAVE_HOURS = 48; // the first leaves after two days with no water...
+export const THIRST_LEAVE_EVERY = 12; // ...then another every half a day
+export const KITCHEN_SAVE = 0.25; // the share of food saved for everyone the Kitchen cooks for
+export const NEED_RECOVER = 2; // hunger and thirst wear off twice as fast as they set in, once there's food and water
 export const WATER_STORE = 60; // what the base holds without barrels: jugs and an old tank
 export const STORM_RAIN = 1.5; // barrels fill this much faster in a storm
 

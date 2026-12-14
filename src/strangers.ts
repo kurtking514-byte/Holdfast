@@ -1,0 +1,67 @@
+// Strangers at the gate (step 12h). People find a base on foot, not only by radio: down the road
+// (the Gas Station, on the highway, most of all), or by its smoke and firelight. With a bed free
+// they stay. With none they still come, and you choose: take them in to sleep on the floor
+// (worse sleep, lower morale) or turn them away. The radio is different: whoever is on it only
+// tells people to come while there's room.
+
+import { BUILDINGS, SKILLS, SiteId } from './data';
+import { GameState, Survivor, makeSurvivor, totalBeds } from './state';
+import { TRAITS } from './traits';
+import { W, moraleAll } from './wellbeing';
+import { isCalm } from './hollows';
+
+type Log = (msg: string) => void;
+
+export interface Stranger {
+  v: Survivor;
+  how: string; // how they found you, to tell the player
+}
+
+const WALK_IN: Record<SiteId, number> = { farmstead: 0.05, warehouse: 0.07, gasstation: 0.12 }; // a day, before smoke and fires
+const PER_FIRE = 0.15; // each fire burning adds this much again: smoke by day, light by night...
+const FIRE_MAX = 4; // ...up to this many
+const QUIET = 0.3; // a quiet base is hard to find
+const FROM_DAY = 2;
+
+const ROAD: Record<SiteId, string> = {
+  farmstead: 'came across the fields',
+  warehouse: 'came along the road from town',
+  gasstation: 'came walking up the highway',
+};
+
+const who = (v: Survivor) => `${v.name} (${SKILLS[v.skill].name}, ${TRAITS[v.trait].name.toLowerCase()})`;
+
+/** Every tick at the base: now and then, someone finds you on their own. */
+export function strangersTick(s: GameState, dt: number, log: Log): void {
+  const day = Math.floor(s.time / 24) + 1;
+  if (day < FROM_DAY || s.stranger || isCalm(s) || !s.survivors.length) return;
+  const fires = s.quiet ? 0 : Math.min(FIRE_MAX, s.buildings.filter((b) => b.built && BUILDINGS[b.type].fire).length);
+  const perDay = WALK_IN[s.site] * (1 + PER_FIRE * fires) * (s.quiet ? QUIET : 1);
+  if (Math.random() >= (perDay / 24) * dt) return;
+  const v = makeSurvivor(s);
+  const smoke = Math.random() < (PER_FIRE * fires) / (1 + PER_FIRE * fires);
+  const how = smoke ? 'followed your smoke' : ROAD[s.site];
+  if (totalBeds(s) > s.survivors.length) {
+    s.survivors.push(v);
+    moraleAll(s, W.JOINED);
+    log(`🚶 ${who(v)} ${how} and asked to stay. There was a bed, so they're in.`);
+  } else s.stranger = { v, how }; // they wait at the gate for an answer
+}
+
+/** The text and choices for a stranger waiting at the gate with no bed for them. */
+export function strangerText(s: GameState): string {
+  const st = s.stranger!;
+  return `${who(st.v)} ${st.how} and is standing at your gate. "Please. I can work. I just need somewhere safe to sleep." There's no free bed: they'd sleep on the floor until there is one, and nobody sleeps well like that.`;
+}
+
+/** Take them in (they sleep on the floor until a bed is free) or send them on. */
+export function answerStranger(s: GameState, take: boolean, log: Log): void {
+  const st = s.stranger;
+  if (!st) return;
+  s.stranger = null;
+  if (take) {
+    s.survivors.push(st.v);
+    moraleAll(s, W.JOINED);
+    log(`🚶 ${st.v.name} is in. They sleep on the floor until there's a bed. A Shelter adds 3.`);
+  } else log(`🚶 You turned ${st.v.name} away. They walked on down the road.`);
+}

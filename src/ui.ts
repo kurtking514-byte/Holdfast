@@ -1,11 +1,14 @@
 // Builds the HTML for the panels on top of the map. These functions only
 // produce text; main.ts puts it on the page and handles the button taps.
 
+import { hollowsNear } from './siege';
+import { KITCHEN_SAVE } from './data';
+import { strangerText } from './strangers';
 import { AMMO_COST_BRASS, BUILDINGS, BuildingId, CHOP_HOURS, CLEAR_HOURS, CONCRETE_FARM_MULT, SCRAP_TRICKLE, RADIO_EASY_UP_TO, RESOURCES, ResourceId, SITES, SKILLS, SiteId, WATCH_HOURS, WATCH_RANGE } from './data';
 import {
   Building, Debris, GameState, bedsOf, buildingName, canAfford, costText, mostlyConcrete, rectOf, siteOf, totalBeds,
 } from './state';
-import { ammoCost, farmGrowth, buildingRates, isHungry, isThirsty, netRates, thirst, waterCap, waterIn, radioHours, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
+import { cookedFor, needMult, ammoCost, farmGrowth, buildingRates, isHungry, isThirsty, netRates, thirst, waterCap, waterIn, radioHours, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
 import { Z, isNight, newKindsText } from './zones';
 import { expectText } from './director';
 import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
@@ -13,7 +16,7 @@ import { W as WB, moodName, moraleTarget } from './wellbeing';
 import { FORGEABLE, GEAR, GearId, GearSlot, MAKEABLE, SLOTS, SLOT_NAME, slotItem } from './gear';
 import { ZoneState, canLeave } from './zone';
 import { AttackReport, PATCH_WOOD, REPAIR_HOURS, TRAP_WOOD, listSides, needsPatch, repairCost, waking } from './siege';
-import { CLAIM_COST, CityZone, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
+import { CLAIM_COST, CityZone, SITE_POS, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
 import { BROADCASTS, noteById } from './story';
 import {
   FACTIONS, FACTION_IDS, FactionId, MOOD_COLOR, RELATION_TEXT, TRADES_PER_DAY, canTrade, eventChoices, eventText, theyHave,
@@ -169,6 +172,10 @@ export function buildingHtml(s: GameState, b: Building): string {
     if (d.skill) html += `<p class="hint">Best worker: ${dot(SKILLS[d.skill].color)}${SKILLS[d.skill].name} (+50%)</p>`;
   }
 
+  if (d.cooks && b.built) {
+    const fed = Math.min(s.survivors.length, Math.round(cookedFor(s)));
+    html += `<p>Cooking for <b>${fed} of ${s.survivors.length}</b> people${b.workers.length ? '' : ' (no cook)'}: they eat ${Math.round(KITCHEN_SAVE * 100)}% less.</p>`;
+  }
   if (d.produces) {
     const r = buildingRates(s, b);
     const out = RESOURCES.find((x) => x.id === d.produces!.res)!;
@@ -178,8 +185,7 @@ export function buildingHtml(s: GameState, b: Building): string {
       line += `, using ${r.inp.toFixed(1)} ${inp.name.toLowerCase()}/hour`;
     }
     html += `<p>${line}</p>`;
-    if (isHungry(s)) html += '<p class="bad">No food: working at half speed.</p>';
-    if (isThirsty(s)) html += '<p class="bad">No water: working at 40% speed.</p>';
+    if (isHungry(s) || isThirsty(s)) html += `<p class="bad">No ${isHungry(s) ? (isThirsty(s) ? 'food or water' : 'food') : 'water'}: working at ${Math.round(needMult(s) * 100)}% speed, and slowing.</p>`;
   }
 
   if (d.bonus) {
@@ -526,6 +532,12 @@ export function zoneHtml(s: GameState, z: CityZone): string {
     </div>`;
 }
 
+/** How many Hollows are round the base: the nights are sized by them (12h). */
+function nearText(s: GameState): string {
+  const n = hollowsNear(s, SITE_POS[s.site]);
+  return n < 4 ? 'Hardly any are left round your base.' : n < 12 ? 'A few lurk in the zones round your base.' : n < 25 ? 'Plenty lurk in the zones round your base: clearing them makes the nights quieter.' : 'The zones round your base are full of them: clearing them makes the nights quieter.';
+}
+
 /** The lure: a loud trip that turns the hordes toward a place. Only once you know of a horde. */
 function lureHint(s: GameState): string {
   return anyHordeKnown(s) ? '<p class="hint">📢 Lure: send someone fast to make a racket here. Any horde in town will turn toward it. If one is right there when they do it, they may not get away.</p>' : '';
@@ -600,7 +612,7 @@ export function journalHtml(s: GameState): string {
   const empty = !notes && !radio && !signs && !hollows
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
+  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
@@ -843,6 +855,11 @@ export function attackReportHtml(r: AttackReport): string {
 
 /** A meeting or a demand: you have to answer before time goes on. */
 export function eventHtml(s: GameState): string {
+  if (s.stranger) {
+    return `<div class="sheet-head"><b>🚶 Someone at the gate</b></div>
+    <p>${strangerText(s)}</p>
+    <div class="row"><button class="btn primary" data-action="answer" data-choice="0">Take them in (no bed)</button><button class="btn" data-action="answer" data-choice="1">Turn them away</button></div>`;
+  }
   const e = s.event!;
   const icon = FACTIONS[e.faction].icon;
   const title = { meet: "You're not alone", demand: `${icon} Toll's due`, defector: `${icon} Someone wants out`, tip: '👁 A supply run', plea: `${icon} A call for help`, truce: '🕊 A chance for peace' }[e.kind];

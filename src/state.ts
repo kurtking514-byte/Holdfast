@@ -1,5 +1,6 @@
 // The game's saved state, plus small helpers to ask questions about it.
 
+import type { Stranger } from './strangers';
 import {
   BUILDINGS, BuildingId, CHOP_HOURS, CLEAR_HOURS, Cost, MAP_SIZE, ResourceId, SITES, SiteDef, SiteId, SkillId, START_HOUR,
 } from './data';
@@ -118,6 +119,7 @@ export interface GameState {
   tutorial: number; // which first-days goal is showing; -1 once they're all done or skipped
   tutorialFought: boolean; // has the guide seen a fight yet
   event: FactionEvent | null; // a meeting or a demand waiting for your answer
+  stranger?: Stranger | null; // someone at the gate with no bed for them, waiting for your answer (strangers.ts)
   rumours: Rumour[]; // signs of others and city news, for the Journal
   director: Director; // what the Hollows have learned about how you fight
   scrap: number; // what's left for the Workshop to salvage round the base (step 12g)

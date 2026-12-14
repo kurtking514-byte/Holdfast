@@ -7,6 +7,7 @@ import { sparkRisk, trapRisk } from '../fire';
 import { isNight } from '../zones';
 import { AttackReport, attackDue, attackNow } from '../siege';
 import { netRates, tick } from '../sim';
+import { answerStranger } from '../strangers';
 import type { SiteId } from '../data';
 
 type Survivor = GameState['survivors'][number];
@@ -167,7 +168,7 @@ function staff(s: GameState): void {
   }
 }
 
-export interface DayRow { debris: number; day: number; people: number; beds: number; food: number; water: number; mats: number; ammo: number; foodRate: number; morale: number; built: string }
+export interface DayRow { wild: number; debris: number; day: number; people: number; beds: number; food: number; water: number; mats: number; ammo: number; foodRate: number; morale: number; built: string }
 
 /** Play a base for some days with no trips. `opts.careless` places fires and traps without keeping
  * them away from wooden buildings, to see how often a base burns. */
@@ -185,13 +186,15 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
     decideBuild(s);
     staff(s);
     if (s.event) s.event = null; // faction moments ignored here
+    // Someone at the gate with no bed: take them in while there's food and the floor isn't crowded
+    if (s.stranger) answerStranger(s, s.res.food > s.survivors.length * 20 && s.survivors.length - totalBeds(s) < 3, log);
     for (let k = 0; k < 4; k++) {
       tick(s, 0.25, log);
       if (attackDue(s)) attacks.push({ day: Math.floor(s.time / 24) + 1, size: s.attack!.size, sides: s.attack!.sides.length, people: s.survivors.length, horde: !!s.attack!.horde, ...attackNow(s, log) });
     }
     if (h % 24 === 23) {
       rows.push({
-        debris: s.debris.length, day: Math.floor(s.time / 24), people: s.survivors.length, beds: totalBeds(s), food: Math.round(s.res.food), water: Math.round(s.res.water), mats: Math.round(s.res.materials), ammo: Math.round(s.res.ammo),
+        wild: Math.round(s.wild), debris: s.debris.length, day: Math.floor(s.time / 24), people: s.survivors.length, beds: totalBeds(s), food: Math.round(s.res.food), water: Math.round(s.res.water), mats: Math.round(s.res.materials), ammo: Math.round(s.res.ammo),
         foodRate: +netRates(s).food.toFixed(1), morale: Math.round(s.survivors.reduce((a, v) => a + v.morale, 0) / Math.max(1, s.survivors.length)),
         built: s.buildings.filter((b) => b.built && b.type !== 'hq').map((b) => b.type.slice(0, 4)).join(','),
       });

@@ -2,6 +2,7 @@
 // into death without a Clinic, and morale that rises and falls with how life is going.
 
 import { BUILDINGS } from './data';
+import { quartersOf } from './state';
 import type { GameState, Survivor } from './state';
 import { seasonOf } from './weather';
 
@@ -27,6 +28,7 @@ export const W = {
   FIRE: 5, // a fire burned last night: people sat round it
   COLD: -15, // a winter night with no fire
   HURT: -10,
+  NO_BED: -10, // sleeping on the floor
   BITTEN: -15,
   LOW: 30, // below this they work slower and may panic
   HIGH: 75, // above this they work a little faster
@@ -75,13 +77,16 @@ export function moraleTarget(s: GameState, v: Survivor): { target: number; why: 
     t += W.LEADER;
     why.push(`+${W.LEADER} ${leader.name} keeps everyone going`);
   }
+  // Hunger and thirst get worse the longer they last
   if (s.res.food <= 0.001) {
-    t += W.HUNGRY;
-    why.push(`${W.HUNGRY} no food`);
+    const n = Math.round(W.HUNGRY * Math.max(0.3, Math.min(1, s.hungerHours / 72)));
+    t += n;
+    why.push(`${n} no food`);
   }
   if (s.res.water <= 0.001) {
-    t += W.THIRSTY;
-    why.push(`${W.THIRSTY} no water`);
+    const n = Math.round(W.THIRSTY * Math.max(0.3, Math.min(1, s.thirstHours / 24)));
+    t += n;
+    why.push(`${n} no water`);
   }
   if (s.fireNight) {
     t += W.FIRE;
@@ -89,6 +94,10 @@ export function moraleTarget(s: GameState, v: Survivor): { target: number; why: 
   } else if (seasonOf(s) === 'winter') {
     t += W.COLD;
     why.push(`${W.COLD} a freezing night with no fire`);
+  }
+  if (!v.away && !quartersOf(s, v)) {
+    t += W.NO_BED;
+    why.push(`${W.NO_BED} no bed: sleeping on the floor`);
   }
   if (v.injury >= W.BAD_HURT) {
     t += W.HURT;

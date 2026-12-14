@@ -1,14 +1,17 @@
 // Hordes on the city map (step 12c, section 14.4). Every few days a big group of Hollows walks
 // into Kestrel Falls from the towns around it: real Hollows, new to the city, that join the
-// streets wherever they break up. A horde moves at night, toward whatever draws it most: a
-// place full of people and fires, or fresh noise, whoever made it. Where it ends up, it's the
-// night's attack: on your base, on a faction's home or zone, or it fills an empty zone.
+// streets wherever they break up. A horde doesn't know the city (12h): it moves at night,
+// drifting along the roads more or less at random, and only turns toward what it can hear, see
+// or smell from where it is: gunfire from far off, firelight from a few blocks, voices and the
+// smell of the living close up. A big, bright base still gets found more, by chance. Where it
+// ends up, it's the night's attack: on your base, on a faction's home or zone, or it fills an
+// empty zone.
 // A staffed Radio Tower tells you where each one is and which way it's heading. You can go
 // quiet (no fires, no trips), or lure one somewhere else with a loud trip.
 
 import { BUILDINGS } from './data';
 import type { GameState } from './state';
-import { SITE_POS, cityZone, the } from './city';
+import { CITY, SITE_POS, cityZone, the } from './city';
 import { FACTIONS, FACTION_IDS, FactionId, factionAt, nameIn, newsOf } from './factions';
 import { fromStreets, isCalm, siege, theDeadRise } from './hollows';
 import { Side, homeAttack } from './siege';
@@ -24,11 +27,13 @@ export interface Horde {
   size: number;
   target: string | null; // 'base', a zone id or a faction's home zone id
   idle: number; // dusks in a row with nothing to draw it
+  wx?: number; // where it's drifting to when nothing draws it (a place on the map)
+  wy?: number;
   told: string | null; // the target the player last heard about
   seen: boolean; // the player has been told it's there at all
 }
 
-export const HORDE_FROM = 8; // the first day one can walk into town
+export const HORDE_FROM = 12; // the first day one can walk into town: time for a new base to find its feet
 const EVERY_MIN = 5; // days between them
 const EVERY_MAX = 9;
 const SIZE_BASE = 16;
@@ -39,8 +44,17 @@ const DRAW_PERSON = 0.1; // each person at a place
 const DRAW_FIRE = 0.5; // each fire burning there tonight
 const QUIET = 0.15; // what's left of a base's pull when it goes quiet
 const DIST_FALLOFF = 0.35; // a place twice as far draws less
-const MIN_DRAW = 0.8; // below this, nothing draws it: it milling about
-const BREAK_UP = 3; // dusks with nothing to draw it before it breaks up into the streets
+const BREAK_UP = 6; // dusks with nothing to draw it before it breaks up into the streets
+// What a horde can sense, and from how far, in map cells (the town is 12 across)
+const HEAR = 0.7; // gunfire and racket: this far for every point of noise (a loud trip: most of the town)...
+const HEAR_MAX = 8;
+const SEE_FIRE = 1.6; // firelight and smoke at night: a few blocks...
+const SEE_FIRE_PER = 0.5; // ...and further the more fires (by the square root)
+const SMELL = 0.6; // voices, cooking and the smell of the living: close up...
+const SMELL_PER = 0.3; // ...a bit further for a crowd (by the square root of the people)
+const DRIFT_NEAR = 1.5; // where it drifts to next: a place this far off at least...
+const DRIFT_FAR = 5; // ...and no further
+const ROAD_PULL = 2; // a place on the highway or the main roads is twice as likely to be next
 export const LURE_NOISE = 10; // a loud trip: like fifty shots
 const LURE_CAUGHT = 0.35; // the chance the lure is caught, with a horde right there
 const GATHER = 1.5; // on the last stretch, Hollows from the streets it pulls along for each person at the place it's going
@@ -81,15 +95,25 @@ export function targetName(s: GameState, id: string): string {
 
 const raining = (s: GameState) => s.weather.kind === 'rain' || s.weather.kind === 'storm';
 
-/** Everything that might draw a horde tonight, and how strongly. */
-function draws(s: GameState): { id: string; draw: number }[] {
-  const out: { id: string; draw: number }[] = [];
+/** How far off a horde can sense a place: its noise, its fires, or its people, whichever carries furthest. */
+function reach(people: number, fires: number, noise: number): number {
+  return Math.max(
+    people > 0 ? SMELL + SMELL_PER * Math.sqrt(people) : 0,
+    fires > 0 ? SEE_FIRE + SEE_FIRE_PER * Math.sqrt(fires) : 0,
+    noise > 0 ? Math.min(HEAR_MAX, noise * HEAR) : 0,
+  );
+}
+
+/** Everything that might draw a horde tonight, how strongly, and from how far it can be sensed. */
+function draws(s: GameState): { id: string; draw: number; reach: number }[] {
+  const out: { id: string; draw: number; reach: number }[] = [];
   // Your base: voices and cooking, and the fires, unless you've gone quiet
   const home = s.survivors.filter((v) => !v.away).length;
   if (home) {
     const fires = s.quiet || raining(s) || s.res.wood <= 0 ? 0 : s.buildings.filter((b) => b.built && BUILDINGS[b.type].fire).length;
     const pull = home * DRAW_PERSON + fires * DRAW_FIRE;
-    out.push({ id: 'base', draw: (s.quiet ? pull * QUIET : pull) + (s.noise.base ?? 0) });
+    const noise = s.noise.base ?? 0;
+    out.push({ id: 'base', draw: (s.quiet ? pull * QUIET : pull) + noise, reach: reach(s.quiet ? home * QUIET : home, fires, noise) });
   }
   // The factions' homes, by the same rules
   for (const id of FACTION_IDS) {
@@ -97,31 +121,63 @@ function draws(s: GameState): { id: string; draw: number }[] {
     if (f.gone || f.people <= 0) continue;
     const fires = f.stock.wood > 0 && !raining(s) ? Math.ceil(f.people / 8) : 0;
     const home = FACTIONS[id].home;
-    out.push({ id: home, draw: f.people * DRAW_PERSON + fires * DRAW_FIRE + (s.noise[home] ?? 0) });
+    const noise = s.noise[home] ?? 0;
+    out.push({ id: home, draw: f.people * DRAW_PERSON + fires * DRAW_FIRE + noise, reach: reach(f.people, fires, noise) });
   }
   // Fresh noise in the zones: gunfire, a faction war, a loud trip
   for (const [zone, n] of Object.entries(s.noise)) {
     const r = s.city[zone];
     if (!r || r.claimed || factionAt(zone)) continue;
-    out.push({ id: zone, draw: n });
+    out.push({ id: zone, draw: n, reach: reach(0, 0, n) });
   }
   return out;
 }
 
-/** Picks where a horde goes: the strongest pull, weakened with distance. */
+/** Picks where a horde goes: of what it can sense from where it is, the strongest pull, weakened with distance. */
 function aim(s: GameState, h: Horde): string | null {
   let best: string | null = null;
   let bestScore = 0;
   for (const d of draws(s)) {
     const p = targetPos(s, d.id);
     if (!p) continue;
-    const score = d.draw / (1 + Math.hypot(p.x - h.x, p.y - h.y) * DIST_FALLOFF);
-    if (d.draw >= MIN_DRAW && score > bestScore) {
+    const dist = Math.hypot(p.x - h.x, p.y - h.y);
+    if (dist > d.reach) continue; // too far off to hear, see or smell
+    const score = d.draw / (1 + dist * DIST_FALLOFF);
+    if (score > bestScore) {
       bestScore = score;
       best = d.id;
     }
   }
   return best;
+}
+
+/** On the highway or one of the main roads through town. */
+const onRoad = (x: number, y: number) => Math.abs(x - 11.1) < 0.8 || Math.abs(y - 7.5) < 0.8 || Math.abs(y - 11.1) < 0.8;
+
+/** Stops along the highway and the main roads, for a horde to drift between. */
+const ROAD_STOPS = [
+  ...[1.5, 3.5, 5.5, 7.5, 9.5].map((y) => ({ x: 11.1, y })),
+  ...[1.5, 3.5, 5.5, 7.5, 9.5].map((x) => ({ x, y: 7.5 })),
+  ...[1.5, 3.5, 5.5, 7.5, 9.5].map((x) => ({ x, y: 11.1 })),
+];
+
+/** Nothing draws it: it picks somewhere a few blocks off to drift to, the roads more often than not. */
+function drift(s: GameState, h: Horde): void {
+  const spots = [...CITY.filter((z) => z.site !== s.site), SITE_POS[s.site], ...ROAD_STOPS].map((p) => ({ x: p.x, y: p.y, d: Math.hypot(p.x - h.x, p.y - h.y) }));
+  let pool = spots.filter((p) => p.d >= DRIFT_NEAR && p.d <= DRIFT_FAR);
+  if (!pool.length) pool = spots.filter((p) => p.d >= DRIFT_NEAR);
+  const weight = (p: { x: number; y: number }) => (onRoad(p.x, p.y) ? ROAD_PULL : 1);
+  let roll = Math.random() * pool.reduce((n, p) => n + weight(p), 0);
+  const pick = pool.find((p) => (roll -= weight(p)) <= 0) ?? pool[0];
+  h.wx = pick?.x ?? h.x;
+  h.wy = pick?.y ?? h.y;
+}
+
+/** The place nearest a horde, to say where it is. */
+function nearName(h: Horde): string {
+  let best = CITY[0];
+  for (const z of CITY) if (Math.hypot(z.x - h.x, z.y - h.y) < Math.hypot(best.x - h.x, best.y - h.y)) best = z;
+  return the(best.name);
 }
 
 /** About how long until it gets there, in words. */
@@ -134,11 +190,16 @@ function etaText(s: GameState, h: Horde): string {
 
 /** Tells the player where a horde is going, if they can know, and if it's news. */
 function tell(s: GameState, h: Horde, log: Log): void {
-  if (!hordeKnown(s, h) || h.target === h.told) return;
+  if (!hordeKnown(s, h) || (h.seen && h.target === h.told)) return;
   const first = !h.seen;
   h.seen = true;
   h.told = h.target;
-  if (!h.target) return;
+  if (!h.target) {
+    if (!first) return;
+    if (radioOn(s)) newsOf(s, `A horde of about ${h.size} is drifting through the streets near ${nearName(h)}.`, log);
+    else log(`🧟 Your people can see a horde out there, about ${h.size} of them, drifting past.`);
+    return;
+  }
   if (h.target === 'base') {
     log(radioOn(s)
       ? `📻 The horde of about ${h.size} has turned toward your base. ${etaText(s, h)} Go quiet, lure it off, or get ready.`
@@ -178,7 +239,7 @@ export function hordesDay(s: GameState, day: number, log: Log): void {
   if (radioOn(s)) {
     h.seen = true;
     h.told = h.target;
-    newsOf(s, `A horde of about ${size} came into town ${e.from}.${h.target ? ` It's heading for ${targetName(s, h.target)}.` : ''}`, log);
+    newsOf(s, `A horde of about ${size} came into town ${e.from}.${h.target ? ` It's heading for ${targetName(s, h.target)}.` : ' Nothing has drawn it yet: it drifts along the roads.'}`, log);
     if (h.target === 'base') log(`📻 It's coming your way. ${etaText(s, h)}`);
   }
 }
@@ -198,7 +259,24 @@ export function spawnHorde(s: GameState, x: number, y: number, size: number, log
 export function hordesTick(s: GameState, dt: number, log: Log): void {
   if (!s.hordes.length || !isNight(s.time) || isCalm(s)) return; // on the quiet days they stand still too
   for (const h of [...s.hordes]) {
-    if (!h.target) continue;
+    if (!h.target) {
+      // Drifting: it may come within earshot (or sight, or smell) of something on the way
+      h.target = aim(s, h);
+      if (h.target) {
+        h.idle = 0;
+        tell(s, h, log);
+        continue;
+      }
+      if (h.wx === undefined || h.wy === undefined || Math.hypot(h.wx - h.x, h.wy - h.y) < 0.1) drift(s, h);
+      const d = Math.hypot(h.wx! - h.x, h.wy! - h.y);
+      const step = Math.min(d, SPEED * dt);
+      if (d > 0) {
+        h.x += ((h.wx! - h.x) / d) * step;
+        h.y += ((h.wy! - h.y) / d) * step;
+      }
+      if (!h.seen && hordeKnown(s, h)) tell(s, h, log);
+      continue;
+    }
     const p = targetPos(s, h.target);
     if (!p) {
       h.target = null;
@@ -307,7 +385,7 @@ export function lureArrive(s: GameState, zone: string, ids: number[], log: Log):
 /** The hordes you know of, for the Journal. */
 export function hordesText(s: GameState): string[] {
   return s.hordes.filter((h) => hordeKnown(s, h)).map((h) =>
-    `A horde of about ${h.size}${h.target ? `, heading for ${targetName(s, h.target)}` : ', milling about with nowhere to go'}.`);
+    `A horde of about ${h.size}${h.target ? `, heading for ${targetName(s, h.target)}` : `, drifting through the streets near ${nearName(h)}`}.`);
 }
 
 /** A line for a zone's or a home's panel: a horde you know of is heading there. */

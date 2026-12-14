@@ -1,5 +1,6 @@
 // Starts the game, runs the main loop, and handles taps on the map and buttons.
 
+import { answerStranger } from './strangers';
 import './style.css';
 import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId } from './data';
 import {
@@ -277,6 +278,12 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (FACTIONS[id] && s.factions[id].met) mode = { kind: 'faction', id };
   },
   answer: (el) => {
+    if (s.stranger) {
+      answerStranger(s, el.dataset.choice !== '1', toast);
+      mode = { kind: 'none' };
+      saveNow();
+      return;
+    }
     if (!s.event) return;
     const who = s.event.faction;
     const meeting = s.event.kind === 'meet';
@@ -752,8 +759,8 @@ function renderUI(): void {
     mode = { kind: 'attack' };
   }
   // A meeting or a demand waits for an answer
-  else if (!fight && s.event && mode.kind !== 'site' && mode.kind !== 'fallen') mode = { kind: 'event' };
-  else if (mode.kind === 'event' && !s.event) mode = { kind: 'none' };
+  else if (!fight && (s.event || s.stranger) && mode.kind !== 'site' && mode.kind !== 'fallen') mode = { kind: 'event' };
+  else if (mode.kind === 'event' && !s.event && !s.stranger) mode = { kind: 'none' };
   const status = fight ? fightTopHtml(fight.z) : topBarHtml(s);
   if (status !== lastStatus) statusEl.innerHTML = lastStatus = status;
 
