@@ -36,6 +36,7 @@ import { TREE_WOOD, burningWoods, woodsText } from './woods';
 import { nestText, nestsText } from './nests';
 import { stashAt } from './talk';
 import { nameText } from './reputation';
+import { SPY, caughtChance, mySpyAt, radioBuilt, spyCaseChoices, spyCaseText, spyCaseTitle, spyTargets } from './spies';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
 
@@ -373,6 +374,11 @@ function healthHtml(s: GameState, v: Survivor, maxHp: number): string {
       <p class="hint">They hear what the Hollows hear: crawlers in a fight, a horde coming, the Hollows gathering at dusk. Nothing is known to stop it, and it's worse on nights with no moon. When it takes them, a night watch sees them go; with nobody awake, they turn in their bed.</p>
       ${to.length && !v.away ? `<div class="row">${to.map((id) => `<button class="btn" data-action="hum-give" data-id="${v.id}" data-to="${id}">${id === 'mercy' ? 'Hand to Mercy Ward' : 'Give to the Choir'}</button>`).join('')}</div>
       <p class="hint">${to.includes('mercy') ? 'Mercy Ward locks them in Ward 3 for its cure research, and tells you what it learns. ' : ''}${to.includes('choir') ? 'The Choir calls them chosen and keeps them. ' : ''}Either way they'd like you more, and everyone here feels it.</p>` : `<p class="hint">${v.away ? '' : 'Mercy Ward or the Choir would take them, once you know them.'}</p>`}`;
+  }
+  const spyTo = spyTargets(s, v);
+  if (spyTo.length) {
+    html += `<div class="row">${spyTo.map((id) => `<button class="btn" data-action="spy-send" data-id="${v.id}" data-faction="${id}">🕵 Send to live with ${nameIn(id)}</button>`).join('')}</div>
+      <p class="hint">As your spy: they'd live there as one of them and call in by radio every ${v.skill === 'scout' ? SPY.REPORT_SCOUT : SPY.REPORT_DAYS} days${radioBuilt(s) ? '' : ' (you need a Radio Tower to hear them)'}. ${v.skill === 'scout' ? 'A Scout is hard to catch.' : 'A Scout would be harder to catch.'}</p>`;
   }
   const { target, why } = moraleTarget(s, v);
   const m = Math.round(v.morale);
@@ -806,8 +812,21 @@ export function factionHtml(s: GameState, id: FactionId): string {
     <p>Mood: ${moodBadge(f.score)} ${moodBar(f.score)}</p>
     <p class="hint">${d.who}</p>
     <p>🏠 Home: ${the(home.name)} · 🚶 ${hours} hour${hours > 1 ? 's' : ''} away</p>
-    ${lifeRow}${likes}${rivals}${standing}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}
+    ${lifeRow}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
+}
+
+/** Your spy with this faction, if you have one. */
+function spyHtml(s: GameState, id: FactionId): string {
+  const sp = mySpyAt(s, id);
+  if (!sp) return '';
+  const days = Math.max(1, Math.round((s.time - sp.since) / 24));
+  if (sp.held !== undefined && sp.left !== undefined) return `<p class="bad">🕵 They're holding ${sp.v.name}. You left them to it.</p>`;
+  if (sp.held !== undefined) return `<p class="bad">🕵 They're holding ${sp.v.name}.</p>`;
+  if (sp.home) return `<p>🕵 ${sp.v.name} is on their way home.</p>`;
+  const risk = Math.round(caughtChance(s, sp) * 100 * 10) / 10;
+  return `<p>🕵 Your spy: <b>${sp.v.name}</b>, living with them ${days} day${days > 1 ? 's' : ''}. ${radioBuilt(s) ? 'They call in by radio.' : '<span class="warn">No Radio Tower: you can\'t hear them.</span>'} <small class="hint">About ${risk}% a day they're found out.</small></p>
+    <div class="row"><button class="btn" data-action="spy-home" data-faction="${id}">Call them home</button></div>`;
 }
 
 /** The Grid's power plant: how far along it is, and what you can do about it. */
@@ -906,6 +925,13 @@ export function attackReportHtml(r: AttackReport): string {
 
 /** A meeting or a demand: you have to answer before time goes on. */
 export function eventHtml(s: GameState): string {
+  if (s.spyCase) {
+    const choices = spyCaseChoices(s);
+    return `<div class="sheet-head"><b>${spyCaseTitle(s)}</b></div>
+    <p>${spyCaseText(s)}</p>
+    ${choices.map((c) => `<p class="hint"><b>${c.label}:</b> ${c.hint}</p>`).join('')}
+    <div class="row">${choices.map((c, i) => `<button class="btn${i === 0 ? ' primary' : ''}" data-action="answer" data-choice="${i}" ${c.ok ? '' : 'disabled'}>${c.label}</button>`).join('')}</div>`;
+  }
   if (s.stranger?.past) {
     const choices = pastChoices(s, s.stranger);
     return `<div class="sheet-head"><b>🚶 ${pastTitle(s.stranger)}</b></div>

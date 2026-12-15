@@ -13,6 +13,7 @@ import { farmMult, isWet, seasonOf, spoilMult } from './weather';
 import { cutWoods } from './woods';
 import { BURN_WOOD } from './nests';
 import { deed, raidGoes, tollWait } from './reputation';
+import { SPY, hasSpyIn, listening, mySpyAt, spiesFall } from './spies';
 
 export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
 export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid'];
@@ -189,6 +190,7 @@ export interface FactionRecord {
   beaten?: number; // game hour they last lost a fight with another faction
   humLost?: number; // game hour one of theirs last walked off to the Hum
   tells?: number; // the Choir: they tell you where the hordes go, until this game hour
+  knows?: number; // their spy at your base told them what you have, good until this game hour (spies.ts)
 }
 
 export interface FactionEvent {
@@ -200,6 +202,7 @@ export interface FactionEvent {
   other?: FactionId; // tip: whose supply run; plea: who attacks; truce: the other side
   zone?: string; // tip, plea, truce: where
   name?: string; // defector: who
+  spy?: string; // tip: your spy who told you of it (spies.ts)
   starving?: boolean; // defector: left because their people have no food
 }
 
@@ -559,6 +562,7 @@ function scatter(s: GameState, id: FactionId, log: Log): void {
   }
   f.gone = true;
   f.people = 0;
+  spiesFall(s, id, log);
   f.request = null;
   for (const z of heldBy(s, id)) abandon(s, z);
   s.truces = s.truces.filter((t) => t.a !== id && t.b !== id);
@@ -703,7 +707,8 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
     // The Tollmen want their toll every few days, unless you're friends
     if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event) {
       const res: ResourceId = s.res.food >= s.res.ammo * 2 ? 'food' : 'ammo';
-      const amount = res === 'food' ? Math.max(10, Math.min(25, Math.round(s.res.food * 0.2))) : Math.max(5, Math.min(12, Math.round(s.res.ammo * 0.2)));
+      const knows = (f.knows ?? 0) > s.time ? 1.3 : 1; // their spy told them what you have
+      const amount = Math.round((res === 'food' ? Math.max(10, Math.min(25, Math.round(s.res.food * 0.2))) : Math.max(5, Math.min(12, Math.round(s.res.ammo * 0.2)))) * knows);
       s.event = { faction: id, kind: 'demand', where: 'at your gate', res, amount };
       f.nextDemand = s.time + tollWait(s); // longer when you're feared
     }
@@ -748,6 +753,18 @@ export const DEFECTOR: Record<FactionId, { skill: SkillId; gear: Partial<Look>; 
     text: '{name} is at your gate in work overalls with a Grid patch, a tool bag on one shoulder. "They\'ll light up the plant whatever it brings down on us. I\'d rather fix things here."',
   },
 };
+
+/**
+ * Your spy with b knows when their carts go out: one of b's enemies you know would pay to hear of
+ * it (or you can warn b). Returns false if there's no run worth telling, or nobody to tell.
+ */
+export function spyTip(s: GameState, b: FactionId): boolean {
+  const near = zonesFor(s.site).filter((z) => homeDist(b, z.id) < EXPAND_RANGE).map((z) => z.id);
+  const buyers = FACTION_IDS.filter((a) => a !== b && a !== 'mercy' && s.factions[a].met && !s.factions[a].gone && relation(a, b) < 0 && moodOf(s.factions[a].score) !== 'Hostile' && spare(s, a) >= 2);
+  if (!near.length || !buyers.length || s.factions[b].stock.food < 20) return false;
+  s.event = { faction: buyers[Math.floor(Math.random() * buyers.length)], kind: 'tip', other: b, zone: near[Math.floor(Math.random() * near.length)], where: '', spy: mySpyAt(s, b)?.v.name };
+  return true;
+}
 
 /** Picks one moment that makes sense right now, if any. */
 function factionMoment(s: GameState): void {
@@ -876,6 +893,7 @@ function cityWar(s: GameState, log: Log): void {
 
 /** An attack on a faction that trusts you: they ask you for help first. */
 function attackOrPlea(s: GameState, attacker: FactionId, defender: FactionId, zone: string, log: Log): void {
+  if (listening(s, attacker)) log(`🕵 Your spy with ${nameIn(attacker)} called in: they're moving on ${who(s, defender)} at ${the(cityZone(zone)!.name)} tonight.`);
   if (!s.event && s.factions[defender].met && rank(moodOf(s.factions[defender].score)) >= rank('Neutral')) {
     s.event = { faction: defender, kind: 'plea', other: attacker, zone, where: '' };
     return;
@@ -905,6 +923,8 @@ export function battle(s: GameState, attacker: FactionId, defender: FactionId, z
   const sent = Math.max(1, Math.min(BAND_MAX, spare(s, attacker)));
   // With your ammo in hand, the defenders can send more of their own from home to hold the line
   if (help) r.guards = (r.guards ?? 0) + Math.min(HELP_PEOPLE, spare(s, defender));
+  // A spy inside the attackers warned the defenders: more of them came out to hold it
+  if (hasSpyIn(s, defender, attacker)) r.guards = (r.guards ?? 0) + Math.min(2, spare(s, defender));
   const guards = r.guards ?? 0;
   let ammoA = Math.min(Math.floor(fa.stock.ammo), sent * GUARD_AMMO[attacker] * WAR_CARRY);
   let ammoD = Math.min(Math.floor(fd.stock.ammo), Math.max(1, guards) * GUARD_AMMO[defender] + help);
@@ -914,7 +934,8 @@ export function battle(s: GameState, attacker: FactionId, defender: FactionId, z
   let d = guards;
   let shots = 0;
   let won = d <= 0;
-  const fog = s.weather.kind === 'fog';
+  // In fog, or with a spy inside who told them when the guard changes, the attackers are on top of the guards before they see them
+  const fog = s.weather.kind === 'fog' || hasSpyIn(s, attacker, defender);
   for (let round = 0; round < ROUNDS && !won && a > 0; round++) {
     // Whoever has a bullet fires one; the rest close in with knives, or hold the door.
     // In fog the attackers are on top of the guards before the guards see them.
@@ -1029,7 +1050,7 @@ export function eventText(s: GameState, e: FactionEvent): string {
   if (e.kind === 'meet') return d.meet.replace('{where}', e.where);
   if (e.kind === 'defector' && e.starving) return `${e.name ?? 'Someone'} from ${nameIn(e.faction)} is at your gate, thin and shaking. "There's nothing left to eat over there. Please. I'll work for a bowl of anything." ${nameIn(e.faction, true)} won't take it well if you keep one of theirs.`;
   if (e.kind === 'defector') return `${DEFECTOR[e.faction].text.replace('{name}', e.name ?? 'Someone')} Taking them in will anger ${nameIn(e.faction)}.`;
-  if (e.kind === 'tip') return `Your people spotted a supply run near ${place}: ${FACTIONS[e.other!].name}, two carts, lightly guarded. ${d.name} would pay to know about it. Or you could warn ${nameIn(e.other!)} instead.`;
+  if (e.kind === 'tip') return `${e.spy ? `${e.spy}, your spy, says there's` : 'Your people spotted'} a supply run near ${place}: ${FACTIONS[e.other!].name}, two carts, lightly guarded. ${d.name} would pay to know about it. Or you could warn ${nameIn(e.other!)} instead.`;
   if (e.kind === 'plea') return `A runner from ${nameIn(e.faction)} reaches your gate out of breath. "${cap(other)} ${s.factions[e.other!].met ? 'are' : 'is'} hitting us at ${place}. Send ammo and we'll hold." Sending ${PLEA_AMMO} ammo makes it very likely they hold${s.factions[e.other!].met ? `, and ${nameIn(e.other!)} won't like it` : ''}.`;
   if (e.kind === 'truce') return `${d.name} and ${nameIn(e.other!)} are about to go to war over ${place}. Both trust you enough to sit at your table. Hosting the talks costs ${TRUCE_COST} food, wins you friends on both sides, and keeps the peace between them for ${TRUCE_DAYS} days.`;
   return `A Tollmen truck pulls up ${e.where}. "Toll's due. ${e.amount} ${e.res}, and the roads stay friendly."`;
@@ -1084,6 +1105,8 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
       if (e.name) v.name = e.name;
       if (!e.starving) Object.assign(v.look, def.gear);
       v.morale = 72; // grateful
+      // Sent, not run: a faction that doesn't trust you may send someone to "defect" (spies.ts)
+      if (!e.starving && rank(moodOf(f.score)) <= rank('Wary') && Math.random() < SPY.PLANT_DEFECTOR) v.spy = e.faction;
       s.survivors.push(v);
       moraleAll(s, W.JOINED);
       if (!e.starving) f.people = Math.max(0, f.people - 1); // a starving one had already left
@@ -1325,9 +1348,12 @@ export function trade(s: GameState, id: FactionId, i: number, log: Log): void {
 
 export function raid(s: GameState, id: FactionId, log: Log): void {
   const d = FACTIONS[id];
+  // Their spy told them what you have and where (more taken); yours warned you (half of it hidden)
+  const k = ((s.factions[id].knows ?? 0) > s.time ? SPY.KNOWS_RAID : 1) * (listening(s, id) ? 0.5 : 1);
+  if (listening(s, id)) log(`🕵 Your spy with ${nameIn(id)} warned you they were coming tonight. You hid what you could.`);
   if (id === 'tollmen') {
-    const food = Math.min(30, Math.floor(s.res.food * 0.25));
-    const ammo = Math.min(10, Math.floor(s.res.ammo * 0.25));
+    const food = Math.min(30 * k, Math.floor(s.res.food * 0.25 * k));
+    const ammo = Math.min(10 * k, Math.floor(s.res.ammo * 0.25 * k));
     s.res.food -= food;
     s.res.ammo -= ammo;
     s.factions.tollmen.stock.food += food;
@@ -1342,7 +1368,7 @@ export function raid(s: GameState, id: FactionId, log: Log): void {
       log(`${d.icon} Bells rang all night around ${the(cityZone(zone)?.name ?? 'your zone')}. By morning it was full of Hollows. It's no longer yours.`);
     } else log(`${d.icon} Bells rang outside your walls all night. Nobody slept.`);
   } else if (id === 'grid') {
-    const m = Math.min(25, Math.floor(s.res.materials * 0.25));
+    const m = Math.min(25 * k, Math.floor(s.res.materials * 0.25 * k));
     s.res.materials -= m;
     s.factions.grid.stock.materials += m;
     log(`${d.icon} The Grid cut through your fence and took ${m} materials. "For the lines."`);

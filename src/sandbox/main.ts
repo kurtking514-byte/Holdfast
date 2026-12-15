@@ -209,6 +209,7 @@ function pass(days: number): void {
     if (state.attack && state.time >= state.attack.at) attackNow(state, () => {});
     state.event = null;
     state.stranger = null;
+    state.spyCase = null;
   }
   time = hour;
   running = false;
@@ -248,6 +249,7 @@ function frame(now: number): void {
     if (state.attack && state.time >= state.attack.at) attackNow(state, () => {});
     state.event = null;
     state.stranger = null;
+    state.spyCase = null;
     time = state.time % 24;
     sync();
   }

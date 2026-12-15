@@ -9,6 +9,7 @@
 // A staffed Radio Tower tells you where each one is and which way it's heading. You can go
 // quiet (no fires, no trips), or lure one somewhere else with a loud trip.
 
+import { listening } from './spies';
 import { BUILDINGS } from './data';
 import type { GameState } from './state';
 import { CITY, SITE_POS, cityZone, the } from './city';
@@ -79,6 +80,7 @@ export const radioOn = (s: GameState) => s.buildings.some((b) => b.built && BUIL
 function knownBy(s: GameState, h: Horde): 'radio' | 'see' | 'hum' | null {
   if (radioOn(s)) return 'radio';
   if ((s.factions.choir.tells ?? 0) > s.time && !s.factions.choir.gone) return 'radio'; // the Choir tell you, as thanks (pasts.ts)
+  if (listening(s, 'choir') || listening(s, 'tollmen')) return 'radio'; // your spy with the ones who steer them (spies.ts)
   const b = SITE_POS[s.site];
   const d = Math.hypot(h.x - b.x, h.y - b.y);
   if (d <= SEE_FROM_BASE) return 'see';

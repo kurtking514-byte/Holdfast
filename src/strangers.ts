@@ -11,6 +11,7 @@ import { TRAITS } from './traits';
 import { W, moraleAll } from './wellbeing';
 import { isCalm } from './hollows';
 import { deed, newcomer, walkInMult, walkInSkill } from './reputation';
+import { maybePlant } from './spies';
 
 type Log = (msg: string) => void;
 
@@ -44,6 +45,7 @@ export function strangersTick(s: GameState, dt: number, log: Log): void {
   if (Math.random() >= (perDay / 24) * dt) return;
   const v = makeSurvivor(s, walkInSkill(s));
   const why = newcomer(s, v); // what they'd heard of you, if anything
+  maybePlant(s, v); // secretly someone's? Nobody can tell
   const smoke = Math.random() < (PER_FIRE * fires) / (1 + PER_FIRE * fires);
   const how = smoke ? 'followed your smoke' : ROAD[s.site];
   if (totalBeds(s) > s.survivors.length) {

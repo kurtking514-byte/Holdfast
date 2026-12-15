@@ -1212,7 +1212,9 @@ We build in small slices so there's always something you can play and test.
      plant. Keep them, hand them back, or send them on (section 14.6, "How step 14 was built").*
    - *14b done: your name on the road. What you do to people becomes a story that reaches the
      roads days later, and changes who comes to you, how they feel, and how often enemies raid.*
-   - **Next:** 14c, spies.
+   - *14c done: spies both ways. Yours live with a faction and call in by radio; theirs steal and
+     slip out at night; double agents send a faction into a trap; the factions spy on each other;
+     a runaway can go back as your spy or have what they know sold to a rival. Step 14 is done.*
 15. **A base that looks like yours:** bigger buildings with their own looks, a grittier
     style, a fence for each site, worn ground, a base that shows its history, people with
     routines, animals and crows, and talk that reacts to the world, with jokes and secrets (14.7).
@@ -2495,9 +2497,77 @@ feared. The sandbox has buttons to set a kind, cold or feared name and hear some
   story had reached the roads yet (so the name changed nothing), and one at the Farmstead where the
   name only ever moved walk-ins by about a tenth.
 
-**14c: spies** (after that). Your spies in factions, theirs at your base, double agents,
-factions spying on each other, and a stranger with a past sent back as your spy, or what they
-know traded to a rival.
+**14c: spies** (new file `src/spies.ts`).
+
+**Yours:**
+- **Sending one:** on someone's card, "Send to live with ..." for each faction you've met that is at
+  least Neutral, has a free bed, and has no spy of yours already. They leave the base and count as
+  one of that faction's people (they eat their food).
+- **Reports** come by radio: every 3 days, every 2 from a Scout. You need a Radio Tower built (it
+  doesn't need to be staffed: they call at a set hour). Each report is one of:
+  - a piece of what the faction knows about the Hum (their "truth" notes, without having to be
+    friends), half the time while there are any left;
+  - their next supply run (35%): the supply-run question, told by your spy, for one of their
+    enemies you know (or warn them yourself);
+  - otherwise real numbers: how many they are, days of food and water left, rounds each, what
+    they're shortest of, and for the Grid how far the plant is.
+- **While they're there and you have a radio:** you hear of that faction's attacks on other
+  factions before they happen; if they raid you, you're warned and hide half of what they'd take;
+  and a spy with the Choir or the Tollmen tells you where every horde is going.
+- **Caught:** 2% a day, half that for a Scout, half again more for a runaway sent back, and twice
+  as much once the faction stops trusting you (below Neutral). The faction turns on you (25 less)
+  and holds them. You choose:
+  - **pay** (Tollmen 20 ammo, Choir 30 food, Mercy Ward 25 food, Grid 30 materials): they're walked
+    home;
+  - **break them out:** up to 4 of your best fighters go in at night with 8 rounds. The chance
+    grows with Shooters and experience (5% to 85%), and is lower at the Tollmen's and the Grid's,
+    higher at the church and the hospital. It works: they're home, the faction likes you 15 less,
+    and people hear of it (feared +6). It fails: one or two come home hurt, and the faction decides
+    at once;
+  - **leave them:** in 4 days, Mercy Ward let them go (thin, with a needle mark), the Choir keep them
+    ("they sing with us now"), and the Tollmen and the Grid leave the body at your gate.
+- **Call them home** from the faction's sheet: back by midnight. If the faction falls, they come
+  home on their own.
+
+**Theirs:**
+- **Who:** any newcomer (on foot or by radio) may secretly work for a faction that isn't your friend
+  (Neutral or worse, with more than 3 people): 3%, up to 12% more with a cold name and 8% more with
+  a feared one. The Tollmen send most, then the Grid, the Choir, and Mercy Ward least. A defector
+  from a faction that's Wary of you or worse is a plant 1 time in 5. Nothing on their card says so.
+- **At night** (4 nights in 10) they do something: steal (a little food, ammo or materials: it
+  really goes to their faction, and you see it's missing), or slip out to report, after which that
+  faction knows what you have for 5 days: their raids take half again as much and the Tollmen's
+  toll is 30% higher. A night watch may glimpse them by the fence and lose them.
+- **Caught:** 5% on a night they act (someone wakes up), 30% more with someone else on night watch,
+  30% more with a manned Watchtower. You choose:
+  - **throw them out:** they go back to their faction;
+  - **feed them false word** (a double agent): the next night they tell their faction of an unguarded
+    stash in the zone with the most Hollows. 2 to 4 of them die there and rise as Hollows, and they
+    lose 10 ammo. Half the time they work out who did it (15 less, feared +4 and more per death).
+    The spy can never go back, and stays with you for good;
+  - **forgive them:** they stay for real, happier for it, and people hear of it (kind +3).
+
+**The factions spy on each other:** each day, a 3% chance that a faction plants someone with an
+enemy, and a 4% chance a planted spy is caught (you hear of it 3 times in 10, if you know either
+side). A spy inside the defenders surprises them like fog (they can't fire first); a spy inside the
+attackers warns the defenders, who bring up to 2 more. When a faction falls, the spies that were
+inside it come out in the news.
+
+**Strangers with a past** get two more choices:
+- **send them back as your spy:** they go home "on their own" (no thanks, no anger) and report like
+  any spy, watched more closely. Only to a faction you could hand them back to;
+- **sell what they know** to the bitterest enemy of the ones they ran from (met, and not at war with
+  you): they take the runaway in and pay three days of the gift they'd send a friend; they like you 12
+  more, the ones the runaway fled 10 less, and people hear you sold someone (kind -4). Sold, the
+  Grid's engineer is lost to the Grid all the same: the plant goes at half speed.
+
+- **Tests:** the bot over 40 days, 4 games at each site, with and without the factions spying on
+  each other (it never meets the factions, so it sends no spies; it throws out any spy it catches).
+  Lost 0 of 24 games. With faction spies, the city saw 75 fights against 64, and the factions had
+  735 people at the end against 791: bloodier wars, but none fell in 40 days. About one newcomer a
+  game was someone's spy; stores went missing about twice a game. Sending a spy, reports, being
+  caught, paying, a spy of theirs caught and fed false word (2 Tollmen lost), and the runaway
+  choices were each checked on a test game.
 
 ### 14.7 A base that looks like yours (step 15)
 

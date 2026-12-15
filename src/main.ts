@@ -4,6 +4,7 @@ import { answerStranger } from './strangers';
 import { darkest, giveHearer, humLevel } from './hum';
 import { helpPlant, plantOn } from './plant';
 import { answerPast } from './pasts';
+import { answerSpyCase, callHome, sendSpy } from './spies';
 import './style.css';
 import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId } from './data';
 import {
@@ -220,6 +221,17 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     mode = { kind: 'none' };
     saveNow();
   },
+  'spy-send': (el) => {
+    const v = s.survivors.find((x) => x.id === Number(el.dataset.id));
+    if (!v) return;
+    sendSpy(s, v, el.dataset.faction as FactionId, toast);
+    mode = { kind: 'none' };
+    saveNow();
+  },
+  'spy-home': (el) => {
+    callHome(s, el.dataset.faction as FactionId, toast);
+    saveNow();
+  },
   'hum-give': (el) => {
     const v = s.survivors.find((x) => x.id === Number(el.dataset.id));
     if (!v) return;
@@ -289,6 +301,12 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (FACTIONS[id] && s.factions[id].met) mode = { kind: 'faction', id };
   },
   answer: (el) => {
+    if (s.spyCase) {
+      answerSpyCase(s, Number(el.dataset.choice), toast);
+      mode = { kind: 'none' };
+      saveNow();
+      return;
+    }
     if (s.stranger?.past) {
       answerPast(s, Number(el.dataset.choice), toast);
       mode = { kind: 'none' };
@@ -801,8 +819,8 @@ function renderUI(): void {
     mode = { kind: 'attack' };
   }
   // A meeting or a demand waits for an answer
-  else if (!fight && (s.event || s.stranger) && mode.kind !== 'site' && mode.kind !== 'fallen') mode = { kind: 'event' };
-  else if (mode.kind === 'event' && !s.event && !s.stranger) mode = { kind: 'none' };
+  else if (!fight && (s.event || s.stranger || s.spyCase) && mode.kind !== 'site' && mode.kind !== 'fallen') mode = { kind: 'event' };
+  else if (mode.kind === 'event' && !s.event && !s.stranger && !s.spyCase) mode = { kind: 'none' };
   const status = fight ? fightTopHtml(fight.z) : topBarHtml(s);
   if (status !== lastStatus) statusEl.innerHTML = lastStatus = status;
 

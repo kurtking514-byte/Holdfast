@@ -23,6 +23,7 @@ import { humDusk, humFactionsDay, humTick, humWork } from './hum';
 import { cutArrive, plantDay } from './plant';
 import { pastsDay } from './pasts';
 import { newcomer, radioMult, repDay } from './reputation';
+import { maybePlant, spiesDay } from './spies';
 import { AMMO_COST, AMMO_COST_BRASS, FARM_GROW_HOURS, FARM_START, KITCHEN_SAVE, SCRAP_TRICKLE } from './data';
 import { FIRE_BURN, burnDown, burning, cookMult, darkMult, fireTick } from './fire';
 import { PATCH_HOURS, PATCH_HP, PATCH_WOOD, REPAIR_HOURS, TRAP_HOURS, TRAP_WOOD, damageMult, duskRoll, homesAtNight, needsPatch, repairCost } from './siege';
@@ -257,6 +258,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     wildfireDay(s, Math.floor(s.time / 24), log);
     repDay(s, log); // what the roads say about you first: the factions and strangers act on it
     factionsDay(s, Math.floor(s.time / 24), log);
+    spiesDay(s, log);
     humFactionsDay(s, Math.floor(s.time / 24), log);
     plantDay(s, log);
     pastsDay(s, Math.floor(s.time / 24));
@@ -511,6 +513,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
         s.radioTimer = 0;
         const v = makeSurvivor(s);
         const why = newcomer(s, v);
+        maybePlant(s, v); // secretly someone's? Nobody can tell
         moraleAll(s, W.JOINED);
         s.survivors.push(v);
         log(`${v.name} (${SKILLS[v.skill].name}, ${TRAITS[v.trait].name.toLowerCase()}) heard your radio and joined!${why}`);

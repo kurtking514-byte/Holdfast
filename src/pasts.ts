@@ -5,13 +5,14 @@
 // what they know, and anger the ones they ran from), hand them back (and be thanked), or send them on.
 
 import { GameState, makeSurvivor } from './state';
-import { DEFECTOR, FACTIONS, FactionId, FACTION_IDS, loseOne, moodChange, moodOf, nameIn, raid, takeFrom } from './factions';
+import { DEFECTOR, FACTIONS, FactionId, FACTION_IDS, loseOne, moodChange, moodOf, nameIn, raid, relation, resText, takeFrom } from './factions';
 import { W, moraleAll } from './wellbeing';
 import { aimHordes } from './hordes';
 import { HUM_NOTES } from './story';
 import { PLANT, plantDone } from './plant';
 import type { Stranger } from './strangers';
 import { deed, pastMult } from './reputation';
+import { radioBuilt, sendSpy } from './spies';
 
 type Log = (msg: string) => void;
 
@@ -99,18 +100,31 @@ export function canHandBack(s: GameState, id: FactionId): boolean {
   return f.met && !f.gone && moodOf(f.score) !== 'Hostile';
 }
 
-/** The three choices, with what each does. */
+/** Who would buy what they know: an enemy of the ones they ran from, that you know and that will talk to you. */
+export function buyer(s: GameState, id: FactionId): FactionId | null {
+  const ok = FACTION_IDS.filter((o) => o !== id && relation(id, o) < 0 && s.factions[o].met && !s.factions[o].gone && moodOf(s.factions[o].score) !== 'Hostile');
+  return ok.sort((a, b) => relation(id, a) - relation(id, b))[0] ?? null; // the bitterest enemy first
+}
+
+/** What a buyer pays for what a runaway knows: three days of the gift they'd send a friend. */
+const price = (o: FactionId) => Object.fromEntries(Object.entries(FACTIONS[o].friendGift).map(([r, n]) => [r, (n ?? 0) * 3]));
+
+/** The choices, with what each does. */
 export function pastChoices(s: GameState, st: Stranger): { label: string; hint: string; ok: boolean }[] {
   const w = WHO[st.past!];
   const name = nameIn(st.past!);
+  const back = canHandBack(s, st.past!);
+  const b = buyer(s, st.past!);
   return [
     { label: 'Keep them', hint: w.keep, ok: true },
-    { label: `Hand them back to ${name}`, hint: canHandBack(s, st.past!) ? w.give : `${w.give} (You'd need to know ${name}, and not be at war with them.)`, ok: canHandBack(s, st.past!) },
+    { label: `Hand them back to ${name}`, hint: back ? w.give : `${w.give} (You'd need to know ${name}, and not be at war with them.)`, ok: back },
     { label: 'Send them on', hint: 'Turn them away: they walk on, and take what they know with them.', ok: true },
+    { label: 'Send them back as your spy', hint: `They go home as if they'd changed their mind, and call you by radio with what ${name} are doing.${radioBuilt(s) ? '' : ' (You\'d need a Radio Tower to hear them.)'} ${name.charAt(0).toUpperCase() + name.slice(1)} will watch someone who ran once, closely.`, ok: back },
+    { label: b ? `Sell what they know to ${nameIn(b)}` : 'Sell what they know', hint: b ? `${nameIn(b, true)} take them in and pay ${resText(price(b))} for what they know. ${name.charAt(0).toUpperCase() + name.slice(1)} will hear who sold it.` : `You'd need to know an enemy of ${name} who will talk to you.`, ok: !!b },
   ];
 }
 
-/** 0: keep them, 1: hand them back, 2: send them on. */
+/** 0: keep them, 1: hand them back, 2: send them on, 3: send them back as your spy, 4: sell what they know. */
 export function answerPast(s: GameState, choice: number, log: Log): void {
   const st = s.stranger;
   if (!st?.past) return;
@@ -118,8 +132,31 @@ export function answerPast(s: GameState, choice: number, log: Log): void {
   const f = s.factions[id];
   const d = FACTIONS[id];
   const v = st.v;
-  if (choice === 1 && !canHandBack(s, id)) return;
+  if ((choice === 1 || choice === 3) && !canHandBack(s, id)) return;
+  const b = buyer(s, id);
+  if (choice === 4 && !b) return;
   s.stranger = null;
+  if (choice === 3) {
+    // Back home "on their own", so no thanks for it, and no anger either
+    log(`🕵 ${v.name} walked back to ${nameIn(id)} as if they'd lost their nerve. Now they're yours.`);
+    sendSpy(s, v, id, log, true); // they count as one of the faction's people again
+    return;
+  }
+  if (choice === 4 && b) {
+    const fb = s.factions[b];
+    const paid: Record<string, number> = {};
+    for (const [r, n] of Object.entries(price(b))) {
+      const got = takeFrom(fb, r as never, n);
+      if (got > 0) { paid[r] = got; s.res[r as keyof typeof s.res] += got; }
+    }
+    fb.people++;
+    moodChange(s, b, 12, log);
+    moodChange(s, id, -10, log, false);
+    if (id === 'grid') s.engineer = 'kept'; // the Grid lost their engineer all the same
+    log(`${FACTIONS[b].icon} ${FACTIONS[b].name} took ${v.name} and what they know${Object.keys(paid).length ? `, and paid you ${resText(paid)}` : ', but had nothing to pay with'}.`);
+    deed(s, `You sold ${v.name}, who ran from ${nameIn(id)}, to ${nameIn(b)} for what they knew.`, -4);
+    return;
+  }
   if (choice === 2) {
     log(`🚶 You sent ${v.name} on. They walked off down the road with what they know.`);
     deed(s, `You sent ${v.name}, who ran from ${nameIn(id)}, on down the road.`, -2);

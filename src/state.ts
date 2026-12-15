@@ -20,6 +20,7 @@ import type { GearId } from './gear';
 import type { Grave, Junk, Mark, Mend } from './history';
 import type { Heard, Stash } from './talk';
 import type { Rep } from './reputation';
+import type { FactionSpy, MySpy, SpyCase } from './spies';
 
 export interface Building {
   id: number;
@@ -65,6 +66,8 @@ export interface Survivor {
   humTurn?: number; // the game hour tonight when it takes them
   humSlow?: boolean; // Mercy Ward's runaway patient: their clock runs at half speed (pasts.ts)
   came?: 'kind' | 'cold' | 'feared'; // came because of what they'd heard of you (reputation.ts)
+  spy?: FactionId; // secretly works for this faction: never shown (spies.ts)
+  turned?: boolean; // a caught spy fed false word: they send it tonight (spies.ts)
 }
 
 export interface Debris {
@@ -159,6 +162,9 @@ export interface GameState {
   said?: string[]; // lines that come once a game and have, and lines already in the Journal
   overheard?: Heard[]; // the best lines heard, for the Journal, oldest first
   stash?: Stash | null; // somewhere a survivor said something good was hidden
+  spies?: MySpy[]; // yours, living with factions (spies.ts, step 14c)
+  fspies?: FactionSpy[]; // the factions' spies inside each other
+  spyCase?: SpyCase | null; // a caught spy, waiting for your answer
   rep?: Rep; // your name on the road: what people say about you, and the stories on their way (reputation.ts, step 14b)
 }
 

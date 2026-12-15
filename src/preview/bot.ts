@@ -9,6 +9,7 @@ import { AttackReport, attackDue, attackNow } from '../siege';
 import { netRates, tick } from '../sim';
 import { answerStranger } from '../strangers';
 import { answerPast } from '../pasts';
+import { answerSpyCase } from '../spies';
 import type { SiteId } from '../data';
 
 type Survivor = GameState['survivors'][number];
@@ -180,6 +181,7 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
   const rows: DayRow[] = [];
   const logs: string[] = [];
   const pasts: string[] = [];
+  const spyCases: string[] = [];
   let left = 0, joined = 0, burned = 0, heard = 0, humGone = 0;
   const attacks: (AttackReport & { day: number; size: number; sides: number; people: number; horde: boolean })[] = [];
   const log = (m: string) => { logs.push(`d${Math.floor(s.time / 24) + 1} ${m}`); if (/left to find|leaves/.test(m)) left++; if (/joined!/.test(m)) joined++; if (/can hear a low hum/.test(m)) heard++; if (/^🎧 .*(walked off from|walk out through the fence|turned in the night)/.test(m)) humGone++; if (/burned to the ground/i.test(m)) burned += m.startsWith('🔥 The fire took') ? m.split(' and the ').length : 1; };
@@ -188,6 +190,7 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
     decideBuild(s);
     staff(s);
     if (s.event) s.event = null; // faction moments ignored here
+    if (s.spyCase) { spyCases.push(`d${Math.floor(s.time / 24) + 1} ${s.spyCase.faction}`); answerSpyCase(s, 0, log); } // a spy of theirs caught: thrown out
     // Someone at the gate with no bed: take them in while there's food and the floor isn't crowded
     // Someone with a past: keep them (the bot never meets the factions, so it can't hand them back)
     if (s.stranger?.past) { pasts.push(`d${Math.floor(s.time / 24) + 1} ${s.stranger.past}`); answerPast(s, 0, log); }
@@ -210,5 +213,5 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
   // The Grid's plant: the day it started running, if it did
   const plantStart = logs.find((m) => m.includes('The power plant is running'))?.split(' ')[0] ?? null;
   const plant = { start: plantStart, done: Math.round((s.factions.grid.plant ?? 0) / 7) + '%', on: !!s.factions.grid.plantOn, gridMats: Math.round(s.factions.grid.stock.materials) };
-  return { rows, logs, left, joined, burned, s, attacks, hum, plant, pasts };
+  return { rows, logs, left, joined, burned, s, attacks, hum, plant, pasts, spyCases };
 }
