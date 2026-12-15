@@ -10,6 +10,7 @@ import { netRates, tick } from '../sim';
 import { answerStranger } from '../strangers';
 import { answerWolf, wolfChoices } from '../wolves';
 import { prisonerAction } from '../prisoners';
+import { SICK, isSick, sickTent } from '../sickness';
 import { buildOutpost, canBuildOutpost } from '../outposts';
 import { heirs, pickLeader } from '../group';
 import { answerPast } from '../pasts';
@@ -204,6 +205,8 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
       const z = Object.keys(s.city).find((id) => !canBuildOutpost(s, id));
       if (z) buildOutpost(s, z, 'farm', log);
     }
+    // Fever: put up a sick tent
+    if (!s.sickTent && s.survivors.some(isSick) && s.res.materials >= SICK.TENT_COST + 10) sickTent(s, log);
     // Prisoners: question them, then trade them back
     for (let i = (s.prisoners ?? []).length - 1; i >= 0; i--) {
       const p = s.prisoners![i];

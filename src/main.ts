@@ -52,6 +52,7 @@ import { backHeir, freeCaptive, strike, talkTo } from './leaders';
 import { answerWolf, dealWithWatcher } from './wolves';
 import { roadAction } from './roads';
 import { type OutpostKind, bringHome, buildOutpost } from './outposts';
+import { helpSick, sickTent } from './sickness';
 import { PRISON, heldAction, maybeCaught, prisonerAction, takePrisoner } from './prisoners';
 import { type CampId, helpCamp, recruitCamp, robCamp, tradeCamp } from './camps';
 import { type TargetKind, demandBack, hireHunter, hunt, judge, postYours } from './bounties';
@@ -436,6 +437,14 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  'sick-tent': () => {
+    sickTent(s, toast);
+    saveNow();
+  },
+  'sick-help': (el) => {
+    helpSick(s, el.dataset.faction as FactionId, toast);
     saveNow();
   },
   outpost: (el) => {

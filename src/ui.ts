@@ -22,6 +22,7 @@ import { campHtml } from './camps';
 import { roadHtml } from './roads';
 import { prisonersHtml } from './prisoners';
 import { outpostHtml } from './outposts';
+import { sicknessHtml } from './sickness';
 import { HIRE, charterHtml, guardsForHire } from './charter';
 import { pitReady } from './pit';
 const pitBusy = (s: GameState) => !pitReady(s).length;
@@ -372,7 +373,7 @@ const face = (v: { look: Survivor['look']; skill: Survivor['skill'] }) => `<img 
 function tags(v: Survivor, s: GameState): string {
   const r = RANKS[rankOf(v.xp)];
   const chief = isLeader(s, v) ? ` <span class="chief" title="Leads ${groupName(s)}">★</span>` : '';
-  const worry = `${v.infected > 0 ? ' <span title="Bitten">🦠</span>' : ''}${v.injury >= 1 ? ' <span title="Hurt">🩹</span>' : ''}${v.morale < WB.LOW ? ' <span title="Unhappy">😟</span>' : ''}${v.watch ? ' <span title="On night watch">🌙</span>' : ''}${v.tired ? ' <span title="Tired">🥱</span>' : ''}${v.hum !== undefined ? ' <span title="Hears the Hum">🎧</span>' : ''}`;
+  const worry = `${v.infected > 0 ? ' <span title="Bitten">🦠</span>' : ''}${v.injury >= 1 ? ' <span title="Hurt">🩹</span>' : ''}${(v.sick ?? 0) > 0 ? ' <span title="Fever">🤒</span>' : ''}${v.morale < WB.LOW ? ' <span title="Unhappy">😟</span>' : ''}${v.watch ? ' <span title="On night watch">🌙</span>' : ''}${v.tired ? ' <span title="Tired">🥱</span>' : ''}${v.hum !== undefined ? ' <span title="Hears the Hum">🎧</span>' : ''}`;
   return `${chief}${r.icon ? ` <span class="rank" title="${r.name}">${r.icon}</span>` : ''} <span class="trait" title="${TRAITS[v.trait].name}">${TRAITS[v.trait].icon}</span>${worry}`;
 }
 
@@ -897,7 +898,7 @@ export function contactsHtml(s: GameState): string {
     ${rivals.length ? `<p class="hint warn">${rivals.map((id) => FACTIONS[id].name).join(' and ')} see you as a rival now: a threat, and a prize. Zones you claim near them aren't safe if they turn against you.</p>` : ''}
     <ul class="slots picks">${rows}</ul>
     ${unmet ? '<p class="hint">You have a feeling you haven\'t met everyone yet.</p>' : ''}
-    ${prisonersHtml(s)}${roadHtml(s)}${boardHtml(s)}${gangsHtml(s)}
+    ${sicknessHtml(s)}${prisonersHtml(s)}${roadHtml(s)}${boardHtml(s)}${gangsHtml(s)}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
@@ -990,7 +991,7 @@ export function eventHtml(s: GameState): string {
   }
   if (s.stranger) {
     return `<div class="sheet-head"><b>🚶 Someone at the gate</b></div>
-    <p>${strangerText(s)}</p>
+    <p>${strangerText(s)}${s.stranger.sick ? ' <span class="warn">They\'re flushed and coughing: a fever, and it may spread.</span>' : ''}</p>
     <div class="row"><button class="btn primary" data-action="answer" data-choice="0">Take them in${totalBeds(s) > s.survivors.length ? '' : ' (no bed)'}</button><button class="btn" data-action="answer" data-choice="1">Turn them away</button></div>`;
   }
   const e = s.event!;

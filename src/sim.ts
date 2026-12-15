@@ -14,6 +14,7 @@ import { campTrip, campsDay } from './camps';
 import { roadsTick } from './roads';
 import { prisonersDay } from './prisoners';
 import { outpostsDay, outpostsTick } from './outposts';
+import { sickWork, sicknessDay, sicknessTick } from './sickness';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -131,7 +132,7 @@ export function waterIn(s: GameState): number {
 }
 
 export function workerPower(v: Survivor, d: BuildingDef, night = false): number {
-  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night) * moraleWork(v.morale) * hurtWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v);
+  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night) * moraleWork(v.morale) * hurtWork(v) * sickWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v);
 }
 
 /** Experience: log it when someone moves up a rank. */
@@ -293,7 +294,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
     traitorsDay(s, log);
     campsDay(s, log); // small camps (camps.ts)
     prisonersDay(s, log);
-    outpostsDay(s, log); // outposts send home what they make, and get attacked (outposts.ts) // prisoners, theirs and yours (prisoners.ts)
+    outpostsDay(s, log);
+    sicknessDay(s, log); // fever: how it starts, spreads and ends (sickness.ts) // outposts send home what they make, and get attacked (outposts.ts) // prisoners, theirs and yours (prisoners.ts)
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);
@@ -426,6 +428,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
 
   // 2b. Wounds, bites and morale
   wellbeingTick(s, dt, log, (v) => removeSurvivor(s, v));
+  sicknessTick(s, dt);
   humTick(s, dt, log, (v) => removeSurvivor(s, v));
   leaderTick(s, log); // the leader gone (dead, walked off, turned): you pick the next
 
@@ -539,7 +542,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
       const v = idle[next++];
       v.site = site.key;
       anchors.set(v.id, site.rect);
-      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v);
+      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v) * sickWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v);
       gainXp(v, dt * (v.skill === 'builder' ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
     }
     if (power > 0) site.work(power * hungerMult * darkMult(s, site.rect) * (site.mend ? lead.repair : lead.build) * dt);

@@ -13,6 +13,7 @@ import { SITE_POS, cityZone } from './city';
 import { inSight } from './fog';
 import { deed, repOf } from './reputation';
 import { W, moraleAll } from './wellbeing';
+import { factionFalls, fallIll, maybeCarrying } from './sickness';
 
 export type TravellerKind = 'trader' | 'refugees' | 'lone';
 
@@ -29,7 +30,7 @@ export interface Traveller {
   goods: Partial<Res>;
   tolled?: boolean;
   met?: boolean; // they passed close and you know of them
-  sick?: boolean; // they carry a sickness (step 22e)
+  sick?: boolean; // they carry the fever (sickness.ts)
 }
 
 export const ROAD = {
@@ -85,6 +86,7 @@ function setOut(s: GameState): void {
   (s.travellers ??= []).push({
     id: nextId++, kind, name: `${pick(FIRST)}${kind === 'refugees' ? "'s people" : kind === 'trader' ? ' the trader' : ''}`,
     from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y }, dest, start: s.time, hours: dist / ROAD.SPEED, people, goods,
+    sick: kind !== 'trader' && maybeCarrying(s),
   });
 }
 
@@ -123,7 +125,11 @@ function arrive(s: GameState, t: Traveller, log: Log): void {
     // Refugees at your gate: room for them or not
     const room = Math.max(0, totalBeds(s) - s.survivors.length);
     const n = Math.min(room, t.people);
-    for (let i = 0; i < n; i++) s.survivors.push(makeSurvivor(s));
+    for (let i = 0; i < n; i++) {
+      const v = makeSurvivor(s);
+      s.survivors.push(v);
+      if (t.sick && i === 0) fallIll(s, v, ', which they brought in off the road', log);
+    }
     if (n) moraleAll(s, W.JOINED);
     log(n ? `🚶 ${t.name} reached your gate: ${n} of them had beds to go to and stayed.${t.people > n ? ` ${t.people - n} went on, there was no room.` : ''}` : `🚶 ${t.name} reached your gate, saw you had no beds, and went on.`);
     return;
@@ -132,6 +138,7 @@ function arrive(s: GameState, t: Traveller, log: Log): void {
   if (f.gone) return;
   for (const k of Object.keys(t.goods) as ResourceId[]) f.stock[k] += t.goods[k] ?? 0;
   if (t.kind !== 'trader') f.people += t.people;
+  if (t.sick) factionFalls(s, t.dest, log); // they brought the fever with them
   // Traders feed the market: the Ledger take their cut
   const L = s.factions.ledger;
   if (t.kind === 'trader' && L && !L.gone && t.dest !== 'ledger') L.stock.food += 2;
@@ -166,7 +173,11 @@ export function roadAction(s: GameState, id: number, what: 'buy' | 'sell' | 'tak
   } else if (what === 'take') {
     const room = Math.max(0, totalBeds(s) - s.survivors.length);
     const n = Math.min(t.people, Math.max(1, room));
-    for (let i = 0; i < n; i++) s.survivors.push(makeSurvivor(s));
+    for (let i = 0; i < n; i++) {
+      const v = makeSurvivor(s);
+      s.survivors.push(v);
+      if (t.sick && i === 0) fallIll(s, v, ', which they brought in off the road', log);
+    }
     s.res.food += t.goods.food ?? 0;
     moraleAll(s, W.JOINED);
     t.people -= n;
@@ -199,7 +210,7 @@ export function roadHtml(s: GameState): string {
     const goods = t.kind === 'trader' ? ` Carrying ${(Object.keys(t.goods) as ResourceId[]).filter((k) => (t.goods[k] ?? 0) > 0).map((k) => `${t.goods[k]} ${k}`).join(', ')}.` : '';
     const where = t.dest === 'away' ? 'heading out of town' : s.factions[t.dest as FactionId].met ? `heading for ${FACTIONS[t.dest as FactionId].name}` : 'heading somewhere across town';
     const near = inSight(s, p);
-    return `<p>🚶 <b>${t.name}</b> <small class="hint">${t.kind === 'refugees' ? `${t.people} people, ` : ''}${where}.${goods}${near ? '' : ' Out of sight now.'}</small></p>
+    return `<p>🚶 <b>${t.name}</b> <small class="hint">${t.kind === 'refugees' ? `${t.people} people, ` : ''}${where}.${goods}${t.sick && near ? ' Some of them are coughing.' : ''}${near ? '' : ' Out of sight now.'}</small></p>
       <div class="row wrap">
         ${t.kind === 'trader' ? `<button class="btn" data-action="road" data-id="${t.id}" data-what="buy" ${near && (t.goods.food ?? 0) >= ROAD.DEAL ? '' : 'disabled'}>Buy ${ROAD.DEAL} 🥫</button><button class="btn" data-action="road" data-id="${t.id}" data-what="sell" ${near && s.res.food >= ROAD.DEAL ? '' : 'disabled'}>Sell ${ROAD.DEAL} 🥫</button>` : `<button class="btn" data-action="road" data-id="${t.id}" data-what="take" ${near ? '' : 'disabled'}>Take them in</button>`}
         <button class="btn" data-action="road" data-id="${t.id}" data-what="rob" ${near ? '' : 'disabled'}>Rob them</button>

@@ -14,6 +14,7 @@ import { deed, newcomer, walkInMult, walkInSkill } from './reputation';
 import { maybePlant } from './spies';
 import { toldTheWay } from './fog';
 import type { WolfId } from './wolves';
+import { fallIll, maybeCarrying } from './sickness';
 
 type Log = (msg: string) => void;
 
@@ -22,6 +23,7 @@ export interface Stranger {
   how: string; // how they found you, to tell the player
   hum?: boolean; // thrown out by the Tollmen: they hear the Hum (hum.ts)
   wolf?: WolfId; // a lone wolf or a unique wanderer (wolves.ts)
+  sick?: boolean; // coughing, flushed: they carry the fever (sickness.ts)
   past?: FactionId; // a stranger with a past: they ran from this faction, and know its secret (pasts.ts)
 }
 
@@ -56,7 +58,7 @@ export function strangersTick(s: GameState, dt: number, log: Log): void {
     moraleAll(s, W.JOINED);
     log(`🚶 ${who(v)} ${how} and asked to stay.${why} There was a bed, so they're in.`);
     toldTheWay(s, v.name, log);
-  } else s.stranger = { v, how }; // they wait at the gate for an answer
+  } else s.stranger = { v, how, sick: maybeCarrying(s) }; // they wait at the gate for an answer
 }
 
 /** The text and choices for a stranger waiting at the gate with no bed for them. */
@@ -77,6 +79,7 @@ export function answerStranger(s: GameState, take: boolean, log: Log): void {
   s.stranger = null;
   if (take) {
     s.survivors.push(st.v);
+    if (st.sick) fallIll(s, st.v, ', which they brought in with them', log);
     moraleAll(s, W.JOINED);
     log(totalBeds(s) >= s.survivors.length ? `🚶 ${st.v.name} is in.` : `🚶 ${st.v.name} is in. They sleep on the floor until there's a bed. A Shelter adds 3.`);
     toldTheWay(s, st.v.name, log);

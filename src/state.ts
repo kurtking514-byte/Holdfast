@@ -78,6 +78,7 @@ export interface Survivor {
   morale: number; // 0 to 100
   lowHours: number; // hours spent at breaking point
   away?: boolean; // out on a trip: not at the base, can't work
+  sick?: number; // hours of fever left (sickness.ts, step 22e)
   post?: string; // keeping an outpost at this zone (outposts.ts)
   watch?: boolean; // on night watch: awake all night, so an attack doesn't catch the base asleep
   hired?: 'trip' | 'base'; // one of the Ledger's guards, here for a job (charter.ts)
@@ -216,6 +217,7 @@ export interface GameState {
   keyPeople?: Record<FactionId, KeyPerson>; // the factions' leaders and heirs (leaders.ts, step 21a)
   tollFight?: { until: number; backed?: 'june' | 'dutch' }; // June and Dutch fighting over the Tollmen
   captive?: FactionId; // a faction's leader, tied up in your HQ
+  sickTent?: boolean; // the sick are kept apart (sickness.ts)
   outposts?: Record<string, Outpost>; // your people posted out in the city (outposts.ts, step 22d)
   prisoners?: Prisoner[]; // theirs, tied up at your base (prisoners.ts, step 22c)
   heldBy?: Held[]; // yours, in a faction's cell

@@ -1267,6 +1267,7 @@ We build in small slices so there's always something you can play and test.
    - *22b done: traders, refugees and lone travellers on the roads, seen when in sight.*
    - *22c done: prisoners, theirs and yours.*
    - *22d done: outposts (lookout, farm, water pump).*
+   - *22e done: fever that starts, spreads and travels; step 22 is done.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -4144,6 +4145,37 @@ illness.
   go on trips.
 - **On the map:** a post with a flag (yellow lookout, green farm, blue pump).
 - **The bot** doesn't claim zones, so it never builds one; checked by hand.
+
+**Built (step 22e).**
+- **How it starts:**
+  - Out of water, people drink ditch water (12% a day).
+  - A winter with nothing burning at night (5% a day; 1.2% with a fire).
+  - More people than beds (4% a day).
+- **How it travels:**
+  - Refugees and lone travellers on the road, strangers at the gate and prisoners may carry it,
+    12% of them while it's winter or a faction is sick.
+  - A sick stranger is flushed and coughing on the gate sheet, so you can turn them away.
+  - Sick travellers are coughing in Contacts.
+  - Sick travellers who reach a faction bring it in.
+- **At the base:**
+  - A fever lasts 3 to 6 days; the sick work at a third.
+  - Each sick person (and a feverish prisoner) gives it to each other person at home 2.2% a
+    day, more when crowded.
+  - About 1.4% a day of the sick die, much less with care: a staffed Clinic, a medic who isn't
+    sick, a claimed Pharmacy and a friendly Mercy Ward each cut it. A Clinic also speeds getting
+    better.
+  - A **sick tent** (15 materials, Contacts) cuts spreading to a fifth.
+  - Tested over 40 outbreaks in a base of 12: about one death in three outbreaks without a
+    tent, one in ten with one.
+  - The 🤒 mark shows on a person's row.
+- **The factions:**
+  - Each can fall sick on its own (more in winter, Mercy Ward less) or from travellers.
+  - For 10 days half of them can't work, they don't raid, and they lose people.
+  - Send 15 food for their sick (Contacts): they and Mercy Ward like you better, it passes
+    sooner, and your name is kinder.
+- **The bot** puts up a sick tent when someone falls ill.
+- **Left for later:** medicine as a thing you can carry and sell dear, and dead bodies left to
+  rot as a cause.
 
 ### 14.15 The dark side and your Creed (step 23)
 

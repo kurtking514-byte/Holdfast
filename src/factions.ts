@@ -14,7 +14,7 @@ import { W, moraleAll } from './wellbeing';
 import { Look, Outfit, factionLook } from './people';
 import { fromStreets, makeNoise, theDeadRise } from './hollows';
 import { hearGuns } from './director';
-import { farmMult, isWet, seasonOf, spoilMult } from './weather';
+import { dayOf, farmMult, isWet, seasonOf, spoilMult } from './weather';
 import { cutWoods } from './woods';
 import { BURN_WOOD } from './nests';
 import { deed, raidGoes, tollWait } from './reputation';
@@ -268,6 +268,7 @@ export interface FactionRecord {
   beaten?: number; // game hour they last lost a fight with another faction
   humLost?: number; // game hour one of theirs last walked off to the Hum
   tells?: number; // the Choir: they tell you where the hordes go, until this game hour
+  sick?: number; // a fever is going through them until this day (sickness.ts)
   knows?: number; // their spy at your base told them what you have, good until this game hour (spies.ts)
   age?: FactionAge; // how long they've been going (missing: a save from before step 17c)
   beatenBy?: FactionId | 'you'; // who beat them last (step 20a)
@@ -525,7 +526,7 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   if (f.gone) return;
   const L = LIFE[id];
   // Hunger slows them bit by bit over three days, thirst over one, like yours
-  const k = (1 - 0.5 * Math.min(1, f.hungry / 3)) * (1 - 0.6 * Math.min(1, f.thirsty ?? 0));
+  const k = (1 - 0.5 * Math.min(1, f.hungry / 3)) * (1 - 0.6 * Math.min(1, f.thirsty ?? 0)) * ((f.sick ?? 0) > dayOf(s) ? 0.5 : 1); // a fever: half of them can't work
   const workers = Math.max(0, spare(s, id) - (id === 'mercy' ? f.hum?.length ?? 0 : 0)); // Mercy Ward's Ward 3 patients don't work
   const split = workSplit(f, id, s);
   // Winter: their fields give little, like yours, and fewer travellers pay the Tollmen's toll
@@ -989,7 +990,7 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
       if (Object.keys(sent).length) log(`${FACTIONS[id].icon} ${FACTIONS[id].name} sent ${resText(sent)}.`);
     }
     // Raids by enemies, every other day
-    if (mood === 'Hostile' && day % 2 === 0 && spare(s, id) >= 3 && raidGoes(s) && !fightNight(s) && !(id === 'tollmen' && s.charter && Math.random() < 0.7)) raid(s, id, log); // a feared base makes them think twice
+    if (mood === 'Hostile' && day % 2 === 0 && !((f.sick ?? 0) > day) && spare(s, id) >= 3 && raidGoes(s) && !fightNight(s) && !(id === 'tollmen' && s.charter && Math.random() < 0.7)) raid(s, id, log); // a feared base makes them think twice
     // The Tollmen want their toll every few days, unless you're friends
     if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event && !(s.pit?.tollFree && s.time < s.pit.tollFree) && !s.charter) { // the Tollmen leave Charter bases alone
       const res: ResourceId = s.res.food >= s.res.ammo * 2 ? 'food' : 'ammo';

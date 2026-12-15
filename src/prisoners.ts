@@ -14,6 +14,7 @@ import { deed } from './reputation';
 import { W, moraleAll } from './wellbeing';
 import { bury } from './history';
 import { GANGS, type GangId, gangs } from './gangs';
+import { maybeCarrying } from './sickness';
 
 export interface Prisoner {
   name: string;
@@ -21,6 +22,7 @@ export interface Prisoner {
   since: number; // day
   asked?: boolean; // questioned
   working?: boolean;
+  sick?: number; // feverish until this day: it can spread from them (sickness.ts)
 }
 
 export interface Held { v: Survivor; by: FactionId; since: number }
@@ -52,7 +54,7 @@ const roomFor = (s: GameState) => totalBeds(s) > s.survivors.length + prisoners(
 /** One of theirs, alive and disarmed, in your keeping. */
 export function takePrisoner(s: GameState, from: FactionId | GangId, chance: number, log: Log): void {
   if (Math.random() >= chance || !roomFor(s)) return;
-  const p: Prisoner = { name: nameOf(), from, since: dayOf(s) };
+  const p: Prisoner = { name: nameOf(), from, since: dayOf(s), sick: maybeCarrying(s) ? dayOf(s) + 5 : undefined };
   prisoners(s).push(p);
   log(`⛓ One of ${whoOf(from)}, ${p.name}, dropped their weapon and put their hands up. They're tied up at your base now. (Contacts)`);
 }
@@ -205,7 +207,7 @@ export function prisonersHtml(s: GameState): string {
   const mine = prisoners(s);
   const held = s.heldBy ?? [];
   if (!mine.length && !held.length) return '';
-  const rows = mine.map((p, i) => `<p>⛓ <b>${p.name}</b> <small class="hint">of ${whoOf(p.from)}, held ${dayOf(s) - p.since} days${p.working ? ', working' : ''}. Eats ${PRISON.EAT} food a day; may try to run.</small></p>
+  const rows = mine.map((p, i) => `<p>⛓ <b>${p.name}</b> <small class="hint">of ${whoOf(p.from)}, held ${dayOf(s) - p.since} days${p.working ? ', working' : ''}${(p.sick ?? 0) > dayOf(s) ? ', feverish' : ''}. Eats ${PRISON.EAT} food a day; may try to run.</small></p>
     <div class="row wrap">
       <button class="btn" data-action="prisoner" data-i="${i}" data-what="ask" ${p.asked ? 'disabled' : ''}>Question them</button>
       <button class="btn" data-action="prisoner" data-i="${i}" data-what="trade">Trade them back</button>
