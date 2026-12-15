@@ -31,7 +31,8 @@ export interface BaseLayout {
   site: string; // which main building to draw
   sprites: { id: number; type: string; x: number; y: number; w: number; h: number; damage: number }[]; // tiles, in the fight map
   houses: [number, number][]; // fight-map tile index, building id: what the undead claw at
-  lights: { x: number; y: number }[]; // burning fire barrels (tile centres)
+  lights: { x: number; y: number }[]; // burning fire barrels and floodlights (tile centres)
+  shock?: boolean; // the fence is wired and the Generator is running (power.ts)
   crops: { x: number; y: number }[]; // farm tiles, drawn as crops on the ground
   gaps: { x: number; y: number }[]; // holes in the fence (fight-map tiles), shown faintly in the dark
   wooden?: number[]; // fight-map tiles of wooden buildings: fire can catch them

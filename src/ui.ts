@@ -23,7 +23,7 @@ import { roadHtml } from './roads';
 import { prisonersHtml } from './prisoners';
 import { outpostHtml } from './outposts';
 import { sicknessHtml } from './sickness';
-import { fuel, fuelBurn, generatorHtml, hasGenerator } from './power';
+import { alarmed, freezerHtml, fuel, fuelBurn, generatorHtml, hasGenerator, shocking } from './power';
 import { darkFactionHtml, darkHtml } from './dark';
 import { creedHtml, factionCreedText } from './creed';
 import { lawsHtml } from './laws';
@@ -255,6 +255,7 @@ export function buildingHtml(s: GameState, b: Building): string {
   if (b.type === 'workshop' && b.built) html += makeHtml(s, b);
   if (b.type === 'gunsmith' && b.built) html += forgeHtml(s, b);
   if (b.type === 'generator' && b.built) html += generatorHtml(s);
+  if (b.type === 'freezer' && b.built) html += freezerHtml(s);
   if (d.trains) html += `<p>${b.workers.length ? `Training: <b>${b.workers.length}</b> ${b.workers.length > 1 ? 'people' : 'person'}, gaining experience 3× as fast.` : 'Nobody is training.'}</p>`;
   if (d.watches) {
     const left = watchable(s);
@@ -292,10 +293,12 @@ function fenceHtml(s: GameState): string {
     ? `<p class="warn">🚧 The fence has <b>${open}</b> gap${open === 1 ? '' : 's'}${boarded ? ` (${boarded} boarded up)` : ''}. Idle hands board them up, ${PATCH_WOOD} wood each${s.res.wood < PATCH_WOOD ? ': <b>no wood to spare</b>' : ''}.</p>`
     : `<p class="good">🚧 Every gap in the fence is boarded up. The boards will hold a while, then give.</p>`;
   const wake = w.watch.length ? `🌙 On night watch: ${w.watch.join(', ')}.`
+    : alarmed(s) ? '🚨 Nobody on watch, but the alarms will have everyone up in a second or two.'
     : s.buildings.some((b) => b.built && b.type === 'bells') ? '🔔 Nobody on watch, but the Bell Line will wake everyone fast.'
     : '😴 Nobody on watch and no Bell Line: an attack in the night catches everyone in bed asleep. Tap someone to put them on watch.';
   const trapText = traps.length ? ` ${traps.length} fire trap${traps.length === 1 ? '' : 's'}${spent ? ` (${spent} burnt out)` : ''}.` : '';
-  return `${fence}<p class="hint">${wake}${pits ? ` ${pits} spike pit${pits === 1 ? '' : 's'} dug.` : ''}${trapText}</p>`;
+  const live = shocking(s) ? ' ⚡ The fence is live.' : '';
+  return `${fence}<p class="hint">${wake}${live}${pits ? ` ${pits} spike pit${pits === 1 ? '' : 's'} dug.` : ''}${trapText}</p>`;
 }
 
 function hasBonusLine(active: boolean, text: string): string {

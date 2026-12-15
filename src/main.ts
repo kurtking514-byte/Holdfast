@@ -53,7 +53,7 @@ import { answerWolf, dealWithWatcher } from './wolves';
 import { roadAction } from './roads';
 import { type OutpostKind, bringHome, buildOutpost } from './outposts';
 import { helpSick, sickTent } from './sickness';
-import { GenMode, setGenerator, siphon } from './power';
+import { GenMode, setGenerator, siphon, wire } from './power';
 import { type Path, cookDrugs, eatTheDead, poison, sellDrugs, walk } from './dark';
 import { decide, holyWar } from './creed';
 import { letGo as fadeBelief } from './infamy';
@@ -478,6 +478,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   generator: (el) => {
     setGenerator(s, el.dataset.what as GenMode, toast);
+    saveNow();
+  },
+  wire: (el) => {
+    wire(s, el.dataset.what as 'fence' | 'alarm', toast);
     saveNow();
   },
   'sick-tent': () => {

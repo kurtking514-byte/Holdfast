@@ -30,6 +30,7 @@ export const HOUSE_SPOTS: Record<HouseId, HouseSpots> = {
   radio: { door: { x: 11, y: 74 }, beacon: { x: 20, y: 2 } },
   tower: { door: { x: 16, y: 26 }, lamps: [{ x: 27, y: 22 }] },
   generator: { door: { x: 26, y: 50 }, chimney: { x: 10, y: 6 }, lamps: [{ x: 56, y: 6 }] },
+  freezer: { door: { x: 16, y: 46 } },
 };
 
 /** Picture sizes, in pixels. The bottom of each picture is the bottom of its tiles. */
@@ -46,6 +47,7 @@ const SIZES: Record<HouseId, { w: number; h: number }> = {
   radio: { w: 32, h: 88 },
   tower: { w: 32, h: 88 },
   generator: { w: 64, h: 60 },
+  freezer: { w: 32, h: 60 },
 };
 
 // ---------- Colours: muted and dirty, bright only where it means something ----------
@@ -687,6 +689,38 @@ function generator(k: Kit): void {
   grime(3, 46, 58, 10);
 }
 
+/** A walk-in cooler pulled out of a diner: a dented white box, a compressor on the roof, a big latch. */
+function freezer(k: Kit): void {
+  const { px, box, sheet, grime, shadow, rust } = k;
+  shadow(0, 56, 32, 4);
+  // The compressor on top, with its fan grille, and the cable running off toward the Generator
+  box(6, 8, 20, 12, '#4a4e4c');
+  px('#5e625e', 7, 9, 18, 2);
+  box(9, 11, 10, 8, '#2a2c2a');
+  for (let y = 12; y < 18; y += 2) px('#4a4e4c', 10, y, 8, 1);
+  px('#141210', 24, 18, 1, 4);
+  // The box: dented white panels gone yellow, rust round the seams
+  box(1, 19, 30, 38, '#b8b4a4');
+  px('#c8c4b4', 2, 20, 28, 2);
+  for (const sx0 of [11, 21]) px('rgba(60,56,48,0.5)', sx0, 20, 1, 36);
+  px('rgba(120,110,80,0.25)', 2, 30, 28, 10);
+  sheet(1, 52, 30, 5, METAL, 1.2); // the kick plate
+  // The door and its big chrome latch
+  box(5, 24, 22, 30, '#a8a494');
+  px('#c0bcac', 6, 25, 20, 1);
+  box(21, 36, 5, 4, '#7a7a72');
+  px('#d0d0c8', 22, 37, 3, 1);
+  // A little green light: on when it's running (drawn dark; the game lights it)
+  px(OUT, 25, 23, 3, 3);
+  px('#2a3a2a', 26, 24, 1, 1);
+  rust(4, 21, 5);
+  rust(28, 30, 4);
+  rust(9, 50, 3);
+  // Stencilled letters, half rubbed off
+  for (const [lx, w] of [[8, 3], [12, 2], [15, 3]]) px('rgba(40,60,90,0.5)', lx, 28, w, 2);
+  grime(1, 46, 30, 11);
+}
+
 /** A tiny shack with a tall wire mast, guy wires and a blinking light. */
 function radio(k: Kit): void {
   const { px, box, planks, sheet, grime, shadow, rust } = k;
@@ -764,7 +798,7 @@ function tower(k: Kit): void {
 }
 
 const DRAW: Record<HouseId, (k: Kit) => void> = {
-  shelter, kitchen, workshop, clinic, commons, training, armory, gunsmith, woodshed, radio, tower, generator,
+  shelter, kitchen, workshop, clinic, commons, training, armory, gunsmith, woodshed, radio, tower, generator, freezer,
 };
 
 /** Draws one of the base's buildings, in its own look; bare: just built, before any junk piles up round it. */

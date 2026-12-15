@@ -23,7 +23,7 @@ import { lean } from './group';
 import { hearGuns } from './director';
 import { hearerHome } from './hum';
 import { PLANT, plantOn } from './plant';
-import { generatorFires } from './power';
+import { alarmed, generatorFires, runsTonight, shocking } from './power';
 import { choirBells } from './pasts';
 import { bury, fightMarks } from './history';
 import { charterGuards, hiredHome } from './charter';
@@ -91,7 +91,7 @@ const WOKEN_MAX = 5;
 /** How the base wakes when they come: the lookout's warning, the watch, the bells, or nothing. */
 export function waking(s: GameState): { how: 'lookout' | 'watch' | 'bells' | 'none'; watch: string[] } {
   const watch = s.survivors.filter((v) => v.watch && !v.away).map((v) => v.name);
-  const how = s.attack?.warned ? 'lookout' : watch.length ? 'watch' : s.buildings.some((b) => b.built && b.type === 'bells') ? 'bells' : 'none';
+  const how = s.attack?.warned ? 'lookout' : watch.length ? 'watch' : alarmed(s) || s.buildings.some((b) => b.built && b.type === 'bells') ? 'bells' : 'none'; // the alarms work like the bells, only faster
   return { how, watch };
 }
 
@@ -99,7 +99,7 @@ export function waking(s: GameState): { how: 'lookout' | 'watch' | 'bells' | 'no
 function wakeTime(s: GameState, v: { sleeping?: boolean }): number {
   const { how } = waking(s);
   if (how === 'lookout' || !v.sleeping) return 0;
-  const [lo, hi] = how === 'none' ? [ASLEEP_MIN, ASLEEP_MAX] : [WOKEN_MIN, WOKEN_MAX];
+  const [lo, hi] = how === 'none' ? [ASLEEP_MIN, ASLEEP_MAX] : alarmed(s) ? [1, 2] : [WOKEN_MIN, WOKEN_MAX]; // sirens: everyone's up at once
   return lo + Math.random() * (hi - lo);
 }
 
@@ -257,6 +257,9 @@ export function baseZoneDef(s: GameState): ZoneDef {
       lay.lights.push({ x: p.x + 0.5, y: p.y + 0.5 });
     }
   }
+  // The Generator's floodlights reach every corner inside the fence; a wired fence bites
+  if (runsTonight(s)) for (let y = 2; y < MAP_SIZE; y += 4) for (let x = 2; x < MAP_SIZE; x += 4) lay.lights.push({ x: x + EDGE + 0.5, y: y + EDGE + 0.5 });
+  lay.shock = shocking(s);
   for (const d of s.debris) {
     const p = at(d.x, d.y);
     rows[p.y][p.x] = d.tree ? 'T' : 'R';

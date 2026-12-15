@@ -8,6 +8,7 @@ import { GEAR, GearId, rollGear, slotItem, SLOTS } from './gear';
 import type { Sfx } from './sound';
 import { Look } from './people';
 import { noteById } from './story';
+import { POWER } from './power';
 import type { FightWeather } from './weather';
 
 const CLEAR: FightWeather = { kind: 'clear', hear: 1, sight: 0, speed: 1, thunder: false };
@@ -1026,6 +1027,20 @@ function updateShambler(z: ZoneState, zb: Shambler, dt: number): void {
  * harder than the same number one at a time: each extra one adds to every one's damage.
  */
 function bashPass(z: ZoneState, dt: number): void {
+  // A wired fence: anything climbing it or pushing on it gets the current through it
+  if (z.def.base?.shock) {
+    for (const zb of [...z.zombies]) {
+      const on = z.tiles[idx(z, Math.floor(zb.x), Math.floor(zb.y))] === 'f' || (zb.bash >= 0 && z.tiles[zb.bash] === 'f');
+      if (!on) continue;
+      zb.hp -= POWER.SHOCK * dt;
+      if (!z.told.has('shock')) {
+        z.told.add('shock');
+        z.log.push('One of them grabs the wired fence and jerks like a puppet. The lights dim with every jolt.');
+        sfx(z, 'burst', zb);
+      }
+      if (zb.hp <= 0) hurt(z, zb, 0, zb);
+    }
+  }
   const at = new Map<number, Shambler[]>();
   for (const zb of z.zombies) if (zb.bash >= 0) at.set(zb.bash, [...(at.get(zb.bash) ?? []), zb]);
   for (const [i, list] of at) {

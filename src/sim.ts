@@ -20,7 +20,7 @@ import { creedDay, noWaste, sharing } from './creed';
 import { lawsDay } from './laws';
 import { spreadDay } from './spread';
 import { infamyDay } from './infamy';
-import { powerDay, powerTick } from './power';
+import { freezerKeeps, powerDay, powerTick, radioPower, workshopPower } from './power';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -94,7 +94,7 @@ export function radioHours(s: GameState): number {
 /** Food beyond this goes bad slowly. */
 export function foodKeeps(s: GameState): number {
   // Food keeps half again as long in the cold
-  return s.survivors.length * FOOD_PER_SURVIVOR_HOUR * 24 * FOOD_KEEP_DAYS * (seasonOf(s) === 'winter' ? 1.5 : 1);
+  return s.survivors.length * FOOD_PER_SURVIVOR_HOUR * 24 * FOOD_KEEP_DAYS * (seasonOf(s) === 'winter' ? 1.5 : 1) + freezerKeeps(s); // the Freezers (power.ts)
 }
 
 export function isHungry(s: GameState): boolean {
@@ -185,7 +185,8 @@ export function buildingRates(s: GameState, b: Building): Rates {
   }
   const mult = (bonus ? d.bonus!.mult : 1) * needMult(s) * darkMult(s, rectOf(b)) * cookMult(s, b) * damageMult(b.damage) * groundMult(s, b)
     * (b.type === 'farm' ? farmMult(s) * farmGrowth(b) : 1)
-    * (b.type === 'workshop' && s.scrap <= 0 ? SCRAP_TRICKLE : 1);
+    * (b.type === 'workshop' && s.scrap <= 0 ? SCRAP_TRICKLE : 1)
+    * (b.type === 'workshop' ? workshopPower(s) : 1); // power tools, with the Generator running
   const out = power * d.produces.perWorker * mult;
   return {
     out,
@@ -571,7 +572,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }, 0);
     if (totalBeds(s) > s.survivors.length) {
       s.bedWarned = false;
-      s.radioTimer += power * hungerMult * darkMult(s, rectOf(radio)) * siteOf(s).radioMult * radioMult(s) * (s.city['radio-station']?.claimed ? MAST_RADIO : 1) * dt;
+      s.radioTimer += power * hungerMult * darkMult(s, rectOf(radio)) * siteOf(s).radioMult * radioMult(s) * radioPower(s) * (s.city['radio-station']?.claimed ? MAST_RADIO : 1) * dt;
       if (s.radioTimer >= radioHours(s)) {
         s.radioTimer = 0;
         const v = makeSurvivor(s);

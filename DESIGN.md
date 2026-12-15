@@ -4484,7 +4484,7 @@ start site:
 
 **Build in parts:**
 - **24a:** fuel and the Generator. *(done)*
-- **24b:** machines on power: the Freezer, a powered Workshop and radio, a wired fence and alarms.
+- **24b:** machines on power: the Freezer, a powered Workshop and radio, a wired fence and alarms. *(done)*
 - **24c:** carrying limits, a cart and a vehicle.
 - **24d:** two squads at once.
 - **24e:** notes that lead to hidden stashes, and rescue calls on the radio.
@@ -4503,6 +4503,24 @@ start site:
     hordes, rain or not. Going quiet shuts it down.
   - When the fuel runs out, the lights go out at once.
 - **Bot check:** 0 of 16 games wiped before day 32.
+
+**Built (step 24b).**
+- **Freezer:** 45 materials, 1×1. While the Generator is on with fuel (nights only is enough: it
+  holds its cold through the day), each one keeps 120 more food from going off.
+- **Powered Workshop and radio:** while the Generator runs, the Workshop makes 40% more and the
+  radio finds people 50% faster. With nights only, that's only at night.
+- **On the Generator's sheet:**
+  - **Wire the fence** (40 materials, 4 hours): Hollows climbing it or pushing on it take 4
+    damage a second. It's live only while the Generator is on.
+  - **Put up alarms** (20 materials, 4 hours): sirens and a tripwire. Everyone is up in a second
+    or two, faster than the Bell Line.
+- **Fuel:** each machine adds 0.05 fuel an hour while it runs.
+- **Night fights at the base:** with the Generator on, floodlights light every corner inside the
+  fence, so your people can see what they shoot at.
+- **Tests:**
+  - A test attack of 70 Hollows on 8 people: 47–59 Hollows were left with a live fence and
+    floodlights, against 58–60 without.
+  - Bot check: 0 of 16 games wiped before day 32.
 
 ### 14.17 People and life at the base (step 25)
 
