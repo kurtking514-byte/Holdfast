@@ -1,6 +1,7 @@
 // The simulation: everything that happens as game time passes.
 
 import { GAMES, gamesDay, resolveGames } from './games';
+import { marketMorning, scripDay } from './market';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -264,6 +265,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
     repDay(s, log); // what the roads say about you first: the factions and strangers act on it
     gamesDay(s, log); // fight night at the quarry: the word goes out before anyone moves
     factionsDay(s, Math.floor(s.time / 24), log);
+    marketMorning(s, log); // market day at the Town Square (market.ts)
+    scripDay(s, log);
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);

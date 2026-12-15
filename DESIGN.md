@@ -1251,6 +1251,7 @@ We build in small slices so there's always something you can play and test.
    - *19a done: the Ledger, a fifth faction in every system: the Town Square, people and stores,
      clues and meeting, trade, requests, guards, wars, the Hum, a defector, the clerk with the old
      books, spies, fight night, and their truth note.*
+   - *19b done: market days at the Town Square and the Ledger's scrip.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3562,6 +3563,22 @@ a little food** (they like you, and you're on their books) or **send them off**.
 - **Their truth note:** account 4417, NORTH LIGHT HOLDINGS, paid both the hospital for its list
   of names and the power company for the dead north line, and still pays; a post box past the dam.
 - **Old saves** get the Ledger as a faction they haven't met.
+
+**Built (step 19b).**
+- **Market day** every third day at the Town Square. No market if a horde is within 2.5 cells
+  of the square, the Ledger fought in the last two days, the roads are snowed in, or nobody will
+  take their notes; the news says why.
+- **The factions trade with each other** from their real stocks: a faction with under 4 days of
+  food buys from one with over 8 days (if they're not bitter enemies), up to 40 food a deal,
+  paying a material for a food or a bullet for two. The Ledger take a tenth of the food in every
+  deal, and two food a stall from everyone who came.
+- **You** on market day: better prices with every faction (×1.15) and two more deals with each,
+  since everyone is at the square. The Ledger's page says when the next market is.
+- **Scrip:** their notes are good while their storehouse holds 20 food a head, shaky under that,
+  and worthless under 8: then there's no market, half the days one of their workers drifts off
+  (and sometimes turns up at your gate, starving), and the guards at the places they hold stop
+  turning up. The news follows the notes up and down. (Their stranger with a past comes when the
+  notes crash too: 19a.)
 
 ### 14.12 Factions rise and fall (step 20)
 

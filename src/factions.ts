@@ -3,6 +3,7 @@
 // demands, raids and gifts. All of it works on the saved GameState.
 
 import { fightNight } from './games';
+import { MARKET, marketDay } from './market';
 import { AMMO_COST, AMMO_COST_BRASS, BRASS_BACK, BUILDINGS, SCRAP_TRICKLE, WATER_PER_SURVIVOR_HOUR, FOOD_KEEP_DAYS, FOOD_PER_SURVIVOR_HOUR, FOOD_SPOIL_PER_DAY, RADIO_EASY_UP_TO, RADIO_HOURS, ResourceId, SkillId } from './data';
 import { CITY, cityZone, the, zonesFor } from './city';
 import { GameState, makeSurvivor, totalBeds } from './state';
@@ -1435,10 +1436,12 @@ export function tradeMult(m: Mood): number {
   return m === 'Hostile' ? 0 : m === 'Wary' ? 0.7 : m === 'Neutral' ? 1 : m === 'Friendly' ? 1.2 : 1.4;
 }
 export const TRADES_PER_DAY = 2;
+/** Deals with each faction today: more on market day, when everyone's at the square (market.ts). */
+export const tradesPerDay = (s: GameState) => TRADES_PER_DAY + (marketDay(s) ? MARKET.EXTRA_TRADES : 0);
 
 export function tradeGet(s: GameState, id: FactionId, i: number): Res {
   const t = FACTIONS[id].trades[i];
-  const k = tradeMult(moodOf(s.factions[id].score));
+  const k = tradeMult(moodOf(s.factions[id].score)) * (marketDay(s) ? MARKET.PRICE : 1);
   const out: Res = {};
   for (const [r, n] of Object.entries(t.get)) out[r as ResourceId] = Math.floor((n ?? 0) * k);
   return out;
@@ -1447,7 +1450,7 @@ export function tradeGet(s: GameState, id: FactionId, i: number): Res {
 export function canTrade(s: GameState, id: FactionId, i: number): boolean {
   const f = s.factions[id];
   const t = FACTIONS[id].trades[i];
-  if (!f.met || f.gone || moodOf(f.score) === 'Hostile' || f.tradesToday >= TRADES_PER_DAY) return false;
+  if (!f.met || f.gone || moodOf(f.score) === 'Hostile' || f.tradesToday >= tradesPerDay(s)) return false;
   if (!theyHave(s, id, i)) return false;
   return Object.entries(t.give).every(([r, n]) => s.res[r as ResourceId] >= (n ?? 0));
 }

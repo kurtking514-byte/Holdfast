@@ -186,6 +186,7 @@ export interface GameState {
   // The fog on the city map (fog.ts, step 17b):
   fog?: string; // one letter per fog square, row by row: '1' known, '0' not yet (missing: a save from before the fog)
   shown?: FactionId[]; // factions that have shown you their part of town
+  scrip?: 'good' | 'shaky' | 'worthless'; // what the Ledger's notes were worth yesterday (market.ts)
   books?: boolean; // you kept the Ledger's old account books (pasts.ts, step 19a)
   debts?: { res: ResourceId; owed: number; due: number }[]; // what you owe the Ledger (step 19c)
   games?: Games; // fight night at the quarry, once a season (step 18c)

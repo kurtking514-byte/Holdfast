@@ -11,6 +11,7 @@ import {
 import { cookedFor, needMult, ammoCost, farmGrowth, buildingRates, isHungry, isThirsty, netRates, thirst, waterCap, waterIn, radioHours, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
 import { Z, isNight, newKindsText } from './zones';
 import { chargeHtml } from './quarry';
+import { marketHtml } from './market';
 import { pitReady } from './pit';
 const pitBusy = (s: GameState) => !pitReady(s).length;
 import { expectText } from './director';
@@ -23,7 +24,7 @@ import { CLAIM_COST, CityZone, SITE_POS, LOOT_TEXT, cityZone, incomeText, the } 
 import { riverText, routeText, travelHours } from './river';
 import { BROADCASTS, noteById } from './story';
 import {
-  FACTIONS, FACTION_IDS, FactionId, MOOD_COLOR, RELATION_TEXT, TRADES_PER_DAY, canTrade, eventChoices, eventText, theyHave,
+  FACTIONS, FACTION_IDS, FactionId, MOOD_COLOR, RELATION_TEXT, tradesPerDay, canTrade, eventChoices, eventText, theyHave,
   heldBy, homeZone, lifeText, moodOf, nameIn, quietLeft, relation, requestReady, requestText, resText, rumoursOf, tradeGet,
   AGE_TEXT,
 } from './factions';
@@ -822,7 +823,7 @@ export function factionHtml(s: GameState, id: FactionId): string {
     req = `<p>📜 <b>They ask:</b> ${requestText(r)}<br><small class="hint">${progress} Reward: ${resText(r.reward)}.</small></p>
       <div class="row"><button class="btn primary" data-action="hand-in" data-faction="${id}" ${ready ? '' : 'disabled'}>${r.kind === 'bring' ? 'Hand it over' : 'Tell them it\'s done'}</button></div>`;
   }
-  const left = TRADES_PER_DAY - f.tradesToday;
+  const left = tradesPerDay(s) - f.tradesToday;
   const trades = m === 'Hostile' ? '' : `<p><b>Trade</b> <small class="hint">(${left > 0 ? `${left} more today` : 'come back tomorrow'}; better prices when they like you)</small></p>
     <div class="row trades">${d.trades.map((t, i) => `<button class="btn" data-action="trade" data-faction="${id}" data-i="${i}" ${canTrade(s, id, i) ? '' : 'disabled'}>${resText(t.give)} → ${resText(tradeGet(s, id, i))}</button>`).join('')}</div>
     ${d.trades.map((t) => (t.note ? `<p class="hint">${t.note}</p>` : '')).join('')}
@@ -831,7 +832,7 @@ export function factionHtml(s: GameState, id: FactionId): string {
     <p>Mood: ${moodBadge(f.score)} ${moodBar(f.score)}</p>
     <p class="hint">${d.who}</p>
     <p>🏠 Home: ${the(home.name)} · 🚶 ${hours} hour${hours > 1 ? 's' : ''} away</p>
-    ${lifeRow}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}${id === 'tollmen' ? `${chargeHtml(s)}${f.met && !f.gone ? `<div class="row"><button class="btn" data-action="pit">🪨 The Pit</button>${s.games && s.games.day === Math.floor(s.time / 24) + 1 ? `<button class="btn${s.games.open ? ' primary' : ''}" data-action="games">🪨 Fight night${s.games.open ? '' : ': how it went'}</button>` : ''}</div>` : ''}` : ''}
+    ${lifeRow}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}${id === 'ledger' ? marketHtml(s) : ''}${id === 'tollmen' ? `${chargeHtml(s)}${f.met && !f.gone ? `<div class="row"><button class="btn" data-action="pit">🪨 The Pit</button>${s.games && s.games.day === Math.floor(s.time / 24) + 1 ? `<button class="btn${s.games.open ? ' primary' : ''}" data-action="games">🪨 Fight night${s.games.open ? '' : ': how it went'}</button>` : ''}</div>` : ''}` : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
