@@ -208,6 +208,7 @@ export interface FactionEvent {
   name?: string; // defector: who
   spy?: string; // tip: your spy who told you of it (spies.ts)
   starving?: boolean; // defector: left because their people have no food
+  pit?: boolean; // defector: a Tollman who wants to follow whoever beat their champion (pit.ts)
 }
 
 export interface Rumour { day: number; text: string; faction?: FactionId }
@@ -732,7 +733,7 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
     // Raids by enemies, every other day
     if (mood === 'Hostile' && day % 2 === 0 && spare(s, id) >= 3 && raidGoes(s)) raid(s, id, log); // a feared base makes them think twice
     // The Tollmen want their toll every few days, unless you're friends
-    if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event) {
+    if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event && !(s.pit?.tollFree && s.time < s.pit.tollFree)) {
       const res: ResourceId = s.res.food >= s.res.ammo * 2 ? 'food' : 'ammo';
       const knows = (f.knows ?? 0) > s.time ? 1.3 : 1; // their spy told them what you have
       const testing = tollTest(s); // a new leader: they see what they can get away with
@@ -1102,6 +1103,7 @@ function eventTextOf(s: GameState, e: FactionEvent): string {
   const place = e.zone ? the(cityZone(e.zone)?.name ?? '') : '';
   const other = e.other ? who(s, e.other) : '';
   if (e.kind === 'meet') return d.meet.replace('{where}', e.where);
+  if (e.kind === 'defector' && e.pit) return `${e.name ?? 'One of the crew'}, a Tollman, walks up to your gate with a kit bag. "I saw the Pit. I want to stand with people who fight like that." The crew don't hold it against anyone who follows a winner.`;
   if (e.kind === 'defector' && e.starving) return `${e.name ?? 'Someone'} from ${nameIn(e.faction)} is at your gate, thin and shaking. "There's nothing left to eat over there. Please. I'll work for a bowl of anything." ${nameIn(e.faction, true)} won't take it well if you keep one of theirs.`;
   if (e.kind === 'defector') return `${DEFECTOR[e.faction].text.replace('{name}', e.name ?? 'Someone')} Taking them in will anger ${nameIn(e.faction)}.`;
   if (e.kind === 'tip') return `${e.spy ? `${e.spy}, your spy, says there's` : 'Your people spotted'} a supply run near ${place}: ${FACTIONS[e.other!].name}, two carts, lightly guarded. ${d.name} would pay to know about it. Or you could warn ${nameIn(e.other!)} instead.`;
@@ -1179,6 +1181,10 @@ function answerEventOf(s: GameState, choice: 0 | 1, log: Log): void {
       s.survivors.push(v);
       moraleAll(s, W.JOINED);
       if (!e.starving) f.people = Math.max(0, f.people - 1); // a starving one had already left
+      if (e.pit) {
+        log(`${d.icon} ${v.name} joins you. The crew raise a can to them as they go.`);
+        return;
+      }
       moodChange(s, e.faction, e.starving ? -4 : -12, log);
       deed(s, e.starving ? `You fed ${v.name}, starving and run from ${nameIn(e.faction)}, and took them in.` : `You took in ${v.name}, who left ${nameIn(e.faction)}.`, e.starving ? 6 : 5);
       log(`${d.icon} ${v.name} joins you${e.starving ? '' : ', and brings what they had'}. ${d.name} will hear about it.`);

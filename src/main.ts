@@ -6,7 +6,7 @@ import { helpPlant, plantOn } from './plant';
 import { answerPast } from './pasts';
 import { answerSpyCase, callHome, sendSpy } from './spies';
 import './style.css';
-import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId, SkillId } from './data';
+import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId, SkillId, type ResourceId } from './data';
 import {
   GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, mostlyConcrete, newGame,
   newId, pay, rectOf, refund, saveGame,
@@ -46,6 +46,7 @@ import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
 import { snap } from './fog';
 import { buyCharge } from './quarry';
+import { type PitBout, type PitStakes, fightPit, pitHtml } from './pit';
 import { heldLow, openSluices, setLow } from './dam';
 import { CityFit, MapArea, cityFit, cityToWorld, cityZoneAt, clampCity, drawCity, homeCity } from './render-city';
 import { bury } from './history';
@@ -66,6 +67,7 @@ type Mode =
   | { kind: 'faction'; id: FactionId }
   | { kind: 'contacts' }
   | { kind: 'event' } // a meeting or demand that must be answered (s.event)
+  | { kind: 'pit'; picked: number | null; result: PitBout | null; toll?: { res: ResourceId; amount: number } } // the Pit at the quarry (step 18b)
   | { kind: 'attack' } // Hollows at the fence: take command, or let them fight
   | { kind: 'attack-report'; report: AttackReport } // the morning after
   | { kind: 'site'; first: boolean } // choosing where to start: first = no game yet, can't back out
@@ -213,6 +215,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   close: () => {
     if ((mode.kind === 'site' || mode.kind === 'make') && mode.first) return; // a site must be picked to start
     if (mode.kind === 'event') return; // it must be answered
+    if (mode.kind === 'pit' && mode.toll && !mode.result) {
+      mode = { kind: 'event' }; // back to the toll
+      return;
+    }
     mode = { kind: 'none' };
   },
 
@@ -344,6 +350,24 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   trade: (el) => {
     const id = el.dataset.faction as FactionId;
     if (FACTIONS[id]) trade(s, id, Number(el.dataset.i), toast);
+    saveNow();
+  },
+  pit: () => {
+    mode = { kind: 'pit', picked: null, result: null };
+  },
+  'pit-toll': () => {
+    const e = s.event;
+    if (!e || e.kind !== 'demand') return;
+    mode = { kind: 'pit', picked: null, result: null, toll: { res: e.res!, amount: e.amount! } };
+  },
+  'pit-pick': (el) => {
+    if (mode.kind === 'pit') mode.picked = Number(el.dataset.id);
+  },
+  'pit-go': (el) => {
+    if (mode.kind !== 'pit' || mode.picked === null) return;
+    const stakes = el.dataset.stakes as PitStakes;
+    if (mode.toll) s.event = null; // the toll is settled in the Pit, one way or the other
+    mode.result = fightPit(s, mode.picked, stakes, toast, mode.toll);
     saveNow();
   },
   'buy-charge': () => {
@@ -932,6 +956,7 @@ function renderUI(): void {
     const cz = cityZone(mode.id)!;
     sheet = cz.home ? homeHtml(s, cz) : zoneHtml(s, cz);
   } else if (mode.kind === 'faction') sheet = factionHtml(s, mode.id);
+  else if (mode.kind === 'pit') sheet = pitHtml(s, mode.picked, mode.result, mode.toll);
   else if (mode.kind === 'contacts') sheet = contactsHtml(s);
   else if (mode.kind === 'event') sheet = eventHtml(s);
   else if (mode.kind === 'attack') sheet = attackHtml(s);

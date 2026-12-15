@@ -11,6 +11,8 @@ import {
 import { cookedFor, needMult, ammoCost, farmGrowth, buildingRates, isHungry, isThirsty, netRates, thirst, waterCap, waterIn, radioHours, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
 import { Z, isNight, newKindsText } from './zones';
 import { chargeHtml } from './quarry';
+import { pitReady } from './pit';
+const pitBusy = (s: GameState) => !pitReady(s).length;
 import { expectText } from './director';
 import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
 import { W as WB, moodName, moraleTarget } from './wellbeing';
@@ -829,7 +831,7 @@ export function factionHtml(s: GameState, id: FactionId): string {
     <p>Mood: ${moodBadge(f.score)} ${moodBar(f.score)}</p>
     <p class="hint">${d.who}</p>
     <p>🏠 Home: ${the(home.name)} · 🚶 ${hours} hour${hours > 1 ? 's' : ''} away</p>
-    ${lifeRow}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}${id === 'tollmen' ? chargeHtml(s) : ''}
+    ${lifeRow}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}${id === 'tollmen' ? `${chargeHtml(s)}${f.met && !f.gone ? '<div class="row"><button class="btn" data-action="pit">🪨 The Pit</button></div>' : ''}` : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
@@ -975,6 +977,7 @@ export function eventHtml(s: GameState): string {
   return `<div class="sheet-head"><b>${title}</b></div>
     <p>${eventText(s, e)}</p>
     <div class="row">${choices.map((c, i) => `<button class="btn${i === 0 ? ' primary' : ''}" data-action="answer" data-choice="${i}" ${c.ok ? '' : 'disabled'}>${c.label}</button>`).join('')}</div>
+    ${e.kind === 'demand' && !pitBusy(s) ? '<div class="row"><button class="btn" data-action="pit-toll">🪨 Settle it in the Pit</button></div>' : ''}
     ${choices[0].ok ? '' : `<p class="hint">${e.kind === 'defector' ? 'You have no free bed. Build a Shelter to take people in.' : "You don't have enough for that."}</p>`}`;
 }
 

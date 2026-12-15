@@ -1242,6 +1242,8 @@ We build in small slices so there's always something you can play and test.
      land, and the river high and brown. Step 17 is done.*
    - *18a done: the quarry crew's story (who the Tollmen are, the night they blew the bridges, the
      Pit's rules), the quarry on the map held by the crew, and quarry charges to buy from them.*
+   - *18b done: the Pit: send one of yours to fight the crew's champion, climb to their boss,
+     settle a toll or a war in the Pit.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3366,6 +3368,29 @@ everyone's eyes are on the Pit.
   everything within 2.4 tiles (160 at the middle, less further out; your own people too, a little
   less), blows open walls within 1.3 tiles (never at your own base) and is heard far and wide.
   Unused charges come home with whoever is left.
+
+**Built (step 18b).** The Pit, from the Tollmen's panel (🪨 The Pit) once you've met them:
+- **Who goes:** anyone at the base who isn't bitten and can stand. What counts: health left
+  (injuries come in with them), what's in their hand, body and head armour, build, rank (each
+  rank lands and dodges more), morale (low morale lands less), and traits (tough, quick, brave,
+  lucky, clumsy). No guns.
+- **The bout** is fought blow by blow and told in the panel: rounds of blows and misses, someone
+  going down and getting up again (brave ones more often), until one can't stand. A bad last
+  blow (far below zero) kills 30% of the time, otherwise 3%. Odds against the champion, from
+  tests: a rookie with a pipe 5%, an average fighter 18%, a veteran with a machete and armour
+  92%; the same veteran against the boss 66%.
+- **Win:** no toll for 14 days, the crew like you 18 more, and 45% of the time one of them asks
+  to join (no hard feelings: they follow a winner). Beat the champion twice and you're a legend
+  (10 more), and the boss will face you. Beat the boss: the crew are Allied for good and never
+  ask a toll again, and one of them joins.
+- **Lose:** your fighter comes home badly hurt (or the crew carry them home dead: nobody is left
+  in the dark), and the crew like you 8 less. Either way, the crew wait 3 days before the next
+  challenge, and the winner gains experience and morale.
+- **Settle it in the Pit:** a toll demand has a third answer: fight for it. Win and the toll is
+  dropped; lose and you pay it (or can't, and they're angry). When the crew are **Hostile**, the
+  Pit is how to end the war: win and they keep their word (Wary, the raids stop). They always
+  accept.
+- A champion killed in the Pit is buried by the shed, and the crew put up a new one.
 
 ### 14.11 A fifth faction: the Ledger (step 19)
 
