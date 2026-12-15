@@ -56,6 +56,7 @@ import { helpSick, sickTent } from './sickness';
 import { type Path, cookDrugs, eatTheDead, poison, sellDrugs, walk } from './dark';
 import { decide, holyWar } from './creed';
 import { type Trouble, ritual, setLaw } from './laws';
+import { preachCamp, preachFaction, preachPrisoner } from './spread';
 import { PRISON, heldAction, maybeCaught, prisonerAction, takePrisoner } from './prisoners';
 import { type CampId, helpCamp, recruitCamp, robCamp, tradeCamp } from './camps';
 import { type TargetKind, demandBack, hireHunter, hunt, judge, postYours } from './bounties';
@@ -440,6 +441,12 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  preach: (el) => {
+    if (el.dataset.to === 'prisoner') preachPrisoner(s, Number(el.dataset.i), toast);
+    else if (el.dataset.to === 'camp') preachCamp(s, el.dataset.camp as CampId, toast);
+    else preachFaction(s, el.dataset.faction as FactionId, toast);
     saveNow();
   },
   law: (el) => {

@@ -15,6 +15,7 @@ import { W, moraleAll } from './wellbeing';
 import { bury } from './history';
 import { GANGS, type GangId, gangs } from './gangs';
 import { maybeCarrying } from './sickness';
+import { preachPrisonerButton } from './spread';
 import { DARK, buyer, darkAct, walk } from './dark';
 
 export interface Prisoner {
@@ -23,6 +24,7 @@ export interface Prisoner {
   since: number; // day
   asked?: boolean; // questioned
   working?: boolean;
+  preached?: boolean; // you've told them what you believe (spread.ts)
   sick?: number; // feverish until this day: it can spread from them (sickness.ts)
 }
 
@@ -232,6 +234,7 @@ export function prisonersHtml(s: GameState): string {
       <button class="btn" data-action="prisoner" data-i="${i}" data-what="trade">Trade them back</button>
       <button class="btn" data-action="prisoner" data-i="${i}" data-what="work">${p.working ? 'Stop the work' : 'Put them to work'}</button>
       <button class="btn" data-action="prisoner" data-i="${i}" data-what="free">Let them go</button>
+      ${preachPrisonerButton(s, i)}
       ${buyer(s) ? `<button class="btn" data-action="prisoner" data-i="${i}" data-what="sell">Sell them to ${nameIn(buyer(s)!)}</button>` : ''}
     </div>`);
   const theirs = held.map((h, i) => `<p class="warn">⛓ <b>${h.v.name}</b> <small>is held by ${nameIn(h.by)}, ${dayOf(s) - h.since} days now.</small></p>

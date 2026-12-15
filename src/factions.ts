@@ -269,6 +269,7 @@ export interface FactionRecord {
   beaten?: number; // game hour they last lost a fight with another faction
   humLost?: number; // game hour one of theirs last walked off to the Hum
   tells?: number; // the Choir: they tell you where the hordes go, until this game hour
+  preached?: number; // the day you last sent someone to preach here (spread.ts)
   hooked?: number; // on drugs you sold them until this day: weaker (dark.ts)
   sick?: number; // a fever is going through them until this day (sickness.ts)
   knows?: number; // their spy at your base told them what you have, good until this game hour (spies.ts)
@@ -281,7 +282,7 @@ export interface FactionRecord {
 }
 
 /** A fallen faction's survivors, starting over. */
-export interface Reborn { name: string; home: string; was: string; times: number; camp?: boolean }
+export interface Reborn { name: string; home: string; was: string; times: number; camp?: boolean; split?: boolean } // split: part of your own group (spread.ts)
 
 export interface FactionEvent {
   faction: FactionId;
@@ -849,7 +850,7 @@ export function applyNames(s: GameState): void {
     const b = BASE[id];
     FACTIONS[id].name = r ? r.name.replace(/^the /, 'The ') : b.name;
     FACTIONS[id].home = r ? r.home : s.factions[id]?.homeAt ?? b.home;
-    FACTIONS[id].who = r?.camp ? `A camp that grew: it started as ${r.was}, a few people hiding out, and now they have a fence and a name.` : r ? `What's left of ${r.was}, starting over after they fell. ${b.who}` : b.who;
+    FACTIONS[id].who = r?.split ? 'Some of your own people, who walked out when they couldn\'t live with what the rest believed. They took their share, and the quarrel.' : r?.camp ? `A camp that grew: it started as ${r.was}, a few people hiding out, and now they have a fence and a name.` : r ? `What's left of ${r.was}, starting over after they fell. ${b.who}` : b.who;
   }
 }
 

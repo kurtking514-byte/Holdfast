@@ -18,6 +18,7 @@ import { sickWork, sicknessDay, sicknessTick } from './sickness';
 import { darkDay } from './dark';
 import { creedDay, noWaste, sharing } from './creed';
 import { lawsDay } from './laws';
+import { spreadDay } from './spread';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -301,7 +302,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
     sicknessDay(s, log);
     darkDay(s, log);
     creedDay(s, log);
-    lawsDay(s, log); // trouble inside the walls, and your laws (laws.ts) // beliefs taking hold, and what they bring (creed.ts) // the marks dark acts leave (dark.ts) // fever: how it starts, spreads and ends (sickness.ts) // outposts send home what they make, and get attacked (outposts.ts) // prisoners, theirs and yours (prisoners.ts)
+    lawsDay(s, log);
+    spreadDay(s, log); // beliefs spreading both ways, and your group splitting (spread.ts) // trouble inside the walls, and your laws (laws.ts) // beliefs taking hold, and what they bring (creed.ts) // the marks dark acts leave (dark.ts) // fever: how it starts, spreads and ends (sickness.ts) // outposts send home what they make, and get attacked (outposts.ts) // prisoners, theirs and yours (prisoners.ts)
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);

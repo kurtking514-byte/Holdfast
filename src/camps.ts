@@ -5,6 +5,7 @@
 // up a fence, and one day they're a faction with a name.
 
 import { darkAct, walk } from './dark';
+import { preachCampButton } from './spread';
 import type { GameState } from './state';
 import { makeSurvivor, totalBeds } from './state';
 import { FACTIONS, FACTION_IDS, type FactionId, type Log, applyNames, moodOf, newsOf } from './factions';
@@ -48,6 +49,7 @@ export interface Camp {
   fence?: boolean;
   robbed?: boolean;
   taxedBy?: FactionId;
+  preached?: number; // the day you last told them what you believe (spread.ts)
 }
 
 export function camps(s: GameState): Record<CampId, Camp> {
@@ -244,5 +246,6 @@ export function campHtml(s: GameState, zone: string): string {
       <button class="btn" data-action="camp" data-camp="${id}" data-how="recruit" ${c.trust >= CAMP.RECRUIT_TRUST ? '' : 'disabled'}>Ask them to join you</button>
       <button class="btn" data-action="camp" data-camp="${id}" data-how="trade" ${s.res.materials >= CAMP.TRADE && c.food >= 15 ? '' : 'disabled'}>Trade (${CAMP.TRADE} 🔩 for 8 🥫)</button>
       <button class="btn" data-action="camp" data-camp="${id}" data-how="rob">Rob them</button>
+      ${preachCampButton(s, id)}
     </div>`;
 }

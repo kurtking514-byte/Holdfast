@@ -4318,7 +4318,7 @@ start site:
 - **23a:** the dark acts and what they cost. *(done)*
 - **23b:** the Creed tree, for you and for the factions. *(done)*
 - **23c:** base laws and rituals, and the Creed showing on the base. *(done)*
-- **23d:** spreading your Creed, and your own group splitting.
+- **23d:** spreading your Creed, and your own group splitting. *(done)*
 - **23e:** the city's name for you, a price on your head, and turning back.
 - **23f:** the Free hand option.
 
@@ -4412,6 +4412,25 @@ start site:
   market stalls, smoking racks, or a healer's tent with a red cross.
 - **Not done:** the marks inside the base view itself; strangers saying what they've heard of
   your laws.
+
+**Built (step 23d).**
+- **Preaching** (only once your group holds a belief):
+  - **To a prisoner:** once each. 40% (70% if their faction already believes it) they ask to
+    stay as one of you, if there's a bed.
+  - **To a camp:** every 5 days. Half the time their trust rises by 12 (more for Mercy);
+    otherwise it drops a little.
+  - **To a faction:** from its page, every 10 days, not while they're Hostile. If they believe
+    the same, they like hearing it. If not: 30% one of them starts doubting and comes to your
+    gate a few days later (a defector); 20% they run your preacher off and like you less.
+- **Their preaching:** each day, each faction you've met that isn't Hostile and believes
+  something else may win over one of your unhappy people (0.8%), who leaves to join them.
+- **Splitting:**
+  - When your group holds Mercy and a dark belief at once, is 10 or more, and its average
+    morale is under 40, there's a 2% chance a day it splits.
+  - The unhappiest third (at least 3) walk out with their share of the food and ammo.
+  - If a fallen faction leaves room in the city, they set up in an empty zone near you as
+    "<name>'s people", known to you and cool towards you. If not, they're just gone.
+- **Not done:** a new leader pushing a different belief, as a cause of a split.
 
 ### 14.16 Power, travel and the city (step 24)
 
