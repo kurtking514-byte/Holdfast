@@ -5,7 +5,7 @@
 import { canvasOf, seeded } from './art';
 import { plantOn } from './plant';
 import { HOMES, QUARRY, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
-import { FACTIONS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
+import { FACTIONS, FACTION_IDS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
 import { SITES } from './data';
 import { GameState } from './state';
 import { stashAt } from './talk';
@@ -410,7 +410,8 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   }
 
   // The factions' homes: an unscouted place until you meet who lives there
-  for (const z of HOMES) {
+  const homes = [...HOMES, ...FACTION_IDS.map((o) => cityZone(FACTIONS[o].home)!).filter((z) => z && !z.home && !s.factions[factionAt(z.id)!]?.gone)];
+  for (const z of homes) {
     const id = factionAt(z.id);
     if (!id || !placeKnown(s, z)) continue;
     const f = s.factions[id];

@@ -259,20 +259,23 @@ function hash(seed: number, text: string): number {
 }
 
 const defs = new Map<string, ZoneDef>();
+/** The fight map of a faction's home once it stands empty: the nearest kind of place. */
+const RUIN_KIND: Record<string, ZoneKind> = { bridge: 'outdoor', church: 'school', hospital: 'clinic', plant: 'warehouse', 'town-square': 'mall' };
 
 /** The fight map of a zone (made once per game and kept). */
 export function zoneDef(seed: number, z: CityZone): ZoneDef {
   const key = `${seed}:${z.id}`;
   const hit = defs.get(key);
   if (hit) return hit;
-  if (z.kind === 'home') throw new Error(`No fight map for ${z.id}`);
+  const kind = z.kind === 'home' ? RUIN_KIND[z.id] : z.kind; // an empty home, after its people fell (step 20a)
+  if (!kind) throw new Error(`No fight map for ${z.id}`);
   const def: ZoneDef =
     z.kind === 'corner'
       ? { ...CORNER_STORE, loot: z.loot }
       : {
           id: z.id, name: z.name, desc: z.desc, loot: z.loot,
           danger: '', holds: LOOT_TEXT[z.loot],
-          map: generateZone(z.kind, hash(seed, z.id), z.danger),
+          map: generateZone(kind as ZoneKind, hash(seed, z.id), z.danger),
         };
   defs.set(key, def);
   return def;

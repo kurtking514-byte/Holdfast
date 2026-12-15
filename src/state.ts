@@ -8,7 +8,7 @@ import { Look, randomLook } from './people';
 import { ZoneRecord, newRecord, zonesFor } from './city';
 import type { CrossingId } from './river';
 import { seeded } from './art';
-import { FACTION_IDS, FactionEvent, FactionId, FactionRecord, Rumour, fillGuards, fillLife, newFactions } from './factions';
+import { FACTION_IDS, FactionEvent, FactionId, FactionRecord, Rumour, fillGuards, fillLife, newFactions, applyNames } from './factions';
 import { Director, newDirector } from './director';
 import { STREETS_START } from './hollows';
 import { Weather, newWeather } from './weather';
@@ -360,6 +360,7 @@ export function newGame(siteId: SiteId = 'farmstead', draft?: Draft): GameState 
     for (const v of s.survivors) if (v !== lead && v.name === lead.name) v.name = NAMES.find((n) => !used.has(n)) ?? `${v.name} Jr`;
   }
   setLeader(s, lead, null);
+  applyNames(s); // every faction under its first name, in its first home (step 20a)
   return s;
 }
 
@@ -570,6 +571,7 @@ export function loadGame(): GameState | null {
       quarryCrew(game);
   if (!game.fog) fogForOldSave(game); // saves from before the fog (step 17b)
     }
+    if (game) applyNames(game); // groups that fell and started over keep their new names
     return game;
   } catch {
     return null;

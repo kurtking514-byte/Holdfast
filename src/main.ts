@@ -184,7 +184,9 @@ function onTap(sx: number, sy: number): void {
   if (onMap && !fight) {
     if (mode.kind === 'event') return;
     const id = cityZoneAt(s, fit, sx, sy);
-    const who = id ? factionAt(id) : null;
+    let who = id ? factionAt(id) : null;
+    if (who && id && FACTIONS[who].home !== id && s.city[id]) who = null; // an old home they left behind: a place like any other
+    if (who && s.factions[who].gone && id && s.city[id]) who = null;
     mode = who && s.factions[who].met ? { kind: 'faction', id: who } : id ? { kind: 'zone', id } : { kind: 'none' };
     renderUI();
     return;
@@ -1020,7 +1022,8 @@ function renderUI(): void {
   else if (mode.kind === 'make') sheet = startHtml(draft, !mode.first);
   else if (mode.kind === 'zone') {
     const cz = cityZone(mode.id)!;
-    sheet = cz.home ? homeHtml(s, cz) : zoneHtml(s, cz);
+    const owner = cz.home ? factionAt(cz.id) : null;
+    sheet = !cz.home || (s.city[cz.id] && !(owner && !s.factions[owner].gone && FACTIONS[owner].home === cz.id)) ? zoneHtml(s, cz) : homeHtml(s, cz); // an empty home is a place like any other
   } else if (mode.kind === 'faction') sheet = factionHtml(s, mode.id);
   else if (mode.kind === 'games') sheet = gamesHtml(s, mode.picked);
   else if (mode.kind === 'pit') sheet = pitHtml(s, mode.picked, mode.result, mode.toll);

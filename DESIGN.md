@@ -1254,6 +1254,8 @@ We build in small slices so there's always something you can play and test.
    - *19b done: market days at the Town Square and the Ledger's scrip.*
    - *19c done: loans, debts, collectors, and people taken to work a debt off.*
    - *19d done: hired guards and the Charter. Step 19 is done.*
+   - *20a done: factions that fall, their empty homes, survivors scattering, and starting over
+     under a new name.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3697,6 +3699,30 @@ starting over, or a camp that has grown (14.14). The city is never empty for lon
   new name.
 - **20b:** the Kindled: the split, the signs, stepping in, and the Kindled as a faction.
 - **20c:** the Guard, and the pool that keeps four or five groups alive.
+
+**Built (step 20a).**
+- **Falling:** a faction falls when it's down to 2, or down to 7 while starving, out of water or
+  beaten in the last three days (a 35% chance each day it's like that). Wiped out in a war or by
+  you, it falls at once. Who beat them last is remembered (another faction, or you).
+- **The empty home:** the Hollows move in (6 to 11 of them, or more), and it becomes a place
+  like any other: send a squad to loot it or claim it. Each home has a fight map of the nearest
+  kind: the bridge as open ground, the church as a school, the hospital as a clinic, the plant
+  as a warehouse, the Town Square as the mall.
+- **The survivors scatter:** one may come to your gate as a stranger (if they weren't your
+  enemies); some go to the faction that gets on with them best, never to the one that beat them.
+  If 4 or more are left, most stay together.
+- **Starting over:** they pack a third of what they had (and at least four days of food) and move
+  to the empty livable place farthest from whoever beat them (an empty home counts, and is
+  favoured a little). They take a new name (the Choir become the Little Flock, the Tollmen the
+  Road Crew, Mercy Ward the Field Hospital, the Grid the Wire Crew, the Ledger the New Exchange;
+  the next names if they fall again), clear it and post guards. They keep their ways, gear,
+  likes and hates, friendships and grudges, and hate you more if you brought them down. Their new
+  place gives them less than their old home did (a third), so they start small. A fall changes
+  them: half the time they turn harder (40% more ready to attack), half the time softer.
+- If you knew them, they send word where they've gone and it shows on your map; if not, it's
+  "a small group has moved into the Sleep Clinic".
+- **Not done here:** a group that started over can't yet grow back into a new faction beyond its
+  numbers; the pool of seven and new groups filling gaps come in 20c.
 
 ### 14.13 Key people, gangs, lone wolves and bounties (step 21)
 

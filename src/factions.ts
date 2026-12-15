@@ -5,7 +5,8 @@
 import { fightNight } from './games';
 import { MARKET, marketDay } from './market';
 import { AMMO_COST, AMMO_COST_BRASS, BRASS_BACK, BUILDINGS, SCRAP_TRICKLE, WATER_PER_SURVIVOR_HOUR, FOOD_KEEP_DAYS, FOOD_PER_SURVIVOR_HOUR, FOOD_SPOIL_PER_DAY, RADIO_EASY_UP_TO, RADIO_HOURS, ResourceId, SkillId } from './data';
-import { CITY, cityZone, the, zonesFor } from './city';
+import { CITY, cityZone, newRecord, the, zonesFor } from './city';
+import { reveal } from './fog';
 import { GameState, makeSurvivor, totalBeds } from './state';
 import { W, moraleAll } from './wellbeing';
 import { Look, Outfit, factionLook } from './people';
@@ -220,7 +221,14 @@ export interface FactionRecord {
   tells?: number; // the Choir: they tell you where the hordes go, until this game hour
   knows?: number; // their spy at your base told them what you have, good until this game hour (spies.ts)
   age?: FactionAge; // how long they've been going (missing: a save from before step 17c)
+  beatenBy?: FactionId | 'you'; // who beat them last (step 20a)
+  fell?: number; // the day they last fell (step 20a)
+  reborn?: Reborn; // they fell and started over under a new name, somewhere else (step 20a)
+  temper?: number; // a fall can make them harder (more than 1) or softer: how ready they are to attack
 }
+
+/** A fallen faction's survivors, starting over. */
+export interface Reborn { name: string; home: string; was: string; times: number }
 
 export interface FactionEvent {
   faction: FactionId;
@@ -455,9 +463,10 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   const split = workSplit(f, id, s);
   // Winter: their fields give little, like yours, and fewer travellers pay the Tollmen's toll
   const cold = farmMult(s);
-  const homeFood = (L.home.food ?? 0) * (id === 'tollmen' ? (cold < 1 ? 0.6 : 1) : cold);
+  const fresh = f.reborn ? REBORN.HOME : 1; // starting over somewhere new: their old home's fields and trade are behind them
+  const homeFood = (L.home.food ?? 0) * (id === 'tollmen' ? (cold < 1 ? 0.6 : 1) : cold) * fresh;
   const worked = (r: ResourceId) => workers * WORK_PER_DAY * split[r] * k * (r === 'food' ? cold : 1);
-  const found = (r: ResourceId) => (r === 'food' ? homeFood : (L.home[r] ?? 0)) + held(s, id, r);
+  const found = (r: ResourceId) => (r === 'food' ? homeFood : (L.home[r] ?? 0) * fresh) + held(s, id, r);
   const make = (r: ResourceId) => worked(r) + found(r);
   f.stock.food += make('food');
   // Salvage: quick while there's scrap round their home, half as fast once it's picked clean
@@ -526,9 +535,18 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
       f.people++;
     }
   }
-  if (f.people <= GIVE_UP) scatter(s, id, log);
+  if (falls(s, id)) scatter(s, id, log);
 }
 const GIVE_UP = 2; // this few left, and they give up on the place
+/** Too few to hold their home: starving, thirsty or just beaten, and down to a handful. */
+const FALL = { AT: 7, BEATEN_HOURS: 72 };
+function falls(s: GameState, id: FactionId): boolean {
+  const f = s.factions[id];
+  if (f.gone) return false;
+  if (f.people <= GIVE_UP) return true;
+  const hurting = f.hungry >= 2 || (f.thirsty ?? 0) >= 2 || (f.beaten !== undefined && s.time - f.beaten < FALL.BEATEN_HOURS);
+  return f.people <= FALL.AT && hurting && Math.random() < 0.35;
+}
 
 /**
  * How a faction's workers split their day, by what they're short of: everyone farms when food
@@ -608,25 +626,145 @@ function leaves(s: GameState, id: FactionId, log: Log): void {
   } else if (f.met) news(s, `Someone walked out of ${the(homeZone(id).name)}, hungry, and didn't come back.`, log, id);
 }
 
-/** A faction with nobody left is gone: what it held is free again. */
+/**
+ * A faction that can't hold on falls (step 20a). Its home is left empty, the Hollows move in on
+ * what's left, and its survivors scatter: one or two to your gate, some to whoever treats them
+ * best, and if enough are left they pack up and start over somewhere else, under a new name.
+ */
 function scatter(s: GameState, id: FactionId, log: Log): void {
   const f = s.factions[id];
-  // The last few go where there's food and room, if anywhere
+  const oldName = nameIn(id);
+  const oldHome = homeZone(id);
+  const by = f.beaten !== undefined && s.time - f.beaten < 72 ? f.beatenBy : undefined;
+  let left = f.people;
+  // One may come to your gate, with their skills and their grudges
+  let toYou = false;
+  if (left > 0 && f.met && !s.event && moodOf(f.score) !== 'Hostile' && Math.random() < 0.6) {
+    s.event = { faction: id, kind: 'defector', where: 'at your gate', name: makeSurvivor(s).name, starving: true };
+    left--;
+    toYou = true;
+  }
+  // Some go where there's food and room, to the ones who treat them best
   let joined = 0;
-  for (let i = 0; i < f.people; i++) {
-    const to = FACTION_IDS.filter((o) => o !== id && !s.factions[o].gone && relation(id, o) >= 0 && s.factions[o].people < s.factions[o].beds);
+  // If there are enough of them to start over, most stay together
+  const going = left >= REBORN.MIN ? Math.min(Math.round(left * 0.3), left - REBORN.MIN) : left;
+  for (let i = 0; i < going; i++) {
+    const to = FACTION_IDS.filter((o) => o !== id && !s.factions[o].gone && relation(id, o) >= 0 && o !== by && s.factions[o].people < s.factions[o].beds)
+      .sort((a, b) => relation(id, b) - relation(id, a));
     if (!to.length) break;
-    s.factions[to[Math.floor(Math.random() * to.length)]].people++;
+    s.factions[to[Math.random() < 0.6 ? 0 : Math.floor(Math.random() * to.length)]].people++;
     joined++;
   }
+  left -= joined;
+  const carried = { ...f.stock };
   f.gone = true;
   f.people = 0;
+  f.fell = Math.floor(s.time / 24) + 1;
   spiesFall(s, id, log);
   f.request = null;
   for (const z of heldBy(s, id)) abandon(s, z);
   s.truces = s.truces.filter((t) => t.a !== id && t.b !== id);
-  if (s.event?.faction === id || s.event?.other === id) s.event = null;
-  news(s, f.met ? `${FACTIONS[id].name} are gone. Nobody is left at ${the(homeZone(id).name)}.${joined ? ' The last of them went to live with others.' : ''}` : `Nobody is left at ${the(homeZone(id).name)}. Whoever lived there is gone.`, log, f.met ? id : undefined);
+  if ((s.event?.faction === id && !toYou) || s.event?.other === id) s.event = null;
+  emptyHome(s, oldHome.id);
+  news(s, f.met
+    ? `${FACTIONS[id].name} have fallen. ${the(oldHome.name, true)} stands empty, and the Hollows are moving in.${joined ? ` ${joined === 1 ? 'One of them' : `${joined} of them`} went to live with others.` : ''}${toYou ? ' One came to your gate.' : ''}`
+    : `Nobody is left at ${the(oldHome.name)}. Whoever lived there is gone.`, log, f.met ? id : undefined);
+  if (left >= REBORN.MIN) startOver(s, id, left, carried, by, oldName, log);
+}
+
+export const REBORN = {
+  MIN: 4, // this many left, and they start over somewhere else
+  CARRY: 0.35, // of what they had, what they can carry
+  HOME: 0.3, // what their new place gives them, against their old home
+  UNDEAD_IN: 6, // Hollows that move into an empty home
+};
+
+/** The Hollows move into an empty home: anyone can loot it now, or claim it, or move in. */
+function emptyHome(s: GameState, zone: string): void {
+  const z = cityZone(zone);
+  if (!z) return;
+  const r = (s.city[zone] ??= newRecord(s.seed, z));
+  r.holder = null;
+  r.guards = 0;
+  r.claimed = false;
+  r.undead = Math.max(r.undead, REBORN.UNDEAD_IN + Math.floor(Math.random() * 6));
+}
+
+/** New names for a group starting over: they keep their ways, not their name. */
+const NEW_NAMES: Record<FactionId, string[]> = {
+  tollmen: ['the Road Crew', 'the Ditch Kings', 'the Toll Road Boys'],
+  choir: ['the Little Flock', 'the Candle House', 'the Last Hymn'],
+  mercy: ['the Field Hospital', 'the Orderlies', 'the Night Shift'],
+  grid: ['the Wire Crew', 'the Linemen', 'the Fuse Box'],
+  ledger: ['the New Exchange', 'the Square Traders', 'the Strongbox'],
+};
+
+/** Where the survivors go: an empty place on the map, as far as they can get from whoever beat them. */
+function newHome(s: GameState, id: FactionId, by: FactionId | 'you' | undefined): string | null {
+  const from = by === 'you' ? SITE_XY(s) : by ? homeZone(by) : homeZone(id);
+  const taken = new Set(FACTION_IDS.filter((o) => !s.factions[o].gone).map((o) => FACTIONS[o].home));
+  const spots = CITY.filter((z) => {
+    if (taken.has(z.id) || z.id === BASE[id].home || z.id === FACTIONS[id].home) return false;
+    if (z.site === s.site || !LIVABLE.includes(z.kind)) return false;
+    const r = s.city[z.id];
+    if (z.home) return !!r && !factionLiving(s, z.id); // an empty home: walls already up
+    return !!r && !r.claimed && !r.holder && !r.nest && z.id !== s.trip?.zone;
+  }).map((z) => ({ z, d: Math.hypot(z.x - from.x, z.y - from.y) + (z.home ? 1.5 : 0) + Math.random() }))
+    .sort((a, b) => b.d - a.d);
+  return spots[0]?.z.id ?? null;
+}
+
+/** Places a group can live in: walls and roofs, not a dam, a mast or a crash site. */
+const LIVABLE: string[] = ['home', 'houses', 'diner', 'hardware', 'motel', 'school', 'supermarket', 'police', 'farmstead', 'warehouse', 'pharmacy', 'outdoor', 'mall', 'sawmill', 'clinic', 'gasstation'];
+const factionLiving = (s: GameState, zone: string) => FACTION_IDS.some((o) => !s.factions[o].gone && FACTIONS[o].home === zone);
+
+function startOver(s: GameState, id: FactionId, n: number, had: Record<ResourceId, number>, by: FactionId | 'you' | undefined, oldName: string, log: Log): void {
+  const home = newHome(s, id, by);
+  if (!home) return;
+  const f = s.factions[id];
+  const used = f.reborn?.times ?? 0;
+  const names = NEW_NAMES[id];
+  const name = names[used % names.length];
+  f.reborn = { name, home, was: BASE[id].name, times: used + 1 };
+  f.gone = false;
+  f.people = n;
+  f.beds = n + 4;
+  f.hungry = 0;
+  f.thirsty = 0;
+  f.request = null;
+  for (const r of Object.keys(f.stock) as ResourceId[]) f.stock[r] = Math.floor((had[r] ?? 0) * REBORN.CARRY);
+  f.stock.food = Math.max(f.stock.food, n * 6 * 4); // they don't set out with nothing
+  // A fall can change them: beaten groups turn harder, or softer
+  f.temper = Math.random() < 0.5 ? 1.4 : 0.7;
+  if (by === 'you') moodChange(s, id, -25, null, false); // they remember who brought them down
+  const r = s.city[home] ?? (s.city[home] = newRecord(s.seed, cityZone(home)!));
+  r.holder = id;
+  r.guards = Math.min(2, n);
+  r.undead = 0;
+  applyNames(s);
+  const z = cityZone(home)!;
+  if (f.met) reveal(s, z, 0.6); // they send word where they've gone
+  news(s, f.met
+    ? `What was left of ${oldName} packed up and moved to ${the(z.name)}. They call themselves ${name} now${f.temper > 1 ? ', and they say they won\'t be beaten again' : ', and they keep their heads down'}.`
+    : `A small group has moved into ${the(z.name)} and cleared it out. Nobody knows who they are yet.`, log, f.met ? id : undefined);
+}
+
+/** The factions as they were at the start of every game: names, homes and who they are. */
+const BASE: Record<FactionId, { name: string; home: string; who: string }> = Object.fromEntries(
+  FACTION_IDS.map((id) => [id, { name: FACTIONS[id].name, home: FACTIONS[id].home, who: FACTIONS[id].who }]),
+) as Record<FactionId, { name: string; home: string; who: string }>;
+let liveFactions: GameState['factions'] | null = null;
+
+/** Names and homes follow the game: a group that started over has a new name and a new place. */
+export function applyNames(s: GameState): void {
+  liveFactions = s.factions;
+  for (const id of FACTION_IDS) {
+    const r = s.factions[id]?.reborn;
+    const b = BASE[id];
+    FACTIONS[id].name = r ? r.name.replace(/^the /, 'The ') : b.name;
+    FACTIONS[id].home = r ? r.home : b.home;
+    FACTIONS[id].who = r ? `What's left of ${r.was}, starting over after they fell. ${b.who}` : b.who;
+  }
 }
 
 /** What you can tell about a faction from outside, in words. */
@@ -702,7 +840,10 @@ export const homeZone = (id: FactionId) => cityZone(FACTIONS[id].home)!;
 
 /** The faction whose home this zone is, if any. */
 export function factionAt(zone: string): FactionId | null {
-  return FACTION_IDS.find((id) => FACTIONS[id].home === zone) ?? null;
+  return FACTION_IDS.find((id) => FACTIONS[id].home === zone && !liveFactions?.[id]?.gone)
+    ?? FACTION_IDS.find((id) => FACTIONS[id].home === zone)
+    ?? FACTION_IDS.find((id) => BASE[id].home === zone) // an old home whose people started over elsewhere
+    ?? null;
 }
 
 const SITE_XY = (s: GameState) => {
@@ -881,7 +1022,7 @@ const ROUNDS = 8; // a night's fighting; attackers who haven't won by then go ho
 /** Of those who go down in a fight, the share who die: the rest are wounded and carried home. Mercy Ward saves most of theirs. */
 const DIES: Record<FactionId, number> = { tollmen: 0.6, choir: 0.6, grid: 0.6, mercy: 0.3, ledger: 0.6 };
 /** How keen each faction is to attack: the Tollmen live for it, Mercy Ward only in need. */
-const AGGRESSION: Record<FactionId, number> = { tollmen: 1, grid: 0.6, choir: 0.35, mercy: 0.15, ledger: 0.4 }; // the Ledger hire their fighting done
+export const AGGRESSION: Record<FactionId, number> = { tollmen: 1, grid: 0.6, choir: 0.35, mercy: 0.15, ledger: 0.4 }; // the Ledger hire their fighting done
 
 /** The zones a faction holds. */
 export const heldBy = (s: GameState, id: FactionId) => Object.keys(s.city).filter((z) => s.city[z].holder === id);
@@ -941,7 +1082,7 @@ function cityWar(s: GameState, log: Log): void {
         // best they can count them from outside, so they sometimes guess wrong), and ammo to spare
         const guess = Math.max(1, (s.city[zone].guards ?? 0) - 1 + Math.floor(Math.random() * 3));
         if (band < 3 || band < guess + 2 || f.stock.ammo < band * 3) continue;
-        moves.push({ w: AGGRESSION[id] * mood, go: () => attackOrPlea(s, id, enemy, zone, log) });
+        moves.push({ w: AGGRESSION[id] * (s.factions[id].temper ?? 1) * mood, go: () => attackOrPlea(s, id, enemy, zone, log) });
       }
     }
   }
@@ -961,7 +1102,7 @@ function cityWar(s: GameState, log: Log): void {
  * so they just walk in. Take it back by force if you want it (a fight with their guards).
  */
 export function takeYourZone(s: GameState, id: FactionId, chance: number, log: Log): void {
-  if (Math.random() >= chance * AGGRESSION[id] || heldBy(s, id).length >= MAX_HELD + 1) return;
+  if (Math.random() >= chance * AGGRESSION[id] * (s.factions[id].temper ?? 1) || heldBy(s, id).length >= MAX_HELD + 1) return;
   const mine = Object.keys(s.city).filter((z) => s.city[z].claimed && z !== s.trip?.zone && !cityZone(z)?.home && homeDist(id, z) < ATTACK_RANGE && cityZone(z)?.site !== s.site);
   const zone = mine.sort((a, b) => homeDist(id, a) - homeDist(id, b))[0];
   if (!zone || spare(s, id) < guardsWanted(id, zone)) return;
@@ -1077,6 +1218,7 @@ function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone:
   const b = battle(s, attacker, defender, zone, help);
   const won = b.won;
   s.factions[won ? defender : attacker].beaten = s.time; // a beaten faction: some of them lose heart (pasts.ts)
+  s.factions[won ? defender : attacker].beatenBy = won ? attacker : defender;
   // Gunfire carries: Hollows head for it over the next days, and they learn the sound of guns
   makeNoise(s, zone, b.shots);
   theDeadRise(s, b.deadA + b.deadD);
@@ -1561,6 +1703,10 @@ export function afterAttack(s: GameState, id: FactionId, zone: string, res: Guar
   const z = cityZone(zone)!;
   // The dead are gone for good, and every bullet they fired is spent
   f.people = Math.max(0, f.people - killed);
+  if (noticed && killed) {
+    f.beaten = s.time;
+    f.beatenBy = 'you';
+  }
   f.stock.ammo = Math.max(0, f.stock.ammo - res.shots - res.lost);
   const r = s.city[zone];
   if (r) r.guards = Math.max(0, (r.guards ?? 0) - killed - res.fled); // the ones who ran went home
