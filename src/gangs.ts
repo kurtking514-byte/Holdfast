@@ -27,6 +27,7 @@ export interface Gang {
   paidUntil?: number; // you paid them to leave you alone
   hiredBy?: FactionId; // a faction pays them to hit someone
   atGate?: number; // the Starvelings: at your gate since this day
+  headless?: boolean; // their leader was taken for a bounty (bounties.ts)
 }
 
 interface GangDef { name: string; icon: string; color: string; leader: string; start: number; power: number; foes: FactionId[]; what: string; loot: 'ammo' | 'materials' | 'food' }
@@ -373,7 +374,7 @@ export function gangsHtml(s: GameState): string {
     if (g.gone || (!g.known && !g.holding)) continue;
     const where = g.known && g.at ? ` Hiding out at ${the(cityZone(g.at)!.name)}, about ${g.people}.` : ' Nobody knows where they are right now.';
     const paid = g.paidUntil && dayOf(s) < g.paidUntil ? ` <small class="good">Paid off for ${g.paidUntil - dayOf(s)} more days.</small>` : '';
-    rows.push(`<p>${GANGS[id].icon} <b>${GANGS[id].name}</b>, led by ${GANGS[id].leader}.${where}${paid}<br><small class="hint">${GANGS[id].what}</small></p>
+    rows.push(`<p>${GANGS[id].icon} <b>${GANGS[id].name}</b>, ${g.headless ? 'with nobody leading them now' : `led by ${GANGS[id].leader}`}.${where}${paid}<br><small class="hint">${GANGS[id].what}</small></p>
       ${g.holding ? `<p class="bad">⛓ They have ${g.holding.name}. ${GANG.SELL_DAYS - (dayOf(s) - (g.holdingSince ?? 0))} days before they sell them on.</p>` : ''}
       <div class="row wrap">${g.holding ? `<button class="btn primary" data-action="gang-buy" ${s.res.food >= GANG.BUY_BACK ? '' : 'disabled'}>Buy ${g.holding.name} back (${GANG.BUY_BACK} 🥫)</button>` : ''}
       ${g.known ? `<button class="btn" data-action="gang-hit" data-gang="${id}" ${!s.trip && s.survivors.filter((v) => !v.away && v.injury < 3).length >= 2 ? '' : 'disabled'}>⚔ Hit their hideout</button>` : ''}

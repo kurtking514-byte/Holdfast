@@ -4,6 +4,10 @@ import type { Split } from './kindled';
 import type { KeyPerson } from './leaders';
 import type { Gang, GangId } from './gangs';
 import type { Wolves } from './wolves';
+import type { Bounty } from './bounties';
+
+/** Someone who betrayed you and got away (step 21e). */
+export interface Traitor { name: string; what: string; day: number; v: Survivor; done?: boolean; seen?: string }
 import { guardAtStart } from './guard';
 import type { Stranger } from './strangers';
 import {
@@ -207,6 +211,9 @@ export interface GameState {
   keyPeople?: Record<FactionId, KeyPerson>; // the factions' leaders and heirs (leaders.ts, step 21a)
   tollFight?: { until: number; backed?: 'june' | 'dutch' }; // June and Dutch fighting over the Tollmen
   captive?: FactionId; // a faction's leader, tied up in your HQ
+  bounties?: Bounty[]; // prices on heads (bounties.ts, step 21d)
+  revenge?: { who: string; day: number }; // a target you hunted comes back for you
+  traitors?: Traitor[]; // people who betrayed you and got away (step 21e)
   wolves?: Wolves; // lone wolves and unique wanderers (wolves.ts, step 21c)
   gangs?: Record<GangId, Gang>; // gangs and their hideouts (gangs.ts, step 21b)
   split?: Split;

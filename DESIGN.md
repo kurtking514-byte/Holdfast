@@ -1261,6 +1261,7 @@ We build in small slices so there's always something you can play and test.
    - *21a done: every faction's leader and heir, succession, and talking, taking or killing them.*
    - *21b done: four gangs with hideouts that move, who rob the factions and you and get hunted.*
    - *21c done: seven wanderers who come to your gate once a game, the Watcher on the water tower, and the Ash Woman's fires.*
+   - *21d done: the factions' prices on heads, the board, rival hunters, and the price on your leader.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3970,6 +3971,24 @@ and the factions sometimes hire them. A gang that grows big enough can become a 
 - **The Ash Woman:** while the Kindled are around and she doesn't lead them, she burns the
   Choir's or Mercy Ward's food at night.
 - **Not done:** bounties on the lone wolves (21d); Marta at the Pit; meeting them out on the map.
+
+**Built (step 21d).**
+- **The factions post prices** (up to six at once, each for 30 days) on people they want: the
+  Guard and the Ledger want Sergeant Royce, the Choir and Mercy Ward want Saltash of the
+  Chainmen, the Tollmen want Lucky Lou, Mercy Ward want Doc Hale, the Guard want Pike, the
+  Ledger want the Watcher, the Choir want the Ash Woman; and now and then a bitter enemy's
+  leader (80 food and 20 ammo, and very hard). Alive pays the full price, dead half.
+- **Prices on heads** show in Contacts for every faction you've met. Send your best two people
+  to bring someone in or kill them: harder for leaders and for anyone who knows they're hunted.
+  Miss and someone may die, the target gets harder to find, and they may come back for you one
+  night. Someone wanted who lives with you can be handed over: your people watch them go.
+- **Other hunters** collect too, now and then: the world moves without you. A gang whose leader is
+  taken loses heart and has nobody leading it.
+- **The price on your head:** a faction that hates you may put 60 food on your leader. Hunters
+  come at night now and then: your people at home may see them first; if not, your leader is
+  hurt, and once in a while killed.
+- **Not done:** the board as a place at the Town Hall you go to (it shows wherever you are, for
+  now); the fee to post; factions sheltering targets.
 
 ### 14.14 Life on the roads (step 22)
 

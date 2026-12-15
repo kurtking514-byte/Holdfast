@@ -50,6 +50,7 @@ import { borrow, repay } from './loans';
 import { handOver, stepIn } from './kindled';
 import { backHeir, freeCaptive, strike, talkTo } from './leaders';
 import { answerWolf, dealWithWatcher } from './wolves';
+import { hunt } from './bounties';
 import { type GangId, buyBack, feedStarvelings, hitHideout, payGang } from './gangs';
 import { guardLost, hireGuards, joinCharter, leaveCharter } from './charter';
 import { stealPick } from './steal';
@@ -431,6 +432,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  bounty: (el) => {
+    hunt(s, Number(el.dataset.id), el.dataset.alive === '1', toast);
     saveNow();
   },
   watcher: (el) => {

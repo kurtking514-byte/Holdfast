@@ -72,6 +72,7 @@ export interface Wolves {
   met: WolfId[];
   watcher?: { zone: string; gone?: boolean };
   ash?: boolean; // the Ash Woman is caught or dead
+  taken?: WolfId[]; // handed over, caught or dead: nobody's to hunt any more
 }
 
 export function wolves(s: GameState): Wolves {
@@ -166,6 +167,7 @@ export function answerWolf(s: GameState, choice: number, log: Log): void {
     deed(s, `You took in ${d.name}.`, id === 'hale' ? -2 : 2);
   } else if (label.startsWith('Hand')) {
     const f = d.wanted!;
+    (wolves(s).taken ??= []).push(id);
     moodChange(s, f, id === 'pike' ? 20 : 15, null, false);
     const reward = id === 'pike' ? 'ammo' : id === 'lou' ? 'ammo' : 'food';
     s.res[reward] += 20;

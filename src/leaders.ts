@@ -91,13 +91,13 @@ export function keyPeople(s: GameState): Record<FactionId, KeyPerson> {
 export const leaderOf = (s: GameState, id: FactionId) => keyPeople(s)[id].name;
 
 /** A leader dies: the heir takes over, and the faction changes with them. */
-export function leaderDies(s: GameState, id: FactionId, how: 'you' | 'war' | 'hum' | 'horde' | 'age', log: Log): void {
+export function leaderDies(s: GameState, id: FactionId, how: 'you' | 'war' | 'hum' | 'horde' | 'age' | 'taken' | 'hunted', log: Log): void {
   const kp = keyPeople(s)[id];
   const f = s.factions[id];
   if (f.gone) return;
   const was = kp.name;
   const first = kp.first;
-  const why = how === 'you' ? 'killed by your people' : how === 'war' ? 'killed in the fighting' : how === 'hum' ? 'walked off after the Hum in the night' : how === 'horde' ? 'killed when the Hollows got in' : 'dead of a fever';
+  const why = how === 'taken' ? 'taken by your people for the price on their head' : how === 'hunted' ? 'taken by a bounty hunter' : how === 'you' ? 'killed by your people' : how === 'war' ? 'killed in the fighting' : how === 'hum' ? 'walked off after the Hum in the night' : how === 'horde' ? 'killed when the Hollows got in' : 'dead of a fever';
   if (!kp.heir) {
     newsOf(s, `${was}, who led ${FACTIONS[id].name}, is dead, ${why}. Nobody is left to lead them.`, log, id);
     f.people = Math.max(0, Math.floor(f.people * 0.7)); // with nobody in charge, people drift off
@@ -114,16 +114,16 @@ export function leaderDies(s: GameState, id: FactionId, how: 'you' | 'war' | 'hu
     kp.heir = f.people > 3 ? nextInLine(id) : null;
   }
   kp.first = false;
-  kp.grudge = how === 'you';
+  kp.grudge = how === 'you' || how === 'taken';
   // A new leader, a different faction
   if (first && id !== 'tollmen') f.temper = LEADERS[id].temper;
   if (Math.random() < 0.3) f.people = Math.max(1, Math.floor(f.people * 0.85)); // not everyone stays for the new one
-  if (how === 'you') moodChange(s, id, -40, null, false); // heirs remember
+  if (how === 'you' || how === 'taken') moodChange(s, id, -40, null, false); // heirs remember
   if (id === 'mercy' && first) {
     // Ruth stops the experiments and tells the truth
     for (const n of TRUTH_NOTES.mercy) if (!s.notes.includes(n) && f.met) s.notes.push(n);
   }
-  newsOf(s, `${was}, who led ${FACTIONS[id].name}, is dead, ${why}. ${id === 'tollmen' && first ? 'June Crane and the foreman Dutch Mahler both want the crew.' : `${kp.name} leads them now.`}${how === 'you' ? ' They know who did it.' : ''}`, log, id);
+  newsOf(s, `${was}, who led ${FACTIONS[id].name}, is dead, ${why}. ${id === 'tollmen' && first ? 'June Crane and the foreman Dutch Mahler both want the crew.' : `${kp.name} leads them now.`}${how === 'you' || how === 'taken' ? ' They know who did it.' : ''}`, log, id);
   if (s.pit && id === 'tollmen') s.pit.boss = kp.name.startsWith('nobody') ? 'Dutch Mahler' : kp.name;
 }
 
