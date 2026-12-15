@@ -1,12 +1,15 @@
 // The sandbox (sandbox.html): a page for looking at the base without playing. Pick a site, the
 // time of day and the weather, and drag round a made-up base with every building on it, or
-// round a copy of your own save moved over to the current base. Nothing here runs the game's
-// rules and nothing is ever saved: sandbox.html blocks every write to storage before this loads.
+// round a copy of your own save moved over to the current base. Running the clock runs the game's
+// own rules on the copy on this page, so people go about their day (step 15e). Nothing is ever
+// saved: sandbox.html blocks every write to storage before this loads.
 
 import { Art, loadArt } from '../art';
 import { BUILDINGS, BuildingId, MAP_SIZE, SiteId } from '../data';
 import { GameState, loadGame, makeSurvivor, newGame, rectOf } from '../state';
-import { tick } from '../sim';
+import { removeSurvivor, tick } from '../sim';
+import { homecoming, lifeForce } from '../life';
+import { bury } from '../history';
 import { attackNow } from '../siege';
 import { drawPixel } from '../render-pixel';
 import { Camera, TILE, View, WORLD } from '../view';
@@ -62,11 +65,12 @@ function testBase(where: SiteId): GameState {
     }
     if (best) s.buildings.push({ id: id++, type, x: best.x, y: best.y, built: true, progress: 0, workers: [] });
   }
-  // A full base: a dozen people, each with a job, so paths wear in between beds and work
+  // A full base: a dozen people, eight with a job, so paths wear in between beds and work, and
+  // four with time on their hands to show the habits (step 15e)
   while (s.survivors.length < 12) s.survivors.push(makeSurvivor(s));
   const work = s.buildings.filter((b) => !['hq', 'barrel', 'well', 'bells', 'pit', 'firetrap', 'firebarrel'].includes(b.type));
   jobs.clear();
-  s.survivors.forEach((v, i) => { if (i < work.length) jobs.set(v.id, work[i].id); });
+  s.survivors.forEach((v, i) => { if (i < Math.min(8, work.length)) jobs.set(v.id, work[i].id); });
   return s;
 }
 
@@ -142,6 +146,34 @@ $<HTMLButtonElement>('#fight').onclick = () => {
   for (const id of [...jobs.keys()]) if (!state.survivors.some((v) => v.id === id)) jobs.delete(id);
   sync();
 };
+// Moments (step 15e): each one set off now, with the clock running so you can watch it
+const moment = (at: number | null, fn: () => void) => () => {
+  if (at !== null) {
+    time = at;
+    sync();
+  }
+  fn();
+  running = true;
+  sync();
+};
+$<HTMLButtonElement>('#funeral').onclick = moment(10, () => {
+  const v = state.survivors.find((o) => !jobs.has(o.id)) ?? state.survivors[0];
+  if (!v) return;
+  removeSurvivor(state, v);
+  jobs.delete(v.id);
+  bury(state, v.name);
+  lifeForce.funeral(state);
+});
+$<HTMLButtonElement>('#bday').onclick = moment(17.8, () => lifeForce.birthday(state));
+$<HTMLButtonElement>('#brawl').onclick = moment(13, () => lifeForce.brawl(state));
+$<HTMLButtonElement>('#squad').onclick = moment(null, () => {
+  const ids = state.survivors.filter((v) => !jobs.has(v.id)).slice(0, 2).map((v) => v.id);
+  homecoming(state, ids);
+});
+$<HTMLButtonElement>('#noise').onclick = moment(null, () => lifeForce.noise(state));
+$<HTMLButtonElement>('#gather').onclick = moment(18.3, () => {
+  state.attack = { at: Math.floor(state.time / 24) * 24 + 23.5, size: 30, sides: ['north', 'west'], warned: true };
+});
 $<HTMLButtonElement>('#fresh').onclick = () => {
   for (const b of state.buildings) if (b.type !== 'hq') b.builtAt = state.time;
   sync();
@@ -193,7 +225,12 @@ function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (running) {
-    time = (time + dt * 0.5) % 24; // an hour every two seconds
+    // An hour every two seconds, by the game's own rules, so people go about their day
+    tick(state, dt * 0.5, () => {});
+    if (state.attack && state.time >= state.attack.at) attackNow(state, () => {});
+    state.event = null;
+    state.stranger = null;
+    time = state.time % 24;
     sync();
   }
   const W = window.innerWidth;

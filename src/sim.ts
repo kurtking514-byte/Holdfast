@@ -53,6 +53,7 @@ import { isNight } from './zones';
 import { RANKS, TRAITS, XP, eatMult, rankOf, workMult } from './traits';
 import { W, hurtWork, moraleAll, moraleWork, wellbeingTick } from './wellbeing';
 import { bury, mend, newDay, tidy, wear } from './history';
+import { homecoming, lifeCrowds, lifeStep, lifeTick } from './life';
 
 export type Log = (msg: string) => void;
 
@@ -540,6 +541,11 @@ export function tick(s: GameState, dt: number, log: Log): void {
     w: Math.min(MAP_SIZE - 2, hr.x + hr.w) - Math.max(1, hr.x - 1) + 1,
     h: Math.min(MAP_SIZE - 2, hr.y + hr.h) - Math.max(1, hr.y - 1) + 1,
   };
+  // Life at the base (life.ts, step 15e): habits, supper, the fire, and moments like a funeral
+  lifeTick(s, dt, log);
+  const busyOf = (v: Survivor): 'idle' | 'work' | 'bed' | 'watch' =>
+    anchors.has(v.id) || v.job !== null ? 'work' : goesToBed(s, v) ? 'bed' : v.watch && isBedtime(s.time) ? 'watch' : 'idle';
+  const crowds = lifeCrowds(s, busyOf);
   for (const v of s.survivors) {
     v.sleeping = false;
     if (v.away) continue;
@@ -547,6 +553,12 @@ export function tick(s: GameState, dt: number, log: Log): void {
     if (!anchor && v.job !== null) {
       const b = s.buildings.find((x) => x.id === v.job);
       if (b) anchor = rectOf(b);
+    }
+    const busy = busyOf(v);
+    const was = v.x + v.y;
+    if (lifeStep(s, v, busy, dt, crowds)) {
+      if (v.x + v.y !== was) wear(s, v, dt);
+      continue;
     }
     if (!anchor && goesToBed(s, v)) {
       // Bedtime: off to their bed in the Barn or a Shelter (no bed: a blanket by the HQ)
@@ -559,7 +571,6 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }
     // The night watch makes the rounds inside the fence
     if (!anchor && v.watch && isBedtime(s.time)) anchor = { x: 1.5, y: 1.5, w: MAP_SIZE - 4, h: MAP_SIZE - 4 };
-    const was = v.x + v.y;
     walk(v, anchor ?? home, dt);
     if (v.x + v.y !== was) wear(s, v, dt); // a path wears in where people walk
   }
@@ -628,6 +639,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     t.hours = t.leg;
   } else if (t.kind === 'lure' || t.kind === 'cut') {
     for (const v of people) v.away = false;
+    homecoming(s, t.ids);
     s.trip = null;
     log(`${people.map((p) => p.name).join(' and ')} ${people.length === 1 ? 'is' : 'are'} back from ${the(name)}.`);
   } else if (t.kind === 'scout') {
@@ -635,11 +647,13 @@ function travel(s: GameState, dt: number, log: Log): void {
     if (r) r.scouted = true;
     seeNest(s, t.zone);
     for (const v of people) v.away = false;
+    homecoming(s, t.ids);
     s.trip = null;
     log(`${people[0]?.name ?? 'The scout'} is back from ${the(name)}${r ? `: ${r.undead} undead inside.${r.nest ? ' The Hollows have made a nest there.' : ''} Tap it on the map.` : '.'}`);
     factionsTrip(s, t.zone, log);
   } else if (t.phase === 'back') {
     for (const v of people) v.away = false;
+    homecoming(s, t.ids);
     for (const k of Object.keys(t.carry) as ResourceId[]) s.res[k] += t.carry[k];
     for (const id of t.notes) if (!s.notes.includes(id)) s.notes.push(id);
     if (t.gear?.length) {

@@ -2706,6 +2706,72 @@ it's in the repository, and it works on every computer, not only where the tiles
 - **Tests:** the type check, and the bot over 30 days at each site: all three lived to day 30.
   In those games paths wore in on 60 to 110 tiles, and litter built up.
 
+**15e: life at the base** (new files `src/life.ts` for where people go, `src/render-life.ts` for
+the animals, the weather and the world past the fence). It's for the look: nobody works, eats,
+sleeps or fights any differently. It's kept in memory, not in the save: after a reload everyone
+just picks again.
+
+- **A day for the people with no job:** up at 6 and loitering by the main building's door; from
+  8, habits (below); **supper together at 6 pm**, sat in a ring at the Kitchen's door (the main
+  building's if there's no Kitchen); **from 7:30, the fire**: round the burning fire barrel or
+  pit nearest the main building, sitting or standing, or by the main building's door when no fire
+  is lit; **bed at 10** as before. People with a job or on a building site keep at it, as before.
+- **Habits** by day, an hour and a half to three at a time: smoking by the fence (an ember and a
+  thread of smoke), reading by a door, cleaning a gun (shooters more often), sweeping round the
+  main building (hard workers more often), whittling (builders and mechanics more often), cards
+  for two at a crate, or just wandering. Someone with morale under 30 often goes off alone to sit
+  by the fence and cry.
+- **Moments:**
+  - **a funeral** for each new grave: the next morning or afternoon, everyone at home who's up,
+    workers too, walks out through the gate and stands round the grave with their heads bowed,
+    then comes back. Four hours, there and back. (The work still counts.)
+  - **a birthday:** everyone has one day in the 60-day year. At supper there's a can of peaches
+    with a candle in the middle of the ring, and a line in the log.
+  - **a fist fight:** at 1 pm, when the base is miserable (average morale under 40), hungry or
+    thirsty, there's a chance the two unhappiest free people come to blows, with the rest in a
+    ring round them, at most every three days. A line in the log says what over. It has no effect
+    yet: friends and rivals come in step 24.
+  - **the squad (or a scout, a lure or the feeder cut) coming home** walks in through the gate,
+    and the free people go and stand inside it to meet them.
+  - **a noise from somewhere close:** when gunfire or a racket starts in a zone within 6 map cells
+    (a faction's fight, a nest burning, your own squad's fight, a lure), everyone up at the base
+    stops and turns that way, and you hear it, faint, from that side. A big one is a car alarm.
+- **Going out:** anyone going out past the fence lines up with the gate and walks through it, and
+  back, instead of through the fence.
+- **The lookout** on a manned Watchtower: a face going back and forth along the slit in the
+  shield.
+- **Animals:** four hens and a goat at the Farmstead, scratching about by the barn by day; rats
+  dashing along the foot of the main building when there's plenty of food (bolder after dark,
+  more with litter about); a stray cat from day 3 that naps, walks about, and sits by the fire
+  after dark.
+- **Crows** sit along the north fence by day, more in autumn and winter. When Hollows come near
+  (a crowd gathering for tonight's attack, from a little after dusk, or a horde within 1.5 map
+  cells) they all fly up at once and stay away till the next day, and the cat hides. A warning,
+  for anyone who's looking, even without a lookout.
+- **Weather you can see:** the Shelter's washing and tarp flap in the wind (most in a storm),
+  puddles lie in low spots while it rains with rings from the rain, snow piles against the fence
+  while it snows (deeper each day it keeps on), breath steams in the cold, and leaves blow through
+  in autumn.
+- **The world past the fence, only what's really there:**
+  - **Hollows on the road** to the west: up to three while the city's streets have wanderers
+    (one for every 45 or so), and many more while a horde is passing within 2 map cells;
+  - **tonight's attack gathering:** from a little after dusk, the Hollows coming tonight stand in
+    the trees off each side they'll come from, more as the hour nears (up to 10 a side);
+  - **smoke on the horizon** from each faction's home within 6 map cells while people live there,
+    with a glow after dark, and a big dark column from a wildfire in the woods; the plant's cold
+    light on the horizon at night while it runs.
+- **Not done:** night owls staying up late (it would change who's awake for a night attack, so
+  it waits for step 24), the dog by the gate (step 24), lingering puddles after the rain stops
+  (the game doesn't remember yesterday's weather).
+- **The sandbox:** running the clock now runs the game's own rules on the page's copy, so people
+  go about their day; the test base leaves four people free. New buttons set off each moment: a
+  funeral, a birthday, a fist fight, the squad home, a far gunshot, and Hollows coming tonight.
+- **Tests:** the type check; in the page, a day's plans checked by hand (habits by day, everyone
+  at supper and the fire, nobody left with a plan in bed, the funeral walking out through the
+  gate, a fight with a ring, people meeting a scout at the gate); and the bot over 30 days at
+  each site, twice: all lived to day 30, and the 30 days still run in under a second. (No fist
+  fights in bot games: the bot keeps everyone fed and cheerful.)
+
 ### 14.8 Your people become a faction (step 16)
 
 The factions are groups with a leader, a name and a reputation. So are you.

@@ -4,14 +4,15 @@
 // patched with. None of it changes the rules.
 
 import { MAP_SIZE } from './data';
-import type { GameState, Survivor } from './state';
+import { type GameState, type Survivor, rectOf } from './state';
+import { TILE } from './view';
 
 /** A mark on the ground that fades: old blood, a body dragged off, a scorch. */
 export interface Mark { x: number; y: number; k: 'blood' | 'drag' | 'scorch'; day: number; a?: number } // a: drag direction, radians
 /** A piece of litter: k picks what it is (a can, paper, a bottle...). */
 export interface Junk { x: number; y: number; k: number }
 /** A grave outside the fence. */
-export interface Grave { name: string; day: number }
+export interface Grave { name: string; day: number; at?: number } // at: the game time they died (missing: before step 15e)
 /** A stretch of fence the Hollows pushed down, stood back up with whatever was to hand (k: what). */
 export interface Mend { x: number; y: number; k: number }
 
@@ -64,7 +65,24 @@ export function tidy(s: GameState, idle: number, dt: number): void {
 
 /** Someone died: they get a grave outside the fence. */
 export function bury(s: GameState, name: string): void {
-  (s.graves ??= []).push({ name, day: dayOf(s) + 1 });
+  (s.graves ??= []).push({ name, day: dayOf(s) + 1, at: s.time });
+}
+
+/** The gate's tile: in the south fence, below the middle of the main building. */
+export function gateTile(s: GameState): { x: number; y: number } {
+  const hq = s.buildings.find((b) => b.type === 'hq');
+  const r = hq ? rectOf(hq) : { x: MAP_SIZE / 2, w: 0 };
+  return { x: Math.min(MAP_SIZE - 4, Math.max(3, Math.floor(r.x + r.w / 2))), y: MAP_SIZE - 1 };
+}
+
+export const GRAVE_W = 16;
+export const GRAVE_H = 22;
+
+/** Where grave number i stands, outside the south fence east of the gate: its top-left, in world pixels. */
+export function gravePos(s: GameState, i: number): { x: number; y: number } {
+  const g = gateTile(s);
+  const row = Math.floor(i / 12);
+  return { x: (g.x + 2) * TILE + (i % 12) * 24 + (row % 2) * 12, y: MAP_SIZE * TILE + 2 + row * 26 };
 }
 
 /** A pushed-down stretch of fence stood back up: remember what it was patched with. */
@@ -88,4 +106,10 @@ export function fightMarks(s: GameState, dead: { x: number; y: number }[], burnt
   }
   for (const b of burnt) out.push({ x: b.x, y: b.y, k: 'scorch', day });
   s.marks = out;
+}
+
+/** Where people line up to go through the gate (tiles): its middle, a step inside, and a step outside. */
+export function gatePoint(s: GameState): { x: number; in: number; out: number } {
+  const g = gateTile(s);
+  return { x: g.x + 0.5, in: MAP_SIZE - 1.5, out: MAP_SIZE + 0.35 };
 }

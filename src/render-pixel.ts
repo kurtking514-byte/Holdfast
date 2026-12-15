@@ -9,8 +9,10 @@ import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, SmallId, canvasOf, clamp, ler
 import { Camera, TILE, View, Viewport, WORLD, viewport } from './view';
 import { personFrame, personSprites } from './people';
 import { WeatherId, isWet, seasonOf } from './weather';
-import { MARK_DAYS } from './history';
+import { MARK_DAYS, gateTile, gravePos } from './history';
 import { GATE } from './art-fence';
+import { cakeAt, heardFrom, lifeOf } from './life';
+import { Pen, lifeAir, lifeGlows, lifeItems, puddleSpots, snowDepth, windOf } from './render-life';
 
 const MARGIN = 12 * TILE; // scenery drawn around the walled map
 const A16 = 16; // one tileset tile
@@ -73,13 +75,6 @@ interface World {
 let world: World | null = null;
 let worldFor = '';
 let worldArt: Art | null = null;
-
-/** The gate's tile: in the south fence, below the middle of the main building. */
-function gateTile(s: GameState): { x: number; y: number } {
-  const hq = s.buildings.find((b) => b.type === 'hq');
-  const r = hq ? rectOf(hq) : { x: MAP_SIZE / 2, w: 0 };
-  return { x: clamp(Math.floor(r.x + r.w / 2), 3, MAP_SIZE - 4), y: MAP_SIZE - 1 };
-}
 
 /** The left or right half of a picture (the fence at the corners), made once. */
 const halves = new WeakMap<Img, Record<'left' | 'right', HTMLCanvasElement>>();
@@ -208,7 +203,8 @@ function buildWorld(s: GameState): World {
   (s.graves ?? []).forEach((gr, i) => {
     const n = [...gr.name].reduce((a, ch) => a + ch.charCodeAt(0), i) % 4;
     const im = art.graves[(today - gr.day < 4 ? 4 : 0) + n];
-    add(im, (gate.x + 2) * TILE + (i % 12) * 24 + (Math.floor(i / 12) % 2) * 12, WORLD + 6 + Math.floor(i / 12) * 26 - 4);
+    const at = gravePos(s, i);
+    add(im, at.x, at.y);
   });
 
   // A gas station across the road, unless that's where you live
@@ -290,6 +286,7 @@ function indoors(s: GameState, v: Survivor): boolean {
 
 function updateWalkers(s: GameState, dt: number): void {
   const seen = new Set<number>();
+  const heard = heardFrom(s);
   for (const v of s.survivors.filter((x) => !x.away)) {
     seen.add(v.id);
     const x = v.x * TILE;
@@ -309,7 +306,19 @@ function updateWalkers(s: GameState, dt: number): void {
       } else w.dir = dy > 0 ? 'down' : 'up';
       w.anim += d / 5; // a new frame every 5 pixels walked
       w.moving = 0.15;
-    } else w.moving = Math.max(0, w.moving - dt);
+    } else {
+      w.moving = Math.max(0, w.moving - dt);
+      // Standing still: they face what they're looking at (a fire, a grave, a noise far off)
+      const look = heard ?? lifeOf(v)?.look;
+      if (look && w.moving <= 0) {
+        const lx = look.x * TILE - x;
+        const ly = look.y * TILE - y;
+        if (Math.abs(lx) > Math.abs(ly) * 1.1) {
+          w.dir = 'side';
+          w.flip = lx > 0;
+        } else w.dir = ly > 0 ? 'down' : 'up';
+      }
+    }
     w.x = x;
     w.y = y;
     const target = indoors(s, v) ? 0 : 1;
@@ -322,20 +331,102 @@ function drawSurvivor(v: Survivor): void {
   const w = walkers.get(v.id);
   if (!w || w.alpha <= 0) return;
   const sp = personSprites(v.look, v.skill);
-  // Walking, working at a building site or a job, or just standing and breathing
-  const im = w.moving > 0
+  const life = lifeOf(v);
+  const doing = life?.doing;
+  const still = w.moving <= 0;
+  // Walking, working at a building site or a job, sat down, or just standing and breathing
+  let im = w.moving > 0
     ? personFrame(sp, w.dir, 'walk', w.anim)
-    : v.site || v.job !== null
+    : (v.site || v.job !== null) && doing !== 'funeral'
       ? personFrame(sp, w.dir, 'work', clockT * 4 + v.id)
-      : personFrame(sp, w.dir, 'idle', (clockT + v.id * 0.37) % 1.7 < 0.3 ? 1 : 0);
+      : life?.sit
+        ? personFrame(sp, w.dir, 'work', doing === 'whittle' || doing === 'gun' ? Math.floor(clockT * 1.4 + v.id) : 0)
+        : personFrame(sp, w.dir, 'idle', doing === 'funeral' || (clockT + v.id * 0.37) % 1.7 < 0.3 ? 1 : 0); // heads bowed at a grave
+  let ox = 0;
+  let oy = 0;
+  if (still && doing === 'brawl') {
+    // Shoving and swinging: they lurch at each other and back
+    const k = Math.sin(clockT * 14 + v.id);
+    ox = Math.round(k * 2) * (w.flip ? 1 : -1);
+    if (Math.sin(clockT * 9 + v.id * 2) > 0.5) im = personFrame(sp, w.dir, 'walk', Math.floor(clockT * 8));
+    if (Math.sin(clockT * 5 + v.id) > 0.9) dust({ x: w.x / TILE - 0.2, y: w.y / TILE - 0.9, w: 0.4, h: 0.1 });
+  }
+  if (still && doing === 'cry' && Math.sin(clockT * 7 + v.id) > 0.6) oy = 1; // shoulders shaking
   ctx.globalAlpha = w.alpha;
   ctx.fillStyle = 'rgba(0,0,0,0.32)';
   ctx.beginPath();
   ctx.ellipse(sx(w.x), sy(w.y) - S, im.width * 0.42 * S, 1.6 * S, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
-  sprite(im, w.x - im.width / 2, w.y - im.height, w.dir === 'side' && w.flip, w.alpha);
+  sprite(im, w.x - im.width / 2 + ox, w.y - im.height + oy, w.dir === 'side' && w.flip, w.alpha);
+  if (still && life && w.alpha > 0.5) habitProps(v, w, life.doing);
 }
+
+/** What's in their hands, or by them: a cigarette, a book, a gun in pieces, a broom, cards, a bowl. */
+function habitProps(v: Survivor, w: Walker, doing: string): void {
+  const x = Math.round(w.x);
+  const y = Math.round(w.y);
+  const side = w.dir === 'side';
+  const fx = side ? (w.flip ? 4 : -5) : w.dir === 'up' ? 5 : -5; // the hand, roughly
+  if (w.dir === 'up' && doing !== 'smoke' && doing !== 'sweep') return; // seen from behind
+  if (doing === 'smoke') {
+    // An ember that glows when they draw on it, and a thread of smoke
+    const draw = Math.sin(clockT * 1.1 + v.id) > 0.6;
+    rect(x + (side ? (w.flip ? 3 : -4) : -3), y - 11, 1, 1, draw ? '#ffb040' : '#a8502a');
+    for (let i = 0; i < 3; i++) {
+      const k = (clockT * 0.5 + i / 3 + v.id * 0.1) % 1;
+      ctx.globalAlpha = 0.45 * (1 - k);
+      rect(x + (side ? (w.flip ? 3 : -4) : -3) + Math.round(Math.sin(k * 6 + i) * 1.5), y - 12 - Math.round(k * 10), 1, 1, '#b8b4aa');
+    }
+    ctx.globalAlpha = 1;
+  } else if (doing === 'read') {
+    rect(x + fx - 1, y - 9, 4, 3, '#2a221a');
+    rect(x + fx, y - 9, 2, 2, '#cfc4a4');
+  } else if (doing === 'gun') {
+    rect(x + fx - 2, y - 8, 6, 1, '#2a2a28');
+    rect(x + fx + 3, y - 8, 1, 2, '#6a4a30');
+    if (Math.floor(clockT * 1.4 + v.id) % 2) rect(x + fx - 3, y - 2, 2, 1, '#5a5c58'); // a part set down
+  } else if (doing === 'whittle') {
+    rect(x + fx, y - 10, 1, 3, '#9a7a50');
+    const k = (clockT * 0.9 + v.id * 0.3) % 1;
+    if (k < 0.6) rect(x + fx + 1, y - 7 + Math.round(k * 8), 1, 1, '#d8c49a'); // a shaving falling
+  } else if (doing === 'sweep') {
+    const sw = Math.round(Math.sin(clockT * 6 + v.id) * 2);
+    for (let i = 0; i < 8; i++) rect(x + (side ? (w.flip ? 3 : -4) : -4) + Math.round((i * sw) / 8), y - 12 + i, 1, 1, '#7a5a3a');
+    rect(x + (side ? (w.flip ? 2 : -6) : -6) + sw, y - 4, 4, 2, '#a8925a');
+    if (Math.sin(clockT * 6 + v.id) > 0.8) dust({ x: (w.x - 4) / TILE, y: w.y / TILE - 0.1, w: 0.2, h: 0.05 });
+  } else if (doing === 'cards' && side && !w.flip) {
+    // The crate between them, with the cards on it (drawn once, by the one on the left)
+    rect(x + 4, y - 6, 8, 6, '#1a140e');
+    rect(x + 5, y - 5, 6, 4, '#6a5034');
+    rect(x + 5, y - 5, 6, 1, '#7a6040');
+    rect(x + 6, y - 6, 2, 1, '#e8e2d4');
+    rect(x + 9, y - 6, 1, 1, '#e8e2d4');
+  } else if (doing === 'meal') {
+    rect(x + fx - 1, y - 7, 4, 2, '#2a2420');
+    rect(x + fx, y - 7, 2, 1, '#8a7050');
+  } else if (doing === 'cry' && Math.sin(clockT * 2.3 + v.id) > 0.2) {
+    rect(x + (side ? (w.flip ? 1 : -2) : -2), y - 11 + Math.floor((clockT * 3) % 3), 1, 1, '#9ab8d0'); // a tear
+  }
+}
+
+/** The birthday can of peaches with its candle, in the middle of supper. */
+function drawCake(x: number, y: number, t: number): void {
+  rect(x - 3, y - 4, 6, 5, '#141210');
+  rect(x - 2, y - 3, 4, 4, '#a8a49a');
+  rect(x - 2, y - 2, 4, 1, '#c8782a'); // the label
+  rect(x, y - 7, 1, 3, '#e8e0c8');
+  const fl = Math.sin(t * 17) > 0 ? 1 : 0;
+  rect(x - fl, y - 9, 1 + fl, 2, '#ffd34a');
+  rect(x, y - 9, 1, 1, '#fff2b0');
+}
+
+/** How render-life.ts draws onto the base: world pixels in. */
+const pen: Pen = {
+  rect: (x, y, w, h, c) => rect(x, y, w, h, c),
+  sprite: (im, x, y, flip, alpha) => sprite(im, x, y, flip, alpha),
+  alpha: (a) => { ctx.globalAlpha = a; },
+};
 
 // ---------- Particles ----------
 
@@ -539,6 +630,14 @@ function drawBuilding(b: Building, t: number): void {
       const bc = HOUSE_SPOTS.radio.beacon!;
       rect(p.x + bc.x, p.y + bc.y, 1, 1, '#ff3a26');
     }
+    if (b.type === 'tower' && b.workers.length) {
+      // The lookout pacing the platform: a face going along the slit in the shield, stopping to stare
+      const k = Math.sin(t * 0.45 + b.id);
+      const fx = p.x + 10 + Math.round((Math.max(-0.8, Math.min(0.8, k)) / 0.8 + 1) * 4.5);
+      rect(fx, p.y + 16, 2, 1, '#b8906c');
+      rect(fx, p.y + 15, 2, 1, '#2a2018');
+    }
+    if (b.type === 'shelter' && lookOf(b) === art.houses.shelter) flap(p.x, p.y, t);
     const spark = HOUSE_SPOTS[b.type as HouseId]?.spark;
     if (spark && b.workers.length && Math.sin(t * 2.3 + b.id) > 0.2) {
       // Sparks off the grinder while someone works: a few bright flecks, new every frame or so
@@ -570,6 +669,22 @@ function drawBuilding(b: Building, t: number): void {
   }
   rect(left, top, right - left + 2, 2, '#1e1812');
   rect(left, top, right - left + 2, 1, '#8a6a48');
+}
+
+/** The washing on the Shelter's line and the tarp on its roof, moving in the wind (step 15e). */
+let windNow = 0.3;
+function flap(x: number, y: number, t: number): void {
+  ([[4, '#7a7560'], [9, '#5a6070'], [14, '#7a5a4a'], [18, '#8a8676']] as const).forEach(([wx, col], i) => {
+    // Pegged at the top: the bottom swings out with the gusts
+    const gust = windNow * (0.6 + 0.4 * Math.sin(t * (2 + windNow * 5) + i * 1.3));
+    const lift = Math.round(gust * 2);
+    if (!lift) return;
+    rect(x + wx, y + 48, 3, 2, '#3a3226'); // the wall behind, where the cloth swung away from
+    rect(x + wx + lift, y + 47, 3, 2, col);
+    rect(x + wx + lift, y + 49, 3, 1, '#0e0d0b');
+  });
+  // The tarp's loose edge lifts and drops
+  if (windNow > 0.3) for (let i = 0; i < 18; i++) if (Math.sin(t * (3 + windNow * 6) + i * 0.6) > 0.3) rect(x + 43 + i, y + 29, 1, 1, '#4e6670');
 }
 
 // ---------- The gate and the ground's history (step 15d) ----------
@@ -844,6 +959,34 @@ function buildDecals(s: GameState): HTMLCanvasElement {
     }
   }
 
+  // Puddles lying in the low spots while it rains (step 15e)
+  if (wet) {
+    for (const pd of puddleSpots(s)) {
+      dot(pd.x - 1, pd.y - 1, pd.w + 2, 4, 'rgba(30,26,20,0.35)');
+      dot(pd.x, pd.y - 1, pd.w, 3, 'rgba(52,62,66,0.8)');
+      dot(pd.x + 1, pd.y - 1, Math.max(1, pd.w - 4), 1, 'rgba(130,140,142,0.45)');
+    }
+  }
+
+  // Snow piled against the fence while it snows, deeper each day it keeps on
+  const deep = snowDepth(s);
+  if (deep > 0) {
+    const top = TILE * 0.75;
+    const bottom = WORLD - TILE * 0.25;
+    for (let x = TILE / 2; x < WORLD - TILE / 2; x += 2) {
+      const hgt = Math.round(deep * (3 + 2 * Math.sin(x * 0.07) + Math.sin(x * 0.31)));
+      if (hgt <= 0) continue;
+      dot(x, top, 2, hgt, 'rgba(232,236,242,0.9)'); // drifted in under the north fence
+      dot(x, bottom - hgt, 2, hgt, 'rgba(232,236,242,0.9)'); // and banked against the south
+      dot(x, bottom + 2, 2, Math.max(1, hgt - 1), 'rgba(232,236,242,0.75)');
+    }
+    for (let y = TILE; y < WORLD - TILE / 2; y += 2) {
+      const wd = Math.round(deep * (3 + 2 * Math.sin(y * 0.09)));
+      dot(TILE / 2 + 3, y, wd, 2, 'rgba(232,236,242,0.85)');
+      dot(WORLD - TILE / 2 - 3 - wd, y, wd, 2, 'rgba(232,236,242,0.85)');
+    }
+  }
+
   // Litter
   for (const j of s.junk ?? []) drawJunk(dot, j.x * TILE, j.y * TILE, j.k);
   return c;
@@ -1022,6 +1165,8 @@ function drawLighting(s: GameState, t: number): number {
     const w = world!;
     const failing = Math.sin(t * 0.55) < -0.35;
     if (w.lamp && (!failing || Math.sin(t * 47) * Math.sin(t * 13) > 0.15)) glow(w.lamp.x, w.lamp.y + 10, 56, '255,226,160', 0.75 * dark);
+    // Far off: the plant's lights, a wildfire, the factions' fires
+    lifeGlows(s, glow, dark);
     // Survivors carry a small lantern after dark
     for (const v of s.survivors) {
       const wk = walkers.get(v.id);
@@ -1153,6 +1298,7 @@ export function drawPixel(
   clockT += dt;
   site = s.site;
   now = s.time;
+  windNow = windOf(s);
   const key = `${s.site}:${s.ground}:${s.gaps.map((g) => `${g.x},${g.y},${g.patch ? 1 : 0}`).join(';')}:${(s.mends ?? []).length}:${(s.graves ?? []).length}:${Math.floor(s.time / 24)}`;
   if (worldArt !== a || worldFor !== key) {
     world = buildWorld(s);
@@ -1171,7 +1317,7 @@ export function drawPixel(
   ctx.fillRect(0, 0, vp.DW, vp.DH);
   ctx.drawImage(w.ground, sx(-MARGIN), sy(-MARGIN), w.ground.width * S, w.ground.height * S);
   // Worn paths, mud, weeds, litter, blood and scorch (step 15d), redrawn as they change
-  const dkey = `${Math.floor(s.time)}:${s.site}:${s.weather?.kind}:${s.junk?.length ?? 0}:${s.marks?.length ?? 0}:${s.buildings.length}`;
+  const dkey = `${Math.floor(s.time)}:${s.site}:${s.weather?.kind}:${s.weather?.days}:${s.junk?.length ?? 0}:${s.marks?.length ?? 0}:${s.buildings.length}`;
   if (dkey !== decalFor || !decals) {
     decals = buildDecals(s);
     decalFor = dkey;
@@ -1231,6 +1377,10 @@ export function drawPixel(
     list.push({ y: deb.y * TILE + 26, draw: () => sprite(im, deb.x * TILE, deb.y * TILE) });
   }
   for (const v of s.survivors) if (!v.away) list.push({ y: v.y * TILE, draw: () => drawSurvivor(v) });
+  // Animals, crows on the fence, and the Hollows out past it (render-life.ts, step 15e)
+  lifeItems(s, art, pen, dt, t, (y, draw) => list.push({ y, draw }));
+  const cake = cakeAt(s);
+  if (cake) list.push({ y: cake.y * TILE + 1, draw: () => drawCake(cake.x * TILE, cake.y * TILE, t) });
   list.push({ y: w.windmill.y, draw: () => drawWindmill(t) });
   if (!s.gaps.some((g) => g.x * TILE === w.gate.x && g.y === MAP_SIZE - 1)) list.push({ y: w.gate.y + w.gate.im.height, draw: () => drawGate(s, w.gate) });
   list.sort((a2, b2) => a2.y - b2.y);
@@ -1248,6 +1398,12 @@ export function drawPixel(
       ctx.globalAlpha = 1;
     }
   }
+
+  // Crows taking off, smoke on the horizon, leaves, breath in the cold, rain on the puddles
+  lifeAir(s, art, pen, dt, t, s.survivors.filter((v) => !v.away && !v.sleeping).map((v) => {
+    const wk = walkers.get(v.id);
+    return { id: v.id, x: wk?.x ?? v.x * TILE, y: wk?.y ?? v.y * TILE, awake: (wk?.alpha ?? 0) > 0.5 };
+  }));
 
   // Crows circling overhead, with shadows on the ground
   for (const cr of w.crows) {
