@@ -1225,16 +1225,18 @@ We build in small slices so there's always something you can play and test.
     by trade and debt: market days, loans, scrip, hired guards (14.11).
 20. **Factions rise and fall:** the Kindled split from the Choir, the Guard from the north,
     fallen factions starting over, and new groups filling the gaps (14.12).
-21. **Life on the roads:** small camps, wanderers, prisoners, outposts and sickness that
-    spreads (14.13).
-22. **The dark side and your Creed:** evil choices and what they cost, a tree of beliefs
+21. **Key people, gangs, lone wolves and bounties:** faction leaders with heirs who take over,
+    gangs and lone wolves on the map, and bounties, the factions' and your own (14.13).
+22. **Life on the roads:** small camps, wanderers, prisoners, outposts and sickness that
+    spreads (14.14).
+23. **The dark side and your Creed:** evil choices and what they cost, a tree of beliefs
     that makes them normal for your people, laws, rituals, splits, a price on your head, the
-    city's name for you, and a Free hand option with no consequences (14.14).
-23. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
-    squads, stashes and rescues (14.15).
-24. **People and life at the base** (14.16).
-25. **Endings** and the town screen (14.17).
-26. **Endless mode** (its own save) and phone comfort (14.18).
+    city's name for you, and a Free hand option with no consequences (14.15).
+24. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
+    squads, stashes and rescues (14.16).
+25. **People and life at the base** (14.17).
+26. **Endings** and the town screen (14.18).
+27. **Endless mode** (its own save) and phone comfort (14.19).
 
 ---
 
@@ -2517,7 +2519,7 @@ stands, it gets lived in: a patch here, a shelf there, junk outside, a name pain
 
 **The base shows its history:**
 - scorch marks after a fire, and patched holes where the fence broke;
-- graves outside the wall for the fallen (the memorial, 14.16);
+- graves outside the wall for the fallen (the memorial, 14.17);
 - a tally of nights survived scratched on the gate;
 - things brought home: the Choir runaway's bell over the gate (14.6), a Tollmen road sign, a
   trophy from the Pit (14.10).
@@ -2527,7 +2529,7 @@ stands, it gets lived in: a patch here, a shelf there, junk outside, a name pain
 - **Everyone has a routine,** not just the workers: up at dawn, a meal together at the Kitchen,
   work, and the fire at dusk. Night owls stay up late, and the lookout paces the tower.
 - **Small habits when they have no job:** someone smokes by the fence, reads, cleans a gun,
-  sweeps, whittles; two people play cards; a dog sleeps by the gate (14.16).
+  sweeps, whittles; two people play cards; a dog sleeps by the gate (14.17).
 - **Moments that happen on their own:**
   - a **funeral** when someone dies, with people standing at the grave;
   - a birthday, a fist fight between two who don't get along, someone crying alone after a bad
@@ -2560,12 +2562,12 @@ into the Journal. Every line is our own writing.
 | A faction fell (14.12) | "The hospital's gone dark. Who's going to stitch us up now?" |
 | Fight night at the quarry (14.10) | "Five cans says the Grid's wrench guy folds in the first round." |
 | Deep winter | "Can't feel my toes. Can't feel my opinions either." |
-| After a dark act (14.14) | "Nobody talks about it. That's how you know." |
+| After a dark act (14.15) | "Nobody talks about it. That's how you know." |
 
 - **Who's talking matters:** their trait and mood change how they say it. The brave one jokes
   about the horde, the clumsy one apologises for the noise, the big eater counts the cans. Your
-  Creed (14.14) shows too: believers talk about it as right, and doubters mutter.
-- **Two people can talk,** a few lines back and forth, and friends and rivals (14.16) talk
+  Creed (14.15) shows too: believers talk about it as right, and doubters mutter.
+- **Two people can talk,** a few lines back and forth, and friends and rivals (14.17) talk
   differently:
   > "You think there's still people on the moon?"
   >
@@ -2582,13 +2584,13 @@ into the Journal. Every line is our own writing.
     week. Came back on foot. Never said why." / "That summer the sleep clinic had a line round
     the block. Nobody could sleep." / someone humming a tune and not knowing where they heard it;
   - **a real stash:** "My dad hid his good whiskey in a tackle box under the boathouse." The spot
-    goes on the map, and something is really there (14.15);
+    goes on the map, and something is really there (14.16);
   - **rare oddities** to find, like a line that only one survivor in a hundred ever says.
 - **Never the same line too often:** each line waits a while before it can come again, story
   clues and secrets come once a game, and reacting to the world always comes before small talk.
 
 **Later steps add to it:** your banner and colour over the gate (14.8), and signs of your Creed
-(14.14).
+(14.15).
 
 **All drawn in our own code,** like the Well already is, not cut from the tileset. It's ours,
 it's in the repository, and it works on every computer, not only where the tileset is set up.
@@ -2730,7 +2732,7 @@ just picks again.
   - **a fist fight:** at 1 pm, when the base is miserable (average morale under 40), hungry or
     thirsty, there's a chance the two unhappiest free people come to blows, with the rest in a
     ring round them, at most every three days. A line in the log says what over. It has no effect
-    yet: friends and rivals come in step 24.
+    yet: friends and rivals come in step 25.
   - **the squad (or a scout, a lure or the feeder cut) coming home** walks in through the gate,
     and the free people go and stand inside it to meet them.
   - **a noise from somewhere close:** when gunfire or a racket starts in a zone within 6 map cells
@@ -2761,7 +2763,7 @@ just picks again.
     with a glow after dark, and a big dark column from a wildfire in the woods; the plant's cold
     light on the horizon at night while it runs.
 - **Not done:** night owls staying up late (it would change who's awake for a night attack, so
-  it waits for step 24), the dog by the gate (step 24), lingering puddles after the rain stops
+  it waits for step 25), the dog by the gate (step 25), lingering puddles after the rain stops
   (the game doesn't remember yesterday's weather).
 - **The sandbox:** running the clock now runs the game's own rules on the page's copy, so people
   go about their day; the test base leaves four people free. New buttons set off each moment: a
@@ -2808,8 +2810,8 @@ real goods.
   last 40 are kept.
 - **Saved:** lines that came once and lines already in the Journal (`said`), the Journal's lines
   (`overheard`) and the stash waiting (`stash`). The rest is kept in memory only.
-- **Not done:** friends and rivals talking differently (step 24), the Creed in how people talk
-  (step 22), lines about fight night at the quarry (step 18) and about dark acts (step 22). Talk
+- **Not done:** friends and rivals talking differently (step 25), the Creed in how people talk
+  (step 23), lines about fight night at the quarry (step 18) and about dark acts (step 23). Talk
   doesn't go in the log, so it never crowds out the news.
 - **The sandbox:** buttons to make someone talk, two talk at supper, and someone let slip a secret.
 - **Tests:** the type check, and the bot over 30 days at each site: all lived to day 30, and 30
@@ -2870,7 +2872,7 @@ the quarry, the dam, the radio mast and the road north. Plus outskirts round the
 
 **Crossing the river:**
 - **only the highway bridge still stands** (the Tollmen blew the others, 14.10). It's the only
-  way across for carts and vehicles (14.15), and it's theirs;
+  way across for carts and vehicles (14.16), and it's theirs;
 - **on foot** there are other ways: the twisted girders of the rail bridge, or the weir when the
   river is low. Slower and riskier, and closed in a flood (14.3).
 
@@ -2905,7 +2907,7 @@ choice:
 **A world already in motion:**
 - **the factions don't all start on day one.** Each game, some have been around for months
   (bigger, dug in, with old feuds), some are new and small, and some only form later: a split
-  (14.12), survivors starting over (14.12), or a camp that grows (14.13);
+  (14.12), survivors starting over (14.12), or a camp that grows (14.14);
 - homes with a story stay put (the Choir at the church, Mercy Ward at the hospital, the Tollmen
   at the bridge), but newer groups settle wherever they can hold;
 - the lootable zones are shuffled a little each game, so the map is never learned by heart.
@@ -2913,7 +2915,7 @@ choice:
 **Life on the map.** Only where you've seen (the fog hides the rest), and only what's really
 there:
 - **Things moving:** faction patrols and supply runs as small figures on the roads, wanderers
-  and traders (14.13), and **hordes drifting** like a dark smudge along a road, so you can watch
+  and traders (14.14), and **hordes drifting** like a dark smudge along a road, so you can watch
   one coming.
 - **Signs of people:** smoke from faction homes and camps by day, their lights at night, the
   plant's glow (14.5), the church bell, fires burning after a raid.
@@ -3120,7 +3122,7 @@ five are alive at once. Which ones you meet, and when, changes every game (14.9)
 | **The Tollmen, the Choir, Mercy Ward, the Grid, the Ledger** | The town's old groups. Most games start with most of them, some already months old. |
 | **The Kindled** | Split off from the Choir (below). |
 | **The Guard** | Come down from the north (below). |
-| **New groups** | Survivors of a fallen faction starting over (below), or a small camp that grows (14.13). |
+| **New groups** | Survivors of a fallen faction starting over (below), or a small camp that grows (14.14). |
 
 **The Kindled: the Choir splits.**
 - **Who:** the Choir and the Kindled come from the same church. The Choir believe the Hollows are
@@ -3146,7 +3148,7 @@ five are alive at once. Which ones you meet, and when, changes every game (14.9)
   - they burn Hollows, bodies and hearers, with torches, fire traps and firebombs (fuel), and
     their fires can spread like any other (14.3);
   - they hunt people who hear the Hum, yours too, and want them handed over;
-  - **like:** fire, killing Hollows, handing over hearers, cruelty to "the damned" (14.14);
+  - **like:** fire, killing Hollows, handing over hearers, cruelty to "the damned" (14.15);
   - **hate:** the Choir, Mercy Ward (who keep hearers to study), anyone hiding hearers;
   - **home:** wherever they can hold. The church, if they win it.
 
@@ -3184,7 +3186,7 @@ a faction can lose so many people it can't hold on.
 
 **New groups fill the gaps.** When fewer than four factions are alive, a new one shows up after a
 while: one from the pool (the Guard coming south, the Kindled if the Choir split), survivors
-starting over, or a camp that has grown (14.13). The city is never empty for long.
+starting over, or a camp that has grown (14.14). The city is never empty for long.
 
 **Build in parts:**
 - **20a:** factions that fall: the empty home, survivors scattering, and starting over under a
@@ -3192,7 +3194,118 @@ starting over, or a camp that has grown (14.13). The city is never empty for lon
 - **20b:** the Kindled: the split, the signs, stepping in, and the Kindled as a faction.
 - **20c:** the Guard, and the pool that keeps four or five groups alive.
 
-### 14.13 Life on the roads (step 21)
+### 14.13 Key people, gangs, lone wolves and bounties (step 21)
+
+So far the factions are numbers and moods: nobody in them has a face. Real towns turn on a few
+people. This step gives the factions their key people, puts gangs and lone wolves on the map,
+and lets anyone put a price on anyone's head. The names are placeholders, easy to change.
+
+**Key people.** Each faction gets a leader and one or two lieutenants, with a name, a face, a
+personality and a goal. They're real people by the same rules as everyone else: they can hear
+the Hum, get sick, go on trips and die.
+
+| Faction | Leader | Their story | Heir |
+|---|---|---|---|
+| **The Tollmen** | **Hollis Crane**, the shift boss | The boss from the Tollmen's note: the first week, he drove a truck of earplugs north to sell, came back on foot and didn't talk for a week. He blew the bridges because of **what he saw up there**, not only the hordes. He has never told anyone what it was. | Fought over: his daughter **June**, the crew's best blaster, fair and steady, against the foreman **Dutch Mahler**. If Dutch wins, the Tollmen turn into real raiders. You can tip it either way. |
+| **The Choir** | **Mother Ines Voss** | Her brother's wife heard the Hum and walked out one night. Ines told him to let her go: she was going home. | **Brother Tomas**, gentle, chosen by Ines. |
+| **The Kindled** (14.12) | **Deacon Abel Voss**, Ines's brother | He never forgave her. Burning the damned is his grief turned into a faith. The split (14.12) is really a family breaking apart. | **The Ash Woman**, his most fanatical follower, and worse than him. |
+| **Mercy Ward** | **Dr. Aurelio Sand**, the director | Says the Hum "means nothing" in public. His notebook (Ward 3) says it's teaching them something. He keeps experimenting on people who hear it. | Head nurse **Ruth Okoye**, who wrote the guilty letter about the list of names. She'd stop the experiments and tell the truth. |
+| **The Grid** | **Chief Lyle Banner** | Knows something is drawing power on the dead north line, and thinks a running plant can cut it off. He doesn't know the money for the restart comes from the same company up north (14.11). | **Tess**, his best engineer: the one who ran (the Grid's stranger with a past, 14.6). Keep her, and if Lyle dies she can go back and shut the plant down. |
+| **The Ledger** | **Edith Penrose**, the bank manager | Handled the company's account, and the only one who knows its real name. | **The head clerk**, next in line. |
+| **The Guard** | **Lieutenant Mara Kell** | Knows why the north was closed. Her sergeant deserted with half the unit and the dogs (Royce's Dogs, below). | **Corporal Ansel Pike**, if he's alive (below), or the next in rank. |
+
+- **Only two family ties, on purpose:** the Cranes (a quarry crew is close, like a family
+  business) and the Voss brother and sister (the one tie between factions, which gives the split
+  a human reason). Everyone else's heir comes by rank or by choice.
+- **Each holds a piece of the mystery, and not by chance:** the company up north used the town's
+  own institutions. The hospital made the list of names, the plant saw the power draw, the bank
+  moved the money, the army closed the north, and the quarry boss drove up there. Each leader saw
+  one corner of it. Win their trust, capture them, or find their notes on their body; put the
+  pieces together and the mast with rings in the north starts to make sense (section 6).
+- **When a leader dies,** by your hand, in a war, to the Hum or a horde, the heir takes over with
+  their own personality, so the faction changes: kinder, harsher or weaker. A fight over who
+  leads can split the faction or make it fall (14.12). **Heirs remember** who killed their
+  leader.
+- **What you can do with them:** talk, make deals, challenge Hollis in the Pit (14.10), kidnap
+  one and trade them back, kill one, or recruit one (very hard: Abel after the Kindled fall, Kell
+  if the Guard breaks up).
+- **They show up everywhere else too:** at the Pit Games, in the news, in people's talk (14.7),
+  and with prices on their heads.
+
+**Unique wanderers.** A few special people belong to nobody, each met once a game, each with a
+story, a skill or a secret: the doctor from the sleep clinic, the voice from the North Light
+radio, a kid who hears the Hum and isn't afraid of it, a famous Pit fighter wandering between
+fight nights.
+
+**Gangs.** Smaller than factions: they move between hideouts on the map, grow or get wiped out,
+and the factions sometimes hire them. A gang that grows big enough can become a faction (14.12).
+
+| Gang | What they do | Who wants them gone |
+|---|---|---|
+| **Royce's Dogs** | Army deserters with rifles and attack dogs, led by Kell's old sergeant. They raid wanderers and outposts. | The Guard (Kell wants Royce himself) and the Ledger |
+| **The Copper Rats** | Strip copper wire from the power lines and scrap from anywhere, at night. | The Grid |
+| **The Chainmen** | Slavers who sell people to whoever pays, and buyers for your dark side (14.15). | The Choir and Mercy Ward |
+| **The Starvelings** | Hungry mobs in winter: no leader, no bounty, just desperate. Feed them and some join you. | Nobody. They're just sad. |
+
+**Lone wolves.** Unique people with a bounty and a story. Some can be recruited:
+- **Lucky Lou Ferris:** a gambler who rigged the Pit Games and ran with the pot. The Tollmen want
+  him. Funny, a great sneak, and recruitable if you dare.
+- **The Watcher at the water tower:** a sniper who shoots anyone who comes close, which blocks a
+  market road, so the Ledger want him gone. The truth: his daughter turned, and he keeps her
+  chained up there. You can talk him down.
+- **"Doc" Hale:** a Ward 3 orderly who killed patients who heard the Hum and called it mercy.
+  Mercy Ward want him; the Kindled would hide him.
+- **The Ash Woman:** a Kindled arsonist burning camps, wanted by the Choir. The Kindled's leader
+  if Abel dies.
+- **Corporal Pike:** the Guard's deserter, carrying the helicopter's orders (14.9). Kell wants
+  him back, but he knows the truth about the north. Turn him in, or hear him out?
+
+**How bounties work.**
+- **Who posts them:** the factions, on the Ledger's board at the Town Hall (for a small fee), on
+  the radio, and by word of mouth with wanderers and traders (14.14). No internet: word travels
+  at the speed of people.
+- **Alive pays more than dead.** Dead needs proof, told in text, not shown.
+- **Other hunters** go after the same target, so you can lose the race.
+- **Targets hear about it:** they hide, move, or come for the hunter first.
+- **Recruiting a target instead** is allowed, and angers whoever posted the bounty.
+- **The price on your own head** (14.15) works the same way.
+
+**Your own bounties.** You can put a price on anyone too.
+- **On whom:**
+  - **a traitor** who stole supplies and ran, opened the gate at night, or turned out to be a spy
+    (14.6) and got away;
+  - someone who killed one of yours: a gang leader, a lone wolf, a faction's fighter;
+  - a rival leader, if you're bold. That's close to declaring war.
+- **Getting the word out:** the Ledger's board, your Radio Tower, wanderers and traders.
+- **Who goes after them:**
+  - **bounty hunters** come to your gate to offer their services. Some are good; some take an
+    advance and vanish;
+  - **friendly factions** may take it on, for the reward or as a favour;
+  - **gangs**, if the price is high enough. They don't care who it is;
+  - **or your own people:** send a squad and keep the reward.
+- **What happens next:**
+  - **alive:** the hunter brings them to your gate, and your base laws (14.15) decide: forgive,
+    punish or execute. Your people watch and remember;
+  - **dead:** the hunter brings proof;
+  - **a fake:** a con artist brings the wrong body. Catch them, or get fooled;
+  - **the target hears about it:** they run further, hide with a faction, or come back for
+    revenge one night;
+  - **a faction shelters them:** demand them back, raise the price, or go in yourself.
+- **It costs:** the reward is set aside from your stores until it's paid. A price on someone
+  innocent or well liked hurts your name. Iron and Faith (14.15) see it as justice; Mercy
+  believers wonder.
+- **Traitors become characters.** Someone who betrayed you and got away is a lone wolf now, out
+  on the map with their own story. You may meet them again months later, in a gang, as a
+  faction's guard, or begging at your gate.
+
+**Build in parts:**
+- **21a:** key people: the leaders, their heirs and succession, and what you can do with them.
+- **21b:** gangs and their hideouts.
+- **21c:** lone wolves and unique wanderers.
+- **21d:** bounties: the board, hunters, and the factions' bounties.
+- **21e:** your own bounties, and traitors who got away.
+
+### 14.14 Life on the roads (step 22)
 
 The bigger map (14.9) is full of people who aren't factions.
 
@@ -3217,7 +3330,7 @@ the roads.
 weapon, a thief caught at night.
 - **Question them:** where their faction keeps its stores, its patrols, its part of the map.
 - **Trade them back** to their faction for supplies or goodwill.
-- **Put them to work** (14.14).
+- **Put them to work** (14.15).
 - **Let them go:** their faction likes you a little more, and they may come back as a friend.
 - Prisoners need a bed (or a cell: the Police Station start has some), food and a guard, and they
   try to escape.
@@ -3241,13 +3354,13 @@ illness.
 - **Choices:** keep the sick apart in a sick tent, turn sick strangers away, sell medicine dear.
 
 **Build in parts:**
-- **21a:** small camps, and camps that grow into factions.
-- **21b:** wanderers on the roads.
-- **21c:** prisoners, theirs and yours.
-- **21d:** outposts.
-- **21e:** sickness that spreads.
+- **22a:** small camps, and camps that grow into factions.
+- **22b:** wanderers on the roads.
+- **22c:** prisoners, theirs and yours.
+- **22d:** outposts.
+- **22e:** sickness that spreads.
 
-### 14.14 The dark side and your Creed (step 22)
+### 14.15 The dark side and your Creed (step 23)
 
 You can play this world as a good person, a hard one, or a monster. Nothing stops you: the world
 just reacts the way it really would. **Nothing is ever blocked.** What your own people think of
@@ -3261,9 +3374,9 @@ hand option (below).
 |---|---|
 | **Eat the dead** (and, worse, not only the dead) | Food when there's none. |
 | **Make and sell drugs** (from pharmacy stock or grown herbs) | Lots to trade. Your own people can work and fight through pain, then crash. |
-| **Forced labour** | Prisoners (14.13) working in chains at the farm, the Workshop, or digging. |
+| **Forced labour** | Prisoners (14.14) working in chains at the farm, the Workshop, or digging. |
 | **Sell people** | Prisoners and strangers to whoever pays: the Ledger buy workers, hard groups buy hands and fighters. |
-| **Raid the weak** | Camps and wanderers (14.13) robbed. |
+| **Raid the weak** | Camps and wanderers (14.14) robbed. |
 | **Poison** | A rival's water fouled. |
 | **The Hollows as a weapon** | A horde lured onto an enemy's home on purpose (the car-alarm trick, the bell, 14.6). |
 | **Betrayal** | A deal broken, an ally attacked, the truce broken, the Pit rigged (14.10). |
@@ -3330,7 +3443,7 @@ deeper beliefs unlocked one after another.
   taking their share of the stores. It's the same as the Choir and the Kindled, and the old
   quarrel goes with them.
 - **Spreading your Creed:**
-  - preach to prisoners, strangers and small camps (14.13) to win them over: a won-over prisoner
+  - preach to prisoners, strangers and small camps (14.14) to win them over: a won-over prisoner
     may join, and a won-over camp may become your ally;
   - send someone to talk to a faction, and some of its own people may start to doubt. They come
     to your gate, or a split starts there (14.12);
@@ -3352,7 +3465,7 @@ deeper beliefs unlocked one after another.
   for the believers and draw the group together:
   - **Faith:** a burning (Hollows, the dead, or the damned), loud and bright;
   - **Iron:** a fight night inside your walls;
-  - **Coin:** a market day at your gate, wanderers (14.13) welcome;
+  - **Coin:** a market day at your gate, wanderers (14.14) welcome;
   - **Hunger:** a feast after a hard time, of whatever there is;
   - **Mercy:** a shared meal, open to strangers.
   Each costs something (food, fuel, a day's work) and some are loud: the Hollows hear a burning
@@ -3364,7 +3477,7 @@ deeper beliefs unlocked one after another.
 - **A price on your head:** go dark enough, and the factions you've hurt put a reward out for
   your leader. Bounty hunters come: a stranger at the gate may be one, and a squad on a trip may
   be followed. The price grows with every crime they hear of, and drops if the ones who set it
-  fall or forgive you.
+  fall or forgive you. Bounties work as in 14.13.
 - **A name the city gives you:** the factions' news and strangers' talk give your group a name
   from what you've done: "the Butchers of the Mill", "the Healers on the Hill", "the Chain
   Gang", "the Bridge Breakers". It shows in the news, in how strangers greet you, and in how
@@ -3385,14 +3498,14 @@ start site:
 - It's set once for each game, and the save remembers it.
 
 **Build in parts:**
-- **22a:** the dark acts and what they cost.
-- **22b:** the Creed tree, for you and for the factions.
-- **22c:** base laws and rituals, and the Creed showing on the base.
-- **22d:** spreading your Creed, and your own group splitting.
-- **22e:** the city's name for you, a price on your head, and turning back.
-- **22f:** the Free hand option.
+- **23a:** the dark acts and what they cost.
+- **23b:** the Creed tree, for you and for the factions.
+- **23c:** base laws and rituals, and the Creed showing on the base.
+- **23d:** spreading your Creed, and your own group splitting.
+- **23e:** the city's name for you, a price on your head, and turning back.
+- **23f:** the Free hand option.
 
-### 14.15 Power, travel and the city (step 23)
+### 14.16 Power, travel and the city (step 24)
 
 - **Generator:**
   - brighter, wider light than fire, plus power;
@@ -3414,7 +3527,7 @@ start site:
 - **Rescue missions:** a radio call (someone trapped in the Mall) with a day to get there.
   Factions answer these calls too, and may get there first.
 
-### 14.16 People and life at the base (step 24)
+### 14.17 People and life at the base (step 25)
 
 - **Kids and elders:** they can't fight but do other things (elders teach skills faster, kids
   raise morale). Protecting them matters.
@@ -3437,7 +3550,7 @@ start site:
 - **Fire signals:** a fire on the Watchtower calls a friendly faction for help, or signals
   North Light.
 
-### 14.17 Endings (step 25)
+### 14.18 Endings (step 26)
 
 As planned in section 9:
 - find out what the Hum is and silence it;
@@ -3448,7 +3561,7 @@ As planned in section 9:
 A faction can get there before you. If the Grid restarts the plant, or the Choir leads the
 Hollows somewhere, the city's story moves on with or without you.
 
-### 14.18 Endless mode and phone comfort (step 26)
+### 14.19 Endless mode and phone comfort (step 27)
 
 - **Endless mode:**
   - its own button on the start screen, and its **own save**: it never touches your story
