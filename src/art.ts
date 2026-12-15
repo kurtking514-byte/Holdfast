@@ -4,6 +4,7 @@
 
 import { BuildingId, SKILLS, SiteId, SkillId } from './data';
 import { HOUSE_SPOTS, makeHouse } from './art-houses';
+import { FenceArt, makeFence, makeGrave, makeSign } from './art-fence';
 import { makeBarn, makeBarrel, makeBells, makeFireBarrel, makeFireTrap, makePit, makeStation, makeWarehouse, makeWell } from './art-main';
 
 export { HOUSE_SPOTS } from './art-houses';
@@ -30,6 +31,10 @@ export interface Art {
   hqs: Record<SiteId, HTMLCanvasElement>; // each site's main building, drawn in our own code (art-main.ts)
   concrete: Img[]; // 16x16 concrete ground tiles
   houses: Record<HouseId, Img>; // drawn in our own code (art-houses.ts), as wide as their tiles: roofs, masts and pipes stick up
+  housesBare: Record<HouseId, Img>; // the same, just built: no junk round them yet
+  signs: Partial<Record<HouseId, Img>>; // name boards, leaned by the door once a building's been lived in
+  fences: Record<SiteId, FenceArt>; // each site's own fence (art-fence.ts)
+  graves: Img[]; // 4 old, then 4 fresh
   smalls: Record<SmallId, Img>; // drawn standing on their tile
   survivors: Record<SkillId, Img[]>; // 9 walking frames each
   rubble: Img[];
@@ -138,7 +143,20 @@ export async function loadArt(): Promise<Art | null> {
     for (const id of Object.keys(SKILLS) as SkillId[]) survivors[id] = survivorFrames(raw.player, SKILLS[id].color);
 
     const houses = {} as Record<HouseId, Img>;
-    for (const id of Object.keys(HOUSE_SPOTS) as HouseId[]) houses[id] = recolor(makeHouse(id), grade);
+    const housesBare = {} as Record<HouseId, Img>;
+    const signs: Partial<Record<HouseId, Img>> = {};
+    for (const id of Object.keys(HOUSE_SPOTS) as HouseId[]) {
+      houses[id] = recolor(makeHouse(id), grade);
+      housesBare[id] = recolor(makeHouse(id, true), grade);
+      const sign = makeSign(id);
+      if (sign) signs[id] = recolor(sign, grade);
+    }
+    const fences = {} as Record<SiteId, FenceArt>;
+    for (const id of ['farmstead', 'warehouse', 'gasstation'] as SiteId[]) {
+      const f = makeFence(id);
+      const g = (c: HTMLCanvasElement) => recolor(c, grade);
+      fences[id] = { h: f.h.map(g), v: f.v.map(g), post: g(f.post), gapH: g(f.gapH), gapV: g(f.gapV), patchH: f.patchH.map(g), patchV: f.patchV.map(g), gate: g(f.gate) };
+    }
 
     const rubble: Img[] = [];
     for (let i = 0; i < 8; i++) rubble.push(makeRubble(i, A));
@@ -157,6 +175,10 @@ export async function loadArt(): Promise<Art | null> {
       hqs,
       concrete,
       houses,
+      housesBare,
+      signs,
+      fences,
+      graves: [false, true].flatMap((fresh) => [0, 1, 2, 3].map((n) => recolor(makeGrave(n, fresh), grade))),
       smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade), firebarrel: recolor(makeFireBarrel(), grade), pit: recolor(makePit(), grade), bells: recolor(makeBells(), grade), firetrap: recolor(makeFireTrap(), grade) },
       trees: [0, 1, 2, 3].map((i) => recolor(makeTree(i), grade)),
       survivors,

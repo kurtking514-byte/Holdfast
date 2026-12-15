@@ -17,6 +17,7 @@ import { HORDE_FROM, Horde } from './hordes';
 import { TraitId, randomTrait } from './traits';
 import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
+import type { Grave, Junk, Mark, Mend } from './history';
 
 export interface Building {
   id: number;
@@ -32,6 +33,7 @@ export interface Building {
   repair?: number; // hours of repair work done on the current damage
   spent?: boolean; // a fire trap that went off: needs re-laying
   grown?: number; // a farm: hours since it was built, up to FARM_GROW_HOURS (missing: full crop)
+  builtAt?: number; // game time it was finished, for how lived-in it looks (missing: built long ago)
 }
 
 export interface Survivor {
@@ -144,6 +146,12 @@ export interface GameState {
   bell?: boolean; // you have the Choir's hand bell: ring it in a fight to pull the Hollows
   bells?: number; // nights left of the Choir ringing bells outside your fence
   engineer?: 'kept' | 'back'; // the Grid's runaway engineer: kept here (the plant goes slower) or handed back (faster)
+  // For the look of the base only (history.ts, step 15d):
+  wear?: number[]; // how worn each tile is by feet, 0 to 100, row by row
+  junk?: Junk[]; // litter lying about
+  marks?: Mark[]; // blood, drag marks and scorch, fading
+  graves?: Grave[]; // the fallen, buried outside the fence
+  mends?: Mend[]; // stretches of fence stood back up, and what with
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }

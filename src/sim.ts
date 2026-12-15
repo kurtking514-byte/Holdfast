@@ -52,6 +52,7 @@ import { GEAR } from './gear';
 import { isNight } from './zones';
 import { RANKS, TRAITS, XP, eatMult, rankOf, workMult } from './traits';
 import { W, hurtWork, moraleAll, moraleWork, wellbeingTick } from './wellbeing';
+import { bury, mend, newDay, tidy, wear } from './history';
 
 export type Log = (msg: string) => void;
 
@@ -236,6 +237,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     // The night watch comes off: they'll be dragging their feet all day (night owls don't mind)
     const watched = s.survivors.filter((v) => v.watch && !v.away && v.trait !== 'nightowl');
     for (const v of watched) v.tired = TIRED_HOURS;
+    newDay(s);
   }
   if (Math.floor((s.time - DUSK_HOUR) / 24) !== duskBefore) {
     humDusk(s, log); // the Hum: someone new may hear it tonight, someone far gone may go
@@ -397,6 +399,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
         const d = BUILDINGS[b.type];
         if (b.progress >= d.buildHours) {
           b.built = true;
+          b.builtAt = s.time;
           b.progress = d.buildHours;
           if (b.type === 'farm') b.grown = 0; // a new farm: the crop takes a few days to come in
           log(`${d.name} finished!`);
@@ -453,6 +456,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
         if (g.down) {
           // A stretch they pushed down: stood back up and wired, it's fence again
           s.gaps = s.gaps.filter((o) => o !== g);
+          mend(s, g.x, g.y);
           log(`🪵 A stretch of fence the Hollows pushed down is standing again. ${s.gaps.filter(needsPatch).length || 'No'} gaps left open.`);
           return;
         }
@@ -555,8 +559,11 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }
     // The night watch makes the rounds inside the fence
     if (!anchor && v.watch && isBedtime(s.time)) anchor = { x: 1.5, y: 1.5, w: MAP_SIZE - 4, h: MAP_SIZE - 4 };
+    const was = v.x + v.y;
     walk(v, anchor ?? home, dt);
+    if (v.x + v.y !== was) wear(s, v, dt); // a path wears in where people walk
   }
+  tidy(s, idle.length, dt);
 }
 
 function inside(r: Rect, x: number, y: number): boolean {
@@ -602,6 +609,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     const caught = lureArrive(s, t.zone, t.ids, log);
     for (const v of people.filter((p) => caught.includes(p.id))) {
       removeSurvivor(s, v);
+      bury(s, v.name);
       moraleAll(s, W.FRIEND_FELL);
       log(`💀 The horde was right there at ${the(name)}. ${v.name} didn't get away.`);
     }

@@ -53,12 +53,16 @@ function sandbag(k: Kit, x0: number, y0: number): void {
   k.px('#8a7e60', x0 + 1, y0 + 1, 7, 1);
 }
 
-/** Tiny 3x5 letters for painted signs. */
+/** Tiny 3x5 letters for painted signs, row by row. */
 const GLYPHS: Record<string, string> = {
-  G: '111100101101111', A: '010101111101101', S: '111100111001111', F: '111100110100100',
-  O: '111101101101111', D: '110101101101110', N: '101111111111101', E: '111100110100111',
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111',
+  F: '111100110100100', G: '111100101101111', H: '101101111101101', I: '111010010010111', K: '101101110101101',
+  L: '100100100100111', M: '101111111101101', N: '101111111111101', O: '111101101101111', P: '110101110100100',
+  R: '110101110101101', S: '111100111001111', T: '111010010010010', U: '101101101101111', W: '101101111111101',
+  X: '101101010101101', Y: '101101010010010',
 };
-function letters(k: Kit, text: string, x0: number, y0: number, col: string): void {
+/** Paints text in the tiny letters, 4 pixels a letter. */
+export function letters(k: Kit, text: string, x0: number, y0: number, col: string): void {
   [...text].forEach((ch, i) => {
     const g = GLYPHS[ch];
     if (!g) return;
@@ -328,8 +332,10 @@ export function makeStation(): HTMLCanvasElement {
   px('#7e786a', 5, 63, 76, 8);
   px('#6a3228', 5, 63, 76, 2);
   letters(k, 'GAS', 10, 65, '#2a2420');
-  letters(k, 'FOD', 30, 65, '#2a2420'); // the second O is long gone
-  px('rgba(42,36,32,0.35)', 38, 65, 3, 5); // the mark where it was
+  letters(k, 'FO', 30, 65, '#2a2420');
+  letters(k, 'O', 39, 67, '#2a2420'); // the second O hangs off one nail, slipped down
+  letters(k, 'D', 42, 65, '#2a2420');
+  px('rgba(42,36,32,0.3)', 38, 65, 3, 2); // the clean paint where it used to sit
   for (let i = 0; i < 5; i++) px('rgba(110,58,28,0.5)', ri(6, 78), 64, 1, ri(3, 7));
   box(60, 63, 20, 10, '#6e685a'); // the hanging panel, tilted
   px('#5a5448', 61, 70, 18, 2);

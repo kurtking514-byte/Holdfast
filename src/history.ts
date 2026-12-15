@@ -1,0 +1,91 @@
+// What the base remembers, for the look of it only (step 15d): paths worn where people really
+// walk, litter that builds up until someone tidies, blood and drag marks where Hollows died,
+// scorch marks after a fire, graves for the fallen, and what each mended stretch of fence was
+// patched with. None of it changes the rules.
+
+import { MAP_SIZE } from './data';
+import type { GameState, Survivor } from './state';
+
+/** A mark on the ground that fades: old blood, a body dragged off, a scorch. */
+export interface Mark { x: number; y: number; k: 'blood' | 'drag' | 'scorch'; day: number; a?: number } // a: drag direction, radians
+/** A piece of litter: k picks what it is (a can, paper, a bottle...). */
+export interface Junk { x: number; y: number; k: number }
+/** A grave outside the fence. */
+export interface Grave { name: string; day: number }
+/** A stretch of fence the Hollows pushed down, stood back up with whatever was to hand (k: what). */
+export interface Mend { x: number; y: number; k: number }
+
+export const MEND_KINDS = 6; // planks, a pallet, a car door, a road sign, a mattress, a sheet of tin
+export const JUNK_KINDS = 8;
+export const MARK_DAYS: Record<Mark['k'], number> = { blood: 6, drag: 4, scorch: 14 }; // days to fade away
+
+const WEAR_PER_HOUR = 14; // a tile walked over for an hour
+const WEAR_MAX = 100;
+const WEAR_KEEP = 0.9; // what's left of a path each day nobody walks it
+const LITTER_PER = 6; // one bit of litter a day for every this many people
+const LITTER_MAX = 40;
+const TIDY = 0.03; // chance an hour, for each idle person, that something gets picked up
+
+const dayOf = (s: GameState) => Math.floor(s.time / 24);
+const inBase = (x: number, y: number) => x >= 1 && y >= 1 && x < MAP_SIZE - 1 && y < MAP_SIZE - 1;
+
+/** Someone walked over this tile for dt hours: the path there gets a little more worn. */
+export function wear(s: GameState, v: Survivor, dt: number): void {
+  const x = Math.floor(v.x);
+  const y = Math.floor(v.y + 0.5); // their feet
+  if (!inBase(x, y)) return;
+  if (s.wear?.length !== MAP_SIZE * MAP_SIZE) s.wear = new Array(MAP_SIZE * MAP_SIZE).fill(0);
+  const i = y * MAP_SIZE + x;
+  s.wear[i] = Math.min(WEAR_MAX, Math.round(((s.wear[i] ?? 0) + dt * WEAR_PER_HOUR) * 10) / 10);
+}
+
+/** Each dawn: paths nobody walks fade, yesterday's litter is dropped, and old marks are gone. */
+export function newDay(s: GameState): void {
+  if (s.wear) s.wear = s.wear.map((w) => (w ? Math.round(w * WEAR_KEEP * 10) / 10 : 0));
+  const people = s.survivors.filter((v) => !v.away).length;
+  s.junk ??= [];
+  for (let n = Math.ceil(people / LITTER_PER); n > 0 && s.junk.length < LITTER_MAX; n--) {
+    // Dropped where people are: next to a building, or on a path
+    const b = s.buildings[Math.floor(Math.random() * s.buildings.length)];
+    if (!b) break;
+    const x = b.x - 1 + Math.floor(Math.random() * ((b.w ?? 1) + 3));
+    const y = b.y + Math.floor(Math.random() * ((b.h ?? 1) + 2));
+    if (inBase(x, y)) s.junk.push({ x: x + Math.random() * 0.8, y: y + Math.random() * 0.8, k: Math.floor(Math.random() * JUNK_KINDS) });
+  }
+  const today = dayOf(s);
+  if (s.marks) s.marks = s.marks.filter((m) => today - m.day < MARK_DAYS[m.k]);
+}
+
+/** Idle hands pick up the litter, now and then. */
+export function tidy(s: GameState, idle: number, dt: number): void {
+  if (!s.junk?.length || idle <= 0) return;
+  if (Math.random() < Math.min(1, idle * TIDY * dt)) s.junk.splice(Math.floor(Math.random() * s.junk.length), 1);
+}
+
+/** Someone died: they get a grave outside the fence. */
+export function bury(s: GameState, name: string): void {
+  (s.graves ??= []).push({ name, day: dayOf(s) + 1 });
+}
+
+/** A pushed-down stretch of fence stood back up: remember what it was patched with. */
+export function mend(s: GameState, x: number, y: number): void {
+  s.mends = (s.mends ?? []).filter((m) => m.x !== x || m.y !== y);
+  s.mends.push({ x, y, k: Math.floor(Math.random() * MEND_KINDS) });
+}
+
+/** After a fight at the fence: blood where they fell, drag marks where the bodies were hauled off, scorch where it burned. */
+export function fightMarks(s: GameState, dead: { x: number; y: number }[], burnt: { x: number; y: number }[]): void {
+  const day = dayOf(s);
+  const out = (s.marks ?? []).slice(-120);
+  for (const d of dead) {
+    if (d.x < -1 || d.y < -1 || d.x > MAP_SIZE + 1 || d.y > MAP_SIZE + 1) continue;
+    out.push({ x: d.x, y: d.y, k: 'blood', day });
+    // Come morning the bodies are dragged out past the fence, toward the nearest side
+    const cx = d.x - MAP_SIZE / 2;
+    const cy = d.y - MAP_SIZE / 2;
+    const a = Math.abs(cx) > Math.abs(cy) ? (cx > 0 ? 0 : Math.PI) : cy > 0 ? Math.PI / 2 : -Math.PI / 2;
+    if (Math.random() < 0.6) out.push({ x: d.x, y: d.y, k: 'drag', day, a: a + (Math.random() - 0.5) * 0.6 });
+  }
+  for (const b of burnt) out.push({ x: b.x, y: b.y, k: 'scorch', day });
+  s.marks = out;
+}

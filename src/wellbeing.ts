@@ -6,6 +6,7 @@ import { quartersOf } from './state';
 import type { GameState, Survivor } from './state';
 import { seasonOf } from './weather';
 import { HUM } from './hum';
+import { bury } from './history';
 
 type Log = (msg: string) => void;
 
@@ -181,6 +182,7 @@ export function wellbeingTick(s: GameState, dt: number, log: Log, remove: (v: Su
 /** A bite has run its course. */
 function turn(s: GameState, v: Survivor, log: Log, remove: (v: Survivor) => void): void {
   remove(v);
+  bury(s, v.name);
   moraleAll(s, W.TURNED);
   if (v.away) {
     log(`🦠 ${v.name} turned on the road. The others had to put them down.`);

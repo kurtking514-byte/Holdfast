@@ -8,7 +8,9 @@ import { siteKeyBuilding, siteKeyDebris } from './sim';
 import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, SmallId, canvasOf, clamp, lerp, seeded } from './art';
 import { Camera, TILE, View, Viewport, WORLD, viewport } from './view';
 import { personFrame, personSprites } from './people';
-import type { WeatherId } from './weather';
+import { WeatherId, isWet, seasonOf } from './weather';
+import { MARK_DAYS } from './history';
+import { GATE } from './art-fence';
 
 const MARGIN = 12 * TILE; // scenery drawn around the walled map
 const A16 = 16; // one tileset tile
@@ -19,6 +21,7 @@ let site: SiteId = 'farmstead';
 let ctx: CanvasRenderingContext2D;
 let vp: Viewport;
 let S = 1;
+let now = 0; // game hours, for how lived-in the buildings look
 
 // ---------- Drawing helpers (world pixels in, device pixels out) ----------
 
@@ -53,7 +56,7 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 // ---------- The world around the base (made once) ----------
 
-interface Prop { im: Img; x: number; y: number; flip?: boolean; sortY: number }
+interface Prop { im: Img; x: number; y: number; flip?: boolean; sortY: number; flat?: boolean } // flat: casts no shadow
 
 interface World {
   ground: HTMLCanvasElement;
@@ -63,12 +66,36 @@ interface World {
   fog: { x: number; y: number; r: number; v: number }[];
   ash: { x: number; y: number; phase: number }[];
   lamp: { x: number; y: number } | null; // the roadside station's lamp (not there when you live in it)
+  gate: { x: number; y: number; im: Img }; // the gate in the south fence, with the nights scratched on it
   windmill: { x: number; y: number };
 }
 
 let world: World | null = null;
 let worldFor = '';
 let worldArt: Art | null = null;
+
+/** The gate's tile: in the south fence, below the middle of the main building. */
+function gateTile(s: GameState): { x: number; y: number } {
+  const hq = s.buildings.find((b) => b.type === 'hq');
+  const r = hq ? rectOf(hq) : { x: MAP_SIZE / 2, w: 0 };
+  return { x: clamp(Math.floor(r.x + r.w / 2), 3, MAP_SIZE - 4), y: MAP_SIZE - 1 };
+}
+
+/** The left or right half of a picture (the fence at the corners), made once. */
+const halves = new WeakMap<Img, Record<'left' | 'right', HTMLCanvasElement>>();
+function halfOf(im: Img, side: 'left' | 'right'): HTMLCanvasElement {
+  let h = halves.get(im);
+  if (!h) {
+    const w = Math.floor(im.width / 2);
+    const [l, lx] = canvasOf(w, im.height);
+    lx.drawImage(im, 0, 0);
+    const [r, rx] = canvasOf(im.width - w, im.height);
+    rx.drawImage(im, -w, 0);
+    h = { left: l, right: r };
+    halves.set(im, h);
+  }
+  return h[side];
+}
 
 function buildWorld(s: GameState): World {
   const A = art.A;
@@ -136,26 +163,53 @@ function buildWorld(s: GameState): World {
   }
 
   const props: Prop[] = [];
-  const add = (im: Img, x: number, y: number, flip = false) => props.push({ im, x, y, flip, sortY: y + im.height });
+  const add = (im: Img, x: number, y: number, flip = false, flat = false) => props.push({ im, x, y, flip, sortY: y + im.height, flat });
 
-  // The camp wall: a picket fence along the middle of the outer ring of tiles
-  // with holes where it's broken (the Hollows come through those)
-  const pick = A.fence[9];
-  const side = A.fence[11];
-  const open = s.gaps.filter((g) => !g.patch); // boarded-up gaps look like fence again
-  const broken = (px: number, py: number) => open.some((g) => Math.floor(px / TILE) === g.x && Math.floor(py / TILE) === g.y);
-  for (let x = TILE / 2; x < WORLD - TILE / 2; x += A16) {
-    if (!broken(x + 8, TILE / 2)) add(pick, x, TILE * 0.75 - pick.height);
-    if (!broken(x + 8, WORLD - TILE / 2)) add(pick, x, WORLD - TILE * 0.25 - pick.height);
+  // The camp wall: this site's own fence (art-fence.ts), a tile at a time round the outer ring.
+  // Open gaps show it broken; boarded gaps and stretches stood back up show what mended them.
+  const F = art.fences[s.site];
+  const N = MAP_SIZE;
+  const hash = (x: number, y: number) => (((x * 73856093) ^ (y * 19349663)) >>> 0) % 1000;
+  const gate = gateTile(s);
+  const piece = (tx: number, ty: number, face: boolean): Img => {
+    const g = s.gaps.find((o) => o.x === tx && o.y === ty);
+    const m = s.mends?.find((o) => o.x === tx && o.y === ty);
+    if (g && !g.patch) return face ? F.gapH : F.gapV;
+    if (g || m) {
+      const k = m ? m.k : hash(tx, ty) % F.patchH.length;
+      return face ? F.patchH[k] : F.patchV[k];
+    }
+    const h = hash(tx, ty) % 10; // mostly the plain kind, now and then another
+    return face ? F.h[h < 5 ? 0 : h < 7 ? 1 : h - 5] : F.v[h < 6 ? 0 : h - 6];
+  };
+  const top = TILE * 0.75; // where the fence stands in its row of tiles
+  const bottom = WORLD - TILE * 0.25;
+  for (let tx = 0; tx < N; tx++) {
+    for (const [ty, line] of [[0, top], [N - 1, bottom]] as const) {
+      if (ty === N - 1 && tx === gate.x && !s.gaps.some((g) => g.x === tx && g.y === ty)) continue; // the gate, drawn with its tally
+      const im = piece(tx, ty, true);
+      if (tx === 0) add(halfOf(im, 'right'), TILE / 2, line - im.height); // the corners: half a tile each
+      else if (tx === N - 1) add(halfOf(im, 'left'), tx * TILE, line - im.height);
+      else add(im, tx * TILE, line - im.height);
+    }
   }
-  for (let y = TILE * 0.75; y < WORLD - TILE * 0.5; y += A16) {
-    if (!broken(TILE / 2, y + 8)) add(side, TILE / 2 - side.width / 2, y - side.height + A16);
-    if (!broken(WORLD - TILE / 2, y + 8)) add(side, WORLD - TILE / 2 - side.width / 2, y - side.height + A16);
+  for (let ty = 1; ty < N; ty++) {
+    for (const tx of [0, N - 1]) {
+      const im = piece(tx, ty, false);
+      // Seen end on, the picture's height is mostly the run along the ground, not how tall it stands: no sun shadow
+      add(im, tx * TILE + TILE / 2 - Math.floor(im.width / 2), ty * TILE + top - im.height, false, true);
+    }
   }
-  // A few loose boards lie in each gap
-  for (const g of open) {
-    add(A.fence[9], g.x * TILE + 4, g.y * TILE + TILE - A.fence[9].height + 2, true);
-  }
+  for (const [px0, py0] of [[TILE / 2, top], [WORLD - TILE / 2, top], [TILE / 2, bottom], [WORLD - TILE / 2, bottom]]) add(F.post, px0 - F.post.width / 2, py0 - F.post.height + 1);
+  const gateAt = { x: gate.x * TILE, y: bottom - F.gate.height, im: F.gate };
+
+  // Graves outside the south fence, east of the gate: fresh dirt for a few days, then grass
+  const today = Math.floor(s.time / 24) + 1;
+  (s.graves ?? []).forEach((gr, i) => {
+    const n = [...gr.name].reduce((a, ch) => a + ch.charCodeAt(0), i) % 4;
+    const im = art.graves[(today - gr.day < 4 ? 4 : 0) + n];
+    add(im, (gate.x + 2) * TILE + (i % 12) * 24 + (Math.floor(i / 12) % 2) * 12, WORLD + 6 + Math.floor(i / 12) * 26 - 4);
+  });
 
   // A gas station across the road, unless that's where you live
   const gas = { x: roadX + 80, y: -9 * TILE };
@@ -188,6 +242,7 @@ function buildWorld(s: GameState): World {
   const busy = (x: number, y: number) =>
     inMap(x, y, 40) ||
     (x > roadX - 20 && x < roadX + 80) ||
+    (y > WORLD - 10 && y < WORLD + 80 && x > WORLD / 2 - 3 * TILE) || // the graves
     (x > gas.x - 30 && x < gas.x + 115 && y > gas.y - 20 && y < gas.y + 128) ||
     (x > WORLD + 3 * TILE && x < WORLD + 8 * TILE && y < -2 * TILE) ||
     (x > WORLD + TILE && x < WORLD + 4 * TILE && y > 3 * TILE && y < 7 * TILE) ||
@@ -213,7 +268,7 @@ function buildWorld(s: GameState): World {
   ];
   const fog = Array.from({ length: 16 }, () => ({ x: r(-MARGIN, WORLD + MARGIN), y: r(-MARGIN, WORLD + MARGIN), r: r(50, 110), v: r(3, 7) }));
   const ash = Array.from({ length: 420 }, () => ({ x: r(-MARGIN, WORLD + MARGIN), y: r(-MARGIN, WORLD + MARGIN), phase: r(0, 10) }));
-  return { ground, props, corpses, crows, fog, ash, lamp, windmill };
+  return { ground, props, corpses, crows, fog, ash, lamp, windmill, gate: gateAt };
 }
 
 // ---------- Survivors: walking state kept by the renderer ----------
@@ -369,6 +424,16 @@ function farmTiles(b: Building, s: GameState, t: number, frac: number, ghost = f
   }
 }
 
+const BARE_HOURS = 48; // just built: rough and bare, nothing piled up round it yet
+const SIGN_HOURS = 5 * 24; // lived in long enough that someone paints its name on a board
+
+/** How a building looks today: bare when it's new; missing builtAt means it's been there a long time. */
+function lookOf(b: Building): Img {
+  const im = houseOf(b.type)!;
+  if (b.builtAt !== undefined && now - b.builtAt < BARE_HOURS && b.type in art.housesBare) return art.housesBare[b.type as HouseId];
+  return im;
+}
+
 function houseOf(type: BuildingId): Img | null {
   if (type === 'hq') return art.hqs[site];
   if (type === 'farm') return null;
@@ -440,7 +505,13 @@ function drawBuilding(b: Building, t: number): void {
   if (!im) return; // farms are drawn flat on the ground
   const p = spritePosOf(b);
   if (b.built) {
-    sprite(im, p.x, p.y);
+    sprite(lookOf(b), p.x, p.y);
+    const sign = art.signs[b.type as HouseId];
+    if (sign && (b.builtAt === undefined || now - b.builtAt >= SIGN_HOURS)) {
+      // The name board leans by the door
+      const door = HOUSE_SPOTS[b.type as HouseId].door;
+      sprite(sign, p.x + clamp(door.x + 7, 1, im.width - sign.width - 1), p.y + im.height - 12);
+    }
     if (b.spent) {
       // A fire trap that went off: a black scorched trench, waiting to be laid again
       rect(p.x + 2, p.y + 4, im.width - 4, im.height - 5, 'rgba(14,10,8,0.8)');
@@ -487,7 +558,7 @@ function drawBuilding(b: Building, t: number): void {
   ctx.beginPath();
   ctx.rect(sx(p.x - 2), sy(bottom - shownH), (im.width + 4) * S, shownH * S);
   ctx.clip();
-  sprite(im, p.x, p.y);
+  sprite(art.housesBare[b.type as HouseId] ?? im, p.x, p.y); // nothing piles up round a building site
   ctx.restore();
   // Scaffolding: two poles and a plank at the top of what's built so far
   const top = bottom - shownH - 3;
@@ -499,6 +570,295 @@ function drawBuilding(b: Building, t: number): void {
   }
   rect(left, top, right - left + 2, 2, '#1e1812');
   rect(left, top, right - left + 2, 1, '#8a6a48');
+}
+
+// ---------- The gate and the ground's history (step 15d) ----------
+
+/** The gate, with the nights survived scratched on its board, and the Choir's bell hung over it if you have it. */
+function drawGate(s: GameState, g: World['gate']): void {
+  sprite(g.im, g.x, g.y);
+  const nights = Math.floor(s.time / 24);
+  const b = GATE.board;
+  const scratch = '#cbbd9e';
+  // Groups of five, four strokes and one across, three rows on the board, then along the beam
+  for (let n = 0; n < Math.min(nights, 45); n++) {
+    const group = Math.floor(n / 5);
+    const k = n % 5;
+    const onBoard = group < 6;
+    const gx = onBoard ? g.x + b.x + 1 + (group % 2) * 10 : g.x + 1 + (group - 6) * 10;
+    const gy = onBoard ? g.y + b.y + 1 + Math.floor(group / 2) * 4 + 1 : g.y + 1;
+    const tall = onBoard ? 3 : 2;
+    if (k < 4) rect(gx + k * 2, gy, 1, tall, scratch);
+    else for (let i = 0; i < 8; i++) rect(gx + i, gy + Math.floor((i * tall) / 8), 1, 1, scratch);
+  }
+  if (s.bell) {
+    // The Choir runaway's bell, hung from the beam
+    const bx = g.x + GATE.bell.x;
+    rect(bx, g.y + GATE.bell.y, 1, 3, '#2a2420');
+    rect(bx - 2, g.y + GATE.bell.y + 3, 5, 4, '#1c1612');
+    rect(bx - 1, g.y + GATE.bell.y + 3, 3, 3, '#8a6a2a');
+    rect(bx - 1, g.y + GATE.bell.y + 3, 1, 2, '#c09a3a');
+  }
+}
+
+const DECAL_PAD = 3 * TILE; // marks can lie a little past the fence
+let decals: HTMLCanvasElement | null = null;
+let decalFor = '';
+
+const BLOOD = ['#4a1410', '#5e1a12', '#3a100c'];
+const OILY = ['workshop', 'armory', 'gunsmith', 'hq'];
+
+interface Footpath { pts: { x: number; y: number }[]; worn: number } // world pixels; worn 0 to 1
+
+/** The tile just outside a building's door: below the middle of it (doors face south), or the nearest open one. */
+function doorTile(b: Building, open: (x: number, y: number) => boolean): { x: number; y: number } | null {
+  const r = rectOf(b);
+  const cx = Math.floor(r.x + r.w / 2);
+  for (const [x, y] of [[cx, r.y + r.h], [r.x - 1, r.y + r.h - 1], [r.x + r.w, r.y + r.h - 1], [cx, r.y - 1]]) if (open(x, y)) return { x, y };
+  return null;
+}
+
+/**
+ * The paths people wear between their doors, the main building and the gate. Each one takes the
+ * easiest way round buildings and rubble, and prefers ground already walked, so they join into
+ * trunks the way real paths do. How worn each one shows comes from the footsteps the base counted
+ * along it (history.ts): a route nobody uses doesn't show at all.
+ */
+let pathsFor = '';
+let pathsCache: Footpath[] = [];
+function footpaths(s: GameState): Footpath[] {
+  // Worked out again each day, or when something is built, knocked down or cleared
+  const key = `${Math.floor(s.time / 24)}:${s.buildings.map((b) => `${b.x},${b.y},${b.built ? 1 : 0}`).join(';')}:${s.debris.length}`;
+  if (key === pathsFor) return pathsCache;
+  pathsFor = key;
+  pathsCache = findPaths(s);
+  return pathsCache;
+}
+
+function findPaths(s: GameState): Footpath[] {
+  const N = MAP_SIZE;
+  const blocked = new Uint8Array(N * N);
+  for (let i = 0; i < N; i++) for (const [x, y] of [[i, 0], [i, N - 1], [0, i], [N - 1, i]]) blocked[y * N + x] = 1; // the fence
+  for (const b of s.buildings) {
+    const r = rectOf(b);
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (x >= 0 && y >= 0 && x < N && y < N) blocked[y * N + x] = 1;
+  }
+  for (const d of s.debris) blocked[d.y * N + d.x] = 1;
+  const gate = gateTile(s);
+  blocked[gate.y * N + gate.x] = 0;
+  const open = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && !blocked[y * N + x];
+  const hq = s.buildings.find((b) => b.type === 'hq');
+  const hub = hq ? doorTile(hq, open) : null;
+  if (!hub) return [];
+  const trodden = new Uint8Array(N * N); // tiles an earlier path already uses: cheaper to walk
+  const wear = (x: number, y: number) => {
+    let sum = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) sum += s.wear?.[(y + dy) * N + x + dx] ?? 0;
+    return sum / 9;
+  };
+
+  const route = (from: { x: number; y: number }, to: { x: number; y: number }): { x: number; y: number }[] | null => {
+    // Dijkstra over the tiles: 8 ways, a bit cheaper along trodden ground
+    const dist = new Float32Array(N * N).fill(Infinity);
+    const prev = new Int32Array(N * N).fill(-1);
+    const done = new Uint8Array(N * N);
+    const start = from.y * N + from.x;
+    const goal = to.y * N + to.x;
+    dist[start] = 0;
+    for (;;) {
+      let u = -1;
+      let best = Infinity;
+      for (let i = 0; i < N * N; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+      if (u < 0) return null;
+      if (u === goal) break;
+      done[u] = 1;
+      const ux = u % N;
+      const uy = Math.floor(u / N);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const vx = ux + dx;
+          const vy = uy + dy;
+          if (!open(vx, vy) && vy * N + vx !== goal) continue;
+          if (dx && dy && (!open(ux + dx, uy) || !open(ux, uy + dy))) continue; // no cutting corners of buildings
+          const v = vy * N + vx;
+          const step = (dx && dy ? 1.42 : 1) * (trodden[v] ? 0.6 : 1);
+          if (dist[u] + step < dist[v]) { dist[v] = dist[u] + step; prev[v] = u; }
+        }
+      }
+    }
+    const tiles: { x: number; y: number }[] = [];
+    for (let i = goal; i >= 0; i = prev[i]) tiles.unshift({ x: i % N, y: Math.floor(i / N) });
+    return tiles;
+  };
+
+  // Ends: every door that people use, nearest the main building first, so the far ones join the near ones' paths
+  const ends: { x: number; y: number }[] = [];
+  for (const b of s.buildings) {
+    if (b.type === 'hq' || b.type === 'pit' || b.type === 'firetrap' || b.type === 'bells' || !b.built) continue;
+    const d = doorTile(b, open);
+    if (d) ends.push(d);
+  }
+  ends.sort((a, b) => Math.hypot(a.x - hub.x, a.y - hub.y) - Math.hypot(b.x - hub.x, b.y - hub.y));
+  const out: Footpath[] = [];
+  const add = (from: { x: number; y: number }, to: { x: number; y: number }, ownEnd: boolean) => {
+    const tiles = route(from, to);
+    if (!tiles || tiles.length < 2) return;
+    const worn = Math.min(1, tiles.reduce((n, t) => n + wear(t.x, t.y), 0) / tiles.length / 22);
+    for (const t of tiles) trodden[t.y * N + t.x] = 1;
+    if (worn < 0.08) return; // hardly anyone goes this way
+    // Through the middle of each tile, rounded off so it doesn't zigzag, a little off the grid
+    let pts = tiles.map((t, i) => ({ x: (t.x + 0.5) * TILE + (i && i < tiles.length - 1 ? Math.sin(t.x * 3 + t.y) * 2.5 : 0), y: (t.y + 0.5) * TILE + (i && i < tiles.length - 1 ? Math.cos(t.y * 5 + t.x) * 2.5 : 0) }));
+    pts[0].y = from.y * TILE + 4; // from right at the door
+    if (ownEnd) pts[pts.length - 1].y = (to.y + 0.5) * TILE + 12; // right up to the gate
+    for (let n = 0; n < 2; n++) {
+      const sm = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        sm.push({ x: pts[i].x * 0.75 + pts[i + 1].x * 0.25, y: pts[i].y * 0.75 + pts[i + 1].y * 0.25 });
+        sm.push({ x: pts[i].x * 0.25 + pts[i + 1].x * 0.75, y: pts[i].y * 0.25 + pts[i + 1].y * 0.75 });
+      }
+      sm.push(pts[pts.length - 1]);
+      pts = sm;
+    }
+    out.push({ pts, worn });
+  };
+  add(hub, gate, true); // the main way in and out
+  for (const e of ends) add(e, hub, false);
+  return out;
+}
+
+/** Draws everything the base has worn into its ground, onto one picture of the whole base. */
+function buildDecals(s: GameState): HTMLCanvasElement {
+  const size = WORLD + DECAL_PAD * 2;
+  const [c, g] = canvasOf(size, size);
+  const at = (v: number) => Math.round(v + DECAL_PAD);
+  const dot = (x: number, y: number, w: number, h: number, col: string) => {
+    g.fillStyle = col;
+    g.fillRect(at(x), at(y), w, h);
+  };
+  const wet = isWet(s);
+  const frozen = seasonOf(s) === 'winter' || s.weather?.kind === 'snow';
+  const day = Math.floor(s.time / 24);
+
+  // Where nobody walks, a few weeds come up
+  for (let y = 1; y < MAP_SIZE - 1; y++) {
+    for (let x = 1; x < MAP_SIZE - 1; x++) {
+      if ((s.wear?.[y * MAP_SIZE + x] ?? 0) >= 3) continue;
+      const rnd = seeded(x * 131 + y * 977);
+      if (rnd() >= (isConcrete(s, x, y) ? 0.22 : 0.1)) continue;
+      const tx = x * TILE + 4 + Math.floor(rnd() * 22);
+      const ty = y * TILE + 6 + Math.floor(rnd() * 20);
+      dot(tx, ty, 1, 2, 'rgba(86,100,56,0.7)');
+      dot(tx + 1, ty - 1, 1, 2, 'rgba(100,114,62,0.7)');
+    }
+  }
+
+  // Footpaths from each door to the main building and the gate, as worn as people really walk them
+  for (const path of footpaths(s)) {
+    const rnd = seeded(Math.round(path.pts[0].x * 7 + path.pts[0].y * 13));
+    const k = path.worn;
+    const half = 2.5 + k * 3; // half the path's width
+    for (let i = 0; i < path.pts.length - 1; i++) {
+      const p0 = path.pts[i];
+      const p1 = path.pts[i + 1];
+      const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      const nx = -(p1.y - p0.y) / (len || 1); // across the path
+      const ny = (p1.x - p0.x) / (len || 1);
+      for (let d = 0; d < len; d += 1.5) {
+        const px0 = p0.x + ((p1.x - p0.x) * d) / len;
+        const py0 = p0.y + ((p1.y - p0.y) * d) / len;
+        const conc = isConcrete(s, Math.floor(px0 / TILE), Math.floor(py0 / TILE));
+        // The packed middle, then ragged edges
+        for (let n = 0; n < 2; n++) {
+          const off = (rnd() - 0.5) * 2 * half;
+          const edge = Math.abs(off) / half;
+          const col = conc ? `rgba(26,22,16,${(0.1 + k * 0.14) * (1 - edge * 0.5)})`
+            : wet ? `rgba(40,30,18,${(0.22 + k * 0.4) * (1 - edge * 0.6)})`
+            : frozen ? `rgba(160,156,146,${(0.12 + k * 0.25) * (1 - edge * 0.6)})`
+            : `rgba(136,114,80,${(0.14 + k * 0.32) * (1 - edge * 0.6)})`;
+          dot(px0 + nx * off, py0 + ny * off, 2 + Math.floor(rnd() * 2), 2, col);
+        }
+        if (!conc && frozen && k > 0.3 && Math.floor(d) % 3 === 0) {
+          // Frozen ruts: two dark grooves along it
+          for (const side of [-1, 1]) dot(px0 + nx * side * half * 0.45, py0 + ny * side * half * 0.45, 1, 1, 'rgba(40,36,30,0.5)');
+        }
+        if (!conc && wet && k > 0.4 && rnd() < 0.025) {
+          // A puddle where the path dips
+          dot(px0 - 4, py0 - 1, 8, 3, 'rgba(46,54,58,0.75)');
+          dot(px0 - 2, py0 - 1, 4, 1, 'rgba(120,130,130,0.45)');
+        }
+      }
+    }
+  }
+
+  // Oil on the concrete round the workshops and the pumps
+  for (const b of s.buildings) {
+    if (!OILY.includes(b.type) || (b.type === 'hq' && s.site !== 'gasstation')) continue;
+    const r = rectOf(b);
+    for (let y = r.y - 1; y <= r.y + r.h; y++) {
+      for (let x = r.x - 1; x <= r.x + r.w; x++) {
+        const rnd = seeded(x * 37 + y * 101 + 5);
+        if (!isConcrete(s, x, y) || rnd() > 0.35) continue;
+        let ox = x * TILE + 8 + rnd() * 14;
+        let oy = y * TILE + 8 + rnd() * 14;
+        for (let i = 0; i < 18; i++) {
+          dot(ox, oy, 2, 2, 'rgba(18,16,14,0.32)');
+          ox += Math.floor(rnd() * 3) - 1;
+          oy += Math.floor(rnd() * 3) - 1;
+        }
+      }
+    }
+  }
+
+  // Fading marks: scorch, then drag marks, then blood on top
+  const order = { scorch: 0, drag: 1, blood: 2 };
+  for (const m of [...(s.marks ?? [])].sort((a, b) => order[a.k] - order[b.k])) {
+    const fade = Math.max(0, 1 - (day - m.day) / MARK_DAYS[m.k]);
+    if (fade <= 0) continue;
+    const rnd = seeded(Math.round(m.x * 97 + m.y * 131 + m.day * 7));
+    const cx = m.x * TILE;
+    const cy = m.y * TILE;
+    if (m.k === 'scorch') {
+      for (let i = 0; i < 60; i++) {
+        const a = rnd() * Math.PI * 2;
+        const d = rnd() * 18;
+        dot(cx + 16 + Math.cos(a) * d, cy + 16 + Math.sin(a) * d * 0.8, 3, 2, `rgba(14,10,8,${(0.5 * fade * (1 - d / 22)).toFixed(2)})`);
+      }
+      for (let i = 0; i < 8; i++) dot(cx + 4 + rnd() * 24, cy + 4 + rnd() * 24, 1, 1, `rgba(140,136,128,${(0.6 * fade).toFixed(2)})`); // ash
+    } else if (m.k === 'drag') {
+      const a = m.a ?? 0;
+      for (let i = 0; i < 26; i++) {
+        const wob = Math.sin(i * 0.5 + rnd()) * 1.5;
+        const px0 = cx + Math.cos(a) * i * 1.6 - Math.sin(a) * wob;
+        const py0 = cy + Math.sin(a) * i * 1.6 + Math.cos(a) * wob;
+        if (rnd() < 0.8) dot(px0, py0, 2, 1, `rgba(74,20,16,${(0.55 * fade * (1 - i / 34)).toFixed(2)})`);
+      }
+    } else {
+      // A pool and spatters: red at first, drying brown, fading into the dirt
+      const cols = day - m.day < 2 ? BLOOD : ['#3e2418', '#4a2a1c', '#34201a'];
+      g.globalAlpha = 0.9 * fade;
+      dot(cx - 2, cy - 1, 5, 3, cols[0]);
+      dot(cx - 1, cy - 2, 3, 1, cols[1]);
+      for (let i = 0; i < 7; i++) dot(cx - 5 + rnd() * 10, cy - 4 + rnd() * 8, 1 + Math.floor(rnd() * 2), 1, cols[Math.floor(rnd() * 3)]);
+      g.globalAlpha = 1;
+    }
+  }
+
+  // Litter
+  for (const j of s.junk ?? []) drawJunk(dot, j.x * TILE, j.y * TILE, j.k);
+  return c;
+}
+
+/** One bit of litter: a can, paper, a bottle, a rag, a box, a bone, a scrap of tyre, a wrapper. */
+function drawJunk(dot: (x: number, y: number, w: number, h: number, col: string) => void, x: number, y: number, k: number): void {
+  if (k === 0) { dot(x, y, 2, 3, '#1c1a18'); dot(x, y, 1, 2, '#8a8a80'); }
+  else if (k === 1) { dot(x, y, 3, 2, '#a8a08a'); dot(x + 1, y + 1, 2, 1, '#8a826e'); }
+  else if (k === 2) { dot(x, y, 1, 3, '#3e5a3a'); dot(x, y - 1, 1, 1, '#2a3a28'); dot(x, y, 1, 1, '#6a8a62'); }
+  else if (k === 3) { dot(x, y, 3, 2, '#5a5048'); dot(x + 1, y, 2, 1, '#6e645a'); }
+  else if (k === 4) { dot(x, y, 5, 4, '#1c1610'); dot(x + 1, y, 3, 3, '#7a6444'); dot(x + 1, y, 3, 1, '#8a7452'); }
+  else if (k === 5) { dot(x, y, 4, 1, '#bcb49c'); dot(x - 1, y - 1, 1, 1, '#bcb49c'); dot(x + 4, y + 1, 1, 1, '#bcb49c'); }
+  else if (k === 6) { dot(x, y, 4, 2, '#1e1c1a'); dot(x, y, 4, 1, '#2e2c2a'); }
+  else { dot(x, y, 2, 2, '#6a3a30'); dot(x, y, 1, 1, '#8a5a40'); }
 }
 
 // ---------- Shadows ----------
@@ -792,7 +1152,8 @@ export function drawPixel(
   S = vp.S;
   clockT += dt;
   site = s.site;
-  const key = `${s.site}:${s.ground}:${s.gaps.filter((g) => !g.patch).map((g) => `${g.x},${g.y}`).join(';')}`;
+  now = s.time;
+  const key = `${s.site}:${s.ground}:${s.gaps.map((g) => `${g.x},${g.y},${g.patch ? 1 : 0}`).join(';')}:${(s.mends ?? []).length}:${(s.graves ?? []).length}:${Math.floor(s.time / 24)}`;
   if (worldArt !== a || worldFor !== key) {
     world = buildWorld(s);
     worldArt = a;
@@ -809,6 +1170,13 @@ export function drawPixel(
   ctx.fillStyle = '#0e0c0a';
   ctx.fillRect(0, 0, vp.DW, vp.DH);
   ctx.drawImage(w.ground, sx(-MARGIN), sy(-MARGIN), w.ground.width * S, w.ground.height * S);
+  // Worn paths, mud, weeds, litter, blood and scorch (step 15d), redrawn as they change
+  const dkey = `${Math.floor(s.time)}:${s.site}:${s.weather?.kind}:${s.junk?.length ?? 0}:${s.marks?.length ?? 0}:${s.buildings.length}`;
+  if (dkey !== decalFor || !decals) {
+    decals = buildDecals(s);
+    decalFor = dkey;
+  }
+  ctx.drawImage(decals, sx(-DECAL_PAD), sy(-DECAL_PAD), decals.width * S, decals.height * S);
 
   // Flat things on the ground
   for (const cp of w.corpses) sprite(art.A.corpse[cp.frames[Math.floor(t * 6) % 3]], cp.x, cp.y);
@@ -824,7 +1192,8 @@ export function drawPixel(
   // Shadows cast by the sun, under everything that stands up
   const sun = sunOf(s);
   if (sun) {
-    const casters: Caster[] = w.props.map((p) => ({ im: p.im, x: p.x, y: p.y, flip: p.flip }));
+    const casters: Caster[] = w.props.filter((p) => !p.flat).map((p) => ({ im: p.im, x: p.x, y: p.y, flip: p.flip }));
+    casters.push({ im: w.gate.im, x: w.gate.x, y: w.gate.y });
     for (const b of s.buildings) {
       if (!b.built || b.type === 'pit' || b.type === 'firetrap') continue;
       if (b.type === 'farm') casters.push({ im: art.A.scarecrow[0], x: b.x * TILE + 3, y: b.y * TILE + 2 });
@@ -863,6 +1232,7 @@ export function drawPixel(
   }
   for (const v of s.survivors) if (!v.away) list.push({ y: v.y * TILE, draw: () => drawSurvivor(v) });
   list.push({ y: w.windmill.y, draw: () => drawWindmill(t) });
+  if (!s.gaps.some((g) => g.x * TILE === w.gate.x && g.y === MAP_SIZE - 1)) list.push({ y: w.gate.y + w.gate.im.height, draw: () => drawGate(s, w.gate) });
   list.sort((a2, b2) => a2.y - b2.y);
   for (const item of list) item.draw();
 

@@ -5,7 +5,9 @@
 
 import { Art, loadArt } from '../art';
 import { BUILDINGS, BuildingId, MAP_SIZE, SiteId } from '../data';
-import { GameState, loadGame, newGame, rectOf } from '../state';
+import { GameState, loadGame, makeSurvivor, newGame, rectOf } from '../state';
+import { tick } from '../sim';
+import { attackNow } from '../siege';
 import { drawPixel } from '../render-pixel';
 import { Camera, TILE, View, WORLD } from '../view';
 import type { WeatherId } from '../weather';
@@ -23,6 +25,7 @@ let weather: WeatherId = 'clear';
 let working = true;
 let running = false;
 let state: GameState;
+const jobs = new Map<number, number>(); // the test base's people and the buildings they work in
 const cam: Camera = { x: WORLD / 2, y: WORLD / 2, zoom: 2 };
 const view: View = { selectedBuilding: null, selectedDebris: null, ghost: null };
 
@@ -59,6 +62,11 @@ function testBase(where: SiteId): GameState {
     }
     if (best) s.buildings.push({ id: id++, type, x: best.x, y: best.y, built: true, progress: 0, workers: [] });
   }
+  // A full base: a dozen people, each with a job, so paths wear in between beds and work
+  while (s.survivors.length < 12) s.survivors.push(makeSurvivor(s));
+  const work = s.buildings.filter((b) => !['hq', 'barrel', 'well', 'bells', 'pit', 'firetrap', 'firebarrel'].includes(b.type));
+  jobs.clear();
+  s.survivors.forEach((v, i) => { if (i < work.length) jobs.set(v.id, work[i].id); });
   return s;
 }
 
@@ -88,11 +96,17 @@ function centre(): void {
 function sync(): void {
   state.time = Math.floor(state.time / 24) * 24 + time;
   state.weather = { ...state.weather, kind: weather };
-  const ids = state.survivors.map((v) => v.id);
-  state.buildings.forEach((b, i) => {
-    if (b.type === 'hq' || !b.built) return;
-    if (base === 'test') b.workers = working && ids.length ? [ids[i % ids.length]] : [];
-  });
+  if (base === 'test') {
+    for (const b of state.buildings) b.workers = [];
+    for (const v of state.survivors) {
+      const job = working ? jobs.get(v.id) ?? null : null;
+      const b = state.buildings.find((o) => o.id === job);
+      v.job = b ? b.id : null;
+      b?.workers.push(v.id);
+    }
+  }
+  const day = Math.floor(state.time / 24) + 1;
+  $('#status').textContent = `Day ${day} · ${state.survivors.length} people · ${state.junk?.length ?? 0} bits of litter · ${state.marks?.length ?? 0} marks · ${state.graves?.length ?? 0} graves`;
   for (const b of all('[data-base]')) b.classList.toggle('on', b.dataset.base === base);
   for (const b of all('[data-site]')) {
     b.classList.toggle('on', b.dataset.site === site);
@@ -119,6 +133,38 @@ $<HTMLInputElement>('#time').oninput = (e) => { time = Number((e.target as HTMLI
 $<HTMLButtonElement>('#run').onclick = () => { running = !running; sync(); };
 $<HTMLButtonElement>('#work').onclick = () => { working = !working; sync(); };
 $<HTMLButtonElement>('#centre').onclick = () => centre();
+$<HTMLButtonElement>('#day1').onclick = () => pass(1);
+$<HTMLButtonElement>('#day7').onclick = () => pass(7);
+$<HTMLButtonElement>('#fight').onclick = () => {
+  // Hollows at the fence from two sides, fought out by themselves as the test bot does
+  state.attack = { at: state.time, size: 24, sides: ['north', 'east'], warned: false };
+  attackNow(state, () => {});
+  for (const id of [...jobs.keys()]) if (!state.survivors.some((v) => v.id === id)) jobs.delete(id);
+  sync();
+};
+$<HTMLButtonElement>('#fresh').onclick = () => {
+  for (const b of state.buildings) if (b.type !== 'hq') b.builtAt = state.time;
+  sync();
+};
+
+/**
+ * Lets days go by with the game's own rules, so paths wear in, litter builds up, marks fade and
+ * buildings age. Attacks are fought out by themselves; questions from strangers and factions are
+ * left unanswered. Only the copy on this page changes: nothing is saved.
+ */
+function pass(days: number): void {
+  const hour = time;
+  for (let i = 0; i < days * 24 * 4; i++) {
+    tick(state, 0.25, () => {});
+    if (state.attack && state.time >= state.attack.at) attackNow(state, () => {});
+    state.event = null;
+    state.stranger = null;
+  }
+  time = hour;
+  running = false;
+  for (const id of [...jobs.keys()]) if (!state.survivors.some((v) => v.id === id)) jobs.delete(id);
+  sync();
+}
 $<HTMLButtonElement>('#hide').onclick = () => {
   document.body.classList.toggle('min');
   $('#hide').textContent = document.body.classList.contains('min') ? 'Show panel' : 'Hide panel';

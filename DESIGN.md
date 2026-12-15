@@ -2643,7 +2643,7 @@ it's in the repository, and it works on every computer, not only where the tiles
     search mark sprayed by the door, the roller door jammed half open, a boarded window, crates,
     pallets and a drum;
   - **the gas station:** a flat tar roof with a puddle and a rusted air conditioner, the sign with
-    letters fallen off ("GAS FOD") and a panel hanging, a garage bay rusted shut, a taped and half
+    one letter slipped crooked off its nail ("GAS FOOD") and a panel hanging, a garage bay rusted shut, a taped and half
     boarded shop window, a failing lamp post, and the pumps on their island with a rusted ice
     chest. The station across the road uses the same drawing.
   - The warehouse and the station now have a stovepipe that smokes, like the barn.
@@ -2660,6 +2660,51 @@ it's in the repository, and it works on every computer, not only where the tiles
 - **Tests:** the type check, and the bot (the rules didn't change): 3 sites over 30 days, then 6
   more at the Farmstead. One Farmstead game fell to an early horde on day 11, the same rare loss
   seen before 15a; the other 8 lived to day 30.
+
+**15c and 15d, built together: a fence for each site, the ground, aging and history** (new files
+`src/art-fence.ts` and `src/history.ts`). All of it is for the look only: no rule changed.
+
+- **A fence for each site,** drawn a tile at a time: split rails and barbed wire with the odd old
+  farm gate round the Farmstead; chain-link with razor wire, the odd concrete block and a KEEP
+  sign round the Warehouse; wrecked cars on their rims pushed end to end with tin between them
+  round the Gas Station. A few kinds of each, mixed, so no two stretches match. Down the sides the
+  fence is seen end on.
+- **Gaps and mends:** an open gap shows the fence broken (a snapped post and a rail in the dirt,
+  mesh trampled flat, two wrecks shoved apart). A boarded gap, or a stretch the Hollows pushed down
+  and that was stood back up, shows what it was mended with: planks, a pallet, a car door, a road
+  sign, a mattress or a sheet of tin. The base remembers each mend (`mends`).
+- **Wall levels** (wood, scrap, concrete) aren't in the game yet, so there's nothing to show; each
+  fence is drawn so a stronger level can swap in when they come.
+- **A gate** in the south fence below the main building, with a board nailed to it where the
+  nights survived are scratched in groups of five (30 on the board, then 15 more along the beam).
+  With the Choir's bell (14.6), it hangs from the beam. Graves go outside the fence east of the
+  gate (`graves`), fresh dirt for a few days, then grassed over: a cross of sticks, a plank, a
+  rifle with a helmet, or a ring of stones. Everyone who falls in a fight, turns, or is caught by
+  a horde on a lure gets one; those who walk out don't.
+- **The ground:** the base counts where people really walk (`wear`, from their footsteps). Paths
+  are drawn as real footpaths: from each door to the main building, and from the main building to
+  the gate, each taking the easiest way round buildings and rubble and joining ground already
+  walked, so they merge into trunks. Each shows only as worn as the footsteps counted along it
+  (a route nobody uses doesn't show): packed pale dirt, a smear of boots on concrete. (A first try
+  smudged every walked tile and looked random.) Unwalked ground fades a little each day. In rain they turn to mud with puddles, and in winter or snow to frozen ruts.
+  Where nobody walks, a few weeds come up. Oil stains round the Workshop, the Armory, the
+  Gunsmith and the pumps.
+- **Litter** (`junk`): cans, paper, bottles, rags, boxes, bones. A little is dropped each day
+  (one bit for every six people), and idle people pick it up now and then, so a busy base gets
+  messy and a quiet one stays tidy. At most 40 bits.
+- **Marks** (`marks`): blood where anything fell in a fight at the fence, red at first, drying
+  brown, gone in 6 days; drag marks where the bodies were hauled out toward the fence (4 days);
+  scorch where something burned (14 days).
+- **Buildings age:** each remembers when it was finished (`builtAt`). For 2 days it's bare, with
+  no junk round it; then the junk piles up; after 5 days a board with its name painted on it
+  leans by the door (BUNKS, EAT, TOOLS, DOC, BAR, GYM, AMMO, GUNS, WOOD, RADIO). Buildings from
+  older saves count as long lived in.
+- **The sandbox** can now let a day or a week go by with the game's own rules, start a fight, and
+  make every building new, to watch all of this happen.
+- **Shadows:** the side fence pieces don't cast sun shadows (their picture is mostly ground,
+  so the shadow came out as long streaks).
+- **Tests:** the type check, and the bot over 30 days at each site: all three lived to day 30.
+  In those games paths wore in on 60 to 110 tiles, and litter built up.
 
 ### 14.8 Your people become a faction (step 16)
 

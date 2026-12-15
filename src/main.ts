@@ -41,6 +41,7 @@ import { drawZone, resetZoneArt } from './render-zone';
 import { CLAIM_COST, cityZone, the, travelHours, zoneDef } from './city';
 import { NOTES } from './story';
 import { CityFit, cityFit, cityZoneAt, drawCity } from './render-city';
+import { bury } from './history';
 
 type Mode =
   | { kind: 'none' }
@@ -735,6 +736,7 @@ function endFight(): void {
     }
   }
   const lost = new Set(z.fallen.map((f) => f.sid));
+  for (const f of z.fallen) bury(s, f.name);
   // Losing people hurts everyone, and those who saw it most
   if (lost.size) {
     moraleAll(s, WB.FRIEND_FELL * lost.size);

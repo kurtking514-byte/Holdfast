@@ -62,7 +62,7 @@ export const RED = '#8e2a20';
 export type Sheet = { base: string; light: string; dark: string };
 
 /** A small drawing kit over a new canvas of W by H, with its own seeded randomness. */
-export function kit(W: number, H: number, name: string) {
+export function kit(W: number, H: number, name: string, bare = false) {
   const [c, x] = canvasOf(W, H);
   const r = seeded([...name].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7));
   const ri = (a: number, b: number) => a + Math.floor(r() * (b - a + 1));
@@ -161,36 +161,42 @@ export function kit(W: number, H: number, name: string) {
 
   // ----- Junk round the walls -----
   const crate = (x0: number, y0: number, col = '#6a5236') => {
+    if (bare) return; // just built: nothing has piled up round it yet
     box(x0, y0, 8, 7, col);
     px('rgba(255,240,210,0.12)', x0 + 1, y0 + 1, 6, 1);
     px('rgba(16,12,8,0.5)', x0 + 1, y0 + 3, 6, 1);
     px('rgba(16,12,8,0.4)', x0 + 4, y0 + 1, 1, 5);
   };
   const bucket = (x0: number, y0: number) => {
+    if (bare) return; // just built: nothing has piled up round it yet
     px(OUT, x0, y0, 5, 5);
     px('#5e625e', x0 + 1, y0 + 1, 3, 3);
     px('#2a2a28', x0 + 1, y0 + 1, 3, 1);
     px('rgba(122,62,28,0.6)', x0 + 1, y0 + 3, 1, 1);
   };
   const tyre = (x0: number, y0: number) => {
+    if (bare) return; // just built: nothing has piled up round it yet
     px(OUT, x0, y0 + 1, 9, 4);
     px('#2a2826', x0 + 1, y0 + 2, 7, 2);
     px('#3a3835', x0 + 1, y0, 7, 1);
     px('#121110', x0 + 3, y0 + 2, 3, 1);
   };
   const sack = (x0: number, y0: number, col = '#7a6a4a') => {
+    if (bare) return; // just built: nothing has piled up round it yet
     px(OUT, x0, y0 + 1, 7, 5);
     px(col, x0 + 1, y0 + 2, 5, 3);
     px(col, x0 + 2, y0, 3, 2);
     px('rgba(16,12,8,0.4)', x0 + 1, y0 + 4, 5, 1);
   };
   const cans = (x0: number, y0: number) => {
+    if (bare) return; // just built: nothing has piled up round it yet
     for (let i = 0; i < 3; i++) {
       px(OUT, x0 + i * 3, y0 + (i % 2), 2, 3);
       px(i === 1 ? '#7a5a3a' : '#8a8a80', x0 + i * 3, y0 + (i % 2), 1, 2);
     }
   };
   const chair = (x0: number, y0: number) => {
+    if (bare) return; // just built: nothing has piled up round it yet
     // A broken chair on its side
     px(OUT, x0, y0 + 2, 8, 2);
     px('#5a4632', x0 + 1, y0 + 2, 6, 1);
@@ -709,9 +715,9 @@ const DRAW: Record<HouseId, (k: Kit) => void> = {
   shelter, kitchen, workshop, clinic, commons, training, armory, gunsmith, woodshed, radio, tower,
 };
 
-/** Draws one of the base's buildings, in its own look. */
-export function makeHouse(id: HouseId): HTMLCanvasElement {
-  const k = kit(SIZES[id].w, SIZES[id].h, id);
+/** Draws one of the base's buildings, in its own look; bare: just built, before any junk piles up round it. */
+export function makeHouse(id: HouseId, bare = false): HTMLCanvasElement {
+  const k = kit(SIZES[id].w, SIZES[id].h, id, bare);
   DRAW[id](k);
   return k.c;
 }

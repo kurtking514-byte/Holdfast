@@ -23,6 +23,7 @@ import { hearGuns } from './director';
 import { hearerHome } from './hum';
 import { PLANT, plantOn } from './plant';
 import { choirBells } from './pasts';
+import { bury, fightMarks } from './history';
 
 type Log = (msg: string) => void;
 
@@ -446,6 +447,12 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
     else if (g.patch < was) report.bashed++;
   }
   burnedAtBase(s, z, report, log);
+  // The marks it leaves: blood where they fell, scorch where it burned (history.ts)
+  fightMarks(
+    s,
+    z.corpses.map((c) => ({ x: c.x - EDGE, y: c.y - EDGE })),
+    [...z.burnt.keys()].map((i) => ({ x: (i % z.w) - EDGE, y: Math.floor(i / z.w) - EDGE })),
+  );
   // Stretches of fence pushed down: new gaps, as with the ones that burned
   for (let k = 0; k < MAP_SIZE; k++) {
     for (const [x, y] of [[k, 0], [k, MAP_SIZE - 1], [0, k], [MAP_SIZE - 1, k]]) {
@@ -526,6 +533,7 @@ export function fightersHome(s: GameState, z: ZoneState, log: Log): void {
     }
   }
   const lost = new Set(z.fallen.map((f) => f.sid));
+  for (const f of z.fallen) bury(s, f.name);
   if (lost.size) {
     moraleAll(s, W.FRIEND_FELL * lost.size);
     for (const f of z.squad) {
