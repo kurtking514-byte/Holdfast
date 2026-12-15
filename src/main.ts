@@ -47,6 +47,7 @@ import { NOTES } from './story';
 import { snap } from './fog';
 import { buyCharge } from './quarry';
 import { borrow, repay } from './loans';
+import { handOver, stepIn } from './kindled';
 import { guardLost, hireGuards, joinCharter, leaveCharter } from './charter';
 import { stealPick } from './steal';
 import { type Entrant, drugFighter, enterGames, gamesHtml, placeBet, resolveGames } from './games';
@@ -413,6 +414,14 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   borrow: (el) => {
     borrow(s, el.dataset.res as ResourceId, toast);
+    saveNow();
+  },
+  split: (el) => {
+    stepIn(s, el.dataset.how as 'choir' | 'preacher' | 'talk', toast);
+    saveNow();
+  },
+  'hand-over': (el) => {
+    handOver(s, Number(el.dataset.id), toast);
     saveNow();
   },
   'charter-join': () => {
@@ -852,6 +861,7 @@ function startFight(): void {
   });
   z.bell = !!s.bell; // the Choir's hand bell goes with the squad
   z.charges = s.charges ?? 0; // quarry charges go with the squad (step 18a)
+  if (s.firebombs) z.fireCost = 2;
   s.charges = 0;
   z.chief = s.leader; // your leader, if they went
   z.nerve = lean(s).nerve;

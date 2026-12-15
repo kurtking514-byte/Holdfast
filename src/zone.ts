@@ -125,6 +125,7 @@ export interface Fx {
 export interface Corpse { x: number; y: number; zombie: boolean; kind?: UndeadKind; skill?: SkillId; look?: Look; flip: boolean }
 
 export interface ZoneState {
+  fireCost?: number; // wood a fire takes: less with the Kindled's firebombs (step 20b)
   def: ZoneDef;
   w: number;
   h: number;
@@ -1563,12 +1564,12 @@ function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
       return;
     }
     if (!o.started) {
-      if (z.wood < Z.FIRE_COST) {
+      if (z.wood < (z.fireCost ?? Z.FIRE_COST)) {
         z.log.push('Not enough wood to light a fire.');
         f.order = null;
         return;
       }
-      z.wood -= Z.FIRE_COST;
+      z.wood -= z.fireCost ?? Z.FIRE_COST;
       o.started = true;
     }
     f.work += dt;
@@ -2082,7 +2083,7 @@ export function tapZone(z: ZoneState, x: number, y: number, barricade: boolean, 
     const t = tileAt(z, tx, ty);
     if (t === 'E' || (!GROUND.has(t) && !flammable(z, i))) return 'Fire goes on open ground, a barricade, a fence, a tree or a nest.';
     if (z.fires.has(i)) return 'That is already burning.';
-    if (z.wood < Z.FIRE_COST) return `A fire needs ${Z.FIRE_COST} wood. You have ${z.wood}.`;
+    if (z.wood < (z.fireCost ?? Z.FIRE_COST)) return `A fire needs ${z.fireCost ?? Z.FIRE_COST} wood. You have ${z.wood}.`;
     give(closest(picked, tx + 0.5, ty + 0.5), { kind: 'fire', x: tx, y: ty });
     return null;
   }

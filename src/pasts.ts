@@ -63,6 +63,12 @@ const WHO: Record<FactionId, { title: string; text: string; keep: string; give: 
     keep: 'Keep them: you know who owes the Ledger, and you read the books yourself. The Ledger will send collectors for them.',
     give: 'Hand them back: the Ledger forgive what you owe them, and are grateful.',
   },
+  kindled: {
+    title: 'A torchbearer who hears it now',
+    text: '{name}, in a soot-black robe with the red cord torn off, is at your gate with their hands over their ears. "I burned eleven of them. Eleven. And now I hear it too. They\'ll burn me the way I burned them."',
+    keep: 'Keep them: they hear the Hum, and they know how the Kindled make their firebombs. The Kindled will come for them.',
+    give: 'Hand them back: the Kindled burn them in the street, and like you for it. Everyone hears what you did.',
+  },
 };
 
 /** What drives someone out of each faction now. */
@@ -74,7 +80,8 @@ function driven(s: GameState, id: FactionId): boolean {
     case 'choir': return f.hungry > 0 || !!f.cold || recent(f.humLost);
     case 'mercy': return (f.hum?.length ?? 0) > 0; // someone in Ward 3 gets out
     case 'grid': return plantDone(s) >= 0.4 && !f.plantOn; // close enough to scare the one who knows
-    case 'ledger': return f.hungry > 0 || f.stock.food < f.people * 10; // the scrip crashes when the storehouse runs low
+    case 'ledger': return f.hungry > 0 || f.stock.food < f.people * 10;
+    case 'kindled': return (f.hum?.length ?? 0) > 0 || (f.beaten !== undefined && s.time - f.beaten < 72); // one of their own hears it, or they lost a fight // the scrip crashes when the storehouse runs low
   }
 }
 
@@ -196,6 +203,10 @@ export function answerPast(s: GameState, choice: number, log: Log): void {
         }
         break;
       }
+      case 'kindled':
+        log(`${d.icon} The Kindled took ${v.name} into the street and lit the fire. You could see the smoke from the gate.`);
+        moraleAll(s, -6);
+        break;
       case 'ledger':
         s.debts = [];
         s.res.food += 20;
@@ -233,6 +244,12 @@ export function answerPast(s: GameState, choice: number, log: Log): void {
     case 'grid':
       s.engineer = 'kept';
       log('⚡ Without their engineer, the Grid will be slow with the plant.');
+      break;
+    case 'kindled':
+      v.hum = 0; // they hear it: it's only just begun
+      s.firebombs = true;
+      log('🔥 They show you how the Kindled make firebombs: fires in a fight take less wood and burn hotter.');
+      if (f.met) raid(s, 'kindled', log); // the Kindled come for what's theirs to burn
       break;
     case 'ledger':
       s.books = true;

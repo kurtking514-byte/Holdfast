@@ -53,6 +53,7 @@ const NAMES: Record<FactionId, string[]> = {
   mercy: ['Orderly Kask', 'Big Martha', 'Orderly Dunne', 'Nurse Bram'],
   grid: ['Wrench Molloy', 'Sparks Ortega', 'Big Lineman', 'Hattie Volk'],
   ledger: ['Guard Pruitt', 'Mr. Haskell\'s man', 'Doorman Oakes', 'Collector Brandt'],
+  kindled: ['Brother Ash', 'Sister Cinder', 'The Torchbearer', 'Deacon Vane'],
 };
 
 /** Each faction sends its toughest: a Grid mechanic with a wrench, a Choir zealot who won't stay down, Mercy's biggest orderly. */

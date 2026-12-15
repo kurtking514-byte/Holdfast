@@ -180,6 +180,7 @@ const HOW: Record<FactionId, string> = {
   tollmen: 'The Tollmen throw them out.',
   grid: 'The Grid keeps them working, and doesn\'t talk about it.',
   ledger: 'The Ledger sell them to Mercy Ward for medicine. Business is business.',
+  kindled: 'The Kindled burn them. They call it mercy.',
 };
 
 /** Once a day, at midnight: last night's Hum in every faction's home. */

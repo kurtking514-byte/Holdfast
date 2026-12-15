@@ -1256,6 +1256,7 @@ We build in small slices so there's always something you can play and test.
    - *19d done: hired guards and the Charter. Step 19 is done.*
    - *20a done: factions that fall, their empty homes, survivors scattering, and starting over
      under a new name.*
+   - *20b done: the Kindled: the Choir's split, its signs, stepping in, and the Kindled as a faction.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3723,6 +3724,35 @@ starting over, or a camp that has grown (14.14). The city is never empty for lon
   "a small group has moved into the Sleep Clinic".
 - **Not done here:** a group that started over can't yet grow back into a new faction beyond its
   numbers; the pool of seven and new groups filling gaps come in 20c.
+
+**Built (step 20b).**
+- **Whether it happens:** half of games can have a split. From day 12, while the Choir have 10 or
+  more people and are hurting (two or more hearing the Hum, one lost to it in the last 10 days,
+  hungry in winter, or beaten in the last 5 days), there's a 15% chance a day that it starts.
+- **The signs** (in the news, days 0, 3, 6 and 8): shouting at the church, the preacher saying
+  hearers must burn, a Choir hearer found burned, frightened Choir people on the road. It breaks
+  on day 10.
+- **Stepping in** (on the Choir's page while it brews): back the Choir (25 food, 10 ammo: only a
+  sixth leave, quietly, and the Kindled hate you), back the preacher (15 ammo, 15 wood: nearly
+  half leave, the Choir hate you, the Kindled like you, a dark mark on your name), or talk them
+  down (the Choir must be Friendly or Allied, and your leader or someone who left the Choir for
+  you must be home: no split, and it can't brew again for 30 days).
+- **Too late:** left alone, it breaks with a fire at the church (it stays burned on the map), 2 to
+  5 dead between them, and a third of the Choir leave.
+- **The Kindled** (🔥, soot-black hooded robes with a red cord) take a share of the Choir's
+  stores and the nearest empty livable place to the church, and post guards there. They are bitter
+  enemies of the Choir and Mercy Ward and cool on the Ledger, so the usual wars follow. If they
+  beat the Choir and the Choir fall, they move into the church.
+- **What they do:** burn the Hollows' nests near home with the wood they hoard; once a week, if
+  you keep people who hear the Hum, they paint a soot cross on your gate and like you less. On
+  their page you can hand a hearer over to be burned: they like you a lot more, the Choir and
+  Mercy Ward less, everyone at your base is shaken, and the roads hear of it.
+- **Everywhere else:** trades (fuel above all), requests for wood, keen to attack (0.9), a
+  defector who couldn't burn a nine-year-old, fight-night fighters, and a stranger with a past: a
+  torchbearer who hears it now. Keep them and they hear the Hum, they show you firebombs (fires in
+  a fight take 2 wood, not 3) and the Kindled come for them; hand them back and they're burned in
+  the street.
+- People who left a faction to join you now remember which one (used for talking the Choir down).
 
 ### 14.13 Key people, gangs, lone wolves and bounties (step 21)
 

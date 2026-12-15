@@ -27,7 +27,7 @@ export interface Look {
 }
 
 /** Faction uniforms: Tollmen scrap armour, Choir robes, Mercy Ward scrubs, Grid hi-vis and hard hats. */
-export type Outfit = 'scrap' | 'robe' | 'scrubs' | 'hivis' | 'suit';
+export type Outfit = 'scrap' | 'robe' | 'scrubs' | 'hivis' | 'suit' | 'ash';
 
 /** A member of a faction: their own face and build, in the faction's uniform. */
 export function factionLook(outfit: Outfit, rnd: () => number = Math.random): Look {
@@ -38,7 +38,7 @@ export function factionLook(outfit: Outfit, rnd: () => number = Math.random): Lo
     l.hair = pick([0, 5, 8, 4]); // buzz, mohawk, bandana, bald
     l.face = pick([4, 7, 2, 5]);
     l.weapon = pick<Melee>(['pipe', 'crowbar', 'bat']);
-  } else if (outfit === 'robe') {
+  } else if (outfit === 'robe' || outfit === 'ash') {
     l.hair = pick([0, 1, 2, 3, 4]); // no hats under the hood
     l.face = pick([0, 1, 6]);
     l.weapon = 'knife';
@@ -281,6 +281,7 @@ function paletteOf(l: Look, skill: SkillId, band?: string): Palette {
   if (p.body === 'scrubs') Object.assign(p, { top: 'jacket', torso: '#3f8a82', topCol: '#3f8a82', sleeve: '#3f8a82', pants: '#3a7a72', under: '#3f8a82' });
   // Uniforms replace the everyday clothes
   if (l.outfit === 'scrap') Object.assign(p, { top: 'vest', torso: '#5e5446', topCol: '#7a6a54', sleeve: '#4a4038', pants: '#3a3530' });
+  if (l.outfit === 'ash') Object.assign(p, { top: 'hoodie', torso: '#3a3430', topCol: '#3a3430', sleeve: '#3a3430', pants: '#2e2a26', under: '#3a3430' }); // Choir robes, blackened with soot
   if (l.outfit === 'robe') Object.assign(p, { top: 'hoodie', torso: '#77766c', topCol: '#77766c', sleeve: '#77766c', pants: '#6a695f', under: '#77766c' });
   if (l.outfit === 'scrubs') Object.assign(p, { top: 'jacket', torso: '#3f8a82', topCol: '#3f8a82', sleeve: '#3f8a82', pants: '#3a7a72', under: '#3f8a82' });
   if (l.outfit === 'suit') Object.assign(p, { top: 'jacket', torso: '#3c3e44', topCol: '#3c3e44', sleeve: '#3c3e44', pants: '#2a2b30', under: '#d0ccc0' });
@@ -353,7 +354,7 @@ function headOf(dir: Dir, p: Palette): Px {
     if (dir === 'side') { set(8, 6, torso); set(9, 5, torso); }
   }
   // Uniform details on the head
-  if (p.outfit === 'robe') {
+  if (p.outfit === 'robe' || p.outfit === 'ash') {
     // The hood is up: it covers the hair
     const hood = shade(torso, 0.9);
     for (let y = 1; y <= 5; y++) for (let x = 0; x < 14; x++) if (g[y][x] === p.hair || (y <= 2 && g[y][x] === skin)) set(x, y, hood);
@@ -422,6 +423,7 @@ function torsoOf(dir: Dir, p: Palette, build: number): Px {
   if (p.outfit === 'suit') for (let x = x0; x <= x1; x++) if (isT(x, 1) && (x === x0 || x === x1)) set(x, 1, '#8c8c88'); // grey armbands
   if (p.outfit === 'hivis') for (const y of [2, 3]) for (let x = x0; x <= x1; x++) if (isT(x, y) && y === 2) set(x, y, '#ece27a');
   if (p.outfit === 'robe') for (let x = x0; x <= x1; x++) if (isT(x, 4)) set(x, 4, '#b8a070'); // a rope belt
+  if (p.outfit === 'ash') for (let x = x0; x <= x1; x++) if (isT(x, 4)) set(x, 4, '#c04a20'); // a red cord where the rope was
   if (p.outfit === 'scrubs' && dir === 'down') { set(6, 0, p.skin); set(7, 0, p.skin); }
   // Gear on the body
   if (p.body === 'policevest') for (let x = x0; x <= x1; x++) if (isT(x, 1) && (dir === 'up' || x % 2)) set(x, 1, '#c8c49a');

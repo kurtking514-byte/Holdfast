@@ -4,6 +4,7 @@ import { GAMES, gamesDay, resolveGames } from './games';
 import { marketMorning, scripDay } from './market';
 import { debtsDay } from './loans';
 import { charterDay, hiredHome } from './charter';
+import { kindledDay, splitDay } from './kindled';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -272,6 +273,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
     scripDay(s, log);
     debtsDay(s, log); // the Ledger's collectors (loans.ts)
     charterDay(s, log);
+    splitDay(s, log); // the Choir may split, and the Kindled walk out (kindled.ts)
+    kindledDay(s, log);
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);

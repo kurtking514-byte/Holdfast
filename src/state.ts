@@ -1,5 +1,6 @@
 // The game's saved state, plus small helpers to ask questions about it.
 
+import type { Split } from './kindled';
 import type { Stranger } from './strangers';
 import {
   BUILDINGS, BuildingId, CHOP_HOURS, CLEAR_HOURS, Cost, MAP_SIZE, OLD_MAP_SIZE, ResourceId, SITES, SiteDef, SiteId, SkillId, START_HOUR,
@@ -73,6 +74,7 @@ export interface Survivor {
   humTurn?: number; // the game hour tonight when it takes them
   humSlow?: boolean; // Mercy Ward's runaway patient: their clock runs at half speed (pasts.ts)
   came?: 'kind' | 'cold' | 'feared'; // came because of what they'd heard of you (reputation.ts)
+  from?: FactionId; // the faction they left to join you (step 20b)
   spy?: FactionId; // secretly works for this faction: never shown (spies.ts)
   turned?: boolean; // a caught spy fed false word: they send it tonight (spies.ts)
 }
@@ -191,6 +193,9 @@ export interface GameState {
   owedWork?: { id: number; until: number }; // someone working a debt off at the Town Hall (loans.ts)
   charter?: { since: number; paid: number }; // under the Ledger's Charter: paid on this day (charter.ts)
   charterLeft?: number; // when you last left it
+  firebombs?: boolean; // the Kindled's runaway showed you how they make firebombs (pasts.ts, step 20b)
+  split?: Split;
+  splitFated?: boolean; // this game, the Choir may split (kindled.ts) // the Choir splitting, or split (kindled.ts, step 20b)
   books?: boolean; // you kept the Ledger's old account books (pasts.ts, step 19a)
   debts?: { res: ResourceId; owed: number; due: number }[]; // what you owe the Ledger (step 19c)
   games?: Games; // fight night at the quarry, once a season (step 18c)

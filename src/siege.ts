@@ -370,6 +370,7 @@ export function startAttack(s: GameState, log?: Log): ZoneState {
   const z = makeZone(def, team, materials, { ...attackMemory(s, def, fightWeather(s)), wood });
   z.bell = !!s.bell;
   z.charges = s.charges ?? 0; // quarry charges (step 18a)
+  if (s.firebombs) z.fireCost = 2;
   s.charges = 0;
   z.chief = s.leader;
   z.nerve = lean(s).nerve;
