@@ -12,6 +12,7 @@ import { W, moraleAll } from './wellbeing';
 import { isCalm } from './hollows';
 import { deed, newcomer, walkInMult, walkInSkill } from './reputation';
 import { maybePlant } from './spies';
+import { toldTheWay } from './fog';
 
 type Log = (msg: string) => void;
 
@@ -52,6 +53,7 @@ export function strangersTick(s: GameState, dt: number, log: Log): void {
     s.survivors.push(v);
     moraleAll(s, W.JOINED);
     log(`🚶 ${who(v)} ${how} and asked to stay.${why} There was a bed, so they're in.`);
+    toldTheWay(s, v.name, log);
   } else s.stranger = { v, how }; // they wait at the gate for an answer
 }
 
@@ -75,6 +77,7 @@ export function answerStranger(s: GameState, take: boolean, log: Log): void {
     s.survivors.push(st.v);
     moraleAll(s, W.JOINED);
     log(totalBeds(s) >= s.survivors.length ? `🚶 ${st.v.name} is in.` : `🚶 ${st.v.name} is in. They sleep on the floor until there's a bed. A Shelter adds 3.`);
+    toldTheWay(s, st.v.name, log);
     if (st.hum) deed(s, `You took in ${st.v.name}, who hears the Hum, when the Tollmen threw them out.`, 6);
     else deed(s, `You took in ${st.v.name} with no bed to give them.`, 4);
   } else {

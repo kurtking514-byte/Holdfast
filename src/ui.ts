@@ -39,6 +39,7 @@ import { nestText, nestsText } from './nests';
 import { stashAt } from './talk';
 import { nameText } from './reputation';
 import { SPY, caughtChance, mySpyAt, radioBuilt, spyCaseChoices, spyCaseText, spyCaseTitle, spyTargets } from './spies';
+import { seenAgo, shown } from './fog';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
 
@@ -514,18 +515,20 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const homeIdle = s.survivors.filter((v) => !v.away);
   const there = s.trip && s.trip.zone === z.id;
   let state: string;
-  const holder = r.holder as FactionId | null | undefined;
+  const ago = seenAgo(s, z);
+  const v = shown(s, z); // what you last saw there: it may be out of date (fog.ts)
+  const holder = v.holder as FactionId | null | undefined;
   const knownHolder = holder && s.factions[holder].met;
   if (holder) state = knownHolder
     ? `<p>${FACTIONS[holder].icon} <b>Held by ${nameIn(holder)}</b> (${moodBadge(s.factions[holder].score)}). They cleared out the Hollows and moved in${r.guards ? `: ${r.guards < 3 ? 'only a couple of them' : r.guards < 5 ? 'three or four of them' : 'five or more of them'} keep watch` : ''}. You can't claim it while they hold it.</p>`
     : '<p>⚑ <b>Someone is here.</b> The Hollows are gone, and somebody has barricaded the doors. Scout it to see who.</p>';
   else if (r.claimed) state = `<p class="good">⚑ Claimed. Sends home ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''}</p>`;
-  else if (r.undead === 0) state = `<p class="good">✓ Cleared. No undead left, for now.</p>`;
-  else if (r.scouted) state = `<p>⚠ Danger ${skulls(z.danger)} · <b>${r.undead}</b> undead inside<br>🎒 ${LOOT_TEXT[z.loot]}</p>`;
+  else if (v.undead === 0) state = `<p class="good">✓ Cleared. No undead left, for now.</p>`;
+  else if (r.scouted) state = `<p>⚠ Danger ${skulls(z.danger)} · <b>${v.undead}</b> undead inside<br>🎒 ${LOOT_TEXT[z.loot]}</p>`;
   else state = `<p>⚠ Danger: ? <small class="hint">(not scouted)</small><br>🎒 Might hold: ${z.guess}</p>`;
   const searched = r.searched.length ? `<p class="hint">${r.searched.length} crates and shelves already searched.</p>` : '';
-  const kinds = r.undead > 0 ? newKindsText(Math.floor(s.time / 24) + 1, z.danger) : '';
-  const learned = r.undead > 0 && !holder ? expectText(s, isNight(s.time + hours)) : '';
+  const kinds = v.undead > 0 ? newKindsText(Math.floor(s.time / 24) + 1, z.danger) : '';
+  const learned = v.undead > 0 && !holder ? expectText(s, isNight(s.time + hours)) : '';
   const noisy = noiseText(s, z.id);
   const coming = hordeHereText(s, z.id);
   const nest = nestText(s, z.id);
@@ -534,22 +537,23 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const watch = fire + (nest ? `<p class="bad">☣ ${nest}</p>` : '') + (coming ? `<p class="bad">🧟 ${coming}</p>` : '') + (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '')
     + (noisy && !r.claimed ? `<p class="hint warn">🔊 ${noisy}</p>` : '')
     + (z.woods && (r.scouted || r.claimed) ? `<p class="hint">🌲 ${woodsText(s)} Everyone cuts here, the factions too.</p>` : '');
-  const claimRow = !r.claimed && !holder && r.undead === 0 && r.nest
+  const claimRow = !r.claimed && !holder && v.undead === 0 && (v.nest || r.nest)
     ? '<p class="hint">The nest is still here. Burn it before you can claim the place, or the Hollows will be back by morning.</p>'
-    : !r.claimed && !holder && r.undead === 0
+    : !r.claimed && !holder && v.undead === 0
     ? `<p class="hint">Claim it to get ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''} Unclaimed zones fill up with undead again.</p>
        <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🔩)</button></div>`
     : '';
   const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>`
     : s.quiet ? '<p class="hint">🤫 The base is keeping quiet: nobody goes out. Light the fires again to send a trip.</p>'
     : holder ? `<p class="hint">⚔ They will fight back from cover, and their gunfire draws Hollows. If they see you, ${knownHolder ? nameIn(holder) : 'whoever they are'} will hate you for it. Drive them all out or down, and the zone is free to claim.</p>` : '';
-  const canScout = holder ? !knownHolder : !r.scouted && r.undead > 0;
+  const canScout = holder ? !knownHolder : !r.scouted && v.undead > 0;
   const cut = burningWoods(s, z.id);
   const scoutOk = !busy && !s.quiet && !cut && canScout && homeIdle.length > 0;
-  const squadOk = !busy && !s.quiet && !cut && homeIdle.length > 0 && (!r.claimed || r.undead > 0 || !!holder || !!r.nest);
+  const squadOk = !busy && !s.quiet && !cut && homeIdle.length > 0 && (!r.claimed || v.undead > 0 || !!holder || !!(v.nest || r.nest));
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
     ${state}${searched}${watch}
+    ${ago ? `<p class="hint">👁 What you know of it was ${ago}. It may have changed since.</p>` : ''}
     <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.${routeText(s, z)}</p>
     ${claimRow}${why}${r.claimed ? '' : lureHint(s)}
     <div class="row">

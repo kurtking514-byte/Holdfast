@@ -1230,6 +1230,9 @@ We build in small slices so there's always something you can play and test.
    - *17a done: the map is about twice as big, with the north past the river and outskirts round
      the town, six new places to loot, the river crossings (the highway bridge, the rail bridge
      girders and the weir) for trips and hordes, and drag, pinch and wheel to move round it.*
+   - *17b done: fog of war. You start knowing what you see from your fence and the skyline; trips,
+     scouts, the Watchtower, sketched maps in notes, newcomers and friendly factions fill it in, and
+     what you saw can be out of date.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3171,6 +3174,31 @@ attacks a game. Trip times from the Farmstead: the Motel 12 hours by the girders
 by the weir, the Truck Stop and Lake Cabins 17. With the Tollmen Hostile and rain falling,
 everything over the river goes by the girders (the Sawmill: 13 hours). Hordes sent from the
 north at each site always crossed by the bridge or the weir and reached the base in 2 to 5 days.
+
+**Built (step 17b).** The fog of war:
+
+- **What you know at the start:** what you can see from your fence (3.2 cells round the base, 4.6
+  with someone up the Watchtower), and the skyline: the church steeple, the hospital, the plant's
+  cooling tower and the radio mast always show, as places you haven't scouted. Everything else is
+  dark. From the Farmstead that's Maple Row and the Outdoor Store; from the Warehouse the Hardware
+  Store and the Mall; from the Gas Station the Mall, the Scrapyard and the Tollmen's bridge.
+- **How it fills in:** a trip lights the road as it walks (1.1 cells either side, a scout 1.7) and
+  the place it went to; sketched maps on the back of eight of the notes show a far place (the Truck
+  Stop, Lake Cabins, Hollins Farm, the Sawmill, the Motel); a newcomer tells you the way they came
+  (6 times in 10: one of the nearest places you haven't seen); someone who lets slip a stash tells
+  you the way; and a faction that turns Friendly shows you its home and the zones it holds, once.
+  Places in the fog aren't on the map and can't be tapped.
+- **Out of date:** the map shows each place as you last saw it (who held it, how many Hollows, a
+  nest) unless it's in sight of the base or a trip right now, and the panel says how long ago that
+  was. Send people to claim a place the Hollows have come back to, or someone has moved into, and
+  they come straight back with the boards and the news.
+- **Old saves:** the old 12 × 12 town is known, as it was when the save was made; the north and the
+  outskirts are in the fog.
+- **The sandbox** has a City map view, a Fog button (a new game's fog, or the whole map) and a trip
+  out that lights up the map as it goes.
+
+**First test** (the bot, 30 days at the Farmstead): no errors; 9 places came onto the map from
+newcomers and a stash, none twice.
 
 ### 14.10 The quarry crew and the Pit (step 18)
 

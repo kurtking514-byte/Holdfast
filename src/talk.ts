@@ -9,6 +9,7 @@
 // lately is kept in memory; what must last (lines that come once a game, the Journal's lines,
 // the stash) is in the save.
 
+import { TOLD_SEE, reveal } from './fog';
 import type { ResourceId } from './data';
 import { GameState, Survivor, home, isBedtime } from './state';
 import { birthdayWho, heardFrom, hollowsNear, lifeOf } from './life';
@@ -394,6 +395,8 @@ function say(s: GameState, l: Line, me: Survivor, c: Ctx, people: Survivor[], lo
   if (l.stash) {
     const d = STASHES[l.stash];
     s.stash = { id: l.stash, zone: d.zone, who: me.name };
+    const sz = cityZone(d.zone);
+    if (sz) reveal(s, sz, TOLD_SEE); // they tell you the way
     log(`🗺 ${me.name} let slip where something good was hidden: ${d.where}, at ${the(cityZone(d.zone)!.name)}. It's on the map.`);
   }
   return t;

@@ -23,6 +23,7 @@ import type { Heard, Stash } from './talk';
 import type { Rep } from './reputation';
 import type { FactionSpy, MySpy, SpyCase } from './spies';
 import { Draft, Group, defaultGroup, leaderFrom, setLeader } from './group';
+import { fogForOldSave, newFog } from './fog';
 
 export interface Building {
   id: number;
@@ -179,6 +180,9 @@ export interface GameState {
   mourn?: number; // the game hour the mourning ends
   tested?: number; // the game hour the factions stop testing a new leader
   testRaid?: FactionId; // a faction coming to test the new leader tonight
+  // The fog on the city map (fog.ts, step 17b):
+  fog?: string; // one letter per fog square, row by row: '1' known, '0' not yet (missing: a save from before the fog)
+  shown?: FactionId[]; // factions that have shown you their part of town
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -308,6 +312,7 @@ export function newGame(siteId: SiteId = 'farmstead', draft?: Draft): GameState 
     gear: [],
   };
   fillCity(s);
+  newFog(s);
   const { w, h } = site.hq;
   const hx = Math.floor((MAP_SIZE - w) / 2);
   const hy = Math.floor((MAP_SIZE - h) / 2);
@@ -541,6 +546,7 @@ export function loadGame(): GameState | null {
       }
       if (!game.trip) for (const v of game.survivors) v.away = false;
       fillCity(game);
+      if (!game.fog) fogForOldSave(game); // saves from before the fog (step 17b)
     }
     return game;
   } catch {

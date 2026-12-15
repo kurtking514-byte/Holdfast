@@ -1,5 +1,6 @@
 // The simulation: everything that happens as game time passes.
 
+import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
   BUILDINGS, BuildingDef, CONCRETE_FARM_MULT, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
   HUNGRY_MULT, THIRSTY_MULT, THIRST_LEAVE_HOURS, HUNGER_WEAK_HOURS, HUNGER_LEAVE_EVERY, THIRST_WEAK_HOURS, THIRST_LEAVE_EVERY, NEED_RECOVER, WATER_PER_SURVIVOR_HOUR, WATER_STORE, STORM_RAIN, MAP_SIZE, RADIO_HOURS, RADIO_EASY_UP_TO, FOOD_KEEP_DAYS, FOOD_SPOIL_PER_DAY, ResourceId, SITE_BUILDERS, SKILLS, SKILL_BONUS, WALK_SPEED, WATCH_HOURS, WATCH_RANGE,
@@ -266,8 +267,10 @@ export function tick(s: GameState, dt: number, log: Log): void {
     plantDay(s, log);
     pastsDay(s, Math.floor(s.time / 24));
     directorDay(s, log);
+    friendsShow(s, log); // factions that trust you show you their part of town
   }
   travel(s, dt, log);
+  if (Math.floor(s.time) !== Math.floor(s.time - dt)) fogTick(s); // the base looks out, the road is seen (fog.ts)
   hordesTick(s, dt, log);
 
   // Claimed zones send their share home, a little every hour
@@ -525,6 +528,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
         moraleAll(s, W.JOINED);
         s.survivors.push(v);
         log(`${v.name} (${SKILLS[v.skill].name}, ${TRAITS[v.trait].name.toLowerCase()}) heard your radio and joined!${why}`);
+        toldTheWay(s, v.name, log);
       }
     } else if (!s.bedWarned) {
       s.bedWarned = true;
@@ -676,7 +680,10 @@ function travel(s: GameState, dt: number, log: Log): void {
     for (const v of people) v.away = false;
     homecoming(s, t.ids);
     for (const k of Object.keys(t.carry) as ResourceId[]) s.res[k] += t.carry[k];
-    for (const id of t.notes) if (!s.notes.includes(id)) s.notes.push(id);
+    for (const id of t.notes) if (!s.notes.includes(id)) {
+      s.notes.push(id);
+      sketchFrom(s, id, log); // a sketched map on the back
+    }
     stashHome(s, t.zone, people.map((p) => p.name), log);
     if (t.gear?.length) {
       s.gear.push(...t.gear);

@@ -16,6 +16,10 @@ import { attackNow } from '../siege';
 import { drawPixel } from '../render-pixel';
 import { Camera, TILE, View, WORLD } from '../view';
 import type { WeatherId } from '../weather';
+import { MapArea, cityFit, clampCity, drawCity, homeCity } from '../render-city';
+import { clearFog, newFog } from '../fog';
+import { zonesFor } from '../city';
+import { tripVia, travelHours } from '../river';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -30,6 +34,9 @@ let weather: WeatherId = 'clear';
 let working = true;
 let running = false;
 let state: GameState;
+let view2: 'base' | 'map' = 'base'; // the base, or the city map (step 17)
+const mapCam: Camera = { x: 0, y: 0, zoom: 0 };
+const mapArea = (): MapArea => ({ W: window.innerWidth, H: window.innerHeight, top: 0, bottom: 0 });
 const jobs = new Map<number, number>(); // the test base's people and the buildings they work in
 const cam: Camera = { x: WORLD / 2, y: WORLD / 2, zoom: 2 };
 const view: View = { selectedBuilding: null, selectedDebris: null, ghost: null };
@@ -123,6 +130,8 @@ function sync(): void {
   $<HTMLButtonElement>('#work').classList.toggle('on', working);
   $<HTMLButtonElement>('#work').disabled = base === 'save';
   $<HTMLButtonElement>('#run').classList.toggle('on', running);
+  for (const b of all('[data-view]')) b.classList.toggle('on', b.dataset.view === view2);
+  $<HTMLButtonElement>('#fog').classList.toggle('on', !!state.fog && state.fog.includes('0'));
   $<HTMLInputElement>('#time').value = String(time);
   const h = Math.floor(time);
   $('#clock').textContent = `${String(h).padStart(2, '0')}:${String(Math.floor((time - h) * 60)).padStart(2, '0')}`;
@@ -138,7 +147,23 @@ for (const b of all('[data-zoom]')) b.onclick = () => { cam.zoom = Math.min(5, M
 $<HTMLInputElement>('#time').oninput = (e) => { time = Number((e.target as HTMLInputElement).value); running = false; sync(); };
 $<HTMLButtonElement>('#run').onclick = () => { running = !running; sync(); };
 $<HTMLButtonElement>('#work').onclick = () => { working = !working; sync(); };
-$<HTMLButtonElement>('#centre').onclick = () => centre();
+$<HTMLButtonElement>('#centre').onclick = () => (view2 === 'map' ? homeCity(mapCam, mapArea()) : centre());
+for (const b of all('[data-view]')) b.onclick = () => { view2 = b.dataset.view as 'base' | 'map'; if (!mapCam.zoom) homeCity(mapCam, mapArea()); sync(); };
+// The fog on the map (step 17b): back to what a new game sees, or the whole map known
+$<HTMLButtonElement>('#fog').onclick = () => { if (state.fog?.includes('0')) clearFog(state); else newFog(state); sync(); };
+// Two people walk to a far place and back, lighting up the map as they go
+$<HTMLButtonElement>('#trip').onclick = () => {
+  if (state.trip) return;
+  const far = zonesFor(state.site).sort(() => Math.random() - 0.5)[0];
+  const ids = state.survivors.slice(0, 2).map((v) => v.id);
+  for (const v of state.survivors) if (ids.includes(v.id)) v.away = true;
+  const leg = travelHours(state, far);
+  state.trip = { kind: 'scout', zone: far.id, ids, phase: 'out', hours: leg * 2, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(state, far)?.id };
+  view2 = 'map';
+  if (!mapCam.zoom) homeCity(mapCam, mapArea());
+  running = true;
+  sync();
+};
 $<HTMLButtonElement>('#day1').onclick = () => pass(1);
 $<HTMLButtonElement>('#day7').onclick = () => pass(7);
 $<HTMLButtonElement>('#fight').onclick = () => {
@@ -243,6 +268,13 @@ let drag: { x: number; y: number } | null = null;
 canvas.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; };
 canvas.onpointermove = (e) => {
   if (!drag) return;
+  if (view2 === 'map') {
+    mapCam.x -= (e.clientX - drag.x) / mapCam.zoom;
+    mapCam.y -= (e.clientY - drag.y) / mapCam.zoom;
+    clampCity(mapCam, mapArea());
+    drag = { x: e.clientX, y: e.clientY };
+    return;
+  }
   const k = Math.max(1, Math.round(cam.zoom * devicePixelRatio)) / devicePixelRatio; // CSS pixels per world pixel
   cam.x -= (e.clientX - drag.x) / k;
   cam.y -= (e.clientY - drag.y) / k;
@@ -251,6 +283,11 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = () => { drag = null; canvas.style.cursor = 'grab'; };
 canvas.onwheel = (e) => {
   e.preventDefault();
+  if (view2 === 'map') {
+    mapCam.zoom *= e.deltaY < 0 ? 1.2 : 1 / 1.2;
+    clampCity(mapCam, mapArea());
+    return;
+  }
   cam.zoom = Math.min(5, Math.max(1, cam.zoom + (e.deltaY < 0 ? 0.5 : -0.5)));
 };
 
@@ -278,7 +315,10 @@ function frame(now: number): void {
     canvas.width = dw;
     canvas.height = dh;
   }
-  if (art) drawPixel(ctx, W, H, state, cam, view, art, dt);
+  if (view2 === 'map') {
+    clampCity(mapCam, mapArea());
+    drawCity(ctx, W, H, state, cityFit(mapCam, mapArea()), now / 1000, null);
+  } else if (art) drawPixel(ctx, W, H, state, cam, view, art, dt);
   requestAnimationFrame(frame);
 }
 

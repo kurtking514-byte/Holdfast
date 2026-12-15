@@ -13,6 +13,7 @@ import { hordeKnown, radioOn, targetPos } from './hordes';
 import { BLOWN, CROSSINGS, DAM, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, RIVER, crossing, northBank, riverYAt } from './geo';
 import { bridgeShut, crossingOpen, hordeStep, riverHigh } from './river';
 import type { Camera } from './view';
+import { FOG_H, FOG_W, known, placeKnown, seenAgo, shown } from './fog';
 
 const CELL = 16; // art pixels per map cell
 const MW = (MAP_X1 - MAP_X0) * CELL;
@@ -227,6 +228,24 @@ function baseMap(s: GameState): HTMLCanvasElement {
   return c;
 }
 
+let fogC: { key: string; c: HTMLCanvasElement } | null = null;
+
+/** The fog as a tiny picture, one pixel per fog square, drawn stretched over the map so it blurs. */
+function fogMap(fog: string): HTMLCanvasElement {
+  if (fogC?.key === fog) return fogC.c;
+  const [c, x] = canvasOf(FOG_W, FOG_H);
+  for (let i = 0; i < fog.length; i++) {
+    if (fog[i] === '1') continue;
+    const gx = i % FOG_W;
+    const gy = Math.floor(i / FOG_W);
+    // Faint hatching in the dark, like an unfinished map
+    x.fillStyle = (gx + gy) % 3 ? 'rgba(14,15,12,0.94)' : 'rgba(22,22,18,0.92)';
+    x.fillRect(gx, gy, 1, 1);
+  }
+  fogC = { key: fog, c };
+  return c;
+}
+
 const DANGER_COL = ['#888', '#d8c060', '#e0903a', '#e0503a'];
 
 /** Draws the whole map. `selected` is the zone whose panel is open. */
@@ -237,6 +256,12 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(baseMap(s), fit.x, fit.y, MW * fit.k, MH * fit.k);
+  if (s.fog) {
+    // The fog: what you haven't seen yet is dark, with soft edges where it meets what you have
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(fogMap(s.fog), fit.x, fit.y, MW * fit.k, MH * fit.k);
+    ctx.imageSmoothingEnabled = false;
+  }
   const sx = (cx: number) => fit.x + AX(cx) * fit.k;
   const sy = (cy: number) => fit.y + AY(cy) * fit.k;
   const k = fit.k;
@@ -266,25 +291,25 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
 
   // Places in the north you can see but can't reach yet, and the ways over the river
   if (names) {
-    label('Quarry', sx(QUARRY.x), sy(QUARRY.y) + 1.1 * CELL * k, fontSmall, '#9a968a');
-    label('Dam', sx(DAM.x), sy(DAM.y) + 0.3 * CELL * k, fontSmall, '#9a968a');
+    if (known(s, QUARRY)) label('Quarry', sx(QUARRY.x), sy(QUARRY.y) + 1.1 * CELL * k, fontSmall, '#9a968a');
+    if (known(s, DAM)) label('Dam', sx(DAM.x), sy(DAM.y) + 0.3 * CELL * k, fontSmall, '#9a968a');
   }
   if (k >= 2.4) {
     for (const c of CROSSINGS) {
-      if (c.id === 'highway') continue; // the Tollmen's home is drawn on it
+      if (c.id === 'highway' || !known(s, c)) continue; // the Tollmen's home is drawn on it
       const open = crossingOpen(s, c, 'us');
       const what = c.id === 'girders' ? 'Rail bridge girders' : 'Weir';
       label(`${what} · on foot`, sx(c.x), sy(c.y) + 0.55 * CELL * k, fontSmall - 1, '#a8b8b4');
       if (!open) label('river high', sx(c.x), sy(c.y) + 0.55 * CELL * k + fontSmall, fontSmall - 1, '#e0903a');
     }
-    for (const b of BLOWN) label('blown', sx(b.x), sy(b.y) + 0.55 * CELL * k, fontSmall - 1, '#7a786c');
-    if (bridgeShut(s)) {
+    for (const b of BLOWN) if (known(s, b)) label('blown', sx(b.x), sy(b.y) + 0.55 * CELL * k, fontSmall - 1, '#7a786c');
+    if (bridgeShut(s) && known(s, crossing('highway')!)) {
       // The Tollmen have shut their bridge to you: a red bar across it
       const hb = crossing('highway')!;
       ctx.fillStyle = '#e0503a';
       ctx.fillRect(sx(hb.x) - 6 * k, sy(hb.y) - 0.6 * CELL * k, 12 * k, Math.max(2, k));
     }
-  } else if (riverHigh(s) && names) {
+  } else if (riverHigh(s) && names && known(s, crossing('weir')!)) {
     const w = crossing('weir')!;
     label('river high', sx(w.x), sy(w.y) + 0.4 * CELL * k, fontSmall - 1, '#e0903a');
   }
@@ -309,7 +334,8 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   // Zones
   for (const z of zonesFor(s.site)) {
     const r = s.city[z.id];
-    if (!r) continue;
+    if (!r || !placeKnown(s, z)) continue;
+    const v = shown(s, z); // as it is if it's in sight, as you last saw it if not
     const x = sx(z.x);
     const y = sy(z.y);
     const size = 9 * k;
@@ -320,9 +346,9 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
       ctx.arc(x, y, size * 0.95, 0, Math.PI * 2);
       ctx.stroke();
     }
-    const holder = r.holder ? FACTIONS[r.holder as keyof typeof FACTIONS] : null;
-    const known = holder ? s.factions[holder.id].met : false;
-    const color = holder ? (known ? holder.color : '#c8c4b4') : r.claimed ? '#7ac25a' : r.undead === 0 ? '#a8d890' : r.scouted ? DANGER_COL[z.danger] : '#9a988c';
+    const holder = v.holder ? FACTIONS[v.holder as keyof typeof FACTIONS] : null;
+    const met = holder ? s.factions[holder.id].met : false;
+    const color = holder ? (met ? holder.color : '#c8c4b4') : r.claimed ? '#7ac25a' : v.undead === 0 ? '#a8d890' : r.scouted ? DANGER_COL[z.danger] : '#9a988c';
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(x - size / 2 - k, y - size / 2 - k, size + 2 * k, size + 2 * k);
     ctx.fillStyle = r.claimed ? '#2e4a26' : '#2a2824';
@@ -333,12 +359,14 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (holder) ctx.fillStyle = color;
-    ctx.fillText(holder ? (known ? holder.icon : '⚑') : r.claimed ? '⚑' : r.undead === 0 ? '✓' : r.scouted ? '☠' : '?', x, y + k * 0.5);
+    ctx.fillText(holder ? (met ? holder.icon : '⚑') : r.claimed ? '⚑' : v.undead === 0 ? '✓' : r.scouted ? '☠' : '?', x, y + k * 0.5);
     if (names || selected === z.id) label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
-    const nest = !!r.nest?.known && !holder && !r.claimed;
-    const status = holder ? (known ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
-      : r.claimed ? 'Claimed' : nest ? `Nest · ${r.undead} undead` : r.undead === 0 ? 'Cleared' : r.scouted ? `${r.undead} undead` : 'Not scouted';
+    const nest = v.nest && !holder && !r.claimed;
+    const status = holder ? (met ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
+      : r.claimed ? 'Claimed' : nest ? `Nest · ${v.undead} undead` : v.undead === 0 ? 'Cleared' : r.scouted ? `${v.undead} undead` : 'Not scouted';
     if (statuses || selected === z.id) label(status, x, y + size / 2 + 4 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
+    const ago = statuses || selected === z.id ? seenAgo(s, z) : '';
+    if (ago) label(ago, x, y + size / 2 + 5 + fontBig + fontSmall, fontSmall - 1, '#8a887c');
     if (stashAt(s, z.id)) {
       // Someone said something's hidden here: a red cross on the corner, like a treasure map
       const px = x - size / 2;
@@ -376,7 +404,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   // The factions' homes: an unscouted place until you meet who lives there
   for (const z of HOMES) {
     const id = factionAt(z.id);
-    if (!id) continue;
+    if (!id || !placeKnown(s, z)) continue;
     const f = s.factions[id];
     const d = FACTIONS[id];
     const gone = !!f.gone;
@@ -571,6 +599,7 @@ export function cityZoneAt(s: GameState, fit: CityFit, x: number, y: number): st
   let best: string | null = null;
   let bestD = Math.max(22, 14 * fit.k); // a finger's width at least, zoomed out
   for (const z of [...zonesFor(s.site), ...HOMES]) {
+    if (!placeKnown(s, z)) continue;
     const d = Math.hypot(x - (fit.x + AX(z.x) * fit.k), y - (fit.y + AY(z.y) * fit.k));
     if (d < bestD) {
       bestD = d;

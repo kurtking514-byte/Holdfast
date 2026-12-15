@@ -5,6 +5,7 @@ import { Cost, ResourceId, SiteId } from './data';
 import { ZoneKind, generateZone } from './zonegen';
 import { CORNER_STORE, LootBias, ZoneDef } from './zones';
 import type { Nest } from './nests';
+import type { Sighting } from './fog';
 
 export interface CityZone {
   id: string;
@@ -184,6 +185,7 @@ export interface ZoneRecord {
   guards?: number; // how many of the holder's people are posted here (real members)
   dropped?: string[]; // gear the fallen left here (GearIds)
   nest?: Nest; // the Hollows have made a nest here (nests.ts)
+  seen?: Sighting; // what you saw the last time you looked (fog.ts): the map shows this when it's out of sight
 }
 
 export const cityZone = (id: string) => CITY.find((z) => z.id === id);

@@ -44,6 +44,7 @@ import { drawZone, resetZoneArt } from './render-zone';
 import { CLAIM_COST, cityZone, the, zoneDef } from './city';
 import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
+import { snap } from './fog';
 import { CityFit, MapArea, cityFit, cityToWorld, cityZoneAt, clampCity, drawCity, homeCity } from './render-city';
 import { bury } from './history';
 
@@ -417,7 +418,14 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   claim: (el) => {
     const z = cityZone(el.dataset.zone ?? '');
     const r = z && s.city[z.id];
-    if (!z || !r || r.claimed || r.undead > 0 || r.nest || s.res.materials < CLAIM_COST) return;
+    if (!z || !r || r.claimed || s.res.materials < CLAIM_COST) return;
+    if (r.undead > 0 || r.nest || r.holder) {
+      // What the map showed was out of date: the people sent to put up the barricades find out
+      snap(s, z.id);
+      toast(r.holder ? `Your people got to ${the(z.name)} with the boards, but someone holds it now. They came straight back.` : `Your people got to ${the(z.name)} with the boards, but the Hollows are back in there: ${r.undead} of them. They came straight back.`);
+      saveNow();
+      return;
+    }
     s.res.materials -= CLAIM_COST;
     r.claimed = true;
     toast(`${the(z.name, true)} is yours. Supplies from it will arrive every day.`);
