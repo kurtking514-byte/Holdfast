@@ -27,7 +27,7 @@ export interface Look {
 }
 
 /** Faction uniforms: Tollmen scrap armour, Choir robes, Mercy Ward scrubs, Grid hi-vis and hard hats. */
-export type Outfit = 'scrap' | 'robe' | 'scrubs' | 'hivis';
+export type Outfit = 'scrap' | 'robe' | 'scrubs' | 'hivis' | 'suit';
 
 /** A member of a faction: their own face and build, in the faction's uniform. */
 export function factionLook(outfit: Outfit, rnd: () => number = Math.random): Look {
@@ -46,6 +46,10 @@ export function factionLook(outfit: Outfit, rnd: () => number = Math.random): Lo
     l.hair = pick([1, 2, 3, 0]);
     l.face = pick([0, 3]);
     l.weapon = pick<Melee>(['knife', 'pipe']);
+  } else if (outfit === 'suit') {
+    l.hair = pick([0, 1, 3, 4]); // shop clothes and suits
+    l.face = pick([0, 1, 3, 7]);
+    l.weapon = pick<Melee>(['bat', 'pipe']);
   } else {
     l.hair = 6; // the hard hat is drawn like a cap
     l.weapon = pick<Melee>(['crowbar', 'pipe']);
@@ -279,6 +283,7 @@ function paletteOf(l: Look, skill: SkillId, band?: string): Palette {
   if (l.outfit === 'scrap') Object.assign(p, { top: 'vest', torso: '#5e5446', topCol: '#7a6a54', sleeve: '#4a4038', pants: '#3a3530' });
   if (l.outfit === 'robe') Object.assign(p, { top: 'hoodie', torso: '#77766c', topCol: '#77766c', sleeve: '#77766c', pants: '#6a695f', under: '#77766c' });
   if (l.outfit === 'scrubs') Object.assign(p, { top: 'jacket', torso: '#3f8a82', topCol: '#3f8a82', sleeve: '#3f8a82', pants: '#3a7a72', under: '#3f8a82' });
+  if (l.outfit === 'suit') Object.assign(p, { top: 'jacket', torso: '#3c3e44', topCol: '#3c3e44', sleeve: '#3c3e44', pants: '#2a2b30', under: '#d0ccc0' });
   if (l.outfit === 'hivis') Object.assign(p, { top: 'tshirt', torso: '#d8742a', topCol: '#d8742a', sleeve: '#4a4a46', pants: '#3a3e4a', hat: '#e0c040', hairStyle: 'cap' });
   return p;
 }
@@ -414,6 +419,7 @@ function torsoOf(dir: Dir, p: Palette, build: number): Px {
     if (isT(x0 + 2, 1)) set(x0 + 2, 1, '#9a3a2a');
     for (let x = x0; x <= x1; x++) if (isT(x, 4)) set(x, 4, '#262422');
   }
+  if (p.outfit === 'suit') for (let x = x0; x <= x1; x++) if (isT(x, 1) && (x === x0 || x === x1)) set(x, 1, '#8c8c88'); // grey armbands
   if (p.outfit === 'hivis') for (const y of [2, 3]) for (let x = x0; x <= x1; x++) if (isT(x, y) && y === 2) set(x, y, '#ece27a');
   if (p.outfit === 'robe') for (let x = x0; x <= x1; x++) if (isT(x, 4)) set(x, 4, '#b8a070'); // a rope belt
   if (p.outfit === 'scrubs' && dir === 'down') { set(6, 0, p.skin); set(7, 0, p.skin); }

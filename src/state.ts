@@ -186,6 +186,8 @@ export interface GameState {
   // The fog on the city map (fog.ts, step 17b):
   fog?: string; // one letter per fog square, row by row: '1' known, '0' not yet (missing: a save from before the fog)
   shown?: FactionId[]; // factions that have shown you their part of town
+  books?: boolean; // you kept the Ledger's old account books (pasts.ts, step 19a)
+  debts?: { res: ResourceId; owed: number; due: number }[]; // what you owe the Ledger (step 19c)
   games?: Games; // fight night at the quarry, once a season (step 18c)
   pit?: PitRecord; // the Pit at the quarry (step 18b)
   quarrySet?: boolean; // the quarry crew have taken up their quarry (step 18a)
@@ -508,6 +510,10 @@ export function loadGame(): GameState | null {
       game.broadcasts ??= 0;
       game.broadcastTimer ??= 0;
       game.factions ??= newFactions();
+      { // a faction added since the save was made (the Ledger, step 19a)
+        const fresh = newFactions();
+        for (const id of FACTION_IDS) game.factions[id] ??= fresh[id];
+      }
       for (const id of FACTION_IDS) fillLife(game.factions[id], id); // saves from before factions had people and supplies
       fillGuards(game);
       game.truces ??= [];

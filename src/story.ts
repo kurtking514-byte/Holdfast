@@ -159,6 +159,10 @@ export const FACTION_NOTES: Note[] = [
     id: 'grid-truth', zone: '', title: "A Grid work order",
     text: "Line check, north feeder. Something past the river is drawing power on a dead line, steady, day and night, like a transmitter. The plant has been off since spring. Who is paying for that electricity?",
   },
+  {
+    id: 'ledger-truth', zone: '', title: 'A page from the Savings & Loan books',
+    text: "Account 4417, NORTH LIGHT HOLDINGS. Standing order to Kestrel Mercy Hospital, 'patient referral services', monthly. Standing order to Kestrel Falls Power, 'north feeder, line rental', monthly, still paying. Nobody at the bank ever met anyone from it. The address is a post box past the dam.",
+  },
 ];
 
 /** What Mercy Ward sends back, a page at a time, for each person who hears the Hum you hand to Ward 3. */

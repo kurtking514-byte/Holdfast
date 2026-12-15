@@ -52,6 +52,7 @@ const NAMES: Record<FactionId, string[]> = {
   choir: ['Brother Amos', 'Sister Ruth', 'Deacon Hale', 'Brother Tobias'],
   mercy: ['Orderly Kask', 'Big Martha', 'Orderly Dunne', 'Nurse Bram'],
   grid: ['Wrench Molloy', 'Sparks Ortega', 'Big Lineman', 'Hattie Volk'],
+  ledger: ['Guard Pruitt', 'Mr. Haskell\'s man', 'Doorman Oakes', 'Collector Brandt'],
 };
 
 /** Each faction sends its toughest: a Grid mechanic with a wrench, a Choir zealot who won't stay down, Mercy's biggest orderly. */
@@ -62,6 +63,7 @@ function factionFighter(s: GameState, id: FactionId, name: string): PitFighter {
   if (id === 'choir') Object.assign(base, { dmg: 3.1, nerve: 3 });
   if (id === 'mercy') Object.assign(base, { hp: 15, max: 15, dmg: 3.5, dodge: 0.02 });
   if (id === 'grid') Object.assign(base, { dmg: 3.9, armour: 1 });
+  if (id === 'ledger') Object.assign(base, { hp: 13, max: 13, armour: 1, hit: 0.6 }); // a hired guard, well fed
   const big = s.factions[id].people > 14 ? 1.05 : 1; // a big faction has more to pick from
   return { ...base, dmg: base.dmg * r() * big, hit: base.hit * r(), hp: Math.round(base.hp * r()), max: base.max };
 }

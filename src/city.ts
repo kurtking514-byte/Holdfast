@@ -187,6 +187,11 @@ export const CITY: CityZone[] = [
     loot: 'mixed', income: {},
   },
   {
+    id: 'town-square', name: 'Town Square', kind: 'home', home: true, x: 6.0, y: 4.4, danger: 3,
+    desc: 'The Town Hall, the Kestrel Savings & Loan and the shops round the square, walled in with buses and shop shutters.', guess: 'The square. The gaps between the buildings have been walled up.',
+    loot: 'mixed', income: {},
+  },
+  {
     id: 'farmstead', name: 'Farmstead', kind: 'farmstead', site: 'farmstead', ...SITE_POS.farmstead, danger: 1,
     desc: 'An old farm past the edge of town, with a barn and fields.', guess: 'A barn and a farmhouse: food.',
     loot: 'food', income: { food: 24 },

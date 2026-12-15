@@ -1248,6 +1248,9 @@ We build in small slices so there's always something you can play and test.
      pot, betting, the truce and dirty tricks.*
    - *18d done: stealing the pot: one or two quietly, the moment, how much, a distraction first, or
      an open raid; the blame landing on someone else. Step 18 is done.*
+   - *19a done: the Ledger, a fifth faction in every system: the Town Square, people and stores,
+     clues and meeting, trade, requests, guards, wars, the Hum, a defector, the clerk with the old
+     books, spies, fight night, and their truth note.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3533,6 +3536,32 @@ a little food** (they like you, and you're on their books) or **send them off**.
   Ledger's cut, and scrip losing its worth when the storehouse runs low.
 - **19c:** loans, debts and collectors, and the people taken to work a debt off.
 - **19d:** hired guards and the Charter.
+
+**Built (step 19a).** The Ledger (⚖, grey-blue) are a fifth faction everywhere the others are:
+- **Home:** the **Town Square** (6.0, 4.4), between the police station, the supermarket and the
+  hospital, south of the river; danger 3. 20 people (the biggest), 30 beds, the richest stores
+  (520 food, 70 materials, 60 ammo); they farm and scavenge little, and their home gives 14 food
+  and 4 materials a day ("their cut of the market, and the interest on their loans") until the
+  market days of 19b. Water from the old cistern under the Town Hall.
+- **Getting along:** rivals of the Tollmen (-1), an uneasy deal with the Choir (0), friends of
+  Mercy Ward and the Grid (1). Not keen to attack (0.4: they hire their fighting done).
+- **Clues and meeting:** the price board, the scrip note in a dead man's pocket, the handcart with
+  guards in grey armbands. The trader offers notes: take them (Neutral, and the notes buy 10 food
+  at their storehouse) or send them off.
+- **Trade:** materials for food, food for ammo, ammo for materials. **Requests:** clear a zone on
+  the market roads (police station, supermarket, diner, motel) or bring 20 materials, paid well.
+- **Looks:** dark suits and shop jackets with a white shirt, grey armbands.
+- **The Hum:** they sell those who hear it to Mercy Ward.
+- **Defector:** a Town Hall clerk sick of collecting from starving people (a scout).
+- **Stranger with a past:** a bank clerk with the old account books, who comes when the scrip
+  crashes (their storehouse under two days' food, or hungry). Keep them: the books are yours, the
+  Ledger's truth note with them, and collectors come for the books (a raid). Hand them back: any
+  debt to the Ledger is struck out (19c), and 20 food with their thanks.
+- **Spies:** the nosiest of all (3.5) for putting someone in your base.
+- **Fight night:** a well-fed hired guard (13 health, armour). In the bot's games they won twice.
+- **Their truth note:** account 4417, NORTH LIGHT HOLDINGS, paid both the hospital for its list
+  of names and the power company for the dead north line, and still pays; a post box past the dam.
+- **Old saves** get the Ledger as a faction they haven't met.
 
 ### 14.12 Factions rise and fall (step 20)
 

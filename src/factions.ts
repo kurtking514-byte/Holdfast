@@ -17,8 +17,8 @@ import { deed, raidGoes, tollWait } from './reputation';
 import { SPY, hasSpyIn, listening, mySpyAt, spiesFall } from './spies';
 import { G as GROUP, groupName, leaderHere, leaderOf, tollTest } from './group';
 
-export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
-export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid'];
+export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid' | 'ledger';
+export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid', 'ledger'];
 
 type Res = Partial<Record<ResourceId, number>>;
 
@@ -113,6 +113,25 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     meet: 'Your people catch a crew in orange vests up a power pole {where}. They call themselves the Grid: workers trying to restart the power plant. "Stay off our lines and we\'ll get along. Got any materials to spare for the repairs?"',
     meetChoices: ['Give 10 materials', 'Leave them to it'],
   },
+  ledger: {
+    id: 'ledger', name: 'The Ledger', icon: '⚖', color: '#9ab0c8', home: 'town-square',
+    who: 'The old town council, the manager of the Kestrel Savings & Loan and the shop owners round the square, with the guards they hire. They walled off the Town Square and keep the town\'s books: who owes what, to whom. They pay in paper notes stamped with the Town Hall seal.',
+    likes: 'Trade, debts paid on time, quiet roads, and the market roads cleared.',
+    hates: 'Unpaid debts, raids on traders, and giving things away for free.',
+    friendGift: { food: 2, ammo: 1 },
+    trades: [
+      { give: { materials: 12 }, get: { food: 14 } },
+      { give: { food: 15 }, get: { ammo: 7 } },
+      { give: { ammo: 8 }, get: { materials: 14 }, note: 'Everything has a price at the Town Hall. Their cut is in it.' },
+    ],
+    clues: [
+      'A price board painted on a wall: "FOOD 3 NOTES · AMMO 5 NOTES · TOWN SQUARE, MARKET EVERY THIRD DAY".',
+      'A paper note in a dead man\'s pocket, stamped with the Town Hall seal: "GOOD FOR ONE MEAL".',
+      'A handcart of tins going down the road toward the square, with two armed guards in grey armbands.',
+    ],
+    meet: 'A trader with a handcart and two hired guards in grey armbands stops {where}. "We\'re the Ledger. We keep the books at the Town Hall. Market\'s every third day. Come and trade, come and borrow." He holds out a fold of paper notes. "A little something to start your account."',
+    meetChoices: ['Take their notes', 'Send them off'],
+  },
 };
 
 /** A faction's name in the middle of a sentence: "the Tollmen", "Mercy Ward". */
@@ -126,6 +145,10 @@ const RELATION: Record<string, number> = {
   'choir:mercy': -1,
   'choir:grid': -2,
   'mercy:grid': 1,
+  'ledger:tollmen': -1, // both live off the travellers
+  'ledger:choir': 0, // the Choir give food away: bad for prices
+  'ledger:mercy': 1, // the bank has paid the hospital's bills for years
+  'ledger:grid': 1, // they fund the plant restart
 };
 export function relation(a: FactionId, b: FactionId): number {
   return RELATION[`${a}:${b}`] ?? RELATION[`${b}:${a}`] ?? 0;
@@ -286,6 +309,12 @@ export const LIFE: Record<FactionId, LifeDef> = {
     work: { food: 0.35, materials: 0.5, ammo: 0.15, water: 0, wood: 0 }, home: { materials: 10 },
     homeText: 'scrap from the power plant',
     water: { daily: 140, text: 'the power plant\'s cooling pond' },
+  },
+  ledger: {
+    people: 20, beds: 30, stock: { food: 520, materials: 70, ammo: 60, water: 150, wood: 40 },
+    work: { food: 0.3, materials: 0.4, ammo: 0.3, water: 0, wood: 0 }, home: { food: 14, materials: 4 }, // they farm and scavenge little: they live on trade
+    homeText: 'their cut of the market, and the interest on their loans',
+    water: { daily: 130, text: 'the old cistern under the Town Hall' },
   },
 };
 
@@ -621,6 +650,7 @@ export const TRUTH_NOTES: Record<FactionId, string[]> = {
   choir: ['choir-truth'],
   mercy: ['mercy-truth-1', 'mercy-truth-2'],
   grid: ['grid-truth'],
+  ledger: ['ledger-truth'],
 };
 
 const clamp = (n: number) => Math.max(-100, Math.min(100, n));
@@ -782,6 +812,10 @@ export const DEFECTOR: Record<FactionId, { skill: SkillId; gear: Partial<Look>; 
     skill: 'builder', gear: { body: 'overalls', head: 'bikehelmet' },
     text: '{name} is at your gate in work overalls with a Grid patch, a tool bag on one shoulder. "They\'ll light up the plant whatever it brings down on us. I\'d rather fix things here."',
   },
+  ledger: {
+    skill: 'scout', gear: { body: 'hoodie' },
+    text: '{name}, a clerk from the Town Hall with ink on their fingers, waits at your gate. "I\'m sick of collecting from people who are starving. I know every street in town from the rounds. Let me in."',
+  },
 };
 
 /**
@@ -844,9 +878,9 @@ const HIT_COVER = 0.1; // defenders shoot from cover
 const HELP_PEOPLE = 3; // the extra people a faction you sent ammo to can send to the fight
 const ROUNDS = 8; // a night's fighting; attackers who haven't won by then go home
 /** Of those who go down in a fight, the share who die: the rest are wounded and carried home. Mercy Ward saves most of theirs. */
-const DIES: Record<FactionId, number> = { tollmen: 0.6, choir: 0.6, grid: 0.6, mercy: 0.3 };
+const DIES: Record<FactionId, number> = { tollmen: 0.6, choir: 0.6, grid: 0.6, mercy: 0.3, ledger: 0.6 };
 /** How keen each faction is to attack: the Tollmen live for it, Mercy Ward only in need. */
-const AGGRESSION: Record<FactionId, number> = { tollmen: 1, grid: 0.6, choir: 0.35, mercy: 0.15 };
+const AGGRESSION: Record<FactionId, number> = { tollmen: 1, grid: 0.6, choir: 0.35, mercy: 0.15, ledger: 0.4 }; // the Ledger hire their fighting done
 
 /** The zones a faction holds. */
 export const heldBy = (s: GameState, id: FactionId) => Object.keys(s.city).filter((z) => s.city[z].holder === id);
@@ -1292,6 +1326,12 @@ function answerEventOf(s: GameState, choice: 0 | 1, log: Log): void {
       f.stock[cost.res] += cost.amount;
     }
     moodChange(s, e.faction, 22, null); // a kind first meeting: Neutral
+    if (e.faction === 'ledger') {
+      // Their notes are good for a meal at their storehouse: you're on their books now
+      const got = takeFrom(f, 'food', 10);
+      s.res.food += got;
+      log(`${d.icon} The notes buy ${Math.floor(got)} food at the Ledger's storehouse. Your name is in their books now.`);
+    }
   } else {
     moodChange(s, e.faction, e.faction === 'choir' ? -22 : e.faction === 'grid' ? -3 : -12, null);
   }
@@ -1310,6 +1350,8 @@ function answerEventOf(s: GameState, choice: 0 | 1, log: Log): void {
 
 /** Zones along the Grid's power lines: clearing them pleases the Grid. */
 export const GRID_LINES = ['hardware', 'school', 'corner-store', 'warehouse', 'diner'];
+/** Zones on the roads into the Town Square: clearing them pleases the Ledger. */
+export const MARKET_ROADS = ['police', 'supermarket', 'diner', 'motel'];
 
 function newRequest(s: GameState, id: FactionId): Request {
   const now = s.time;
@@ -1327,6 +1369,8 @@ function newRequest(s: GameState, id: FactionId): Request {
       return roll ? bring('food', 20, { materials: 15 }) : bring('materials', 20, { ammo: 8 });
     case 'grid':
       return (roll && clear(open.filter((z) => GRID_LINES.includes(z)), { materials: 20 })) || bring('food', 15, { materials: 20 });
+    case 'ledger':
+      return (roll && clear(open.filter((z) => MARKET_ROADS.includes(z)), { food: 25, ammo: 5 })) || bring('materials', 20, { food: 25 });
   }
 }
 
@@ -1486,8 +1530,8 @@ export function factionsAfterFight(s: GameState, zone: string, shots: number, ki
 
 // ---------- Fighting them in a zone they hold ----------
 
-const OUTFIT: Record<FactionId, Outfit> = { tollmen: 'scrap', choir: 'robe', mercy: 'scrubs', grid: 'hivis' };
-export const GUARD_AMMO: Record<FactionId, number> = { tollmen: 10, grid: 6, mercy: 4, choir: 2 };
+const OUTFIT: Record<FactionId, Outfit> = { tollmen: 'scrap', choir: 'robe', mercy: 'scrubs', grid: 'hivis', ledger: 'suit' };
+export const GUARD_AMMO: Record<FactionId, number> = { tollmen: 10, grid: 6, mercy: 4, choir: 2, ledger: 8 };
 
 /** Who stands guard in a zone a faction holds: the people really posted there, with what ammo they can share. */
 export function guardsFor(s: GameState, id: FactionId, zone: string): { faction: string; name: string; looks: Look[]; ammo: number } {

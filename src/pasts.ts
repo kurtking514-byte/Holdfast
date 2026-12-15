@@ -57,6 +57,12 @@ const WHO: Record<FactionId, { title: string; text: string; keep: string; give: 
     keep: 'Keep them: without their engineer, the Grid work on the plant at half speed.',
     give: 'Hand them back: the Grid like you for it, and restart the plant sooner.',
   },
+  ledger: {
+    title: 'A bank clerk with the old books',
+    text: '{name}, a clerk from the Savings & Loan, stands at your gate hugging a stack of ledgers to their chest. "Their notes aren\'t worth the paper now. These are the books: who owes the Town Hall, and who paid for what before all this. They\'ll want them back. Badly."',
+    keep: 'Keep them: you know who owes the Ledger, and you read the books yourself. The Ledger will send collectors for them.',
+    give: 'Hand them back: the Ledger forgive what you owe them, and are grateful.',
+  },
 };
 
 /** What drives someone out of each faction now. */
@@ -68,6 +74,7 @@ function driven(s: GameState, id: FactionId): boolean {
     case 'choir': return f.hungry > 0 || !!f.cold || recent(f.humLost);
     case 'mercy': return (f.hum?.length ?? 0) > 0; // someone in Ward 3 gets out
     case 'grid': return plantDone(s) >= 0.4 && !f.plantOn; // close enough to scare the one who knows
+    case 'ledger': return f.hungry > 0 || f.stock.food < f.people * 10; // the scrip crashes when the storehouse runs low
   }
 }
 
@@ -189,6 +196,11 @@ export function answerPast(s: GameState, choice: number, log: Log): void {
         }
         break;
       }
+      case 'ledger':
+        s.debts = [];
+        s.res.food += 20;
+        log(`${d.icon} The Ledger took ${v.name} and the books back. Whatever you owed them is struck out, and they sent 20 food with their thanks.`);
+        break;
       case 'grid':
         s.engineer = 'back';
         f.plant = Math.min(PLANT.COST - 1, (f.plant ?? 0) + PAST.ENGINEER_BOOST);
@@ -221,6 +233,12 @@ export function answerPast(s: GameState, choice: number, log: Log): void {
     case 'grid':
       s.engineer = 'kept';
       log('⚡ Without their engineer, the Grid will be slow with the plant.');
+      break;
+    case 'ledger':
+      s.books = true;
+      if (!s.notes.includes('ledger-truth')) s.notes.push('ledger-truth');
+      log('📒 You have the Ledger\'s books. Who owes them, and who paid for what before all this: the last page is in the Journal.');
+      if (f.met) raid(s, 'ledger', log); // collectors come for the books
       break;
   }
 }
