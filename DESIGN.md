@@ -121,6 +121,8 @@ a gas station, a school, a factory, and so on.
   reach.
 - **Infestation spreads.** Zones you ignore slowly get worse: more undead, nests, stronger
   types. You can't clear everything, so you choose what to give up.
+- **Later (step 17, section 14.9):** a map twice as big, with the north past the river, fog of
+  war, and drag and pinch to move round it.
 
 ### The first city map (build step 3)
 The first version of the map, kept small so it can be tested. Numbers are first guesses.
@@ -477,9 +479,10 @@ No long cutscenes. Short pieces of story turn up while you play:
 
 ## 7. Factions (other survivors)
 
-Not every survivor is on your side. Four groups (a fifth, the Ledger, comes in step 15, section
-14.7) have their own home zones on the city map,
-their own plans, and their own opinion of you. They also **hate each other**, so the city keeps
+Not every survivor is on your side. Four groups (a fifth, the Ledger, comes in step 19, section
+14.11) have their own home zones on the city map,
+their own plans, and their own opinion of you. Later (step 20, section 14.12) factions can
+split, fall and be replaced, so the list isn't fixed. They also **hate each other**, so the city keeps
 changing even when you aren't doing anything.
 
 **At the start you don't know any of them exist.** As far as you know, it's just you and the
@@ -488,7 +491,7 @@ designer's view, not what the player sees.
 
 | Faction | Who they are | Home zone | They like | They hate |
 |---|---|---|---|---|
-| **The Tollmen** | Raiders who hold the highway bridges and charge anyone who crosses. | The bridge | Strength, paying up, winning fights | Weakness, refusing their tolls |
+| **The Tollmen** | The quarry crew. They blew the town's bridges to stop the hordes, and charge anyone who crosses the one left (section 14.10). | The bridge | Strength, keeping your word, paying up, winning fights | Weakness, broken deals, refusing their tolls |
 | **The Lantern Choir** | A quiet cult. They believe the Hollows are lost souls to be guided, not killed. | The old church | Quiet, sneaking, sparing Hollows | Gunfire near their zones, killing many Hollows |
 | **Mercy Ward** | Nurses and doctors holding the hospital. They want a cure. | The hospital | Medicine and supplies, bringing them Hollows to study | Raiders, people who turn their wounded away |
 | **The Grid** | Utility workers trying to restart the power plant. | The power plant | Fuel, materials, clearing zones along the power lines | Sabotage, anyone who blocks the lines |
@@ -497,7 +500,7 @@ designer's view, not what the player sees.
 
 | Faction | As friends | As enemies |
 |---|---|---|
-| **The Tollmen** | Safe roads (faster supply lines), cheap guns and ammo | They demand tolls, raid your outposts and claimed zones |
+| **The Tollmen** | Safe roads (faster supply lines), cheap guns and ammo, and later explosives | They demand tolls, raid your outposts and claimed zones |
 | **The Lantern Choir** | They teach noise tricks: bells and lures that pull hordes away | They ring bells outside your walls and bring the horde to you |
 | **Mercy Ward** | Medicine, healing for your wounded, and the truth about the Hum | No medicine, and your wounded are turned away |
 | **The Grid** | Power: generators, floodlights, powered alarms | They cut the power to your zones |
@@ -557,7 +560,7 @@ designer's view, not what the player sees.
 | Pair | How they feel | Why |
 |---|---|---|
 | **Tollmen and Mercy Ward** | Bitter enemies | The Tollmen raid the hospital's supply runs. Mercy Ward refuses to treat their wounded. |
-| **Tollmen and Lantern Choir** | Enemies | The Tollmen shoot Hollows for fun. To the Choir, that's murdering souls. |
+| **Tollmen and Lantern Choir** | Enemies | The Tollmen blast and shoot Hollows by the dozen and count the kills with pride. To the Choir, that's murdering souls. |
 | **Tollmen and The Grid** | Uneasy deal | The Grid pays the Tollmen fuel to keep the roads to the power plant open. Both sides hate it. |
 | **Lantern Choir and Mercy Ward** | Enemies | Mercy Ward wants Hollows to study and cure. The Choir calls that torture and sometimes "frees" the ones the hospital keeps. |
 | **Lantern Choir and The Grid** | Worst enemies | The Grid wants the Choir's zone, and its generators and floodlights are loud and draw Hollows. The Choir cuts the power lines. |
@@ -581,7 +584,8 @@ designer's view, not what the player sees.
 - In a zone, faction members are dots too. Unlike the Hollows, they **take cover, shoot back
   and retreat** when losing.
 - Each faction has its **own look** (section 8.1), so you can tell them apart mid-fight:
-  - **Tollmen:** scrap armour made from road signs and tyres.
+  - **Tollmen:** quarry hard hats and dusty hi-vis vests, with scrap armour made from road signs
+    and tyres.
   - **Lantern Choir:** grey robes, lanterns and bells.
   - **Mercy Ward:** scrubs and face masks.
   - **The Grid:** orange work vests and hard hats.
@@ -919,7 +923,8 @@ The undead also lurch: their body dips and rises as they shuffle, so they don't 
 
 ## 9. Winning and losing
 
-- **Lose:** your base falls (no survivors left, or the main building is destroyed).
+- **Lose:** your base falls (no survivors left, or the main building is destroyed). Losing your
+  leader isn't the end: you pick the next one (section 14.8).
 - **Win (story mode):** there are **several endings**. You don't pick one at the start; the
   way you play leads you toward one. Factions can help or block each road.
 
@@ -1206,13 +1211,26 @@ We build in small slices so there's always something you can play and test.
      Mercy Ward patient who hears the Hum and hasn't turned, a Grid engineer who fears the
      plant. Keep them, hand them back, or send them on (section 14.6, "How step 14 was built").*
    - **Next:** 14b, reputation that spreads.
-15. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
-    by trade and debt: market days, loans, scrip, hired guards (14.7).
-16. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
-    squads, stashes and rescues (14.8).
-17. **People and life at the base** (14.9).
-18. **Endings** and the town screen (14.10).
-19. **Endless mode** (its own save) and phone comfort (14.11).
+15. **A base that looks like yours:** each start looks different, built from what you found,
+    buildings that show their job and their history (14.7). Talk it through first.
+16. **Your people become a faction:** you make your leader at the start, pick the next one if
+    they die, and name your group; the factions treat you as a rival (14.8).
+17. **A bigger map, found as you go:** twice the size with the north past the river, fog of war,
+    drag and pinch, places worth finding, and factions that started before you (14.9).
+18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
+    stealing the pot (14.10).
+19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
+    by trade and debt: market days, loans, scrip, hired guards (14.11).
+20. **Factions rise and fall:** the Kindled split from the Choir, the Guard from the north,
+    fallen factions starting over, and new groups filling the gaps (14.12).
+21. **Life on the roads:** small camps, wanderers, prisoners, outposts and sickness that
+    spreads (14.13).
+22. **The dark side:** evil choices and what they cost (14.14).
+23. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
+    squads, stashes and rescues (14.15).
+24. **People and life at the base** (14.16).
+25. **Endings** and the town screen (14.17).
+26. **Endless mode** (its own save) and phone comfort (14.18).
 
 ---
 
@@ -1225,6 +1243,8 @@ We build in small slices so there's always something you can play and test.
 - How long is one full game: a few hours, or many days of short sessions?
 - What is North Light really? (A real safe zone, a trap, or tied to the Hum.)
 - After an ending, does the game stop, or can you keep playing in the same town?
+- What should the base look like (14.7)? To talk through before step 15.
+- How much of the map and the factions is shuffled each game (14.9, 14.12)?
 - Final name.
 
 ---
@@ -2416,10 +2436,236 @@ suspicious, some as spies.
 factions spying on each other, and a stranger with a past sent back as your spy, or what they
 know traded to a rival.
 
-### 14.7 A fifth faction: the Ledger (step 15)
+### 14.7 A base that looks like yours (step 15)
 
-The four groups so far are a gang (the Tollmen), a cult (the Choir), doctors (Mercy Ward) and
-workers (the Grid). Nobody yet rules by **money**: a rich, organised group that trades, taxes,
+Right now a base is fences and plain houses. It works, but it could be anyone's. The base is
+where the player spends most of the game, so it should look like **where you started, who you
+are and what you've been through.** Nothing here changes the rules: it's how the base looks and
+feels, in the same gritty pixel art as the rest of the game.
+
+**Talk this through before building.** These are ideas to pick from, not a finished plan. The
+best way in is to look at the base together first and say what feels most generic.
+
+- **Each start looks different from the first minute,** built round its main building:
+  - the **Farmstead:** the barn, a windmill, a hand pump, hay bales, a split-rail fence, fields;
+  - the **Warehouse:** loading docks, shipping containers, a forklift, pallets, chain-link and
+    concrete;
+  - the **Gas Station:** the pumps under the canopy, the shop, a car wash, wrecks pushed into a
+    wall.
+- **Built from what you found.** Walls and buildings are patched together from real junk: car
+  doors, pallets, road signs, tyres, corrugated sheets, a bus dragged across a gap. No two pieces
+  of fence look the same, and a wall of Sawmill timber looks different from one of scrap.
+- **Every building looks like its job:** smoke from the Kitchen chimney, crops that grow, ripen
+  and go brown in winter, sparks at the Workshop, a red cross on the Clinic, crates by the
+  Armory, washing on a line by the Shelter.
+- **Buildings grow up.** A first Shelter is tarps and mattresses on pallets; later it's a real
+  bunkhouse. Walls go from wood to scrap to concrete (section 2), and the look follows.
+- **The base shows its history:**
+  - scorch marks after a fire, and patched holes where the fence broke;
+  - graves outside the wall for the fallen (the memorial, 14.16);
+  - a tally of nights survived scratched on the gate;
+  - things brought home: the Choir runaway's bell over the gate (14.6), a Tollmen road sign, a
+    trophy from the Pit (14.10).
+- **Your banner** (14.8): your group's name and colour on a flag over the gate, painted on the
+  walls and on your people's armbands.
+- **It feels lived in:** people sit round the fire at night, someone sweeps, the lookout paces
+  the tower, a dog sleeps by the gate (14.16). Small things they do when they have no job.
+- **Time and weather change it:** lit windows at night, snow on the roofs, mud in spring.
+
+**Questions to answer first:**
+- What feels most generic now: the buildings, the fence, the ground, or the empty space between?
+- Bigger buildings with more detail, or the same size with more going on around them?
+- All looks (the same rules, better pictures), or should some of it count, like decorations
+  that lift morale (14.16)?
+
+### 14.8 Your people become a faction (step 16)
+
+The factions are groups with a leader, a name and a reputation. So are you.
+
+**You make your leader at the start.** Before picking where to hold out (section 2), you make
+your own character: a name, a look (from the same parts as every survivor, section 8.1) and one
+of the six skills. They start with the crew, marked as the leader everywhere.
+
+- **The leader is a real survivor.** They eat, sleep, get hurt, can hear the Hum (14.5) and can
+  die. They can work, go on trips and fight.
+- **Some things go better with the leader there:** a first meeting or talks with a faction, the
+  Pit (14.10), a deal with the Ledger. Leaders trust leaders. That's the risk: where your leader
+  is most useful is out there.
+- **The leader's skill gives the whole group a small lean** (to tune when built):
+
+| Leader's skill | The group |
+|---|---|
+| **Builder** | builds and repairs a little faster |
+| **Farmer** | makes food go a little further |
+| **Medic** | heals faster; Mercy Ward and the Choir like you a little more |
+| **Shooter** | is braver in fights; the Tollmen respect you more |
+| **Scout** | is safer on trips, and better at sneaking (stealing the pot, 14.10) |
+| **Mechanic** | repairs faster; the Grid like you a little more |
+
+**If the leader dies:**
+- the whole base takes a big morale hit, bigger than any other death, and it lasts for days;
+- **you pick the next leader** from your people, and the group's lean changes with their skill.
+  Your best fighter makes the base tougher but worse at talks, and a medic the other way round;
+- **others test a new leader:** a faction that was waiting raids you, a toll goes up, a deal is
+  asked for again;
+- it's only **game over when nobody is left** (section 9).
+
+**Your name and banner.** You name your group and pick its colour at the start. The factions'
+news uses it ("The Tollmen raided the Riverside Crew last night"), and it flies over your gate
+(14.7).
+
+**The factions treat you as one of them,** by the same rules they use on each other:
+- they talk about you on the radio and in rumours like any faction;
+- as you grow they see you as a **rival**: a big base is a threat and a prize, and zones you
+  claim can be taken back by force;
+- you can take theirs too: their claimed zones, and in the end their home (section 7.5);
+- their wars pull you in: allies ask for help, and your friends' enemies become yours.
+
+### 14.9 A bigger map, found as you go (step 17)
+
+The city map today fits on one screen, and you can see every place from day one. The new one is
+**about twice as big**, and you find it as you go.
+
+**What's new.** The river already runs across the middle of Kestrel Falls (section 3). The new
+map keeps the town and adds **the north**: the land past the river and beyond, with woods, hills,
+the quarry, the dam, the radio mast and the road north. Plus outskirts round the town.
+
+**Crossing the river:**
+- **only the highway bridge still stands** (the Tollmen blew the others, 14.10). It's the only
+  way across for carts and vehicles (14.15), and it's theirs;
+- **on foot** there are other ways: the twisted girders of the rail bridge, or the weir when the
+  river is low. Slower and riskier, and closed in a flood (14.3).
+
+**Fog of war:**
+- at the start you only know what you can see from your fence, plus what stands out on the
+  skyline: the plant's chimney, the church steeple, the hospital, the radio mast far to the
+  north;
+- the rest is dark. It fills in as you go: trips light up the roads they take and the zones
+  beside them, scouts see further, the Watchtower sees round the base;
+- other ways to learn the map: story notes with sketched maps, strangers who tell you where they
+  came from, a faction that trusts you shows you its part of town, and the Ledger sell maps
+  (14.11);
+- what you've seen stays on the map, but **it can be out of date**: a zone scouted a week ago
+  shows what was there a week ago.
+
+**Moving round the map on a phone:** drag with a finger to move, and pinch to zoom, like a phone
+map app. Zoomed out you see the big picture, and zoomed in you can tap a place. It has to feel
+smooth.
+
+**Places worth finding,** one of each, mostly in the north. Each holds gear, a story clue or a
+choice:
+
+| Place | What's there |
+|---|---|
+| **The quarry** | The Tollmen's old workplace, their explosives store, and the Pit (14.10). |
+| **The crashed army helicopter** | Army gear, and a radio log from the first week: orders about the north (the Guard, 14.12). |
+| **The army checkpoint** | On the north road. Where the Guard hold the line (14.12). |
+| **The dam** | Upriver. Whoever holds it controls the river: open it and flood the low town (zones and homes by the river), or hold the water low so people can cross on foot. |
+| **The radio station** | Where the North Light broadcast is sent on from. The way to that ending (section 9). |
+| **The sleep clinic** | The Kestrel Mercy Sleep Clinic from the old flyer: patient files from before the Hum, the first people who couldn't sleep. |
+
+**A world already in motion:**
+- **the factions don't all start on day one.** Each game, some have been around for months
+  (bigger, dug in, with old feuds), some are new and small, and some only form later: a split
+  (14.12), survivors starting over (14.12), or a camp that grows (14.13);
+- homes with a story stay put (the Choir at the church, Mercy Ward at the hospital, the Tollmen
+  at the bridge), but newer groups settle wherever they can hold;
+- the lootable zones are shuffled a little each game, so the map is never learned by heart.
+
+**To decide when built:** how much is shuffled each game, and how far the north goes.
+
+### 14.10 The quarry crew and the Pit (step 18)
+
+**Who the Tollmen really are.** Not just raiders: they're the crew from the Kestrel quarry, up
+the river on the north bank. Blasters, drillers and truck drivers who worked the rock together
+for years.
+
+- **What they did:** in the first week, when the hordes came down from the north, the crew took
+  the quarry's explosives and **blew the bridges**. The town lived because of it, and nobody ever
+  thanked them.
+- **They kept the one bridge left standing,** the highway bridge, and made it their home. The
+  toll ("five cans a head", as an old note complains) is how they eat, and how they see it: the
+  town owes them.
+- **Their code comes from the mine:**
+  - the crew sticks together;
+  - nobody gets left behind in the dark: they go back for their own, alive or dead;
+  - your word is binding, and a deal with the Tollmen is kept by both sides;
+  - arguments are settled **in the Pit**, the old blasting pit at the quarry: one on one, and
+    whoever wins is right;
+  - they despise weakness, but respect anyone who stands up to them, even an enemy.
+- **Tough, proud and touchy, but not cruel.** They raid when they're hungry and charge whoever
+  crosses, but they don't torture and they don't lie.
+- **Explosives:** nobody else has any. Friends can buy charges for traps, for clearing rubble, or
+  to blow a wall in a fight.
+- **In the game:** their description, first meeting and stranger with a past get the new story,
+  and a story note or two tell of the night the bridges went. The five-cans note and "Stay off
+  the highway bridge" stay as they are.
+
+**The Pit: challenge their champion.**
+- Send one of your people, or your leader (14.8), to the quarry to fight the Tollmen's
+  champion, one on one. **No guns in the Pit.**
+- **A real fight,** short and dangerous: skill, gear, injuries, morale and experience all count.
+  It stops when one can't stand, but a bad beating can still kill. You think twice before
+  sending someone you care about.
+- **Win:** no toll on the bridge for a while, the Tollmen like you a lot more, and one or two may
+  ask to join you.
+- **Lose:** your fighter comes home hurt, if they come home, and the Tollmen think less of you.
+- **Settle a war in the Pit:** when the Tollmen are about to attack you, or you them, either side
+  can call the Pit instead. Each sends a fighter, the winner gets their way (the toll dropped, a
+  zone handed over, a debt forgiven), and nobody else dies. The Tollmen always accept: refusing
+  would shame them.
+- **Climb the ranks:** beat their champion more than once and you're a legend to them. Beat
+  their **boss** and the crew may follow you: some join you, or they stay your allies for good.
+
+**The Pit Games.** Once a season the Tollmen send word to everyone: *"Fight night at the
+quarry."*
+- **Entry fees:** every faction can enter, and you can too. Each fee is set by how the Tollmen
+  feel about that group, with some luck in it: friends pay little, enemies a lot, and anyone they
+  really hate is turned away. Paid in food, ammo or materials from real stores.
+- **Everyone sends their best:** each faction picks its toughest real person (a Grid mechanic
+  with a wrench, a Choir zealot, Mercy Ward's biggest orderly) with a few companions. You pick
+  yours.
+- **Round by round,** the winner goes on, each fight decided like a Pit challenge.
+- **The winner takes the pot,** minus a quarter the Tollmen keep for hosting.
+- **Betting:** even without a fighter in it, you can bet on a fight.
+- **The truce:** nobody fights outside the Pit on fight night. Enemies stand side by side to
+  watch, and whoever breaks the truce has everyone there against them.
+- **It moves the world:** a faction that wins gets richer and prouder; one whose best fighter is
+  killed or badly hurt is weaker for a while. It all happens without you too, and you hear it in
+  the news.
+- **Dirty tricks:** a fighter can be drugged or bribed to lose, and the factions try it too.
+  Catch a cheat and the Tollmen owe you. Get caught cheating and they never forgive it.
+
+**Stealing the pot.** While the fights are on, all the entry fees sit in the Tollmen's store, and
+everyone's eyes are on the Pit.
+- **Quietly:** send one or two of your people. Whether they're seen depends on:
+  - who you send (a Scout is best);
+  - when they move (the loudest moment, a big fight or a knockout, covers them best);
+  - how much they take (a little might never be missed; all of it almost always is);
+  - how many guards the Tollmen left on the store (different every time).
+- **Away clean:** nobody knows. The Tollmen may blame another faction and go after the wrong one,
+  sometimes starting a war that has nothing to do with you.
+- **Caught:** your people are dragged into the Pit, beaten or killed, the Tollmen become your
+  enemy, and every faction there saw it: your name falls everywhere at once (14b).
+- **A distraction first:** start a fight between two other factions, set a fire, or lure Hollows
+  toward the quarry. That last one is risky: everyone's there, your people included.
+- **An open raid:** possible, but close to suicide. The best fighters of every faction are there
+  with their companions, and for once they'd all turn on you together. Only for a very strong
+  group, or one with a faction on its side.
+- **Others try it too.** Catch a faction stealing and the Tollmen owe you a big favour.
+
+**Build in parts:**
+- **18a:** the quarry crew's story in the game (texts, notes, looks), the quarry on the map, and
+  explosives to buy.
+- **18b:** the Pit: a one-on-one fight, challenging the champion, and settling a war in the Pit.
+- **18c:** the Pit Games: fees, the factions' fighters, rounds, the pot, betting, the truce and
+  cheating.
+- **18d:** stealing the pot: sneaking, distractions, the raid, and the blame landing on others.
+
+### 14.11 A fifth faction: the Ledger (step 19)
+
+The four groups so far are a quarry crew (the Tollmen), a cult (the Choir), doctors (Mercy Ward)
+and workers (the Grid). Nobody yet rules by **money**: a rich, organised group that trades, taxes,
 lends and keeps people in debt. The Ledger are that group, built our own way and tied into the
 story of the Hum.
 
@@ -2495,15 +2741,193 @@ a little food** (they like you, and you're on their books) or **send them off**.
 - **looks:** shop clothes and suits, guards in grey armbands, with the Town Hall seal.
 
 **Build in parts:**
-- **15a:** the Ledger as a faction in every system that already exists: the Town Square home
+- **19a:** the Ledger as a faction in every system that already exists: the Town Square home
   zone, people and supplies, clues and meeting, mood, requests, trade, gifts, raids, wars, the
   Hum, defectors, the stranger with a past, guards in their zones, and their truth note.
-- **15b:** market days and scrip: the factions trading with each other at the square, the
+- **19b:** market days and scrip: the factions trading with each other at the square, the
   Ledger's cut, and scrip losing its worth when the storehouse runs low.
-- **15c:** loans, debts and collectors, and the people taken to work a debt off.
-- **15d:** hired guards and the Charter.
+- **19c:** loans, debts and collectors, and the people taken to work a debt off.
+- **19d:** hired guards and the Charter.
 
-### 14.8 Power, travel and the city (step 16)
+### 14.12 Factions rise and fall (step 20)
+
+So far the same four factions last the whole game: they grow and shrink, but they're always the
+same four. In a real town, groups split, die out and new ones take their place.
+
+**A pool of factions, not a fixed list.** About seven groups exist in the game, but only four or
+five are alive at once. Which ones you meet, and when, changes every game (14.9).
+
+| Group | How they come |
+|---|---|
+| **The Tollmen, the Choir, Mercy Ward, the Grid, the Ledger** | The town's old groups. Most games start with most of them, some already months old. |
+| **The Kindled** | Split off from the Choir (below). |
+| **The Guard** | Come down from the north (below). |
+| **New groups** | Survivors of a fallen faction starting over (below), or a small camp that grows (14.13). |
+
+**The Kindled: the Choir splits.**
+- **Who:** the Choir and the Kindled come from the same church. The Choir believe the Hollows are
+  lost souls, to be guided home with bells. A group of hardliners, led by a preacher, comes to
+  believe the opposite: the Hum is the voice of the damned, and **fire** is the only mercy, for
+  the Hollows and for anyone who hears the Hum.
+- **To them the Choir are heretics,** because the Choir shelter the people who hear it (14.5).
+- **When:** the split brews when the Choir are hurting: many of theirs hearing the Hum or taken
+  by it, a hard winter, a lost war. Not every game.
+- **The signs, over about 10 days:** rumours of shouting at the church, a preacher saying the
+  hearers must burn, a Choir hearer found burned, frightened Choir people at your gate.
+- **You can step in while it brews:**
+
+| Choice | What it takes | What happens |
+|---|---|---|
+| **Back the Choir** | Supplies or guards sent to the church | The hardliners leave quietly, and few. The Kindled are small, and hate you. |
+| **Back the hardliners** | Supplies or weapons sent to the preacher | The Kindled leave strong and take many with them. The Choir are weakened and hate you; the Kindled like you. |
+| **Talk them down** | Good standing with the Choir, and someone they trust (your leader, or one of your people who was in the Choir) going there | No split this time. It may brew again later. |
+
+- **Too late:** if you don't act before it breaks, it happens on its own, and often badly: a fire
+  at the church, people dead on both sides. The world doesn't wait for you.
+- **What the Kindled are like:**
+  - they burn Hollows, bodies and hearers, with torches, fire traps and firebombs (fuel), and
+    their fires can spread like any other (14.3);
+  - they hunt people who hear the Hum, yours too, and want them handed over;
+  - **like:** fire, killing Hollows, handing over hearers, cruelty to "the damned" (14.14);
+  - **hate:** the Choir, Mercy Ward (who keep hearers to study), anyone hiding hearers;
+  - **home:** wherever they can hold. The church, if they win it.
+
+**The Guard: the army's last post.**
+- **Who:** what's left of an army unit sent in the first week to hold a quarantine line north of
+  town. Their orders were "nobody goes north" and "shoot anyone who crosses." The officers are
+  gone. The lieutenant left in charge refused the second order but still keeps the first: they
+  won't shoot you on sight, but they turn everyone back.
+- **Home:** the army checkpoint on the north road (14.9). You meet them when you get that far, or
+  when they come south because they're starving, or because the Hum is louder up there.
+- **Like:** order and discipline, people who keep the rules, news about the north. **Hate:**
+  looters, deserters, anyone trying to go north.
+- **What they have:** army gear, rifles, radios and a working truck, and what they know about the
+  first week: the helicopter, the orders, why the north was closed.
+- **In the way of an ending:** to answer North Light (section 9) you have to get past them, by
+  talking, a deal, sneaking or force.
+- **Their weakness:** few people, and no way to make ammo. As the Hum grows, they desert.
+
+**Factions can fall.** By the rules that already hit them (hunger, war, the Hum, hordes, a split),
+a faction can lose so many people it can't hold on.
+- **Its home** is left empty: you can loot it or claim it, or a new group moves in.
+- **Its survivors scatter:**
+  - some come to your gate as strangers, with their skills and their grudges;
+  - some join the faction that treats them best;
+  - and if enough are left (4 or more, to tune), they **move and start over**.
+
+**Starting over.** The survivors of a fallen faction:
+- pack what they can carry and move to an empty place on the map, as far as they can from
+  whoever beat them;
+- take a new name and a new leader (the old one is likely dead);
+- keep the old grudges and friendships: if you helped bring them down, they remember;
+- start small and weak, and can grow back into a real faction, or fall apart for good;
+- mostly keep their old ways (what they like and hate, their gear and skills), but a fall can
+  change them: a beaten group can turn harder, or softer.
+
+**New groups fill the gaps.** When fewer than four factions are alive, a new one shows up after a
+while: one from the pool (the Guard coming south, the Kindled if the Choir split), survivors
+starting over, or a camp that has grown (14.13). The city is never empty for long.
+
+**Build in parts:**
+- **20a:** factions that fall: the empty home, survivors scattering, and starting over under a
+  new name.
+- **20b:** the Kindled: the split, the signs, stepping in, and the Kindled as a faction.
+- **20c:** the Guard, and the pool that keeps four or five groups alive.
+
+### 14.13 Life on the roads (step 21)
+
+The bigger map (14.9) is full of people who aren't factions.
+
+**Small camps:** a family hiding in an attic, a hermit at the water tower, five people in a
+school gym, a couple living on a boat on the river.
+- They're real people with real supplies, spread over the map and found as you explore.
+- You can **help** them (food, medicine), **recruit** them (they join if they trust you),
+  **trade**, **rob** them, or **leave them alone**.
+- The factions find them too: they recruit them, tax them, or raid them.
+- **Left alone, a camp can grow:** strangers join, they build a fence, and one day they're a
+  faction with a name (14.12).
+
+**Wanderers on the roads:** traders, refugees and lone travellers moving between factions along
+the roads.
+- You see them pass on the map, when the road is in sight.
+- You can trade with them, take them in, let them pass, or rob them.
+- The factions do the same: the Tollmen toll them at the bridge, and the Ledger's market lives on
+  them.
+- They carry news, rumours, and sickness (below) from base to base.
+
+**Prisoners.** Instead of killing every raider, take them alive: a beaten enemy who drops their
+weapon, a thief caught at night.
+- **Question them:** where their faction keeps its stores, its patrols, its part of the map.
+- **Trade them back** to their faction for supplies or goodwill.
+- **Put them to work** (14.14).
+- **Let them go:** their faction likes you a little more, and they may come back as a friend.
+- Prisoners need a bed (or a cell: the Police Station start has some), food and a guard, and they
+  try to escape.
+- **The factions take prisoners too:** someone lost on a trip may be alive in a faction's cell,
+  waiting to be traded or rescued.
+
+**Outposts.** On a bigger map, trips get long. Hold a zone with 2 or 3 people as a stop on the
+way:
+- a **lookout post** (sees round it, warns of hordes), a **farm**, or a **water pump**;
+- trips that pass an outpost rest there: shorter legs, less tiredness;
+- outposts get attacked while you're away, by Hollows and by factions (the Tollmen raid them
+  already when they're enemies, section 7).
+
+**Sickness that spreads.** Bad water (14.3), a cold winter, or bodies left to rot can start an
+illness.
+- It spreads between people who live close, and moves from base to base with traders, wanderers,
+  strangers and prisoners.
+- It hits the factions too: a sick faction can't work or fight well, and may beg for medicine or
+  close its gates.
+- Medics, the Clinic, medicine and Mercy Ward matter much more.
+- **Choices:** keep the sick apart in a sick tent, turn sick strangers away, sell medicine dear.
+
+**Build in parts:**
+- **21a:** small camps, and camps that grow into factions.
+- **21b:** wanderers on the roads.
+- **21c:** prisoners, theirs and yours.
+- **21d:** outposts.
+- **21e:** sickness that spreads.
+
+### 14.14 The dark side (step 22)
+
+You can play this world as a good person, a hard one, or a monster. Nothing stops you: the world
+just reacts the way it really would. **Evil is allowed, but it always costs something.**
+
+**What you can do:**
+
+| Act | What you get |
+|---|---|
+| **Eat the dead** (and, worse, not only the dead) | Food when there's none. |
+| **Make and sell drugs** (from pharmacy stock or grown herbs) | Lots to trade. Your own people can work and fight through pain, then crash. |
+| **Forced labour** | Prisoners (14.13) working in chains at the farm, the Workshop, or digging. |
+| **Sell people** | Prisoners and strangers to whoever pays: the Ledger buy workers, hard groups buy hands and fighters. |
+| **Raid the weak** | Camps and wanderers (14.13) robbed. |
+| **Poison** | A rival's water fouled. |
+| **The Hollows as a weapon** | A horde lured onto an enemy's home on purpose (the car-alarm trick, the bell, 14.6). |
+| **Betrayal** | A deal broken, an ally attacked, the truce broken, the Pit rigged (14.10). |
+
+**What it costs:**
+- **Your own people react,** each by their trait: some refuse and leave, some go quiet and
+  scared (morale), a few hard ones don't mind, and one act too many can break a good survivor.
+- **Word spreads** (14b): factions and camps hear about it. Some stop trading, some won't take
+  your people in, and some hunt you.
+- **Some doors open:** the Kindled respect cruelty to "the damned", hard buyers only deal with
+  hard people, and frightened camps pay you to leave them alone. Evil is a different game, not
+  just a worse one.
+- **Lasting marks:**
+  - people who eat human flesh can fall slowly sick, and have bad dreams;
+  - a drug trade brings addicts and thieves to your gate, and buyers get hooked: they keep
+    buying, and their faction gets weaker;
+  - poison in the river flows downstream to everyone below it, you included.
+- **The factions do it too.** A starving faction may turn to eating its dead on its own. Each
+  faction's code says what it would never do: the Tollmen never break their word, Mercy Ward
+  never poison, the Choir never kill a hearer.
+
+**Told, not shown.** Dark acts are short text in the log and the Journal, not pictures: gritty,
+not gore. That also keeps the game fine for the phone app stores.
+
+### 14.15 Power, travel and the city (step 23)
 
 - **Generator:**
   - brighter, wider light than fire, plus power;
@@ -2525,7 +2949,7 @@ a little food** (they like you, and you're on their books) or **send them off**.
 - **Rescue missions:** a radio call (someone trapped in the Mall) with a day to get there.
   Factions answer these calls too, and may get there first.
 
-### 14.9 People and life at the base (step 17)
+### 14.16 People and life at the base (step 24)
 
 - **Kids and elders:** they can't fight but do other things (elders teach skills faster, kids
   raise morale). Protecting them matters.
@@ -2548,7 +2972,7 @@ a little food** (they like you, and you're on their books) or **send them off**.
 - **Fire signals:** a fire on the Watchtower calls a friendly faction for help, or signals
   North Light.
 
-### 14.10 Endings (step 18)
+### 14.17 Endings (step 25)
 
 As planned in section 9:
 - find out what the Hum is and silence it;
@@ -2559,7 +2983,7 @@ As planned in section 9:
 A faction can get there before you. If the Grid restarts the plant, or the Choir leads the
 Hollows somewhere, the city's story moves on with or without you.
 
-### 14.11 Endless mode and phone comfort (step 19)
+### 14.18 Endless mode and phone comfort (step 26)
 
 - **Endless mode:**
   - its own button on the start screen, and its **own save**: it never touches your story
