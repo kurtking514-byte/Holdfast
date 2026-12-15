@@ -24,6 +24,7 @@ import type { Rep } from './reputation';
 import type { FactionSpy, MySpy, SpyCase } from './spies';
 import { Draft, Group, defaultGroup, leaderFrom, setLeader } from './group';
 import { fogForOldSave, newFog } from './fog';
+import { quarryCrew } from './quarry';
 
 export interface Building {
   id: number;
@@ -183,6 +184,8 @@ export interface GameState {
   // The fog on the city map (fog.ts, step 17b):
   fog?: string; // one letter per fog square, row by row: '1' known, '0' not yet (missing: a save from before the fog)
   shown?: FactionId[]; // factions that have shown you their part of town
+  quarrySet?: boolean; // the quarry crew have taken up their quarry (step 18a)
+  charges?: number; // quarry explosives bought from the Tollmen (step 18a)
   woodsBurnt?: number; // the day the last wildfire burned out: the woods show black on the map (step 17d)
   dam?: { low?: boolean; flood?: number; refill?: number }; // the dam, once you hold it (dam.ts, step 17c): water held low, the flood ends, the lake refilled
 }
@@ -314,6 +317,7 @@ export function newGame(siteId: SiteId = 'farmstead', draft?: Draft): GameState 
     gear: [],
   };
   fillCity(s);
+  quarryCrew(s);
   newFog(s);
   const { w, h } = site.hq;
   const hx = Math.floor((MAP_SIZE - w) / 2);
@@ -548,7 +552,8 @@ export function loadGame(): GameState | null {
       }
       if (!game.trip) for (const v of game.survivors) v.away = false;
       fillCity(game);
-      if (!game.fog) fogForOldSave(game); // saves from before the fog (step 17b)
+      quarryCrew(game);
+  if (!game.fog) fogForOldSave(game); // saves from before the fog (step 17b)
     }
     return game;
   } catch {

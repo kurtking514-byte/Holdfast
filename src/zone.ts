@@ -19,7 +19,7 @@ type Who = 'survivor' | 'zombie' | 'climber';
 const CLIMB = new Set(['f', 'B', 'c', 'a', 'b', 'h', 'R']); // 'h' barrels and wells at the base, 'R' rubble
 
 export interface Order {
-  kind: 'move' | 'attack' | 'door' | 'search' | 'alarm' | 'barricade' | 'fire';
+  kind: 'move' | 'attack' | 'door' | 'search' | 'alarm' | 'barricade' | 'fire' | 'charge';
   x: number; // the tile it's about
   y: number;
   id?: number; // the shambler, for 'attack'
@@ -140,6 +140,8 @@ export interface ZoneState {
   found: Record<ResourceId, number>;
   materials: number; // carried, for barricades
   wood: number; // carried, for fires
+  charges: number; // quarry explosives carried (step 18a)
+  bombs: { x: number; y: number; t: number }[]; // charges set and burning down
   fires: Map<number, number>; // burning tiles, and seconds each has left
   burnt: Map<number, string>; // tiles that burned out, and what they were ('f' fence, 'B', 'T', 'N', 'H')
   wooden: Set<number>; // at your base: tiles of wooden buildings, which fire can catch
@@ -333,6 +335,7 @@ export interface ZoneMemory {
   nest?: boolean; // the Hollows have made a nest here (nests.ts)
   candles?: boolean; // and the Choir has left candles round it
   wood?: number; // carried, for fires
+  charges?: number; // quarry charges carried (step 18a)
 }
 
 export function makeZone(def: ZoneDef, members: Member[], materials: number, mem: ZoneMemory = {}): ZoneState {
@@ -344,7 +347,7 @@ export function makeZone(def: ZoneDef, members: Member[], materials: number, mem
     hp: new Map(), loot: new Map(),
     squad: [], sleepers: [], fallen: [], zombies: [], corpses: [], fx: [],
     found: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 },
-    materials, wood: mem.wood ?? 0, fires: new Map(), burnt: new Map(), wooden: new Set(def.base?.wooden ?? []), nest: -1, nestBurned: false, candles: !!mem.candles, sprung: [],
+    materials, wood: mem.wood ?? 0, charges: mem.charges ?? 0, bombs: [], fires: new Map(), burnt: new Map(), wooden: new Set(def.base?.wooden ?? []), nest: -1, nestBurned: false, candles: !!mem.candles, sprung: [],
     kills: 0, shots: 0, stance: 'quiet', selected: new Set(), alarm: null, result: null, log: [], nextId: 1,
     notesLeft: [...(mem.notes ?? [])], notesFound: [],
     people: [], faction: null, factionName: '', peopleStart: 0, peopleKilled: 0, peopleFled: 0, peopleShots: 0, peopleAmmoLost: 0, peopleAlerted: false, peopleGone: false, gunfire: 0,
@@ -1180,6 +1183,49 @@ function burnOut(z: ZoneState, i: number): void {
   // a wooden building ('H') stays standing as a burnt-out shell until the fight is over
 }
 
+/** Charges burn down their fuses and go off: everything close is caught, walls are blown open. */
+function bombPass(z: ZoneState, dt: number): void {
+  for (const b of [...z.bombs]) {
+    b.t -= dt;
+    if (b.t > 0) continue;
+    z.bombs.splice(z.bombs.indexOf(b), 1);
+    z.shake = Math.max(z.shake, 1.2);
+    sfx(z, 'burst', b);
+    z.fx.push({ kind: 'flare', x: b.x, y: b.y, x2: 0, y2: 0, r: Z.CHARGE_R, t: 0, life: 0.9 });
+    noise(z, b.x, b.y, Z.CHARGE_NOISE);
+    const near = (u: { x: number; y: number }) => Math.hypot(u.x - b.x, u.y - b.y);
+    const dmg = (d: number) => Math.round(Z.CHARGE_DMG * (1 - (d / Z.CHARGE_R) * 0.7));
+    let killed = 0;
+    for (const zb of [...z.zombies]) {
+      const d = near(zb);
+      if (d > Z.CHARGE_R) continue;
+      hurt(z, zb, dmg(d), z.squad[0] ?? zb);
+      if (!z.zombies.includes(zb)) killed++;
+    }
+    for (const p of [...z.people]) {
+      const d = near(p);
+      if (d <= Z.CHARGE_R && z.squad[0]) hurt(z, p, dmg(d), z.squad[0]);
+    }
+    for (const f of [...z.squad]) {
+      const d = near(f);
+      if (d <= Z.CHARGE_R) damageFighter(z, f, Math.round(dmg(d) * 0.6));
+    }
+    // Walls blown open (not at your own base: you'd only blow your own walls in)
+    let walls = 0;
+    if (!z.base) {
+      for (let y = Math.floor(b.y - Z.CHARGE_WALL); y <= b.y + Z.CHARGE_WALL; y++)
+        for (let x = Math.floor(b.x - Z.CHARGE_WALL); x <= b.x + Z.CHARGE_WALL; x++) {
+          if (!inside(z, x, y) || Math.hypot(x + 0.5 - b.x, y + 0.5 - b.y) > Z.CHARGE_WALL) continue;
+          const i = idx(z, x, y);
+          if (z.tiles[i] !== '#' || x === 0 || y === 0 || x === z.w - 1 || y === z.h - 1) continue;
+          z.tiles[i] = z.under[i] = '_';
+          walls++;
+        }
+    }
+    z.log.push(`💥 The charge goes off${killed ? `: ${killed} Hollow${killed > 1 ? 's' : ''} torn apart` : ''}${walls ? ', and the wall is blown open' : ''}. Everything for streets around heard that.`);
+  }
+}
+
 /** The fires burn down, spread to the wooden things touching them, and burn whoever is in them. */
 function firePass(z: ZoneState, dt: number): void {
   const rain = wet(z);
@@ -1494,7 +1540,19 @@ function useThing(z: ZoneState, f: Fighter, o: Order, dt: number): void {
     sfx(z, 'bash', o);
     f.order = null;
     f.work = 0;
-  } else if (o.kind === 'fire') {
+  } else if (o.kind === 'charge') {
+    if (z.charges <= 0) {
+      f.order = null;
+      return;
+    }
+    f.work += dt;
+    if (f.work < Z.CHARGE_SET) return;
+    z.charges--;
+    z.bombs.push({ x: o.x + 0.5, y: o.y + 0.5, t: Z.CHARGE_FUSE });
+    z.log.push(`${f.name} sets a charge and lights the fuse. Get clear!`);
+    f.order = null;
+    f.work = 0;
+} else if (o.kind === 'fire') {
     if (wet(z)) {
       z.log.push('Everything is soaked. A fire won\'t catch in this rain.');
       f.order = null;
@@ -1796,6 +1854,7 @@ export function tickZone(z: ZoneState, dt: number): void {
   spotPass(z);
   gasPass(z, dt);
   firePass(z, dt);
+  bombPass(z, dt);
   separate(z);
   if (z.alarm) {
     z.alarm.t -= dt;
@@ -2010,7 +2069,7 @@ function give(f: Fighter, o: Order): void {
 }
 
 /** The player tapped the map at x,y (in tiles). Returns a message to show, if any. */
-export function tapZone(z: ZoneState, x: number, y: number, barricade: boolean, fire = false): string | null {
+export function tapZone(z: ZoneState, x: number, y: number, barricade: boolean, fire = false, charge = false): string | null {
   const tx = Math.floor(x);
   const ty = Math.floor(y);
   const picked = chosen(z);
@@ -2025,6 +2084,14 @@ export function tapZone(z: ZoneState, x: number, y: number, barricade: boolean, 
     if (z.fires.has(i)) return 'That is already burning.';
     if (z.wood < Z.FIRE_COST) return `A fire needs ${Z.FIRE_COST} wood. You have ${z.wood}.`;
     give(closest(picked, tx + 0.5, ty + 0.5), { kind: 'fire', x: tx, y: ty });
+    return null;
+  }
+
+  if (charge) {
+    if (!picked.length) return 'Select a survivor first.';
+    if (z.charges <= 0) return 'You have no charges left.';
+    if (!inside(z, tx, ty) || !GROUND.has(tileAt(z, tx, ty)) || tileAt(z, tx, ty) === 'E') return 'A charge goes on open ground, against a wall or among the Hollows.';
+    give(closest(picked, tx + 0.5, ty + 0.5), { kind: 'charge', x: tx, y: ty });
     return null;
   }
 

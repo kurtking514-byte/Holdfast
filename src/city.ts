@@ -132,6 +132,12 @@ export const CITY: CityZone[] = [
   },
   // Places worth finding, up in the north (step 17c)
   {
+    id: 'quarry', name: 'Kestrel Quarry', kind: 'quarry', x: 1.9, y: -2.2, danger: 2,
+    desc: "The quarry up the river: terraces cut in grey rock, the crew's trucks, the blasting shed and the old blasting pit at the bottom. The Tollmen's other home.", guess: 'Trucks, tools, and whatever the crew keep in the shed.',
+    loot: 'materials', income: { materials: 12 },
+    perk: 'Stone and scrap: the best materials on the map.',
+  },
+  {
     id: 'helicopter', name: 'Crashed Helicopter', kind: 'crash', x: 9.3, y: -3.9, danger: 3,
     desc: 'An army helicopter came down in the woods north of the fields in the first week. Nobody came for it.', guess: 'Army cases thrown clear of the wreck: ammo, and gear.',
     loot: 'ammo', income: { ammo: 4, materials: 8 }, // stripping the wreck, bit by bit

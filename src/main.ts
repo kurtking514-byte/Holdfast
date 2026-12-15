@@ -45,6 +45,7 @@ import { CLAIM_COST, cityZone, the, zoneDef } from './city';
 import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
 import { snap } from './fog';
+import { buyCharge } from './quarry';
 import { heldLow, openSluices, setLow } from './dam';
 import { CityFit, MapArea, cityFit, cityToWorld, cityZoneAt, clampCity, drawCity, homeCity } from './render-city';
 import { bury } from './history';
@@ -111,6 +112,7 @@ interface Fight {
   zone: string; // city zone id
   barricade: boolean; // the next tap places a barricade
   fire: boolean; // the next tap sets a fire
+  charge?: boolean; // the next tap sets a quarry charge (step 18a)
   baseCam: Camera;
   base?: boolean; // the fight is at your own fence
 }
@@ -183,8 +185,8 @@ function onTap(sx: number, sy: number): void {
   const w = screenToWorld(cam, W, H, sx, sy);
   if (fight) {
     if (fight.z.result || mode.kind === 'menu') return;
-    const msg = tapZone(fight.z, w.x / TILE, w.y / TILE, fight.barricade, fight.fire);
-    if (!msg) fight.barricade = fight.fire = false;
+    const msg = tapZone(fight.z, w.x / TILE, w.y / TILE, fight.barricade, fight.fire, fight.charge);
+    if (!msg) fight.barricade = fight.fire = fight.charge = false;
     if (msg) toast(msg);
     renderUI();
     return;
@@ -344,6 +346,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (FACTIONS[id]) trade(s, id, Number(el.dataset.i), toast);
     saveNow();
   },
+  'buy-charge': () => {
+    buyCharge(s, toast);
+    saveNow();
+  },
   'hand-in': (el) => {
     const id = el.dataset.faction as FactionId;
     if (FACTIONS[id]) completeRequest(s, id, toast);
@@ -494,10 +500,15 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   torch: () => {
     if (!fight) return;
     fight.fire = !fight.fire;
-    fight.barricade = false;
+    fight.barricade = fight.charge = false;
+  },
+  charge: () => {
+    if (!fight) return;
+    fight.charge = !fight.charge;
+    fight.barricade = fight.fire = false;
   },
   barricade: () => {
-    if (fight) fight.fire = false;
+    if (fight) fight.fire = fight.charge = false;
     if (fight) fight.barricade = !fight.barricade;
   },
   ring: () => {
@@ -758,6 +769,8 @@ function startFight(): void {
     nest: !!r.nest, candles: !!r.nest?.candles, wood: t.wood ?? 0,
   });
   z.bell = !!s.bell; // the Choir's hand bell goes with the squad
+  z.charges = s.charges ?? 0; // quarry charges go with the squad (step 18a)
+  s.charges = 0;
   z.chief = s.leader; // your leader, if they went
   z.nerve = lean(s).nerve;
   z.ambush = lean(s).ambush;
@@ -827,6 +840,7 @@ function endFight(): void {
       toast(`🦠 ${v.name} was bitten. They have ${WB.INFECTION_HOURS} hours. ${clinic ? 'Get them to the Clinic.' : 'Without a Clinic, they will turn.'}`);
     }
   }
+  if (z.squad.length) s.charges = (s.charges ?? 0) + z.charges; // charges nobody used come home
   const lost = new Set(z.fallen.map((f) => f.sid));
   for (const f of z.fallen) bury(s, f.name);
   // Losing people hurts everyone, and those who saw it most
@@ -938,7 +952,7 @@ function renderUI(): void {
   const bottom = sheet
     ? ''
     : fight
-      ? fightBarHtml(fight.z, fight.barricade, fight.fire)
+      ? fightBarHtml(fight.z, fight.barricade, fight.fire, !!fight.charge)
       : bottomBarHtml(s, onMap);
   if (bottom !== lastBottom) {
     bottomEl.innerHTML = lastBottom = bottom;
@@ -1011,7 +1025,7 @@ function frame(now: number): void {
       if (soundOn() && (e.name === 'fall' || e.name === 'break')) navigator.vibrate?.(e.name === 'fall' ? [80, 60, 120] : 60);
     }
     z.sfx.length = 0;
-    drawZone(ctx, W, H, z, cam, art, dt, { barricadeMode: fight.barricade || fight.fire });
+    drawZone(ctx, W, H, z, cam, art, dt, { barricadeMode: fight.barricade || fight.fire || !!fight.charge });
     drawWeather(ctx, z.weather.kind, dt);
   } else {
     // Time stands still while the player is choosing a starting site.

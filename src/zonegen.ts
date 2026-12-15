@@ -9,7 +9,8 @@ import { seeded } from './art';
 export type ZoneKind =
   | 'houses' | 'diner' | 'hardware' | 'motel' | 'school' | 'supermarket' | 'police'
   | 'farmstead' | 'warehouse' | 'gasstation' | 'pharmacy' | 'outdoor' | 'mall' | 'sawmill'
-  | 'crash' | 'checkpoint' | 'dam' | 'clinic' | 'mast'; // places worth finding in the north (step 17c)
+  | 'crash' | 'checkpoint' | 'dam' | 'clinic' | 'mast' // places worth finding in the north (step 17c)
+  | 'quarry'; // the quarry crew's home and the Pit (step 18a)
 
 const MW = 30;
 const MH = 22;
@@ -405,6 +406,22 @@ function buildZone(kind: ZoneKind, rnd: () => number, danger: number): string[] 
       inside(11, 6, 7, 3, 'S', 2);
       inside(19, 2, 7, 7, 'L', 3);
       for (let k = 0; k < 3; k++) m.set(int(3, 27), int(17, 21), 'c');
+      break;
+    }
+    case 'quarry': {
+      // The quarry: the blasting shed and the crew's hut up top, trucks, and the Pit below
+      m.building(3, 2, 8, 6);
+      m.set(int(4, 9), 7, '+');
+      inside(4, 3, 6, 3, 'S', 3);
+      m.building(14, 2, 7, 6);
+      m.set(int(15, 19), 7, '+');
+      inside(15, 3, 5, 3, 'L', 2);
+      for (let k = 0; k < 3; k++) m.set(int(22, 27), int(2, 8), 'c');
+      // the Pit: a fenced ring round a bare floor
+      m.fill(8, 16, 12, 5, 'f');
+      m.fill(9, 17, 10, 3, ',');
+      m.set(int(10, 17), 16, ',');
+      scatter('b', 4, 2, 28, 16, 21);
       break;
     }
     case 'mast': {

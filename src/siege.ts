@@ -367,6 +367,8 @@ export function startAttack(s: GameState): ZoneState {
   const wood = Math.min(Z.WOOD_BASE, Math.floor(s.res.wood));
   const z = makeZone(def, team, materials, { ...attackMemory(s, def, fightWeather(s)), wood });
   z.bell = !!s.bell;
+  z.charges = s.charges ?? 0; // quarry charges (step 18a)
+  s.charges = 0;
   z.chief = s.leader;
   z.nerve = lean(s).nerve;
   z.store = { left: Math.max(0, Math.floor(s.res.ammo) - ammo), taken: 0, each: AMMO_EACH };

@@ -104,6 +104,14 @@ export const NOTES: Note[] = [
   },
   // Places worth finding (step 17c)
   {
+    id: 'blast-log', zone: 'quarry', title: 'The blasting log',
+    text: "Night of the 4th. Mill Street bridge: 40 kg, cut at 23:10. Rail bridge: deck only, girders stood. River Road: 60 kg, gone. Kept the highway, boss's call, somebody has to be able to cross. Whatever was walking down the north road stopped at the water and stood there till morning. Nobody in town came out to see.",
+  },
+  {
+    id: 'pit-rules', zone: 'quarry', title: 'Chalked on the blasting shed door',
+    text: "THE PIT. One on one. No guns. Stops when one can't stand. Winner is right. Nobody holds a grudge after. Nobody gets left in the dark, ever.",
+  },
+  {
     id: 'heli-log', zone: 'helicopter', title: "The helicopter's radio log",
     text: "Day 3: ordered north of the river to secure the relay at the mast. Day 4: compass won't settle near the hill, it swings to the mast. Day 5: told to hold the north road at the checkpoint, nobody through. Sgt asked about the ones walking north. Answer: they are not to be stopped.",
   },

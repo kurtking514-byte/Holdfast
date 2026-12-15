@@ -123,6 +123,7 @@ const FINDS: Record<string, GearId[]> = {
   dam: ['overalls', 'crowbar', 'hood', 'bikehelmet'],
   clinic: ['scrubs', 'hazmat', 'hood', 'knife'],
   mast: ['overalls', 'hood', 'backpack', 'crowbar'],
+  quarry: ['overalls', 'crowbar', 'bikehelmet', 'shotgun'],
 };
 /** The army's places hold far more gear than a shop. */
 const GEAR_MULT: Record<string, number> = { crash: 4, checkpoint: 3 };

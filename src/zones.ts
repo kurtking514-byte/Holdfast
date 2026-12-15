@@ -264,6 +264,12 @@ export const Z = {
   WOOD_BASE: 12, // wood handed out from the stores when they come for the base
   FIRE_COST: 3, // wood to light a fire
   FIRE_LIGHT: 1.2, // seconds to get it going
+  CHARGE_SET: 1.5, // seconds to set a quarry charge (step 18a)
+  CHARGE_FUSE: 4, // seconds on the fuse: time to get clear
+  CHARGE_R: 2.4, // tiles: anything this close is caught in it
+  CHARGE_DMG: 160, // at the middle; less further out
+  CHARGE_WALL: 1.3, // tiles: walls this close are blown open (not at your own base)
+  CHARGE_NOISE: 30, // every Hollow for a long way hears it
   FIRE_GROUND: 15, // seconds a fire on open ground burns
   FIRE_BARRICADE: 25,
   FIRE_NEST: 30,

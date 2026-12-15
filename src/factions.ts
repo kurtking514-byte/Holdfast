@@ -40,9 +40,9 @@ export interface FactionDef {
 export const FACTIONS: Record<FactionId, FactionDef> = {
   tollmen: {
     id: 'tollmen', name: 'The Tollmen', icon: '⛓', color: '#d0703a', home: 'bridge',
-    who: 'Raiders who hold the highway bridge and charge anyone who crosses. Their armour is cut from road signs and tyres.',
-    likes: 'Strength, paying up, winning fights.',
-    hates: 'Weakness, and anyone who refuses their tolls.',
+    who: 'The crew from the Kestrel quarry: blasters, drillers and truck drivers. In the first week they blew the bridges to stop what came down from the north, and kept the one left standing. They charge anyone who crosses. Their armour is cut from road signs and tyres.',
+    likes: 'Strength, a kept word, anyone who stands up to them. Arguments are settled in the Pit at the quarry, one on one.',
+    hates: 'Weakness, liars, and anyone who refuses their tolls. They go back for their own, alive or dead.',
     friendGift: { ammo: 2 },
     trades: [
       { give: { food: 15 }, get: { ammo: 8 } },
@@ -52,8 +52,9 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
       'A zone your people passed through had been picked clean. Every Hollow inside had a neat hole in its head.',
       'Someone has painted on a road sign near the highway: "BRIDGE TOLL: 5 CANS A HEAD".',
       'Engines on the highway last night. Several of them, heading for the bridge.',
+      'A quarry truck on the north road, its bed full of drill rods. A boom like distant thunder from up the river, and dust over the trees.',
     ],
-    meet: 'A pickup with road-sign armour bolted to its doors blocks the way {where}. The men call themselves the Tollmen. They hold the highway bridge, and they say the roads are theirs. "Toll is 15 food. Pay, and we\'ll remember your face."',
+    meet: 'A pickup with road-sign armour bolted to its doors blocks the way {where}. Dust-grey overalls, ear defenders round their necks: the Tollmen, the quarry crew who blew the bridges. "We kept this town alive and nobody said thanks. The roads are ours now. Toll is 15 food. Pay, and we\'ll remember your face."',
     meetChoices: ['Pay 15 food', 'Refuse'],
   },
   choir: {
@@ -765,7 +766,7 @@ export const truced = (s: GameState, a: FactionId, b: FactionId) =>
 export const DEFECTOR: Record<FactionId, { skill: SkillId; gear: Partial<Look>; text: string }> = {
   tollmen: {
     skill: 'shooter', gear: { gun: 'shotgun' },
-    text: '{name}, a young Tollman, walks up to your gate with their hands up. "I\'m done taking food off scared people. Let me in and I\'ll work. I brought my own gun."',
+    text: '{name}, a young driller from the quarry crew, walks up to your gate with their hands up. "I was on the bridges that night. We saved this town, and now we take food off scared people for it. I\'m done. Let me in and I\'ll work. I brought my own gun."',
   },
   choir: {
     skill: 'scout', gear: { head: 'hood' },

@@ -10,6 +10,7 @@ import {
 } from './state';
 import { cookedFor, needMult, ammoCost, farmGrowth, buildingRates, isHungry, isThirsty, netRates, thirst, waterCap, waterIn, radioHours, siteKeyBuilding, siteKeyDebris, watchable } from './sim';
 import { Z, isNight, newKindsText } from './zones';
+import { chargeHtml } from './quarry';
 import { expectText } from './director';
 import { RANKS, TRAITS, XP, fightStats, rankOf } from './traits';
 import { W as WB, moodName, moraleTarget } from './wellbeing';
@@ -687,7 +688,7 @@ export function fightTopHtml(z: ZoneState): string {
 }
 
 /** The squad cards and order buttons at the bottom during a fight. */
-export function fightBarHtml(z: ZoneState, barricadeMode: boolean, fireMode = false): string {
+export function fightBarHtml(z: ZoneState, barricadeMode: boolean, fireMode = false, chargeMode = false): string {
   const cards = z.squad
     .map((f) => {
       const on = z.selected.has(f.id);
@@ -708,6 +709,7 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean, fireMode = fa
   const quiet = z.stance === 'quiet';
   const leave = canLeave(z);
   const tip = barricadeMode ? `<div class="fight-tip">Tap a doorway or open ground to barricade it (${Z.BARRICADE_COST} 🔩).</div>`
+    : chargeMode ? `<div class="fight-tip">Tap open ground, by a wall or among the Hollows, to set a charge. It goes off ${Z.CHARGE_FUSE} seconds after it's lit: get clear.</div>`
     : fireMode ? `<div class="fight-tip">Tap a barricade, ${z.nest >= 0 && !z.nestBurned ? 'the nest, ' : ''}a fence, a tree or open ground to set it alight (${Z.FIRE_COST} 🪵).</div>` : '';
   const wet = z.weather.kind === 'rain' || z.weather.kind === 'storm';
   const torch = z.wood > 0 || fireMode ? `<button class="btn${fireMode ? ' primary' : ''}" data-action="torch" ${(z.wood >= Z.FIRE_COST && !wet) || fireMode ? '' : 'disabled'}>🔥 ${z.wood}</button>` : '';
@@ -718,6 +720,7 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean, fireMode = fa
       <button class="btn${quiet ? '' : ' loud'}" data-action="stance">${quiet ? '🔪 Quiet' : '🔫 Loud'}</button>
       <button class="btn${barricadeMode ? ' primary' : ''}" data-action="barricade" ${z.materials >= Z.BARRICADE_COST || barricadeMode ? '' : 'disabled'}>🧱 ${z.materials}</button>
       ${torch}
+      ${z.charges > 0 || chargeMode ? `<button class="btn${chargeMode ? ' primary' : ''}" data-action="charge">💥 ${z.charges}</button>` : ''}
       ${z.bell ? `<button class="btn${z.ring ? ' primary' : ''}" data-action="ring" ${z.ring ? 'disabled' : ''}>🔔</button>` : ''}
       ${z.base ? '' : `<button class="btn" data-action="fall-back">↩ Fall back</button>
       <button class="btn${leave ? ' primary' : ''}" data-action="leave" ${leave ? '' : 'disabled'}>Leave</button>`}
@@ -726,7 +729,7 @@ export function fightBarHtml(z: ZoneState, barricadeMode: boolean, fireMode = fa
 }
 
 const ORDER_WORD: Record<string, string> = {
-  move: 'moving', attack: 'attacking', door: 'to the door', search: 'searching', alarm: 'to the car', barricade: 'building', fire: 'lighting a fire',
+  move: 'moving', attack: 'attacking', door: 'to the door', search: 'searching', alarm: 'to the car', barricade: 'building', fire: 'lighting a fire', charge: 'setting a charge',
 };
 
 /** What happened, shown when the fight ends. */
@@ -826,7 +829,7 @@ export function factionHtml(s: GameState, id: FactionId): string {
     <p>Mood: ${moodBadge(f.score)} ${moodBar(f.score)}</p>
     <p class="hint">${d.who}</p>
     <p>🏠 Home: ${the(home.name)} · 🚶 ${hours} hour${hours > 1 ? 's' : ''} away</p>
-    ${lifeRow}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}
+    ${lifeRow}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}${id === 'tollmen' ? chargeHtml(s) : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 

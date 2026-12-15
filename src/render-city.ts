@@ -303,7 +303,6 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
 
   // Places in the north you can see but can't reach yet, and the ways over the river
   if (names) {
-    if (known(s, QUARRY)) label('Quarry', sx(QUARRY.x), sy(QUARRY.y) + 1.1 * CELL * k, fontSmall, '#9a968a');
     if (known(s, DAM)) label('Dam', sx(DAM.x), sy(DAM.y) + 0.3 * CELL * k, fontSmall, '#9a968a');
   }
   if (k >= 2.4) {

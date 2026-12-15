@@ -328,6 +328,14 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
 
   drawGas(z);
   drawFires(z);
+  // Charges set and burning down: a red stick bundle and a spitting fuse (step 18a)
+  for (const b of z.bombs) {
+    const x = b.x * TILE, y = b.y * TILE;
+    rect(Math.round(x) - 3, Math.round(y) - 2, 6, 4, '#8a2418');
+    rect(Math.round(x) - 3, Math.round(y) - 1, 6, 1, '#c8b890');
+    if (Math.floor(clockT * 12) % 2) rect(Math.round(x) + 2, Math.round(y) - 4, 1, 1, '#ffe680');
+    rect(Math.round(x) + 2 + (Math.floor(clockT * 9) % 2), Math.round(y) - 5, 1, 1, b.t < 1.5 ? '#ff5a2a' : '#ffa22e');
+  }
   if (z.night) drawNight(z);
   drawFx(z);
   if (z.night) drawEyes(z);

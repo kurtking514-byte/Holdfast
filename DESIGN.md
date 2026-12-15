@@ -1240,6 +1240,8 @@ We build in small slices so there's always something you can play and test.
      bells, patrols walking out to the places they hold, birds rising where something moves, smoke
      after a fight, black scars where fires burned, barricades, the seasons and the night on the
      land, and the river high and brown. Step 17 is done.*
+   - *18a done: the quarry crew's story (who the Tollmen are, the night they blew the bridges, the
+     Pit's rules), the quarry on the map held by the crew, and quarry charges to buy from them.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3347,6 +3349,23 @@ everyone's eyes are on the Pit.
 - **18c:** the Pit Games: fees, the factions' fighters, rounds, the pot, betting, the truce and
   cheating.
 - **18d:** stealing the pot: sneaking, distractions, the raid, and the blame landing on others.
+
+**Built (step 18a).**
+- **The story in the game:** the Tollmen's description, first meeting, a new clue (a quarry truck
+  of drill rods, a boom up the river) and their defector (a driller who was on the bridges that
+  night) all tell who they are. Two notes at the quarry: the **blasting log** (which bridge, how
+  much, and that whatever walked down the north road stopped at the water) and the **Pit's rules**
+  chalked on the blasting shed door.
+- **Kestrel Quarry** is a place on the map (danger 2, 12 materials a day once claimed: the best
+  on the map), with its own fight map: the blasting shed, the crew's hut, their trucks and the
+  fenced Pit below. The crew hold it from the start with 3 of their people (old saves too), so it
+  can be fought over like any held place.
+- **Quarry charges:** the Tollmen sell them to friends (Friendly or Allied) for 20 food and 10
+  materials each, up to 6 carried. They go with every squad and into fights at your fence: 💥 in
+  the fight bar, tap a spot, and one of yours sets it (1.5 s) and lights a 4 s fuse. It hits
+  everything within 2.4 tiles (160 at the middle, less further out; your own people too, a little
+  less), blows open walls within 1.3 tiles (never at your own base) and is heard far and wide.
+  Unused charges come home with whoever is left.
 
 ### 14.11 A fifth faction: the Ledger (step 19)
 
