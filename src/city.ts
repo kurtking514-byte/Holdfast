@@ -214,6 +214,7 @@ export interface ZoneRecord {
   guards?: number; // how many of the holder's people are posted here (real members)
   dropped?: string[]; // gear the fallen left here (GearIds)
   nest?: Nest; // the Hollows have made a nest here (nests.ts)
+  burned?: number; // the day a fire burned here (a nest, a fight): the map stays black (step 17d)
   picked?: boolean; // picked over before you came: half the crates are empty (step 17c)
   seen?: Sighting; // what you saw the last time you looked (fog.ts): the map shows this when it's out of sight
 }

@@ -51,7 +51,8 @@ export function nestsDay(s: GameState, day: number, log: Log): void {
   for (const [zone, r] of Object.entries(s.city)) {
     if (!r.nest) continue;
     if (r.claimed || r.holder) {
-      delete r.nest; // whoever moved in burned it
+      delete r.nest;
+      r.burned = Math.floor(s.time / 24) + 1; // the map remembers (step 17d)
       continue;
     }
     if (!calm) grow(s, r, day);
@@ -120,6 +121,7 @@ function burnByFaction(s: GameState, id: FactionId, zone: string, log: Log): voi
   s.wild += n - killed;
   r.undead = 0;
   delete r.nest;
+  r.burned = Math.floor(s.time / 24) + 1; // the map remembers (step 17d)
   makeNoise(s, zone, shots);
   const who = f.met ? nameIn(id, true) : 'Somebody';
   const cost = bitten ? ` ${bitten === 1 ? 'One of them was' : `${bitten} of them were`} bitten.` : '';
@@ -137,6 +139,7 @@ export function nestBurned(s: GameState, zone: string, log: Log): void {
   const r = s.city[zone];
   if (!r?.nest) return;
   delete r.nest;
+  r.burned = Math.floor(s.time / 24) + 1; // the map remembers (step 17d)
   log(`🔥 The nest in ${the(cityZone(zone)?.name ?? '')} is ash. No more Hollows will gather there.`);
 }
 

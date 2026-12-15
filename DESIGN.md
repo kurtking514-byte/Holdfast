@@ -1236,6 +1236,10 @@ We build in small slices so there's always something you can play and test.
    - *17c done: places worth finding in the north (the crashed helicopter, the army checkpoint, the
      dam, the sleep clinic and the radio station), factions that started before you or only just
      formed, and places picked over before you came.*
+   - *17d done: life on the map: smoke and lights at the factions' homes and yours, the Choir's
+     bells, patrols walking out to the places they hold, birds rising where something moves, smoke
+     after a fight, black scars where fires burned, barricades, the seasons and the night on the
+     land, and the river high and brown. Step 17 is done.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3236,6 +3240,25 @@ newcomers and a stash, none twice.
 
 **First test** (the bot, 40 days at each site): no errors, none lost. The five new fight maps,
 60 seeds each: every Hollow and crate reachable.
+
+**Built (step 17d).** Life on the map, only where you've seen and only what's really there:
+
+- **Signs of people:** by day, smoke over each faction's home while they have wood, and over your
+  base while a Fire Barrel or Kitchen burns (none when you've gone quiet); at night, their lights
+  and yours. The Choir ring their bells at dusk and dawn: rings spread from the steeple. Gunfire
+  in a place leaves smoke over it while the noise lasts.
+- **Things moving:** by day the factions' patrols, two figures in their colour, walk out to each
+  place they hold and back. Hordes you know of were already drawn (step 12c).
+- **Birds:** now and then a flock rises from a place with Hollows or people in it (not one you
+  hold). Which, you only learn by scouting.
+- **The map remembers:** a place where a nest was burned stays black for 40 days, fading; after a
+  wildfire the woods stay black for 30. Places held by a faction have barricades at the corners,
+  as you last saw them. A fallen faction's home goes dark.
+- **Seasons and the dark:** a green summer, a brown autumn, a white winter; at night the whole map
+  goes dark so the lights show; the river runs high and brown in the spring melt and the rain,
+  wider still with the sluices open, with flotsam drifting down.
+
+**Test:** the bot as before; looked at in the sandbox's City map after a week.
 
 ### 14.10 The quarry crew and the Pit (step 18)
 

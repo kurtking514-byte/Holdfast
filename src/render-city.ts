@@ -13,6 +13,7 @@ import { hordeKnown, radioOn, targetPos } from './hordes';
 import { BLOWN, CROSSINGS, DAM, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, RIVER, crossing, northBank, riverYAt } from './geo';
 import { bridgeShut, crossingOpen, hordeStep, riverHigh } from './river';
 import type { Camera } from './view';
+import { drawMapLife, drawSeasonAndNight } from './render-maplife';
 import { FOG_H, FOG_W, known, placeKnown, seenAgo, shown } from './fog';
 
 const CELL = 16; // art pixels per map cell
@@ -266,6 +267,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(baseMap(s), fit.x, fit.y, MW * fit.k, MH * fit.k);
+  drawSeasonAndNight(ctx, s, fit, MW, MH, time); // the land through the year, the river, scars, the dark (step 17d)
   if (s.fog) {
     // The fog: what you haven't seen yet is dark, with soft edges where it meets what you have
     ctx.imageSmoothingEnabled = true;
@@ -336,6 +338,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   }
 
   if (s.wildfire > 0) drawWildfire(ctx, fit, time);
+  drawMapLife(ctx, s, fit, time); // smoke, lights, patrols, birds, barricades (step 17d)
 
   // Zones
   for (const z of zonesFor(s.site)) {

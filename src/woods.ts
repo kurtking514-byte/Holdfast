@@ -75,6 +75,7 @@ export function wildfireDay(s: GameState, day: number, log: Log): void {
     s.woods = Math.max(0, s.woods - Math.round(s.woods * FIRE_EATS));
     if (wet || s.wildfire <= 0) {
       s.wildfire = 0;
+      s.woodsBurnt = day; // the woods stay black on the map for a while (step 17d)
       newsOf(s, wet ? 'The rain put the wildfire out. The woods north of the river are black and smoking.' : `The wildfire in the woods has burned itself out. What's left of the woods north of the river is black stumps and ash.`, log);
     }
     return;

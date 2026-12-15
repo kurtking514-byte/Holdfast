@@ -348,6 +348,7 @@ function post(s: GameState, id: FactionId, zone: string): boolean {
     if (f.stock.wood < BURN_WOOD) return false;
     f.stock.wood -= BURN_WOOD;
     delete r.nest;
+    r.burned = Math.floor(s.time / 24) + 1; // the map remembers (step 17d)
   }
   // Clearing the Hollows out costs them: two bullets a Hollow if they have them, and a bite now and then
   const shots = Math.min(Math.floor(f.stock.ammo), r.undead * 2);
