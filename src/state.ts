@@ -35,6 +35,7 @@ import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
 import type { Grave, Junk, Mark, Mend } from './history';
 import type { Heard, Stash } from './talk';
+import type { Lead, Rescue } from './leads';
 import type { Rep } from './reputation';
 import type { FactionSpy, MySpy, SpyCase } from './spies';
 import { Draft, Group, defaultGroup, leaderFrom, setLeader } from './group';
@@ -207,6 +208,8 @@ export interface GameState {
   said?: string[]; // lines that come once a game and have, and lines already in the Journal
   overheard?: Heard[]; // the best lines heard, for the Journal, oldest first
   stash?: Stash | null; // somewhere a survivor said something good was hidden
+  leads?: Lead[]; // notes that say where something was hidden (leads.ts, step 24e)
+  rescue?: Rescue | null; // someone trapped, calling on the radio (leads.ts)
   spies?: MySpy[]; // yours, living with factions (spies.ts, step 14c)
   fspies?: FactionSpy[]; // the factions' spies inside each other
   spyCase?: SpyCase | null; // a caught spy, waiting for your answer

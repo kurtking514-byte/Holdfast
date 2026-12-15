@@ -1,14 +1,48 @@
 // The story of Kestrel Falls, told in small pieces: notes found in zones and messages the
 // Radio Tower picks up. All of it ends up in the Journal.
 
+import type { LeadDef } from './leads';
+
 export interface Note {
   id: string;
   title: string;
   text: string;
   zone: string; // the city zone it is hidden in
+  lead?: LeadDef; // it says where something else was hidden (leads.ts, step 24e)
 }
 
 export const NOTES: Note[] = [
+  // Notes that lead somewhere else (step 24e)
+  {
+    id: 'lead-napkin', zone: 'trailer-park', title: 'A map on a napkin',
+    text: 'The lake, three cabins, and an X under the dock of the last one. "Spare everything. Tins, shells. If I\'m not there, take it and go. R."',
+    lead: { zone: 'lake-cabins', where: 'under the dock of the last cabin', res: { food: 25, ammo: 10 }, found: 'a tin trunk lashed under the dock: tins, and a box of shells.' },
+  },
+  {
+    id: 'lead-evidence', zone: 'police', title: 'An evidence log',
+    text: 'SEIZED: 2 cases 12-gauge, unlicensed. Stored in the crushed blue sedan, row 4, Dale\'s yard. Paperwork pending. (It never came.)',
+    lead: { zone: 'scrapyard', where: 'in the crushed blue sedan, row 4', res: { ammo: 30 }, found: 'two cases of shotgun shells in the boot of a flattened blue sedan.' },
+  },
+  {
+    id: 'lead-kids', zone: 'school', title: 'A treasure map, in crayon',
+    text: 'TRESURE. Behind the sawmill, under the big blue tarp, 20 steps from the saw. DO NOT TELL TYLER. A skull and crossbones, coloured in very carefully.',
+    lead: { zone: 'sawmill', where: 'under the big blue tarp behind the saw', res: { food: 12, wood: 15 }, morale: 3, found: 'a kids\' den under a tarp: comics, candy bars, soup tins and a stack of good boards. Everyone laughs when they hear.' },
+  },
+  {
+    id: 'lead-room4', zone: 'pharmacy', title: 'A note in a prescription bag',
+    text: 'Lena: Room 4 at the motel, under the mattress. Water, food, the good stuff. If I don\'t come back, it\'s yours. Love you. M.',
+    lead: { zone: 'motel', where: 'under the mattress in Room 4', res: { water: 30, food: 15 }, found: 'Room 4: jugs of water and a sack of food under the bed. Nobody came back for it.' },
+  },
+  {
+    id: 'lead-dispatch', zone: 'truck-stop', title: 'A dispatch sheet',
+    text: 'Fuel drop for the quarry crew: 4 drums diesel, behind the crusher, under the green sheeting. Signed off, never picked up.',
+    lead: { zone: 'quarry', where: 'behind the crusher, under the green sheeting', fuel: 60, found: 'four drums of diesel behind the crusher. Most of it is still good.' },
+  },
+  {
+    id: 'lead-order', zone: 'hardware', title: 'An order slip',
+    text: 'PAID IN FULL: 12 sacks seed corn, 6 rolls fence wire, 2 boxes nails. HELD IN THE BACK LOFT AT THE FEED STORE FOR PICKUP.',
+    lead: { zone: 'feed-store', where: 'in the back loft', res: { food: 20, materials: 25 }, found: 'the loft at the feed store: sacks of corn, fence wire and nails, all paid for.' },
+  },
   {
     id: 'corner-flyer', zone: 'corner-store', title: 'A shopping list',
     text: 'Batteries. Earplugs (ALL of them). Sleeping pills. It is written on the back of a flyer: "Can\'t sleep? Hearing things? Kestrel Mercy Sleep Clinic. Walk-ins welcome."',

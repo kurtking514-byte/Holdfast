@@ -9,6 +9,7 @@ import { FACTIONS, FACTION_IDS, MOOD_COLOR, factionAt, moodOf, nameIn } from './
 import { SITES } from './data';
 import { GameState, trips } from './state';
 import { stashAt } from './talk';
+import { leadAt } from './leads';
 import { hordeKnown, radioOn, targetPos } from './hordes';
 import { BLOWN, CROSSINGS, DAM, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, RIVER, crossing, northBank, riverYAt } from './geo';
 import { bridgeShut, crossingOpen, hordeStep, riverHigh } from './river';
@@ -375,7 +376,16 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     if (statuses || selected === z.id) label(status, x, y + size / 2 + 4 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
     const ago = statuses || selected === z.id ? seenAgo(s, z) : '';
     if (ago) label(ago, x, y + size / 2 + 5 + fontBig + fontSmall, fontSmall - 1, '#8a887c');
-    if (stashAt(s, z.id)) {
+    if (s.rescue?.zone === z.id) {
+      // Someone trapped here, calling on the radio: a pulsing ring
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+      ctx.strokeStyle = `rgba(255,214,90,${0.45 + 0.5 * pulse})`;
+      ctx.lineWidth = Math.max(1.5, k * 1.2);
+      ctx.beginPath();
+      ctx.arc(x, y, size / 2 + 3 * k + pulse * 2 * k, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (stashAt(s, z.id) || leadAt(s, z.id)) {
       // Someone said something's hidden here: a red cross on the corner, like a treasure map
       const px = x - size / 2;
       const py = y - size / 2;

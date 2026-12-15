@@ -45,6 +45,7 @@ import { drawZone, resetZoneArt } from './render-zone';
 import { CLAIM_COST, cityZone, the, zoneDef } from './city';
 import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
+import { rescueFound } from './leads';
 import { snap } from './fog';
 import { buyCharge } from './quarry';
 import { borrow, repay } from './loans';
@@ -1147,6 +1148,7 @@ function endFight(): void {
     };
     t.notes = [...z.notesFound];
     t.gear = [...z.foundGear];
+    rescueFound(s, t, toast); // someone trapped here, calling on the radio (leads.ts)
     const zd = cityZone(t.zone);
     t.fuel = zd ? siphon(s, zd, roomLeft(t)) : 0; // cars and tanks, siphoned on the way out, if there's room (power.ts)
   } else {

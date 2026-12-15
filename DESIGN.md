@@ -4487,7 +4487,7 @@ start site:
 - **24b:** machines on power: the Freezer, a powered Workshop and radio, a wired fence and alarms. *(done)*
 - **24c:** carrying limits, a cart and a vehicle. *(done)*
 - **24d:** two squads at once. *(done)*
-- **24e:** notes that lead to hidden stashes, and rescue calls on the radio.
+- **24e:** notes that lead to hidden stashes, and rescue calls on the radio. *(done)*
 
 **Built (step 24a).**
 - **Fuel:** its own stock, shown in the top bar once you have any.
@@ -4549,6 +4549,24 @@ start site:
   a second team needs.
 - **Checked:** a test with a squad and a scout out at once: both came home in the same hours,
   and the place was scouted.
+
+**Built (step 24e).**
+- **Notes that lead somewhere:** six new notes, each found in one place and pointing to another
+  ("under the dock of the last cabin"; "in the crushed blue sedan, row 4"; four drums of diesel
+  behind the quarry's crusher).
+  - Bring the note home and the place goes on the map with a red cross, even through the fog.
+  - The next squad or scout to go there looks; a place you've claimed gives it up on its own.
+  - It may be gone: a faction holding the place may dig it up first (you only find out when you
+    look), and a place picked over before you came is empty 4 times in 10.
+- **Calls for help:** with the radio staffed, from day 4, about 1 day in 7 someone calls from a
+  place full of Hollows within 12 hours of the base. They can hold out a day.
+  - The place pulses on the map, and the bottom bar counts down the hours.
+  - Fight your way in and out with a squad in time, and they walk home with you and join.
+  - The nearest faction often hears it too, and sets out; most of the time they get there first
+    and take them in. Sometimes the Hollows drive them off and the call goes on.
+  - Too late, and the radio goes quiet.
+- **Checked:** a test of a note's lead, an emptied stash, 200 calls (about half with a faction
+  going), and a rescue; the bot run: 0 of 16 games wiped.
 
 ### 14.17 People and life at the base (step 25)
 

@@ -21,6 +21,7 @@ import { lawsDay } from './laws';
 import { spreadDay } from './spread';
 import { infamyDay } from './infamy';
 import { freezerKeeps, powerDay, powerTick, radioPower, workshopPower } from './power';
+import { leadFrom, leadsDay, leadsHome, rescueTick } from './leads';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -313,6 +314,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     humFactionsDay(s, Math.floor(s.time / 24), log);
     plantDay(s, log);
     powerDay(s, log); // the hand pumps on the fuel tanks (power.ts)
+    leadsDay(s, log); // calls for help on the radio, and stashes found by others (leads.ts)
     pastsDay(s, Math.floor(s.time / 24));
     directorDay(s, log);
     friendsShow(s, log); // factions that trust you show you their part of town
@@ -440,6 +442,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   // 2a. Fires: they burn wood at night, and sparks may catch a wooden building
   fireTick(s, dt, log, (b) => burnDown(s, b));
   powerTick(s, dt, log); // the Generator burns fuel (power.ts)
+  rescueTick(s, log); // someone else gets to them, or the call runs out (leads.ts)
 
   // 2b. Wounds, bites and morale
   wellbeingTick(s, dt, log, (v) => removeSurvivor(s, v));
@@ -723,6 +726,7 @@ function travel(s: GameState, slot: 'trip' | 'errand', dt: number, log: Log): vo
     if (r) r.scouted = true;
     seeNest(s, t.zone);
     stashHome(s, t.zone, people.map((p) => p.name), log);
+    leadsHome(s, t.zone, people.map((p) => p.name), log); // what a note said was hidden here
     crossingMishap(t.via, people, null, log);
     for (const v of people) v.away = false;
     gangTrip(s, t, people, log); // gangs on the way home (gangs.ts)
@@ -744,8 +748,10 @@ function travel(s: GameState, slot: 'trip' | 'errand', dt: number, log: Log): vo
     for (const id of t.notes) if (!s.notes.includes(id)) {
       s.notes.push(id);
       sketchFrom(s, id, log); // a sketched map on the back
+      leadFrom(s, id, log); // or where something else was hidden (leads.ts)
     }
     stashHome(s, t.zone, people.map((p) => p.name), log);
+    leadsHome(s, t.zone, people.map((p) => p.name), log);
     if (t.gear?.length) {
       s.gear.push(...t.gear);
       log(`New gear in the stash: ${t.gear.map((g) => `${GEAR[g].icon} ${GEAR[g].name}`).join(', ')}. Tap someone in the Barn to put it on.`);

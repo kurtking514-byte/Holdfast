@@ -61,6 +61,7 @@ import { DARK_MULT, FIRE_BURN, FIRE_REACH, WOODEN, litAt, rainedOut } from './fi
 import { TREE_WOOD, burningWoods, woodsText } from './woods';
 import { nestText, nestsText } from './nests';
 import { stashAt } from './talk';
+import { leadAt, leadsText, rescueAt, rescueLine } from './leads';
 import { nameText } from './reputation';
 import { SPY, caughtChance, mySpyAt, radioBuilt, spyCaseChoices, spyCaseText, spyCaseTitle, spyTargets } from './spies';
 import { seenAgo, shown } from './fog';
@@ -529,7 +530,7 @@ function tripLine(t: Trip): string {
 
 /** The bottom bar at the base and on the map. */
 export function bottomBarHtml(s: GameState, onMap: boolean): string {
-  const trip = tripText(s) || (s.quiet ? '🤫 Keeping quiet: fires out, no trips' : '');
+  const trip = [tripText(s), rescueLine(s)].filter(Boolean).join(' · ') || (s.quiet ? '🤫 Keeping quiet: fires out, no trips' : '');
   const status = trip ? `<div class="trip">${trip}</div>` : '';
   const met = FACTION_IDS.some((id) => s.factions[id].met);
   const quiet = s.quiet || anyHordeKnown(s) ? `<button class="btn big" data-action="quiet">${s.quiet ? '🔥 Light the fires' : '🤫 Go quiet'}</button>` : '';
@@ -568,7 +569,11 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const coming = hordeHereText(s, z.id);
   const nest = nestText(s, z.id);
   const hidden = stashAt(s, z.id);
-  const fire = (hidden ? `<p class="good">🗺 ${hidden.who} said there's something hidden here: ${hidden.where}. A squad or a scout who comes here brings it home.</p>` : '') + (burningWoods(s, z.id) ? '<p class="bad">🔥 A wildfire is burning all round it. Nobody can get in or out until it burns out.</p>' : '');
+  const lead = leadAt(s, z.id); // a note said something was hidden here (leads.ts)
+  const trapped = rescueAt(s, z.id);
+  const fire = (hidden ? `<p class="good">🗺 ${hidden.who} said there's something hidden here: ${hidden.where}. A squad or a scout who comes here brings it home.</p>` : '')
+    + (lead ? `<p class="good">🗺 ${lead.who} says something was hidden here: ${lead.where}. A squad or a scout who comes here looks for it.</p>` : '')
+    + (trapped ? `<p class="warn">${trapped}</p>` : '') + (burningWoods(s, z.id) ? '<p class="bad">🔥 A wildfire is burning all round it. Nobody can get in or out until it burns out.</p>' : '');
   const watch = fire + (nest ? `<p class="bad">☣ ${nest}</p>` : '') + (coming ? `<p class="bad">🧟 ${coming}</p>` : '') + (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '')
     + (noisy && !r.claimed ? `<p class="hint warn">🔊 ${noisy}</p>` : '')
     + (z.woods && (r.scouted || r.claimed) ? `<p class="hint">🌲 ${woodsText(s)} Everyone cuts here, the factions too.</p>` : '')
@@ -695,7 +700,7 @@ export function journalHtml(s: GameState): string {
     : '';
   const stash = s.stash ? stashAt(s, s.stash.zone) : null;
   const stashZone = s.stash ? cityZone(s.stash.zone) : null;
-  const stashText = stash && stashZone ? `<p class="hint warn">🗺 ${stash.who} said there's something hidden at ${the(stashZone.name)}: ${stash.where}. Send a squad or a scout to bring it home.</p>` : '';
+  const stashText = (stash && stashZone ? `<p class="hint warn">🗺 ${stash.who} said there's something hidden at ${the(stashZone.name)}: ${stash.where}. Send a squad or a scout to bring it home.</p>` : '') + leadsText(s);
   const empty = !notes && !radio && !signs && !hollows && !said && !told
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
