@@ -62,6 +62,56 @@ const TOP_COLOR = ['#7a3a32', '#3c5a7a', '#4e6a3a', '#8a7444', '#5a4a6a', '#3a3a
 const PANTS = ['#34486a', '#6a5e44', '#26262a', '#55544e', '#4a3828'];
 const MELEE: Melee[] = ['knife', 'bat', 'pipe', 'machete', 'crowbar'];
 
+/** The parts of a look you can change on the start screen, and how many of each there are. */
+export const LOOK_PARTS: { key: Exclude<keyof Look, 'outfit' | 'gun' | 'head' | 'body' | 'back'>; name: string; n: number }[] = [
+  { key: 'build', name: 'Build', n: 3 },
+  { key: 'skin', name: 'Skin', n: SKIN.length },
+  { key: 'hair', name: 'Hair', n: HAIR.length },
+  { key: 'hairColor', name: 'Hair colour', n: HAIR_COLOR.length },
+  { key: 'face', name: 'Face', n: FACE.length },
+  { key: 'top', name: 'Top', n: TOPS.length },
+  { key: 'topColor', name: 'Top colour', n: TOP_COLOR.length },
+  { key: 'pants', name: 'Trousers', n: PANTS.length },
+  { key: 'weapon', name: 'Weapon', n: MELEE.length },
+];
+
+/** Steps one part of a look to the next (or previous) choice. */
+export function stepLook(l: Look, key: (typeof LOOK_PARTS)[number]['key'], dir: number): void {
+  if (key === 'weapon') {
+    l.weapon = MELEE[(MELEE.indexOf(l.weapon) + dir + MELEE.length) % MELEE.length];
+    return;
+  }
+  const n = LOOK_PARTS.find((p) => p.key === key)!.n;
+  l[key] = ((l[key] as number) + dir + n) % n;
+  if (key === 'face' && l.face === 1) l.face = (1 + dir + n) % n; // the second clean face looks just like the first
+}
+
+/** What one part of a look is, in words, for the start screen. */
+export function partText(l: Look, key: (typeof LOOK_PARTS)[number]['key']): string {
+  if (key === 'weapon') return l.weapon.charAt(0).toUpperCase() + l.weapon.slice(1);
+  if (key === 'build') return ['Skinny', 'Average', 'Broad'][l.build];
+  if (key === 'hair') return HAIR_NAMES[HAIR[l.hair % HAIR.length]];
+  if (key === 'face') return FACE_NAMES[FACE[l.face % FACE.length]];
+  if (key === 'top') return TOP_NAMES[TOPS[l.top % TOPS.length]];
+  return `${(l[key] as number) + 1}`;
+}
+
+/** The colour behind a colour part, for a swatch. */
+export function partColor(l: Look, key: (typeof LOOK_PARTS)[number]['key']): string | null {
+  if (key === 'skin') return SKIN[l.skin % SKIN.length];
+  if (key === 'hairColor') return HAIR_COLOR[l.hairColor % HAIR_COLOR.length];
+  if (key === 'topColor') return TOP_COLOR[l.topColor % TOP_COLOR.length];
+  if (key === 'pants') return PANTS[l.pants % PANTS.length];
+  return null;
+}
+
+const HAIR_NAMES: Record<(typeof HAIR)[number], string> = {
+  buzz: 'Buzz cut', short: 'Short', long: 'Long', ponytail: 'Ponytail', bald: 'Bald', mohawk: 'Mohawk', cap: 'Cap', beanie: 'Beanie', bandana: 'Bandana',
+};
+const FACE_NAMES: Record<(typeof FACE)[number], string> = {
+  none: 'Clean', beard: 'Beard', glasses: 'Glasses', scar: 'Scar', eyepatch: 'Eyepatch', bandage: 'Bandage', stubble: 'Stubble',
+};
+
 export const TOP_NAMES: Record<(typeof TOPS)[number], string> = {
   tshirt: 'T-shirt', hoodie: 'Hoodie', jacket: 'Jacket', overalls: 'Overalls', vest: 'Vest', flannel: 'Flannel shirt',
 };
@@ -616,6 +666,15 @@ function paint(g: Px): HTMLCanvasElement {
   }
   x.putImageData(img, 0, 0);
   return c;
+}
+
+/** Someone head to toe (facing down, standing), scaled up, for the start screen. */
+export function fullUrl(l: Look, skill: SkillId, scale = 6): string {
+  const im = personSprites(l, skill).down.idle[0];
+  const [c, x] = canvasOf(CW * scale, CH * scale);
+  x.imageSmoothingEnabled = false;
+  x.drawImage(im, 0, 0, CW, CH, 0, 0, CW * scale, CH * scale);
+  return c.toDataURL();
 }
 
 /** A small picture of someone (facing down) as a data URL, for cards in the panels. */

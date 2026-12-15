@@ -91,7 +91,7 @@ export const listening = (s: GameState, id: FactionId) => !!s.spies?.some((sp) =
 
 /** Where this person could go to live as your spy: factions you know, that trust you enough to take them in. */
 export function spyTargets(s: GameState, v: Survivor): FactionId[] {
-  if (v.away || v.infected > 0) return []; // away: out on a trip
+  if (v.away || v.infected > 0 || v.id === s.leader) return []; // away: out on a trip; your leader can't vanish into another group
   return FACTION_IDS.filter((id) => {
     const f = s.factions[id];
     return f.met && !f.gone && rank(moodOf(f.score)) >= rank('Neutral') && !mySpyAt(s, id) && f.people < f.beds;

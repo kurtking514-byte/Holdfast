@@ -14,6 +14,7 @@ import { cutWoods } from './woods';
 import { BURN_WOOD } from './nests';
 import { deed, raidGoes, tollWait } from './reputation';
 import { SPY, hasSpyIn, listening, mySpyAt, spiesFall } from './spies';
+import { G as GROUP, groupName, leaderHere, leaderOf, tollTest } from './group';
 
 export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
 export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid'];
@@ -187,6 +188,7 @@ export interface FactionRecord {
   plantOn?: boolean; // running
   cut?: number; // days left mending a cut feeder: no work on it meanwhile
   cuts?: number; // times someone cut it: they guard the line better
+  rival?: boolean; // they see your group as a rival: big enough to be a threat, and a prize (group.ts)
   beaten?: number; // game hour they last lost a fight with another faction
   humLost?: number; // game hour one of theirs last walked off to the Hum
   tells?: number; // the Choir: they tell you where the hordes go, until this game hour
@@ -708,7 +710,8 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
     if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event) {
       const res: ResourceId = s.res.food >= s.res.ammo * 2 ? 'food' : 'ammo';
       const knows = (f.knows ?? 0) > s.time ? 1.3 : 1; // their spy told them what you have
-      const amount = Math.round((res === 'food' ? Math.max(10, Math.min(25, Math.round(s.res.food * 0.2))) : Math.max(5, Math.min(12, Math.round(s.res.ammo * 0.2)))) * knows);
+      const testing = tollTest(s); // a new leader: they see what they can get away with
+      const amount = Math.round((res === 'food' ? Math.max(10, Math.min(25, Math.round(s.res.food * 0.2))) : Math.max(5, Math.min(12, Math.round(s.res.ammo * 0.2)))) * knows * testing);
       s.event = { faction: id, kind: 'demand', where: 'at your gate', res, amount };
       f.nextDemand = s.time + tollWait(s); // longer when you're feared
     }
@@ -891,6 +894,25 @@ function cityWar(s: GameState, log: Log): void {
   }
 }
 
+/**
+ * A faction moves into a zone you claimed near their home: your claims have nobody guarding them,
+ * so they just walk in. Take it back by force if you want it (a fight with their guards).
+ */
+export function takeYourZone(s: GameState, id: FactionId, chance: number, log: Log): void {
+  if (Math.random() >= chance * AGGRESSION[id] || heldBy(s, id).length >= MAX_HELD + 1) return;
+  const mine = Object.keys(s.city).filter((z) => s.city[z].claimed && z !== s.trip?.zone && !cityZone(z)?.home && homeDist(id, z) < ATTACK_RANGE && cityZone(z)?.site !== s.site);
+  const zone = mine.sort((a, b) => homeDist(id, a) - homeDist(id, b))[0];
+  if (!zone || spare(s, id) < guardsWanted(id, zone)) return;
+  s.city[zone].claimed = false;
+  if (!post(s, id, zone)) {
+    s.city[zone].claimed = true;
+    return;
+  }
+  const name = the(cityZone(zone)!.name);
+  news(s, `${who(s, id, true)} moved into ${name}, which ${groupName(s)} had claimed.`, log, s.factions[id].met ? id : undefined);
+  log(`⚑ ${cap(name)} isn't yours any more: ${s.city[zone].guards} of ${who(s, id)} hold it now. Take it back by force if you want it.`);
+}
+
 /** An attack on a faction that trusts you: they ask you for help first. */
 function attackOrPlea(s: GameState, attacker: FactionId, defender: FactionId, zone: string, log: Log): void {
   if (listening(s, attacker)) log(`🕵 Your spy with ${nameIn(attacker)} called in: they're moving on ${who(s, defender)} at ${the(cityZone(zone)!.name)} tonight.`);
@@ -1044,6 +1066,13 @@ export function factionsTrip(s: GameState, zone: string, log: Log): void {
 
 /** The text of an event panel. */
 export function eventText(s: GameState, e: FactionEvent): string {
+  const text = eventTextOf(s, e);
+  if (e.kind !== 'meet' && e.kind !== 'truce') return text;
+  const v = leaderOf(s);
+  return `${text} ${v && !v.away ? `<br><small class="hint">★ ${v.name}, your leader, will do the talking. Leaders trust leaders: it goes further.</small>` : `<br><small class="hint">★ ${v ? `${v.name}, your leader, is away` : 'You have no leader right now'}: someone else will have to talk to them.</small>`}`;
+}
+
+function eventTextOf(s: GameState, e: FactionEvent): string {
   const d = FACTIONS[e.faction];
   const place = e.zone ? the(cityZone(e.zone)?.name ?? '') : '';
   const other = e.other ? who(s, e.other) : '';
@@ -1093,6 +1122,21 @@ const MEET_COST: Partial<Record<FactionId, { res: ResourceId; amount: number }>>
 
 /** The player answered an event: 0 is the kind answer, 1 the hard one. */
 export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
+  const e = s.event;
+  const talks = !!e && (e.kind === 'meet' || e.kind === 'truce') && leaderHere(s);
+  const sides = e ? [e.faction, ...(e.kind === 'truce' && e.other ? [e.other] : [])] : [];
+  const before = sides.map((id) => s.factions[id].score);
+  answerEventOf(s, choice, log);
+  // Your leader did the talking: the goodwill goes further
+  if (!talks) return;
+  sides.forEach((id, i) => {
+    const gain = s.factions[id].score - before[i];
+    if (gain > 0) moodChange(s, id, Math.ceil(gain * GROUP.TALKS), log, false);
+  });
+  if (sides.some((id, i) => s.factions[id].score > before[i])) log(`★ ${leaderOf(s)!.name} did the talking for ${groupName(s)}. It went well.`);
+}
+
+function answerEventOf(s: GameState, choice: 0 | 1, log: Log): void {
   const e = s.event;
   if (!e) return;
   s.event = null;
@@ -1374,6 +1418,7 @@ export function raid(s: GameState, id: FactionId, log: Log): void {
     log(`${d.icon} The Grid cut through your fence and took ${m} materials. "For the lines."`);
   }
   // Mercy Ward doesn't raid. They just won't help you.
+  if (id !== 'mercy') addRumour(s, `${d.name} raided ${groupName(s)} in the night.`, id);
 }
 
 // ---------- After a fight ----------

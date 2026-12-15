@@ -153,6 +153,9 @@ export interface ZoneState {
   selected: Set<number>;
   alarm: { x: number; y: number; t: number; pulse: number } | null;
   bell?: boolean; // the squad has the Choir's hand bell (pasts.ts)
+  chief?: number; // your group's leader (survivor id), if they're in this fight: steadies the others (group.ts)
+  nerve?: number; // the leader's lean on panicking: a Shooter's group is braver
+  ambush?: number; // the leader's lean on ambushes: a Scout's group is safer on trips
   ring?: { id: number; t: number; pulse: number } | null; // someone is ringing it: the Hollows come to them
   result: null | 'left' | 'wiped' | 'held' | 'dawn'; // held: every Hollow at the base is down; dawn: the rest drift off
   base: boolean; // a fight at your own base
@@ -777,7 +780,7 @@ function bite(z: ZoneState, zb: Shambler, h: Fighter | Raider): void {
   // A crawler nobody had spotted gets a free, hard bite in
   const ambush = zb.hidden;
   zb.hidden = false;
-  const dmg = UNDEAD[zb.kind].bite * (ambush ? Z.AMBUSH_MULT : 1);
+  const dmg = UNDEAD[zb.kind].bite * (ambush ? Z.AMBUSH_MULT * (z.ambush ?? 1) : 1);
   if (ambush && !isRaider(h)) z.log.push(`A crawler lunges out of nowhere at ${h.name}!`);
   sfx(z, 'bite', h);
   if (isRaider(h)) hurtRaider(z, h, dmg);
@@ -833,6 +836,8 @@ function nerve(z: ZoneState, f: Fighter): void {
   if (f.panic > 0 || f.trait === 'brave') return;
   let chance = Math.min(0.45, Math.max(0, (Z.PANIC_MORALE - f.morale) / 100));
   if (z.squad.some((m) => m !== f && m.trait === 'leader')) chance /= 2;
+  if (z.squad.some((m) => m !== f && m.sid === z.chief && m.hp > 0)) chance /= 2; // your leader is here, standing
+  chance *= z.nerve ?? 1;
   if (Math.random() >= chance) return;
   const exits: P[] = [];
   for (let y = 0; y < z.h; y++) for (let x = 0; x < z.w; x++) if (tileAt(z, x, y) === 'E') exits.push({ x, y });

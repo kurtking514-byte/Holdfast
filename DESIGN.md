@@ -1221,6 +1221,9 @@ We build in small slices so there's always something you can play and test.
    - *Done, all of 15a to 15f (built before the rest of step 14).*
 16. **Your people become a faction:** you make your leader at the start, pick the next one if
     they die, and name your group; the factions treat you as a rival (14.8).
+   - *Done: the start screen (your leader's name, look and skill, your group's name and flag), the
+     leader's lean on the group, mourning and picking the next leader, factions testing a new
+     leader, rivals who take your claimed zones, and your flag over the gate.*
 17. **A bigger map, found as you go:** twice the size with the north past the river, fog of war,
     drag and pinch, places worth finding, factions that started before you, and life on the
     map: patrols, hordes you can watch, smoke, lights and birds (14.9).
@@ -2988,6 +2991,61 @@ news uses it ("The Tollmen raided the Riverside Crew last night"), and it flies 
   claim can be taken back by force;
 - you can take theirs too: their claimed zones, and in the end their home (section 7.5);
 - their wars pull you in: allies ask for help, and your friends' enemies become yours.
+
+**Built (step 16).** What went in, and the numbers:
+
+- **The start screen.** Before choosing where to hold out you make your leader: a name, a look (9
+  parts, each with ◀ ▶, or 🎲 for a random look, drawn as you change it) and one of the six skills.
+  Then your group: a name (typed, or 🎲 for another) and a flag, one of 8 colours and one of 9
+  symbols (plain, star, skull, crow, sun, tree, cross, eye, heart). Your leader takes the place of
+  the crew member with the same skill (or the last one), so the crew is the same size as before.
+- **The flag** flies on a pole by the gate, waving with the wind, and shows next to your name at
+  the top of Contacts.
+- **The leader** has a ★ in every list and a line on their card. They can't be sent as a spy.
+  The old trait called Leader is now **Natural leader**, so the two aren't mixed up.
+- **The lean**, while they lead:
+
+| Leader's skill | The group |
+|---|---|
+| Builder | builds and clears 10% faster, mends 10% faster |
+| Farmer | eats 8% less |
+| Medic | heals 20% faster; Mercy Ward and the Choir +5 |
+| Shooter | a third less panic in fights; the Tollmen +5 |
+| Scout | ambushes on trips hurt a third less |
+| Mechanic | mends 20% faster; the Grid +5 |
+
+  The +5 goes when that leader does: the factions who valued them feel it.
+- **Talks:** at a first meeting or peace talks with the leader at the base (not on a trip),
+  the goodwill goes half as far again. The panel says who will do the talking.
+- **In a fight:** your leader in the squad (still standing) halves anyone else's chance to panic,
+  like a Natural leader.
+- **When the leader is gone** (dead, walked off to the Hum, left): everyone loses 15 morale at
+  once, and mourns for 4 days (-15 on where morale is heading). You pick the next leader from
+  everyone left, the most experienced first, each with the lean they'd bring. People at the base
+  talk about it ("I keep turning round to ask Marlow what to do.").
+- **The factions test a new leader:** for 3 days the Tollmen's toll is half as big again and comes
+  early; and half the time the worst-minded faction that's Wary or Hostile (never Mercy Ward)
+  raids that night "to see what the new leader is made of".
+- **Rivals:** the Tollmen, the Grid and the Choir see you as a rival once you have 80% of their
+  people, or 3 claimed zones. A rival they don't like (Neutral or Wary) slowly grows warier of
+  you (1 a day, but never past -40: being big alone doesn't make an enemy). Hostile factions, or
+  Wary ones who see you as a rival, can walk into a zone you claimed near their home (8% a day
+  times how keen they are on fights): your claims have nobody guarding them. Take it back by force.
+- **Your name in the news:** raids, zones taken and word on the road use your group's name ("The
+  Tollmen raided the Ash Hill Few in the night").
+- **Old saves** are named after their site ("the Farmstead Crew", red star) and ask you to pick a
+  leader when they load. Nobody tests that first one.
+- **Sandbox:** New flag, Lose the leader (the most experienced takes over, and people talk about
+  it at supper) and Group talk.
+
+**First test** (the bot, 4 games × 3 sites × 40 days): none lost. The leader died in 4 of 12
+games and play went on. The bot never meets factions or claims zones, so those were tested
+directly: a first meeting gave +33 goodwill with the leader home, +22 with them away; the leader's
+death took morale from 65 to 50 with 4 days of mourning; the Tollmen's test raid took 10 food;
+and a Wary rival Tollmen and Grid took 7 of 14 claimed zones over 60 days, the first on day 4.
+
+**Still to come from this section:** zones claimed by force from the factions' homes (section 7.5),
+and the Pit and Ledger deals that go better with your leader there (steps 18 and 19).
 
 ### 14.9 A bigger map, found as you go (step 17)
 

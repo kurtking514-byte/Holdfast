@@ -23,7 +23,8 @@ import {
   heldBy, homeZone, lifeText, moodOf, nameIn, quietLeft, relation, requestReady, requestText, resText, rumoursOf, tradeGet,
 } from './factions';
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-import { portraitUrl } from './people';
+import { LOOK_PARTS, fullUrl, partColor, partText, portraitUrl } from './people';
+import { Draft, FLAG_COLORS, FLAG_COLOR_NAMES, LEAN, SYMBOLS, flagUrl, groupName, heirs, isLeader, lean, leanLine, leaderOf } from './group';
 import { noiseText, streetsText } from './hollows';
 import { anyHordeKnown, hordeHereText, hordesText } from './hordes';
 import { skyText } from './weather';
@@ -163,7 +164,7 @@ export function buildingHtml(s: GameState, b: Building): string {
       const v = s.survivors.find((x) => x.id === b.workers[i]);
       if (v) {
         const match = d.skill === v.skill ? ' <span class="good">★ +50%</span>' : '';
-        slots.push(`<li class="tap" data-action="survivor" data-id="${v.id}">${dot(SKILLS[v.skill].color)}${v.name}${tags(v)} <small>${SKILLS[v.skill].name}</small>${match}</li>`);
+        slots.push(`<li class="tap" data-action="survivor" data-id="${v.id}">${dot(SKILLS[v.skill].color)}${v.name}${tags(v, s)} <small>${SKILLS[v.skill].name}</small>${match}</li>`);
       } else {
         slots.push('<li class="empty">Empty job</li>');
       }
@@ -239,7 +240,7 @@ export function buildingHtml(s: GameState, b: Building): string {
       .map((v) => {
         const job = v.job !== null ? BUILDINGS[s.buildings.find((x) => x.id === v.job)!.type].name : v.site ? 'Building' : 'Idle';
         const where = v.away ? 'Out on a trip' : job;
-        return `<li class="tap" data-action="survivor" data-id="${v.id}">${dot(SKILLS[v.skill].color)}${v.name}${tags(v)} <small>${SKILLS[v.skill].name}</small><span class="job">${where}</span></li>`;
+        return `<li class="tap" data-action="survivor" data-id="${v.id}">${dot(SKILLS[v.skill].color)}${v.name}${tags(v, s)} <small>${SKILLS[v.skill].name}</small><span class="job">${where}</span></li>`;
       })
       .join('');
     html += fenceHtml(s);
@@ -306,6 +307,7 @@ export function siteHtml(thumbs: Partial<Record<SiteId, string>>, canClose: bool
     .join('');
   const title = canClose ? head('Choose a new holdout') : '<div class="sheet-head"><b>Choose your holdout</b></div>';
   return `${title}<p class="hint">The world has ended. Where will your survivors make their stand? Each place plays differently.</p>
+    <div class="row"><button class="btn" data-action="make-back">← Your leader and group</button></div>
     <div class="sites">${cards}</div>`;
 }
 
@@ -348,10 +350,11 @@ export function menuHtml(sound = true, guideOff = false): string {
 const face = (v: { look: Survivor['look']; skill: Survivor['skill'] }) => `<img class="face" src="${portraitUrl(v.look, v.skill)}" alt="">`;
 
 /** A survivor's rank mark and trait icon, to put after their name. */
-function tags(v: Survivor): string {
+function tags(v: Survivor, s: GameState): string {
   const r = RANKS[rankOf(v.xp)];
+  const chief = isLeader(s, v) ? ` <span class="chief" title="Leads ${groupName(s)}">★</span>` : '';
   const worry = `${v.infected > 0 ? ' <span title="Bitten">🦠</span>' : ''}${v.injury >= 1 ? ' <span title="Hurt">🩹</span>' : ''}${v.morale < WB.LOW ? ' <span title="Unhappy">😟</span>' : ''}${v.watch ? ' <span title="On night watch">🌙</span>' : ''}${v.tired ? ' <span title="Tired">🥱</span>' : ''}${v.hum !== undefined ? ' <span title="Hears the Hum">🎧</span>' : ''}`;
-  return `${r.icon ? ` <span class="rank" title="${r.name}">${r.icon}</span>` : ''} <span class="trait" title="${TRAITS[v.trait].name}">${TRAITS[v.trait].icon}</span>${worry}`;
+  return `${chief}${r.icon ? ` <span class="rank" title="${r.name}">${r.icon}</span>` : ''} <span class="trait" title="${TRAITS[v.trait].name}">${TRAITS[v.trait].icon}</span>${worry}`;
 }
 
 /** Health, any bite, and morale with its reasons, for the survivor card. */
@@ -406,6 +409,7 @@ export function survivorHtml(s: GameState, v: Survivor): string {
     <div class="who"><img class="portrait" src="${portraitUrl(v.look, v.skill)}" alt="">
       <div><p>${dot(sk.color)}<b>${sk.name}</b><br><small class="hint">${sk.desc}</small></p>
       <p>${tr.icon} <b>${tr.name}</b>${tr.flaw ? ' <small class="bad">(a flaw)</small>' : ''}<br><small class="hint">${tr.desc}</small></p></div></div>
+    ${isLeader(s, v) ? `<p class="good">★ <b>Leads ${groupName(s)}.</b> <small class="hint">The group ${lean(s).text}. Everyone here takes it hard if they die, and you'd pick who leads next.</small></p>` : ''}
     ${rankLine}${bar}
     ${healthHtml(s, v, st.maxHp)}
     ${gearHtml(s, v)}
@@ -582,7 +586,7 @@ export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
       const doing = job ? `works at the ${buildingName(s, job)}` : 'idle';
       const full = !on && picked.length >= Z.MAX_SQUAD;
       return `<li><button class="pick-row${on ? ' on' : ''}" data-action="squad-toggle" data-id="${v.id}" ${full ? 'disabled' : ''}>
-        <span class="check">${on ? '✓' : ''}</span>${face(v)}<b>${v.name}${tags(v)}</b><small>${SKILLS[v.skill].name} · ❤${Math.max(1, Math.round(fightStats(v.skill, v.trait, v.xp, v.look).maxHp - v.injury))}</small>
+        <span class="check">${on ? '✓' : ''}</span>${face(v)}<b>${v.name}${tags(v, s)}</b><small>${SKILLS[v.skill].name} · ❤${Math.max(1, Math.round(fightStats(v.skill, v.trait, v.xp, v.look).maxHp - v.injury))}</small>
         <span class="job">${doing}</span></button></li>`;
     })
     .join('');
@@ -854,7 +858,13 @@ export function contactsHtml(s: GameState): string {
       <span class="ficon" style="color:${FACTIONS[id].color}">${FACTIONS[id].icon}</span><b>${FACTIONS[id].name}</b>
       <span class="job">${s.factions[id].gone ? '<span class="bad">Gone</span>' : `${moodBadge(s.factions[id].score)}${s.factions[id].request ? ' · 📜' : ''}`}</span></button></li>`).join('');
   const unmet = FACTION_IDS.length - met.length;
-  return `${head('Contacts')}
+  const v = leaderOf(s);
+  const g = s.group;
+  const mine = g ? `<div class="mine"><img class="flag" src="${flagUrl(g, 3)}" alt=""><div><b>${groupName(s, true)}</b> <small class="hint">(you)</small><br>
+      <small class="hint">${s.survivors.length} people · ${v ? `★ led by ${v.name}, ${SKILLS[v.skill].name.toLowerCase()}` : 'nobody leads right now'}</small></div></div>` : '';
+  const rivals = FACTION_IDS.filter((id) => s.factions[id].met && !s.factions[id].gone && s.factions[id].rival);
+  return `${head('Contacts')}${mine}
+    ${rivals.length ? `<p class="hint warn">${rivals.map((id) => FACTIONS[id].name).join(' and ')} see you as a rival now: a threat, and a prize. Zones you claim near them aren't safe if they turn against you.</p>` : ''}
     <ul class="slots picks">${rows}</ul>
     ${unmet ? '<p class="hint">You have a feeling you haven\'t met everyone yet.</p>' : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
@@ -925,6 +935,7 @@ export function attackReportHtml(r: AttackReport): string {
 
 /** A meeting or a demand: you have to answer before time goes on. */
 export function eventHtml(s: GameState): string {
+  if (s.pickLeader) return pickLeaderHtml(s);
   if (s.spyCase) {
     const choices = spyCaseChoices(s);
     return `<div class="sheet-head"><b>${spyCaseTitle(s)}</b></div>
@@ -954,3 +965,54 @@ export function eventHtml(s: GameState): string {
     ${choices[0].ok ? '' : `<p class="hint">${e.kind === 'defector' ? 'You have no free bed. Build a Shelter to take people in.' : "You don't have enough for that."}</p>`}`;
 }
 
+
+// ---------- Your people as a group (step 16) ----------
+
+/** Who leads now? Everyone left, the most experienced first, with what each would do for the group. */
+export function pickLeaderHtml(s: GameState): string {
+  const rows = heirs(s).map((v) => `<li><button class="pick-row" data-action="pick-leader" data-id="${v.id}">
+      <img class="face" src="${portraitUrl(v.look, v.skill)}" alt=""><span><b>${v.name}</b>${tags(v, s)} <small>${SKILLS[v.skill].name}${v.away ? ' · away' : ''}</small><br>
+      <small class="hint">The group ${LEAN[v.skill].text}.</small></span></button></li>`).join('');
+  return `<div class="sheet-head"><b>★ Who leads now?</b></div>
+    <p>${s.leaderLost ? `${s.leaderLost} is gone. ${groupName(s, true)} need someone to look to, and the factions will be watching how they do.` : `Your survivors have muddled along with nobody in charge. It's time someone led ${groupName(s)}.`}</p>
+    <ul class="slots picks">${rows}</ul>
+    <p class="hint">The leader's skill leans the whole group a little. A fighter makes you tougher, a medic better at talks.</p>`;
+}
+
+/** The start screen: make your leader, then name your group and pick its flag. */
+export function startHtml(d: Draft, canClose: boolean): string {
+  const parts = LOOK_PARTS.map((p) => {
+    const col = partColor(d.look, p.key);
+    return `<div class="part"><span class="part-name">${p.name}</span>
+      <button class="btn tiny" data-action="look" data-part="${p.key}" data-dir="-1">◀</button>
+      <span class="part-what">${col ? `<i class="swatch" style="background:${col}"></i>` : partText(d.look, p.key)}</span>
+      <button class="btn tiny" data-action="look" data-part="${p.key}" data-dir="1">▶</button></div>`;
+  }).join('');
+  const skills = (Object.keys(SKILLS) as (keyof typeof SKILLS)[]).map((k) => `<button class="btn skill-pick${d.skill === k ? ' primary' : ''}" data-action="lead-skill" data-skill="${k}">${dot(SKILLS[k].color)}${SKILLS[k].name}</button>`).join('');
+  const colors = FLAG_COLORS.map((c, i) => `<button class="flag-swatch${d.group.color === i ? ' on' : ''}" data-action="flag-color" data-i="${i}" title="${FLAG_COLOR_NAMES[i]}" style="background:${c}"></button>`).join('');
+  const symbols = SYMBOLS.map((sy, i) => `<button class="flag-symbol${d.group.symbol === i ? ' on' : ''}" data-action="flag-symbol" data-i="${i}" title="${sy.name}"><img src="${flagUrl({ ...d.group, symbol: i }, 2)}" alt="${sy.name}"></button>`).join('');
+  const title = canClose ? head('A new start') : '<div class="sheet-head"><b>Your people</b></div>';
+  return `${title}<p class="hint">Before anything else: who leads your survivors, and what do they call themselves?</p>
+    <h4>Your leader</h4>
+    <div class="maker">
+      <img class="body" src="${fullUrl(d.look, d.skill)}" alt="">
+      <div class="parts">
+        <label class="field">Name <input id="leadName" maxlength="18" value="${esc(d.name)}" autocomplete="off"></label>
+        ${parts}
+        <div class="row"><button class="btn" data-action="look-random">🎲 Random look</button></div>
+      </div>
+    </div>
+    <p>Their skill:</p>
+    <div class="row wrap">${skills}</div>
+    <p class="hint">${SKILLS[d.skill].desc}. As leader: ${leanLine(d.skill).replace(/^[^:]+: /, '')}</p>
+    <p class="hint">Your leader is a real survivor: they eat, sleep, get hurt and can die. First meetings and peace talks go better with them there. If they die, the whole base takes it hard and you pick who leads next.</p>
+    <h4>Your group</h4>
+    <label class="field">Name <input id="groupName" maxlength="28" value="${esc(d.group.name)}" autocomplete="off"></label>
+    <div class="row"><button class="btn" data-action="group-random">🎲 Another name</button></div>
+    <div class="flag-maker"><img class="flag big" src="${flagUrl(d.group, 6)}" alt="Your flag">
+      <div><p>Colour</p><div class="swatches">${colors}</div><p>Symbol</p><div class="swatches">${symbols}</div></div></div>
+    <p class="hint">It flies over your gate, and the factions use your name when they talk about you.</p>
+    <div class="row"><button class="btn primary" data-action="make-done">Choose where to hold out →</button></div>`;
+}
+
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');

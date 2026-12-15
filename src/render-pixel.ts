@@ -11,6 +11,7 @@ import { personFrame, personSprites } from './people';
 import { WeatherId, isWet, seasonOf } from './weather';
 import { MARK_DAYS, gateTile, gravePos } from './history';
 import { GATE } from './art-fence';
+import { Group, flagPixels } from './group';
 import { cakeAt, heardFrom, lifeOf } from './life';
 import { bubblesNow } from './talk';
 import { Pen, lifeAir, lifeGlows, lifeItems, puddleSpots, snowDepth, windOf } from './render-life';
@@ -691,7 +692,8 @@ function flap(x: number, y: number, t: number): void {
 // ---------- The gate and the ground's history (step 15d) ----------
 
 /** The gate, with the nights survived scratched on its board, and the Choir's bell hung over it if you have it. */
-function drawGate(s: GameState, g: World['gate']): void {
+function drawGate(s: GameState, g: World['gate'], t: number): void {
+  if (s.group) drawFlag(s.group, g.x + g.im.width - 3, g.y - 18, t);
   sprite(g.im, g.x, g.y);
   const nights = Math.floor(s.time / 24);
   const b = GATE.board;
@@ -714,6 +716,25 @@ function drawGate(s: GameState, g: World['gate']): void {
     rect(bx - 2, g.y + GATE.bell.y + 3, 5, 4, '#1c1612');
     rect(bx - 1, g.y + GATE.bell.y + 3, 3, 3, '#8a6a2a');
     rect(bx - 1, g.y + GATE.bell.y + 3, 1, 2, '#c09a3a');
+  }
+}
+
+/** Your group's flag on a pole by the gate (step 16), flapping with the wind. x, y: the top of the pole. */
+function drawFlag(g: Group, x: number, y: number, t: number): void {
+  rect(x, y, 2, 26, '#2a221a');
+  rect(x, y, 1, 26, '#4a3c2c');
+  rect(x - 1, y - 1, 4, 2, '#6a6a64'); // the cap
+  const px = flagPixels(g);
+  const wind = Math.max(0.15, windNow);
+  for (let c = 0; c < 11; c++) {
+    // Each column rides a wave that runs out from the pole: still at the pole, loose at the end
+    const wave = Math.sin(t * (2 + wind * 5) - c * 0.8) * (c / 10) * (0.6 + wind * 1.6);
+    const dy = Math.round(wave + (1 - wind) * (c / 10) * 2); // a still day: it hangs a little
+    for (let r = 0; r < 8; r++) {
+      const col = px[r][c];
+      if (col) rect(x + 2 + c, y + 1 + r + dy, 1, 1, col);
+    }
+    rect(x + 2 + c, y + 9 + dy, 1, 1, '#0e0d0b'); // its shadow edge
   }
 }
 
@@ -1383,7 +1404,7 @@ export function drawPixel(
   const cake = cakeAt(s);
   if (cake) list.push({ y: cake.y * TILE + 1, draw: () => drawCake(cake.x * TILE, cake.y * TILE, t) });
   list.push({ y: w.windmill.y, draw: () => drawWindmill(t) });
-  if (!s.gaps.some((g) => g.x * TILE === w.gate.x && g.y === MAP_SIZE - 1)) list.push({ y: w.gate.y + w.gate.im.height, draw: () => drawGate(s, w.gate) });
+  if (!s.gaps.some((g) => g.x * TILE === w.gate.x && g.y === MAP_SIZE - 1)) list.push({ y: w.gate.y + w.gate.im.height, draw: () => drawGate(s, w.gate, t) });
   list.sort((a2, b2) => a2.y - b2.y);
   for (const item of list) item.draw();
 

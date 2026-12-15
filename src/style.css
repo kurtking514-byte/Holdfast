@@ -373,3 +373,30 @@ body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 140px); }
 .slots.gear .slot-what { flex: 1; min-width: 0; }
 .slots.gear .slot-what small { display: block; }
 .btn.small { padding: 6px 10px; font-size: 13px; flex: none; }
+
+/* ---------- Your leader and group (step 16) ---------- */
+#sheet h4 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.75; }
+.maker { display: flex; gap: 12px; align-items: flex-start; }
+.maker .body { width: 96px; height: 120px; image-rendering: pixelated; background: #24231d; border-radius: 6px; flex: none; }
+.maker .parts { flex: 1; min-width: 0; }
+.part { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+.part-name { width: 82px; font-size: 13px; opacity: 0.75; }
+.part-what { flex: 1; text-align: center; font-size: 13px; }
+.btn.tiny { padding: 2px 10px; min-height: 28px; font-size: 13px; flex: none; }
+.swatch { display: inline-block; width: 26px; height: 14px; border: 1px solid #0e0d0b; border-radius: 3px; vertical-align: middle; }
+.field { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; font-size: 13px; }
+.field input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 6px 8px; background: #1a1915; color: #e8e2d0; border: 1px solid #4a4638; border-radius: 6px; }
+.btn.skill-pick { flex: 1 1 30%; }
+.flag-maker { display: flex; gap: 12px; align-items: flex-start; }
+#sheet .flag-maker p { margin: 0 0 4px; font-size: 13px; opacity: 0.75; }
+.flag { image-rendering: pixelated; flex: none; }
+.flag.big { width: 92px; border-radius: 2px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.flag-swatch { width: 30px; height: 30px; border: 2px solid #0e0d0b; border-radius: 4px; padding: 0; }
+.flag-symbol { padding: 2px; background: #24231d; border: 2px solid #3a372c; border-radius: 4px; line-height: 0; }
+.flag-swatch.on, .flag-symbol.on { border-color: #e0b04a; box-shadow: 0 0 0 1px #e0b04a; }
+.flag-symbol img { width: 24px; image-rendering: pixelated; }
+.chief { color: #e0b04a; }
+.mine { display: flex; gap: 10px; align-items: center; padding: 8px; margin: 4px 0 10px; background: #24231d; border-radius: 6px; }
+.mine .flag { width: 46px; }
+.maker .parts { max-width: 380px; }

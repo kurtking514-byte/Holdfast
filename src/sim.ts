@@ -57,6 +57,7 @@ import { W, hurtWork, moraleAll, moraleWork, wellbeingTick } from './wellbeing';
 import { bury, mend, newDay, tidy, wear } from './history';
 import { homecoming, lifeCrowds, lifeStep, lifeTick } from './life';
 import { stashHome, talkTick } from './talk';
+import { groupDay, lean, leaderTick } from './group';
 
 export type Log = (msg: string) => void;
 
@@ -214,7 +215,7 @@ export function netRates(s: GameState): Record<ResourceId, number> {
     if (!s.city[z.id]?.claimed || burningWoods(s, z.id)) continue;
     for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += (k === 'wood' && z.woods && s.woods <= 0 ? 0 : v ?? 0) / 24;
   }
-  net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR * eatShare(s);
+  net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR * eatShare(s) * lean(s).eat;
   net.water += (s.res.water < waterCap(s) ? waterIn(s) : 0) - thirst(s);
   net.wood -= s.buildings.filter((b) => burning(s, b)).length * FIRE_BURN;
   // Spoiling shows in the rate, so a big pile that stops growing makes sense
@@ -259,6 +260,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     repDay(s, log); // what the roads say about you first: the factions and strangers act on it
     factionsDay(s, Math.floor(s.time / 24), log);
     spiesDay(s, log);
+    groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);
     plantDay(s, log);
     pastsDay(s, Math.floor(s.time / 24));
@@ -336,7 +338,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   // 2. Eating, and food going off when there's far more than anyone can eat
   const extra = s.res.food - foodKeeps(s);
   if (extra > 0) s.res.food -= extra * (FOOD_SPOIL_PER_DAY / 24) * spoilMult(s) * dt;
-  const eat = s.survivors.reduce((n, v) => n + eatMult(v), 0) * FOOD_PER_SURVIVOR_HOUR * eatShare(s) * dt;
+  const eat = s.survivors.reduce((n, v) => n + eatMult(v), 0) * FOOD_PER_SURVIVOR_HOUR * eatShare(s) * lean(s).eat * dt;
   if (s.res.food >= eat) {
     s.res.food -= eat;
     s.hungerHours = Math.max(0, s.hungerHours - NEED_RECOVER * dt);
@@ -385,6 +387,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   // 2b. Wounds, bites and morale
   wellbeingTick(s, dt, log, (v) => removeSurvivor(s, v));
   humTick(s, dt, log, (v) => removeSurvivor(s, v));
+  leaderTick(s, log); // the leader gone (dead, walked off, turned): you pick the next
 
   // 3. Construction and rubble clearing, done by idle survivors
   const anchors = new Map<number, Rect>();
@@ -394,7 +397,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
     .sort((a, b) => (b.skill === 'builder' ? 1 : 0) - (a.skill === 'builder' ? 1 : 0));
   for (const v of s.survivors) v.site = null;
   let next = 0;
-  const sites: { key: string; rect: Rect; work: (amount: number) => void }[] = [];
+  const sites: { key: string; rect: Rect; work: (amount: number) => void; mend?: boolean }[] = [];
+  const lead = lean(s); // the leader's skill: a Builder builds faster, a Mechanic mends faster
   for (const b of s.buildings) {
     if (b.built) continue;
     sites.push({
@@ -419,6 +423,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     const cost = repairCost(b.type, b.damage!);
     if (s.res.materials < cost) continue;
     sites.push({
+      mend: true,
       key: siteKeyBuilding(b),
       rect: rectOf(b),
       work: (amount) => {
@@ -436,6 +441,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   for (const b of s.buildings) {
     if (b.type !== 'firetrap' || !b.spent || s.res.wood < TRAP_WOOD) continue;
     sites.push({
+      mend: true,
       key: `t${b.id}`,
       rect: rectOf(b),
       work: (amount) => {
@@ -452,6 +458,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   for (const g of s.gaps) {
     if (!needsPatch(g) || s.res.wood < PATCH_WOOD) continue;
     sites.push({
+      mend: true,
       key: `g${g.x},${g.y}`,
       rect: { x: g.x, y: g.y, w: 1, h: 1 },
       work: (amount) => {
@@ -495,7 +502,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
       power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v);
       gainXp(v, dt * (v.skill === 'builder' ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
     }
-    if (power > 0) site.work(power * hungerMult * darkMult(s, site.rect) * dt);
+    if (power > 0) site.work(power * hungerMult * darkMult(s, site.rect) * (site.mend ? lead.repair : lead.build) * dt);
   }
 
   // 4. Radio tower brings new survivors

@@ -79,6 +79,11 @@ const LINES: Line[] = [
   { id: 'dead-say', topic: 'dead', react: true, when: (c) => !!c.dead, say: 'Somebody should say something about {dead}. I can\'t.' },
   { id: 'dead-brave', topic: 'dead', react: true, when: (c) => !!c.dead, who: trait('brave'), say: '{dead} went down swinging. There are worse ways.' },
   { id: 'dead-glutton', topic: 'dead', react: true, when: (c) => !!c.dead, who: trait('glutton'), say: '{dead} always gave me the heel of the bread. Who\'s going to do that now?' },
+  // The leader gone (group.ts, step 16)
+  { id: 'mourn-1', topic: 'mourn', react: true, when: (c) => (c.s.mourn ?? 0) > c.s.time, say: 'I keep turning round to ask {lost} what to do.' },
+  { id: 'mourn-2', topic: 'mourn', react: true, when: (c) => (c.s.mourn ?? 0) > c.s.time, say: '{lost} held this place together with spit and stubbornness. Now what?' },
+  { id: 'mourn-3', topic: 'mourn', react: true, when: (c) => (c.s.mourn ?? 0) > c.s.time && c.s.leader !== undefined, say: '{chief} in charge. Huh. Give it time, I suppose.' },
+  { id: 'mourn-4', topic: 'mourn', react: true, when: (c) => (c.s.mourn ?? 0) > c.s.time, who: trait('brave'), say: 'Grieve later. The Hollows don\'t care who leads.' },
   { id: 'funeral-1', topic: 'funeral', react: true, who: doing('funeral'), say: 'Rest easy, {grave}. We\'ll keep the fire going.' },
   { id: 'funeral-2', topic: 'funeral', react: true, who: doing('funeral'), say: '{grave} would have hated this. All of us standing round, staring.' },
   { id: 'funeral-3', topic: 'funeral', react: true, who: doing('funeral'), say: 'Ground\'s too hard for digging. Too hard for all of it.' },
@@ -166,6 +171,9 @@ const LINES: Line[] = [
   { id: 'came-cold', topic: 'came', who: (v) => v.came === 'cold', say: 'They said don\'t bother with this place. I had nowhere else to try.' },
   { id: 'came-cold2', topic: 'came', who: (v) => v.came === 'cold', say: 'I keep waiting for you lot to throw me out. Like they said you would.' },
   { id: 'came-feared', topic: 'came', who: (v) => v.came === 'feared', say: 'I heard nobody pushes you around. I\'m tired of being pushed.' },
+  { id: 'group-1', topic: 'group', when: (c) => c.day > 3 && c.s.leader !== undefined, say: '{chief} hasn\'t slept proper in a week. Someone make them.' },
+  { id: 'group-2', topic: 'group', when: (c) => c.day > 6, say: 'The {group}. Sounds like a real outfit, said out loud.' },
+  { id: 'group-3', topic: 'group', when: (c) => c.day > 10 && Object.values(c.s.factions).some((f) => f.rival && !f.gone), say: 'The big crews talk about us now. Not sure that\'s good.' },
   { id: 'name-kind', topic: 'name', when: (c) => (c.s.rep?.kind ?? 0) >= 50, say: 'Folk on the road call this place the open gate. Don\'t let it go to your head.' },
   { id: 'name-cold', topic: 'name', when: (c) => (c.s.rep?.kind ?? 0) <= -40, say: 'People out there say we\'re no better than the Tollmen. Maybe they\'re right.' },
   { id: 'name-fear', topic: 'name', when: (c) => (c.s.rep?.fear ?? 0) >= 45, say: 'Trucks slow down when they pass us now. Did you notice that?' },
@@ -305,7 +313,10 @@ function fill(text: string, s: GameState, c: Ctx, me: Survivor, other: Survivor 
     .replace(/\{hum\}/g, c.hum?.name ?? 'Someone')
     .replace(/\{bday\}/g, birthdayWho(s)?.name ?? 'you')
     .replace(/\{day\}/g, String(c.day))
-    .replace(/\{dir\}/g, dirOf(s));
+    .replace(/\{dir\}/g, dirOf(s))
+    .replace(/\{lost\}/g, s.leaderLost ?? 'the boss')
+    .replace(/\{chief\}/g, s.survivors.find((v) => v.id === s.leader)?.name ?? 'whoever\'s in charge')
+    .replace(/\{group\}/g, (s.group?.name ?? 'us').replace(/^the /i, ''));
 }
 
 /** Can this line be said now (by someone in the list)? Returns who could say it. */
@@ -500,6 +511,16 @@ export const talkForce = {
     const ls = LINES.filter((o) => (o.topic === 'came' || o.topic === 'name') && sayers(o, c, people).length);
     if (!ls.length) return;
     const l = any(ls);
+    nextAt = say(s, l, any(sayers(l, c, people)), c, people, () => {}) + 1;
+  },
+  /** Someone says a line about the group or its leader, or mourns the last one (step 16). */
+  group(s: GameState): void {
+    const people = anyone(s);
+    const c = ctxOf(s);
+    const ls = LINES.filter((o) => (o.topic === 'mourn' || o.topic === 'group') && sayers(o, c, people).length);
+    const mourn = ls.filter((o) => o.topic === 'mourn');
+    if (!ls.length) return;
+    const l = any(mourn.length ? mourn : ls);
     nextAt = say(s, l, any(sayers(l, c, people)), c, people, () => {}) + 1;
   },
   /** Someone lets slip where a stash is. */

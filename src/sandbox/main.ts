@@ -11,6 +11,7 @@ import { removeSurvivor, tick } from '../sim';
 import { homecoming, lifeForce } from '../life';
 import { talkForce } from '../talk';
 import { bury } from '../history';
+import { FLAG_COLORS, FLAG_COLOR_NAMES, SYMBOLS, heirs, leaderOf, leaderTick, pickLeader, randomGroupName } from '../group';
 import { attackNow } from '../siege';
 import { drawPixel } from '../render-pixel';
 import { Camera, TILE, View, WORLD } from '../view';
@@ -192,6 +193,22 @@ const name = (kind: number, fear: number, came: 'kind' | 'cold' | 'feared') => m
 $<HTMLButtonElement>('#name-kind').onclick = name(60, 0, 'kind');
 $<HTMLButtonElement>('#name-cold').onclick = name(-50, 0, 'cold');
 $<HTMLButtonElement>('#name-fear').onclick = name(0, 55, 'feared');
+// Your people as a group (step 16): a new flag over the gate, the leader gone (the next one picked
+// for you, the most experienced) and people talking about it at supper
+$<HTMLButtonElement>('#flag').onclick = () => {
+  state.group = { name: randomGroupName(), color: Math.floor(Math.random() * FLAG_COLORS.length), symbol: 1 + Math.floor(Math.random() * (SYMBOLS.length - 1)) };
+  $('#status').textContent = `${state.group.name}: ${FLAG_COLOR_NAMES[state.group.color]}, ${SYMBOLS[state.group.symbol].name}`;
+};
+$<HTMLButtonElement>('#lose-leader').onclick = moment(18.2, () => {
+  const v = leaderOf(state);
+  if (!v || state.survivors.length < 2) return;
+  removeSurvivor(state, v);
+  bury(state, v.name);
+  leaderTick(state, (m) => { $('#status').textContent = m; });
+  pickLeader(state, heirs(state)[0].id, () => {});
+  setTimeout(() => talkForce.group(state), 1500);
+});
+$<HTMLButtonElement>('#group-talk').onclick = moment(18.2, () => setTimeout(() => talkForce.group(state), 1500));
 $<HTMLButtonElement>('#fresh').onclick = () => {
   for (const b of state.buildings) if (b.type !== 'hq') b.builtAt = state.time;
   sync();

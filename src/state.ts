@@ -21,6 +21,7 @@ import type { Grave, Junk, Mark, Mend } from './history';
 import type { Heard, Stash } from './talk';
 import type { Rep } from './reputation';
 import type { FactionSpy, MySpy, SpyCase } from './spies';
+import { Draft, Group, defaultGroup, leaderFrom, setLeader } from './group';
 
 export interface Building {
   id: number;
@@ -166,6 +167,16 @@ export interface GameState {
   fspies?: FactionSpy[]; // the factions' spies inside each other
   spyCase?: SpyCase | null; // a caught spy, waiting for your answer
   rep?: Rep; // your name on the road: what people say about you, and the stories on their way (reputation.ts, step 14b)
+  // Your people as a group (group.ts, step 16):
+  group?: Group; // your group's name and flag
+  leader?: number; // the survivor who leads (missing: nobody, or a save from before step 16)
+  leaderName?: string; // their name, to tell when they're gone
+  leaderSkill?: SkillId; // their skill, for the factions who valued it
+  leaderLost?: string; // the last leader you lost, for the mourning
+  pickLeader?: boolean; // waiting for you to pick the next leader
+  mourn?: number; // the game hour the mourning ends
+  tested?: number; // the game hour the factions stop testing a new leader
+  testRaid?: FactionId; // a faction coming to test the new leader tonight
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -243,7 +254,8 @@ export function makeSurvivor(s: GameState, skill?: SkillId): Survivor {
   };
 }
 
-export function newGame(siteId: SiteId = 'farmstead'): GameState {
+/** A new game. draft: the leader and group made on the start screen (missing: someone from the crew leads). */
+export function newGame(siteId: SiteId = 'farmstead', draft?: Draft): GameState {
   const site = SITES[siteId];
   const s: GameState = {
     version: 2,
@@ -314,6 +326,16 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
   placeTrees(s, site.trees);
 
   for (const skill of site.crew) s.survivors.push(makeSurvivor(s, skill));
+  // Your leader: the one you made takes the place of the crew member with their skill (or the last)
+  s.group = draft ? { ...draft.group } : defaultGroup(s);
+  let lead = s.survivors[s.survivors.length - 1];
+  if (draft) {
+    lead = s.survivors.find((v) => v.skill === draft.skill) ?? lead;
+    leaderFrom(draft, lead);
+    const used = new Set(s.survivors.map((v) => v.name));
+    for (const v of s.survivors) if (v !== lead && v.name === lead.name) v.name = NAMES.find((n) => !used.has(n)) ?? `${v.name} Jr`;
+  }
+  setLeader(s, lead, null);
   return s;
 }
 
@@ -475,6 +497,9 @@ export function loadGame(): GameState | null {
       game.tutorial ??= -1; // games from before the guide existed don't get it
       game.tutorialFought ??= false;
       game.event ??= null;
+      // Saves from before step 16: the group is named after where it holds out, and you pick a leader
+      game.group ??= defaultGroup(game);
+      if (game.leader === undefined && !game.pickLeader && game.survivors.length) game.pickLeader = true;
       game.rumours ??= [];
       game.director ??= newDirector();
       game.wild ??= STREETS_START;

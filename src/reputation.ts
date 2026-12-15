@@ -8,6 +8,7 @@
 // looking for you and how they feel when they get here, how fast the radio gets answers, how
 // readily runaways come to you, and how often enemies raid you or the Tollmen ask for a toll.
 
+import { groupName } from './group';
 import type { SiteId, SkillId } from './data';
 import type { GameState, Survivor } from './state';
 
@@ -91,7 +92,7 @@ export function repDay(s: GameState, log: Log): void {
   else if ((r.settle = (r.settle ?? 0) + 1) >= REP.SETTLE) {
     r.said = now;
     r.settle = 0;
-    log(`🗣 Word on the road has changed: ${now ?? 'people are forgetting about you'}. (In the Journal.)`);
+    log(`🗣 Word on the road about ${groupName(s)} has changed: ${now ?? 'people are forgetting about you'}. (In the Journal.)`);
   }
 }
 

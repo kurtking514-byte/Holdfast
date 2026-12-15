@@ -19,6 +19,7 @@ import { fightWeather } from './weather';
 import { gainXp } from './sim';
 import { XP } from './traits';
 import { W, moraleAll } from './wellbeing';
+import { lean } from './group';
 import { hearGuns } from './director';
 import { hearerHome } from './hum';
 import { PLANT, plantOn } from './plant';
@@ -366,6 +367,8 @@ export function startAttack(s: GameState): ZoneState {
   const wood = Math.min(Z.WOOD_BASE, Math.floor(s.res.wood));
   const z = makeZone(def, team, materials, { ...attackMemory(s, def, fightWeather(s)), wood });
   z.bell = !!s.bell;
+  z.chief = s.leader;
+  z.nerve = lean(s).nerve;
   z.store = { left: Math.max(0, Math.floor(s.res.ammo) - ammo), taken: 0, each: AMMO_EACH };
   if (ammo > 0) z.stance = 'loud'; // guns out: it's your own fence
   // The boarded-up gaps: barricades they have to break down

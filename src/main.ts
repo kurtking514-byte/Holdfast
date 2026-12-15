@@ -6,7 +6,7 @@ import { helpPlant, plantOn } from './plant';
 import { answerPast } from './pasts';
 import { answerSpyCase, callHome, sendSpy } from './spies';
 import './style.css';
-import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId } from './data';
+import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId, SkillId } from './data';
 import {
   GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, mostlyConcrete, newGame,
   newId, pay, rectOf, refund, saveGame,
@@ -25,8 +25,10 @@ import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { setupInput } from './input';
 import {
   attackHtml, attackReportHtml, attackResultHtml, bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml, survivorHtml, gearPickHtml,
-  fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml,
+  fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml, startHtml,
 } from './ui';
+import { Draft, lean, newDraft, pickLeader, randomGroupName } from './group';
+import { LOOK_PARTS, randomLook, stepLook } from './people';
 import { FactionId, FACTIONS, afterAttack, answerEvent, completeRequest, factionAt, factionsAfterFight, guardsFor, trade } from './factions';
 import { ZoneState, canLeave, fallBack, makeZone, ringBell, tapZone, tickZone } from './zone';
 import { Z, isNight, undeadMix } from './zones';
@@ -62,7 +64,8 @@ type Mode =
   | { kind: 'event' } // a meeting or demand that must be answered (s.event)
   | { kind: 'attack' } // Hollows at the fence: take command, or let them fight
   | { kind: 'attack-report'; report: AttackReport } // the morning after
-  | { kind: 'site'; first: boolean }; // choosing where to start: first = no game yet, can't back out
+  | { kind: 'site'; first: boolean } // choosing where to start: first = no game yet, can't back out
+  | { kind: 'make'; first: boolean }; // making your leader and group, before choosing where (step 16)
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
@@ -79,7 +82,10 @@ const guideEl = $('guide');
 const saved = loadGame();
 // With no saved game, a farmstead sits behind the site picker until the player chooses.
 let s: GameState = saved ?? newGame();
-let mode: Mode = saved ? { kind: 'none' } : { kind: 'site', first: true };
+let mode: Mode = saved ? { kind: 'none' } : { kind: 'make', first: true };
+let draft: Draft = newDraft(); // the leader and group being made on the start screen
+/** On the start screen: making your people, or choosing where they hold out. */
+const starting = () => mode.kind === 'site' || mode.kind === 'make';
 let paused = !!saved; // opening the game never lets time run before you're looking
 let speed = 1;
 let W = 0;
@@ -197,7 +203,7 @@ function onTap(sx: number, sy: number): void {
 
 const actions: Record<string, (el: HTMLElement) => void> = {
   close: () => {
-    if (mode.kind === 'site' && mode.first) return; // a site must be picked to start
+    if ((mode.kind === 'site' || mode.kind === 'make') && mode.first) return; // a site must be picked to start
     if (mode.kind === 'event') return; // it must be answered
     mode = { kind: 'none' };
   },
@@ -593,13 +599,48 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (!confirm('Start over? Your current base will be lost.')) return;
     fight = null; // a squad out in the field is abandoned with the old base
     if (onMap) leaveMap();
-    mode = { kind: 'site', first: false };
+    draft = newDraft();
+    mode = { kind: 'make', first: false };
   },
 
   'start-over': () => {
     fight = null;
     if (onMap) leaveMap();
-    mode = { kind: 'site', first: true };
+    draft = newDraft();
+    mode = { kind: 'make', first: true };
+  },
+
+  // The start screen: your leader and your group (step 16)
+  look: (el) => {
+    stepLook(draft.look, el.dataset.part as (typeof LOOK_PARTS)[number]['key'], Number(el.dataset.dir));
+  },
+  'look-random': () => {
+    draft.look = randomLook();
+  },
+  'lead-skill': (el) => {
+    draft.skill = el.dataset.skill as SkillId;
+  },
+  'group-random': () => {
+    draft.group.name = randomGroupName();
+  },
+  'flag-color': (el) => {
+    draft.group.color = Number(el.dataset.i);
+  },
+  'flag-symbol': (el) => {
+    draft.group.symbol = Number(el.dataset.i);
+  },
+  'make-done': () => {
+    if (!draft.name.trim()) draft.name = newDraft().name;
+    if (!draft.group.name.trim()) draft.group.name = randomGroupName();
+    mode = { kind: 'site', first: mode.kind === 'make' && mode.first };
+  },
+  'make-back': () => {
+    mode = { kind: 'make', first: mode.kind === 'site' && mode.first };
+  },
+  'pick-leader': (el) => {
+    pickLeader(s, Number(el.dataset.id), toast);
+    mode = { kind: 'none' };
+    saveNow();
   },
 
   'pick-site': (el) => {
@@ -607,14 +648,23 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (!SITES[id]) return;
     clearSave();
     fight = null;
-    s = newGame(id);
+    s = newGame(id, draft);
     saveGame(s);
     mode = { kind: 'none' };
     paused = false;
     centerOnHq();
-    toast(`Your survivors settle in at the ${SITES[id].name}.`);
+    toast(`${draft.name} and ${draft.group.name} settle in at the ${SITES[id].name}.`);
   },
 };
+
+// Typing a name on the start screen: kept as you type, without redrawing the panel under your fingers
+document.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.id === 'leadName') draft.name = el.value;
+  else if (el.id === 'groupName') draft.group.name = el.value;
+  else return;
+  if (mode.kind === 'make') lastSheet = startHtml(draft, !mode.first);
+});
 
 document.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
@@ -687,6 +737,9 @@ function startFight(): void {
     nest: !!r.nest, candles: !!r.nest?.candles, wood: t.wood ?? 0,
   });
   z.bell = !!s.bell; // the Choir's hand bell goes with the squad
+  z.chief = s.leader; // your leader, if they went
+  z.nerve = lean(s).nerve;
+  z.ambush = lean(s).ambush;
   if (onMap) leaveMap();
   fight = { z, zone: cz.id, barricade: false, fire: false, baseCam: { ...cam } };
   s.tutorialFought = true;
@@ -812,15 +865,15 @@ function renderUI(): void {
 
   if (mode.kind === 'squad' && s.trip) mode = { kind: 'none' };
   // Nobody left (at home or out on a trip): the base has fallen
-  if (!fight && s.survivors.length === 0 && mode.kind !== 'site') mode = { kind: 'fallen' };
+  if (!fight && s.survivors.length === 0 && !starting()) mode = { kind: 'fallen' };
   // The Hollows are at the fence
-  else if (!fight && attackDue(s) && mode.kind !== 'site' && mode.kind !== 'attack-report') {
+  else if (!fight && attackDue(s) && !starting() && mode.kind !== 'attack-report') {
     if (mode.kind !== 'attack' && onMap) leaveMap();
     mode = { kind: 'attack' };
   }
   // A meeting or a demand waits for an answer
-  else if (!fight && (s.event || s.stranger || s.spyCase) && mode.kind !== 'site' && mode.kind !== 'fallen') mode = { kind: 'event' };
-  else if (mode.kind === 'event' && !s.event && !s.stranger && !s.spyCase) mode = { kind: 'none' };
+  else if (!fight && (s.event || s.stranger || s.spyCase || s.pickLeader) && !starting() && mode.kind !== 'fallen') mode = { kind: 'event' };
+  else if (mode.kind === 'event' && !s.event && !s.stranger && !s.spyCase && !s.pickLeader) mode = { kind: 'none' };
   const status = fight ? fightTopHtml(fight.z) : topBarHtml(s);
   if (status !== lastStatus) statusEl.innerHTML = lastStatus = status;
 
@@ -839,6 +892,7 @@ function renderUI(): void {
   else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
   else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE);
   else if (mode.kind === 'site') sheet = siteHtml(siteThumbs, !mode.first);
+  else if (mode.kind === 'make') sheet = startHtml(draft, !mode.first);
   else if (mode.kind === 'zone') {
     const cz = cityZone(mode.id)!;
     sheet = cz.home ? homeHtml(s, cz) : zoneHtml(s, cz);
@@ -858,7 +912,7 @@ function renderUI(): void {
   if (sheet !== lastSheet) {
     sheetEl.innerHTML = lastSheet = sheet;
     sheetEl.hidden = !sheet;
-    sheetEl.classList.toggle('tall', mode.kind === 'site');
+    sheetEl.classList.toggle('tall', mode.kind === 'site' || mode.kind === 'make');
   }
   const bottom = sheet
     ? ''
@@ -875,8 +929,8 @@ function renderUI(): void {
 
   // The first-days guide: one goal at a time, and the button it wants glows
   const tv = { onMap, fighting: !!fight };
-  if (mode.kind !== 'site' && mode.kind !== 'fallen') advanceTutorial(s, tv, toast);
-  const goal = mode.kind === 'site' || mode.kind === 'fallen' || mode.kind === 'event' || fight?.z.result ? null : tutorialGoal(s, tv);
+  if (!starting() && mode.kind !== 'fallen') advanceTutorial(s, tv, toast);
+  const goal = starting() || mode.kind === 'fallen' || mode.kind === 'event' || fight?.z.result ? null : tutorialGoal(s, tv);
   const guide = goal ? tutorialHtml(goal, s.tutorial) : '';
   if (guide !== lastGuide) {
     guideEl.innerHTML = lastGuide = guide;
@@ -916,7 +970,7 @@ function frame(now: number): void {
   last = now;
   clock += dt;
   // A squad that has reached its zone starts fighting (also after loading a save mid-fight)
-  if (!fight && s.trip?.kind === 'squad' && s.trip.phase === 'out' && s.trip.hours <= 0 && mode.kind !== 'site') startFight();
+  if (!fight && s.trip?.kind === 'squad' && s.trip.phase === 'out' && s.trip.hours <= 0 && !starting()) startFight();
   if (fight) {
     // In a fight the base's clock stops; the fight runs in seconds
     const z = fight.z;
@@ -940,7 +994,7 @@ function frame(now: number): void {
     drawWeather(ctx, z.weather.kind, dt);
   } else {
     // Time stands still while the player is choosing a starting site.
-    if (!paused && mode.kind !== 'site' && mode.kind !== 'fallen' && mode.kind !== 'event' && mode.kind !== 'attack' && mode.kind !== 'attack-report') {
+    if (!paused && !starting() && mode.kind !== 'fallen' && mode.kind !== 'event' && mode.kind !== 'attack' && mode.kind !== 'attack-report') {
       for (let left = dt; left > 0; left -= 0.1) tick(s, (Math.min(0.1, left) * speed) / HOUR_SECONDS, toast);
     }
     if (onMap) {

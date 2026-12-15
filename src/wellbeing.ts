@@ -7,6 +7,7 @@ import type { GameState, Survivor } from './state';
 import { seasonOf } from './weather';
 import { HUM } from './hum';
 import { bury } from './history';
+import { lean, mourning } from './group';
 
 type Log = (msg: string) => void;
 
@@ -80,6 +81,11 @@ export function moraleTarget(s: GameState, v: Survivor): { target: number; why: 
     t += W.LEADER;
     why.push(`+${W.LEADER} ${leader.name} keeps everyone going`);
   }
+  const grief = mourning(s);
+  if (grief) {
+    t += grief.n;
+    why.push(`${grief.n} ${grief.text}`);
+  }
   // Hunger and thirst get worse the longer they last
   if (s.res.food <= 0.001) {
     const n = Math.round(W.HUNGRY * Math.max(0.3, Math.min(1, s.hungerHours / 72)));
@@ -145,12 +151,12 @@ export function wellbeingTick(s: GameState, dt: number, log: Log, remove: (v: Su
       continue;
     }
     const hurt = here.filter((v) => v.injury > 0).sort((a, c) => c.injury - a.injury)[0];
-    if (hurt) hurt.injury = Math.max(0, hurt.injury - W.CLINIC_HEAL * power * dt);
+    if (hurt) hurt.injury = Math.max(0, hurt.injury - W.CLINIC_HEAL * power * lean(s).heal * dt);
   }
 
   for (const v of [...s.survivors]) {
     // Rest heals slowly, but not on the road
-    if (!v.away && v.injury > 0) v.injury = Math.max(0, v.injury - W.REST_HEAL * dt);
+    if (!v.away && v.injury > 0) v.injury = Math.max(0, v.injury - W.REST_HEAL * lean(s).heal * dt);
 
     // A bite runs its course
     if (v.infected > 0) {
