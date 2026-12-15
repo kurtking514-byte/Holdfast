@@ -1023,6 +1023,19 @@ export function battle(s: GameState, attacker: FactionId, defender: FactionId, z
 
 const dead = (n: number) => (n === 0 ? 'nobody died' : n === 1 ? 'one dead' : `${n} dead`);
 
+/** One faction goes after another over a grudge (the stolen pot, step 18d): a place the other holds, or their home's stores. */
+export function grudgeAttack(s: GameState, attacker: FactionId, defender: FactionId, log: Log): void {
+  const held = heldBy(s, defender);
+  if (held.length && spare(s, attacker) >= 3) {
+    fightOver(s, attacker, defender, held[Math.floor(Math.random() * held.length)], log);
+    return;
+  }
+  const took = Math.round(s.factions[defender].stock.food * 0.25);
+  s.factions[defender].stock.food -= took;
+  s.factions[attacker].stock.food += took;
+  news(s, `${nameIn(attacker, true)} turned up at ${nameIn(defender)}'s door and took ${took} food. They say it was owed.`, log);
+}
+
 /** A faction attacks a zone its enemy holds. The noise brings Hollows to the zones around it. */
 function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone: string, log: Log, help = 0): void {
   const z = cityZone(zone)!;

@@ -46,6 +46,7 @@ import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
 import { snap } from './fog';
 import { buyCharge } from './quarry';
+import { stealPick } from './steal';
 import { type Entrant, drugFighter, enterGames, gamesHtml, placeBet, resolveGames } from './games';
 import { type PitBout, type PitStakes, fightPit, pitHtml } from './pit';
 import { heldLow, openSluices, setLow } from './dam';
@@ -375,6 +376,11 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     drugFighter(s, el.dataset.on as Entrant, toast);
     saveNow();
   },
+  'steal-who': (el) => stealAct('steal-who', el),
+  'steal-when': (el) => stealAct('steal-when', el),
+  'steal-take': (el) => stealAct('steal-take', el),
+  'steal-distract': (el) => stealAct('steal-distract', el),
+  'steal-raid': (el) => stealAct('steal-raid', el),
   'games-run': () => {
     resolveGames(s, toast);
     saveNow();
@@ -924,6 +930,12 @@ function endFight(): void {
   mode = { kind: 'none' };
   clampCamera();
   saveNow();
+}
+
+/** Fight night: a button for the plan to rob the crew's store (steal.ts). */
+function stealAct(action: string, el: HTMLElement): void {
+  if (!s.games?.open) return;
+  stealPick(s, s.games, action, el.dataset.v, el.dataset.id !== undefined ? Number(el.dataset.id) : undefined);
 }
 
 /** Saves the game. Mid-fight, the save is from just before the fight began. */

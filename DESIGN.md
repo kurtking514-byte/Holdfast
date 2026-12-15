@@ -1246,6 +1246,8 @@ We build in small slices so there's always something you can play and test.
      settle a toll or a war in the Pit.*
    - *18c done: the Pit Games: fight night once a season, fees, each faction's fighter, rounds, the
      pot, betting, the truce and dirty tricks.*
+   - *18d done: stealing the pot: one or two quietly, the moment, how much, a distraction first, or
+     an open raid; the blame landing on someone else. Step 18 is done.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3417,6 +3419,33 @@ everyone's eyes are on the Pit.
 - **It happens without you:** the fights start at 9 in the evening whether you go or not (or
   when you tap "Watch the fights"), and the news tells who won, who took the pot and who didn't
   walk out. In the bot's 40 days: three fight nights, won by the Grid, the Tollmen and Mercy Ward.
+
+**Built (step 18d).** On the fight night panel, **the crew's store**:
+- **Quietly:** pick one or two (not your fighter), when they move (as the first bout starts, or
+  in the roar of a knockout: better) and how much (a little, half, all of it). The panel says
+  how many of the crew are on the store (1 to 4, different every night) and whether the chance
+  of being seen is small, real, high or very high. Each guard has a 22% chance to see them; a
+  scout is best (all scouts ×0.55), two are seen more easily (×1.25), the loud moment ×0.7, a
+  little ×0.5 and all ×1.35. Tests: a little at the loud moment is seen about 1 in 6 times; all of
+  it as the first bout starts about 3 in 5.
+- **A distraction first:** a fire among the trucks (3 wood, ×0.6), a brawl between two factions
+  (×0.5), or Hollows lured up the quarry road (×0.35, but fight night ends in chaos after a round
+  or two: nobody wins, the factions may each lose someone, your fighter and your thieves are hurt
+  and may be pulled down, and 8 Hollows stay in the quarry).
+- **Away clean:** they come home with their share of the pot. A little is usually never missed
+  (75%); half or all always is, and the crew blame a faction that was there. The next morning
+  they go after them: a fight over a place that faction holds, or the crew take a quarter of their
+  food "that was owed".
+- **Caught:** dragged into the Pit in front of everyone: each has a 40% chance not to come home,
+  the rest come back badly hurt; the Tollmen become your enemies and every faction there likes you
+  20 less.
+- **An open raid** (6 or more fit to go): everyone you can send, against the best fighters of
+  every faction and their companions. Rarely more than a 1 in 3 chance, better in the chaos of
+  the Hollows; win or lose people die, every faction there likes you 30 less, and the Tollmen are
+  enemies.
+- **Others try it too** (10% a night): if your people are there, 35% they catch them and the
+  Tollmen owe you a big favour (25 more, and 20 ammo); otherwise the crew catch them half the
+  time, or part of the pot is simply gone.
 
 ### 14.11 A fifth faction: the Ledger (step 19)
 

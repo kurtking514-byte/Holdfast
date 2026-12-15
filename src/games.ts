@@ -8,6 +8,7 @@ import { FACTIONS, FACTION_IDS, type FactionId, moodChange, moodOf, nameIn, news
 import { SEASON_DAYS, dayOf } from './weather';
 import { type PitFighter, bout, newChamp, pitReady, pitRecord, yourFighter } from './pit';
 import { bury } from './history';
+import { type StealPlan, blameLands, stealDuringFights, stealHtml } from './steal';
 import { moraleAll } from './wellbeing';
 import { deed } from './reputation';
 
@@ -29,6 +30,9 @@ export interface Games {
   winner?: Entrant;
   pot?: number;
   lines?: string[]; // what happened, for the panel
+  guards?: number; // crew left on the store (step 18d)
+  steal?: StealPlan; // your people's plan for the store
+  blamed?: FactionId; // who the crew blame for a missing pot
 }
 
 export const GAMES = {
@@ -75,8 +79,9 @@ export function yourFee(s: GameState): number | null {
 export function gamesDay(s: GameState, log: Log): void {
   const day = dayOf(s);
   if (s.games?.open && s.games.day < day) resolveGames(s, log); // a night that never got run (an old save)
+  if (s.games?.blamed) blameLands(s, s.games, log); // the crew go after whoever they blame for the pot
   if (day % SEASON_DAYS !== GAMES.DAY || s.factions.tollmen.gone) return;
-  const g: Games = { day, open: true, fees: {}, entrants: [], away: [], names: {} };
+  const g: Games = { day, open: true, fees: {}, entrants: [], away: [], names: {}, guards: 1 + Math.floor(Math.random() * 4) };
   for (const id of FACTION_IDS) {
     const f = s.factions[id];
     if (f.gone || f.people < 4) continue;
@@ -149,6 +154,7 @@ const fighterName = (s: GameState, g: Games, e: Entrant) =>
 
 /** Enter one of yours, paying the fee from your stores. */
 export function enterGames(s: GameState, vid: number): string | null {
+  if (s.games?.steal?.ids.includes(vid)) return 'They\'re going to the store.';
   const g = s.games;
   const fee = yourFee(s);
   if (!g?.open || fee === null) return 'They won\'t have you.';
@@ -219,15 +225,20 @@ export function resolveGames(s: GameState, log: Log): void {
     g.lines = lines;
     return;
   }
-  const { rounds, winner } = runBracket(fighters, false);
-  g.rounds = rounds;
-  g.winner = winner;
   const pot = Object.entries(g.fees).reduce((n, [e, v]) => (e === 'you' || g.entrants.includes(e as FactionId) ? n + (v ?? 0) : n), 0);
   // The fees come out of real stores
   for (const id of g.entrants) s.factions[id].stock.food = Math.max(0, s.factions[id].stock.food - (g.fees[id] ?? 0));
-  const prize = Math.round(pot * (1 - GAMES.HOUSE));
+  // While every eye is on the Pit: the store (steal.ts)
+  const st = stealDuringFights(s, g, pot);
+  s.res.food += st.taken;
+  const left = Math.max(0, pot - st.taken - st.missing);
+  const all = runBracket(fighters, false);
+  const rounds = st.endNight ? all.rounds.slice(0, 2) : all.rounds;
+  const winner = all.winner;
+  g.rounds = rounds;
+  const prize = st.endNight ? 0 : Math.round(left * (1 - GAMES.HOUSE));
   g.pot = pot;
-  s.factions.tollmen.stock.food += pot - prize;
+  s.factions.tollmen.stock.food += left - prize;
   for (const r of rounds) {
     lines.push(`${fighterName(s, g, r.a)} against ${fighterName(s, g, r.b)}: ${r.line}`);
     if (r.died === 'you') {
@@ -250,6 +261,16 @@ export function resolveGames(s: GameState, log: Log): void {
     v.injury = Math.min(9, v.injury + 2 * fights + (winner === 'you' ? 0 : 3));
     v.xp += 4 * fights;
   }
+  if (st.endNight) {
+    lines.push(...st.lines);
+    lines.push('Nobody wins fight night. The crew keep what\'s left in the store.');
+    if (g.bet) lines.push(`Your bet on ${entrantName(s, g.bet.on)} goes with it.`);
+    g.lines = lines;
+    newsOf(s, 'Fight night at the quarry ended in chaos, and nobody won.', log);
+    return;
+  }
+  g.winner = winner;
+  lines.push(...st.lines);
   if (winner === 'you') {
     s.res.food += prize;
     moodChange(s, 'tollmen', 12, null, false);
@@ -295,6 +316,6 @@ export function gamesHtml(s: GameState, picked: number | null): string {
   const cheat = g.cheat || g.drugged || fee === null ? ''
     : `<p><b>Dirty tricks</b> <small class="hint">(caught, and the crew never forgive it)</small></p><div class="row wrap">${rivals.map((e) => `<button class="btn" data-action="games-drug" data-on="${e}">Drug ${g.names[e]}'s water</button>`).join('')}</div>`;
   return `${head}<p class="hint">Everyone's here: enemies stand side by side to watch. Nobody fights outside the Pit tonight.</p>
-    <ul>${list}</ul>${enter}${bet}${cheat}
+    <ul>${list}</ul>${enter}${bet}${cheat}${stealHtml(s, g)}
     <div class="row"><button class="btn primary" data-action="games-run">Watch the fights</button></div>`;
 }
