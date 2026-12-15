@@ -5,13 +5,29 @@
 
 import { CITY, type CityZone } from './city';
 
-/** What the map's painter can do: a box of colour in art pixels, map cells to art pixels, a seeded random. */
+/** What the map's painter can do: a box of colour in art pixels, map cells to art pixels, a seeded random,
+ *  and a memory of what is already on the ground, so nothing gets built across a road. */
 export interface Painter {
   px(a: number, b: number, w: number, h: number, col: string): void;
   AX(cx: number): number;
   AY(cy: number): number;
   rnd(): number;
+  /** Remember what is on the ground in a box (one of GROUND). */
+  mark(a: number, b: number, w: number, h: number, v: number): void;
+  /** Is a box all open ground, inside the map? */
+  free(a: number, b: number, w: number, h: number): boolean;
+  /** What is on the ground at one pixel (off the map counts as water: nothing goes there). */
+  at(x: number, y: number): number;
 }
+
+/** What can be on the ground. */
+export const GROUND = { open: 0, road: 1, water: 2, built: 3, drive: 4, pavement: 5 } as const;
+
+/** Where each place's drawing ended up, in art pixels from its spot on the map: render-city.ts puts
+ *  its marker there. Set when the map's picture is painted. */
+export const placed = new Map<string, { dx: number; dy: number }>();
+/** Places that found no clear plot near their spot (for checking; should stay empty). */
+export const crowded: string[] = [];
 
 /** A colour lighter or darker by a factor. */
 function shade(hex: string, f: number): string {
@@ -58,6 +74,14 @@ function kit(p: Painter) {
     px(a, b, r - 1, 1, '#34442c');
     px(a, b + 1, 1, r - 2, '#2e3c28');
     px(a + r - 1, b + r - 1, 1, 1, '#161e12');
+  };
+  /** A maple from above, turned red. */
+  const maple = (a: number, b: number) => {
+    px(a + 1, b + 1, 4, 4, SHADOW);
+    px(a, b, 4, 4, '#7a3a20');
+    px(a, b, 3, 1, '#a85a2a');
+    px(a, b + 1, 1, 2, '#94482a');
+    px(a + 3, b + 3, 1, 1, '#4a2014');
   };
   /** A car, left where it stopped. */
   const car = (a: number, b: number, upright = false, col = CARS[Math.floor(rnd() * CARS.length)]) => {
@@ -106,7 +130,7 @@ function kit(p: Painter) {
     for (let i = 0; i < w * h * 0.3; i++) px(a + rnd() * w, b + rnd() * h, 1, 1, rnd() < 0.5 ? '#2e2620' : '#121010');
     for (let i = 0; i < 4; i++) px(a - 1 + rnd() * (w + 2), b - 1 + rnd() * (h + 2), 1, 1, '#2a2620');
   };
-  return { flat, pitched, pitchedNS, tree, car, parking, fence, round, burnt };
+  return { flat, pitched, pitchedNS, tree, maple, car, parking, fence, round, burnt };
 }
 
 // ---------- Streets ----------
@@ -120,8 +144,12 @@ const TOWN = { x0: 2.4, x1: 9.7, y0: 4.2, y1: 11.4 };
 export function curbs(p: Painter): void {
   const { px, AX, AY } = p;
   const kerb = '#57554c';
-  const h = (y: number, w: number, x0 = TOWN.x0, x1 = TOWN.x1) => px(AX(x0), AY(y) - 1, AX(x1) - AX(x0), w + 2, kerb);
-  const v = (x: number, w: number, y0 = TOWN.y0, y1 = TOWN.y1) => px(AX(x) - 1, AY(y0), w + 2, AY(y1) - AY(y0), kerb);
+  const box = (a: number, b: number, w: number, hh: number) => {
+    px(a, b, w, hh, kerb);
+    p.mark(a, b, w, hh, GROUND.pavement);
+  };
+  const h = (y: number, w: number, x0 = TOWN.x0, x1 = TOWN.x1) => box(AX(x0), AY(y) - 1, AX(x1) - AX(x0), w + 2);
+  const v = (x: number, w: number, y0 = TOWN.y0, y1 = TOWN.y1) => box(AX(x) - 1, AY(y0), w + 2, AY(y1) - AY(y0));
   h(7.5, 4);
   h(11.1, 3);
   for (const [y, w, a, b] of H_STREETS) h(y, w, a, b);
@@ -132,8 +160,14 @@ export function curbs(p: Painter): void {
 /** The back streets, on top of the pavements. */
 export function streets(p: Painter): void {
   const { px, AX, AY } = p;
-  for (const [y, w, a, b] of H_STREETS) px(AX(a), AY(y), AX(b) - AX(a), w, '#46463f');
-  for (const [x, w, a, b] of V_STREETS) px(AX(x), AY(a), w, AY(b) - AY(a), '#46463f');
+  for (const [y, w, a, b] of H_STREETS) {
+    px(AX(a), AY(y), AX(b) - AX(a), w, '#46463f');
+    p.mark(AX(a), AY(y), AX(b) - AX(a), w, GROUND.road);
+  }
+  for (const [x, w, a, b] of V_STREETS) {
+    px(AX(x), AY(a), w, AY(b) - AY(a), '#46463f');
+    p.mark(AX(x), AY(a), w, AY(b) - AY(a), GROUND.road);
+  }
 }
 
 /** Wrecks on the roads: dumped in a hurry, some burned out, a pile-up on the highway. */
@@ -163,18 +197,11 @@ export function wrecks(p: Painter): void {
 
 // ---------- The town's blocks ----------
 
-/** Where the places are, in art pixels: lots aren't built over them. */
-function spots(p: Painter): { x: number; y: number }[] {
-  return CITY.map((z) => ({ x: p.AX(z.x), y: p.AY(z.y) }));
-}
-
 /** Houses on their lots along the streets; shops with flat roofs downtown; a few burned, a few fallen in. */
 export function town(p: Painter): void {
   const { px, AX, AY, rnd } = p;
   const k = kit(p);
-  const taken = spots(p);
-  const free = (x: number, y: number, w: number, h: number) =>
-    !taken.some((t) => x < t.x + 12 && x + w > t.x - 12 && y < t.y + 10 && y + h > t.y - 9);
+  const free = (x: number, y: number, w: number, h: number) => p.free(x, y, w + 1, h + 1); // room for the shadow
   const xs = [2.7, 4.5, 6.1, 7.3, 8.9, 9.7];
   const ys = [4.3, 5.3, 7.5, 9.2, 11.1];
   const streetW = (y: number) => (y === 7.5 ? 4 : y === 4.3 ? 0 : 3);
@@ -194,6 +221,7 @@ export function town(p: Painter): void {
           if (lw >= 5 && free(lx, ly, lw, depth)) {
             if (downtown) shop(p, k, lx, ly, lw, depth, front);
             else house(p, k, lx, ly, lw, depth, front);
+            p.mark(lx, ly, lw, depth, GROUND.built);
           }
           lx += lw;
         }
@@ -206,12 +234,16 @@ export function town(p: Painter): void {
     const by = AY(11.5) + rnd() * 16;
     if ([2.7, 4.5, 6.1, 7.3, 8.9].some((rx) => bx + 8 > AX(rx) - 2 && bx < AX(rx) + 5) || !free(bx, by, 8, 7)) continue;
     house(p, k, Math.round(bx), Math.round(by), 8, 7, 'north');
+    p.mark(bx, by, 8, 7, GROUND.built);
   }
   // A few trees along the pavements
   for (let i = 0; i < 40; i++) {
     const x = AX(TOWN.x0 + rnd() * (TOWN.x1 - TOWN.x0));
     const y = AY(TOWN.y0 + rnd() * (TOWN.y1 - TOWN.y0));
-    if (free(x, y, 3, 3) && rnd() < 0.5) px(x, y, 2, 2, '#2a3824');
+    if (free(x, y, 2, 2) && rnd() < 0.5) {
+      px(x, y, 2, 2, '#2a3824');
+      p.mark(x, y, 2, 2, GROUND.built);
+    }
   }
 }
 
@@ -259,33 +291,123 @@ function shop(p: Painter, k: Kit, x: number, y: number, w: number, d: number, fr
 
 // ---------- The places, drawn as themselves ----------
 
-/** Every place you can go, drawn on its spot. */
-export function landmarks(p: Painter): void {
-  const k = kit(p);
-  for (const z of CITY) {
-    const draw = LANDMARKS[z.id];
-    if (draw) draw(p, k, Math.round(p.AX(z.x)), Math.round(p.AY(z.y)), z);
+/** Places drawn exactly on their spot: the bridge's barrier is meant to stand on the road, the
+ *  quarry's office on the lip of its pit. */
+const FIXED = new Set(['bridge', 'quarry']);
+/** How far a place's drawing may shift from its spot to find a clear plot, in art pixels. */
+const REACH = 26;
+
+/** How much ground a drawing covers, round its spot: drawn once with a painter that only measures. */
+function footprint(draw: Landmark, z: CityZone): { x0: number; y0: number; x1: number; y1: number } {
+  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const r of [0, 0.999]) {
+    const m: Painter = {
+      px: (a, c, w, h) => {
+        b.x0 = Math.min(b.x0, Math.round(a));
+        b.y0 = Math.min(b.y0, Math.round(c));
+        b.x1 = Math.max(b.x1, Math.round(a) + Math.round(w));
+        b.y1 = Math.max(b.y1, Math.round(c) + Math.round(h));
+      },
+      AX: (c) => c,
+      AY: (c) => c,
+      rnd: () => r,
+      mark: () => {},
+      free: () => true,
+      at: () => 0,
+    };
+    draw(m, kit(m), 0, 0, z);
   }
+  return b;
+}
+
+/** Every place you can go, drawn as itself on a clear plot by its spot, never across a road or the
+ *  river, with a drive out to the nearest road. The biggest are given their plots first. */
+export function landmarks(p: Painter): void {
+  const { px, AX, AY } = p;
+  const k = kit(p);
+  placed.clear();
+  crowded.length = 0;
+  const todo = CITY.filter((z) => LANDMARKS[z.id]).map((z) => ({ z, draw: LANDMARKS[z.id], box: footprint(LANDMARKS[z.id], z) }));
+  todo.sort((a, b) => (b.box.x1 - b.box.x0) * (b.box.y1 - b.box.y0) - (a.box.x1 - a.box.x0) * (a.box.y1 - a.box.y0));
+  const offsets: [number, number][] = [];
+  for (let dy = -REACH; dy <= REACH; dy++) for (let dx = -REACH; dx <= REACH; dx++) if (Math.hypot(dx, dy) <= REACH) offsets.push([dx, dy]);
+  offsets.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+  for (const { z, draw, box } of todo) {
+    const cx = Math.round(AX(z.x));
+    const cy = Math.round(AY(z.y));
+    let at: [number, number] | null = FIXED.has(z.id) ? [0, 0] : null;
+    // A clear plot, with a pixel of open ground all round it
+    if (!at) at = offsets.find(([dx, dy]) => p.free(cx + dx + box.x0 - 1, cy + dy + box.y0 - 1, box.x1 - box.x0 + 2, box.y1 - box.y0 + 2)) ?? null;
+    if (!at) {
+      crowded.push(z.id);
+      at = [0, 0];
+    }
+    const [dx, dy] = at;
+    const x = cx + dx;
+    const y = cy + dy;
+    placed.set(z.id, { dx, dy });
+    if (!FIXED.has(z.id)) {
+      // Cleared ground for the plot: the woods and the weeds cut back from it
+      px(x + box.x0 - 1, y + box.y0 - 1, box.x1 - box.x0 + 2, box.y1 - box.y0 + 2, '#2e3229');
+      drive(p, x + box.x0 - 1, y + box.y0 - 1, x + box.x1 + 1, y + box.y1 + 1);
+    }
+    draw(p, k, x, y, z);
+    p.mark(x + box.x0, y + box.y0, box.x1 - box.x0, box.y1 - box.y0, GROUND.built);
+  }
+}
+
+/** A drive from a plot (its edges, in art pixels) out to the nearest road or pavement, if one is close:
+ *  never across the river, the railway or anything built. */
+function drive(p: Painter, x0: number, y0: number, x1: number, y1: number): void {
+  const mx = Math.round((x0 + x1) / 2);
+  const my = Math.round((y0 + y1) / 2);
+  let best: { x: number; y: number; ux: number; uy: number; n: number } | null = null;
+  for (const [x, y, ux, uy] of [[mx, y0 - 1, 0, -1], [mx, y1, 0, 1], [x0 - 1, my, -1, 0], [x1, my, 1, 0]]) {
+    for (let n = 0; n < 30; n++) {
+      const g = p.at(x + ux * n, y + uy * n);
+      if (g === GROUND.road || g === GROUND.pavement) {
+        if (n > 0 && (!best || n < best.n)) best = { x, y, ux, uy, n };
+        break;
+      }
+      if (g !== GROUND.open && g !== GROUND.drive) break;
+    }
+  }
+  if (!best) return;
+  const { x, y, ux, uy, n } = best;
+  const a = ux < 0 ? x - n + 1 : x;
+  const b = uy < 0 ? y - n + 1 : y;
+  const w = ux ? n : 2;
+  const h = uy ? n : 2;
+  p.px(a, b, w, h, '#44423c');
+  p.mark(a, b, w, h, GROUND.drive);
 }
 
 type Landmark = (p: Painter, k: Kit, cx: number, cy: number, z: CityZone) => void;
 
 const LANDMARKS: Record<string, Landmark> = {
   'corner-store': ({ px }, k, cx, cy) => {
-    k.flat(cx - 5, cy - 4, 10, 6, '#4e4840');
-    for (let i = 0; i < 10; i++) px(cx - 5 + i, cy + 1, 1, 1, i % 2 ? '#b8b0a0' : '#8a3a2e'); // the striped awning
-    px(cx - 2, cy - 3, 2, 1, '#6e6e66');
-    k.car(cx + 6, cy - 1, true);
+    px(cx - 7, cy + 2, 14, 5, '#3c3c38'); // its bit of forecourt
+    k.flat(cx - 6, cy - 6, 10, 8, '#5e4434'); // brick, a flat roof
+    for (let i = 0; i < 10; i++) px(cx - 6 + i, cy + 1, 1, 1, i % 2 ? '#b8b0a0' : '#8a3a2e'); // the striped awning
+    px(cx - 4, cy - 4, 2, 1, '#6e6e66');
+    px(cx + 5, cy - 5, 2, 2, '#c8c8c0'); // the ice chest
+    px(cx + 5, cy - 2, 2, 3, '#6a7a8a'); // the phone booth
+    px(cx + 1, cy + 3, 1, 2, '#c8a050'); // one old pump
+    k.car(cx - 5, cy + 3);
   },
   'maple-row': ({ px }, k, cx, cy) => {
-    for (let i = 0; i < 4; i++) {
-      const x = cx - 12 + i * 6;
-      px(x, cy - 4, 6, 9, i % 2 ? '#2c3624' : '#303a27');
-      px(x + 5, cy - 4, 1, 9, '#3e3a30'); // fences between the gardens
-      k.pitched(x + 1, cy - 3, 4, 4, ROOFS[(i * 3) % ROOFS.length]);
-      if (i !== 2) k.tree(x + 1, cy + 2);
+    // Four big old houses with porches, and the maples the street is named for, gone red
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 2; c++) {
+        const x = cx - 9 + c * 9;
+        const y = cy - 10 + r * 11;
+        px(x, y, 9, 10, (r + c) % 2 ? '#2c3624' : '#303a27');
+        px(x + 8, y, 1, 10, '#3e3a30'); // the fence between the gardens
+        k.pitched(x + 1, y + 1, 6, 4, ROOFS[((r * 2 + c) * 3) % ROOFS.length]);
+        px(x + 2, y + 5, 4, 1, '#7a7264'); // the porch
+        k.maple(x + 4, y + 6);
+      }
     }
-    px(cx - 12, cy + 5, 24, 1, '#57554c');
   },
   diner: ({ px }, k, cx, cy) => {
     k.flat(cx - 6, cy - 4, 12, 4, '#8a8a82'); // the chrome car
@@ -334,10 +456,11 @@ const LANDMARKS: Record<string, Landmark> = {
     px(cx + 7, cy - 8, 3, 2, '#b04a3a');
   },
   pharmacy: ({ px }, k, cx, cy) => {
-    k.flat(cx - 4, cy - 4, 8, 6, '#4e5048');
-    px(cx - 2, cy - 2, 3, 1, '#5ab05a'); // the green cross
-    px(cx - 1, cy - 3, 1, 3, '#5ab05a');
-    k.car(cx + 5, cy, true);
+    k.flat(cx - 4, cy - 7, 8, 9, '#8a8a80'); // a pale roof
+    px(cx - 2, cy - 4, 4, 2, '#4ab04a'); // the green cross, big enough to see from the road
+    px(cx - 1, cy - 5, 2, 4, '#4ab04a');
+    px(cx - 4, cy + 3, 8, 4, '#3c3c38'); // the drive-through lane
+    k.flat(cx - 4, cy + 3, 8, 2, '#3a6a4a'); // and its green canopy
   },
   outdoor: ({ px }, k, cx, cy) => {
     k.flat(cx - 6, cy - 4, 9, 6, '#4a4436');
@@ -365,6 +488,7 @@ const LANDMARKS: Record<string, Landmark> = {
     px(cx - 13, cy - 1, 6, 1, '#6a5a42'); // the dock, out into the lake
   },
   'truck-stop': ({ px }, k, cx, cy) => {
+    px(cx - 8, cy - 6, 17, 12, '#45453e'); // the lot
     k.flat(cx - 6, cy - 4, 8, 3, '#7a786e'); // the canopy over the diesel pumps
     for (let i = 0; i < 3; i++) px(cx - 5 + i * 3, cy, 1, 1, '#8a3a2e');
     for (const dx of [4, 7]) {
@@ -428,27 +552,28 @@ const LANDMARKS: Record<string, Landmark> = {
     k.tree(cx + 9, cy + 1, true);
   },
   hospital: ({ px }, k, cx, cy) => {
-    k.flat(cx - 10, cy - 7, 5, 13, '#8a8a84');
-    k.flat(cx + 5, cy - 7, 5, 13, '#8a8a84');
-    k.flat(cx - 5, cy - 3, 10, 5, '#82827c');
-    px(cx - 2, cy - 1, 5, 1, '#b03a32'); // the red cross on the roof
-    px(cx, cy - 3, 1, 5, '#b03a32');
-    px(cx - 3, cy + 4, 7, 4, '#4a4a46'); // the helipad
-    px(cx - 1, cy + 5, 1, 2, '#c8c8c0');
-    px(cx + 1, cy + 5, 1, 2, '#c8c8c0');
-    px(cx, cy + 6, 1, 1, '#c8c8c0');
+    k.flat(cx - 8, cy - 11, 16, 9, '#8a8a84'); // the main block
+    px(cx - 2, cy - 7, 5, 1, '#b03a32'); // the red cross on the roof
+    px(cx, cy - 9, 1, 5, '#b03a32');
+    k.flat(cx - 8, cy - 2, 6, 9, '#82827c'); // the emergency wing
+    px(cx - 1, cy - 1, 9, 8, '#4a4a46'); // the helipad
+    px(cx + 1, cy + 1, 1, 4, '#c8c8c0');
+    px(cx + 5, cy + 1, 1, 4, '#c8c8c0');
+    px(cx + 2, cy + 3, 3, 1, '#c8c8c0');
+    k.car(cx - 1, cy + 5, false, '#d8d8d0'); // an ambulance, doors open
+    px(cx + 1, cy + 5, 1, 1, '#b03a32');
   },
   plant: ({ px }, k, cx, cy) => {
-    k.fence(cx - 13, cy - 9, 26, 17, '#5a5a50');
-    px(cx - 12, cy - 8, 24, 15, '#33332e');
-    k.round(cx - 7, cy - 3, 4, '#8a8a82', '#2a2a26'); // cooling towers
-    k.round(cx + 1, cy - 4, 3, '#8a8a82', '#2a2a26');
-    for (const dx of [5, 8]) {
+    px(cx - 10, cy - 9, 20, 18, '#33332e');
+    k.fence(cx - 10, cy - 9, 20, 18, '#5a5a50');
+    k.round(cx - 5, cy - 3, 4, '#8a8a82', '#2a2a26'); // the cooling tower
+    for (const dx of [3, 6]) {
       px(cx + dx + 1, cy - 7, 2, 7, SHADOW);
       px(cx + dx, cy - 8, 2, 7, '#6a5a50'); // the stacks
       px(cx + dx, cy - 8, 2, 1, '#a04a3a');
     }
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 5; i++) px(cx - 10 + i * 3, cy + 3 + j * 1.5, 1, 1, '#7a7a6a'); // the switchyard
+    k.flat(cx + 1, cy, 7, 4, '#5a5a54'); // the turbine hall
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) px(cx - 8 + i * 2, cy + 4 + j * 2, 1, 1, '#7a7a6a'); // the switchyard
   },
   'town-square': ({ px }, k, cx, cy) => {
     px(cx - 9, cy - 6, 18, 12, '#56544c'); // paving

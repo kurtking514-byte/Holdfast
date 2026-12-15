@@ -15,7 +15,7 @@ import { BLOWN, CROSSINGS, DAM, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, RIVER, cro
 import { bridgeShut, crossingOpen, hordeStep, riverHigh } from './river';
 import type { Camera } from './view';
 import { drawMapLife, drawSeasonAndNight } from './render-maplife';
-import { type Painter, curbs, landmarks, streets, town, wrecks } from './render-landmarks';
+import { GROUND, type Painter, curbs, landmarks, placed, streets, town, wrecks } from './render-landmarks';
 import { FOG_H, FOG_W, known, placeKnown, seenAgo, shown } from './fog';
 
 const CELL = 16; // art pixels per map cell
@@ -78,18 +78,42 @@ function baseMap(s: GameState): HTMLCanvasElement {
     x.fillStyle = col;
     x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h));
   };
+  // What is on the ground at every pixel, so houses and places are never built across a road
+  const ground = new Uint8Array(MW * MH);
+  const mark = (a: number, b: number, w: number, h: number, v: number) => {
+    const x0 = Math.max(0, Math.round(a));
+    const y0 = Math.max(0, Math.round(b));
+    const x1 = Math.min(MW, Math.round(a) + Math.round(w));
+    const y1 = Math.min(MH, Math.round(b) + Math.round(h));
+    for (let j = y0; j < y1; j++) ground.fill(v, j * MW + x0, j * MW + Math.max(x0, x1));
+  };
+  const at = (ax: number, ay: number) => {
+    const i = Math.round(ax);
+    const j = Math.round(ay);
+    return i < 0 || j < 0 || i >= MW || j >= MH ? GROUND.water : ground[j * MW + i];
+  };
+  const free = (a: number, b: number, w: number, h: number) => {
+    const x0 = Math.round(a);
+    const y0 = Math.round(b);
+    const x1 = x0 + Math.round(w);
+    const y1 = y0 + Math.round(h);
+    if (x0 < 0 || y0 < 0 || x1 > MW || y1 > MH) return false;
+    for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) if (ground[j * MW + i]) return false;
+    return true;
+  };
   /** A filled ellipse, in map cells. */
-  const disc = (cx: number, cy: number, rx: number, ry: number, col: string) => {
+  const disc = (cx: number, cy: number, rx: number, ry: number, col: string, v = 0) => {
     x.fillStyle = col;
     const r = rx * CELL;
     const q = ry * CELL;
     for (let dy = -Math.ceil(q); dy <= q; dy++) {
       const w = r * Math.sqrt(Math.max(0, 1 - (dy / q) ** 2));
       x.fillRect(Math.round(AX(cx) - w), Math.round(AY(cy) + dy), Math.round(2 * w), 1);
+      if (v) mark(AX(cx) - w, AY(cy) + dy, 2 * w, 1, v);
     }
   };
   /** A line of width w art pixels along points in map cells, with a callback for every step. */
-  const line = (pts: { x: number; y: number }[], w: number, col: string, each?: (ax: number, ay: number, i: number) => void) => {
+  const line = (pts: { x: number; y: number }[], w: number, col: string, each?: ((ax: number, ay: number, i: number) => void) | null, v = 0) => {
     let n = 0;
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1];
@@ -99,12 +123,13 @@ function baseMap(s: GameState): HTMLCanvasElement {
         const ax = AX(a.x) + ((AX(b.x) - AX(a.x)) * d) / len;
         const ay = AY(a.y) + ((AY(b.y) - AY(a.y)) * d) / len;
         px(ax - w / 2, ay - w / 2, w, w, col);
+        if (v) mark(ax - w / 2, ay - w / 2, w, w, v);
         if (each) each(ax, ay, n++);
       }
     }
   };
   const near = (cx: number, cy: number, p: { x: number; y: number }, r: number) => Math.hypot(cx - p.x, cy - p.y) < r;
-  const paint: Painter = { px, AX, AY, rnd };
+  const paint: Painter = { px, AX, AY, rnd, mark, free, at };
 
   // Ground
   px(0, 0, MW, MH, '#2b2f27');
@@ -129,7 +154,7 @@ function baseMap(s: GameState): HTMLCanvasElement {
     rings.forEach((col, i) => disc(h.x, h.y, h.r * (1 - i * 0.22), h.r * 0.75 * (1 - i * 0.22), col));
   }
   // The quarry: a pit cut in terraces
-  ['#5a5248', '#4c463e', '#3e3a34', '#2e2b27'].forEach((col, i) => disc(QUARRY.x, QUARRY.y, 1.15 - i * 0.26, 0.9 - i * 0.2, col));
+  ['#5a5248', '#4c463e', '#3e3a34', '#2e2b27'].forEach((col, i) => disc(QUARRY.x, QUARRY.y, 1.15 - i * 0.26, 0.9 - i * 0.2, col, GROUND.water));
   for (let i = 0; i < 30; i++) {
     const a = rnd() * Math.PI * 2;
     const r = 0.4 + rnd() * 0.7;
@@ -161,26 +186,34 @@ function baseMap(s: GameState): HTMLCanvasElement {
   const road = '#4a4a44';
   const roadLine = '#6a6858';
   curbs(paint); // pavements in town, under the roads (render-landmarks.ts)
-  px(0, AY(7.5), MW, 4, road);
+  const roadBox = (a: number, b: number, w: number, h: number, col = road) => {
+    px(a, b, w, h, col);
+    mark(a, b, w, h, GROUND.road);
+  };
+  roadBox(0, AY(7.5), MW, 4);
   for (let a = 0; a < MW; a += 8) px(a, AY(7.5) + 2, 4, 1, roadLine);
-  px(0, AY(11.1), MW, 3, road);
-  for (const rx of [2.7, 6.1, 8.9]) px(AX(rx), AY(riverYAt(rx) + 0.45), 3, MH - AY(riverYAt(rx) + 0.45), road);
+  roadBox(0, AY(11.1), MW, 3);
+  for (const rx of [2.7, 6.1, 8.9]) roadBox(AX(rx), AY(riverYAt(rx) + 0.45), 3, MH - AY(riverYAt(rx) + 0.45));
   streets(paint);
-  px(AX(11.0), 0, 5, MH, '#504e46'); // the highway
+  roadBox(AX(11.0), 0, 5, MH, '#504e46'); // the highway
   for (let b = 0; b < MH; b += 8) px(AX(11.0) + 2, b, 1, 4, '#8a7a50');
   // The back road north, up past the sawmill to the mast; tracks to the quarry, the cabins and the farm
-  line([{ x: 2.75, y: riverYAt(2.7) - 0.45 }, { x: 2.75, y: 1.5 }, { x: 3.4, y: -0.5 }, { x: 4.6, y: -2.4 }, { x: 5.6, y: -4.2 }, { x: 6.8, y: -5.5 }], 3, road);
-  line([{ x: 2.9, y: 0.6 }, { x: 2.0, y: -1.3 }], 2, '#46443c');
-  line([{ x: 1.8, y: -3.2 }, { x: 1.5, y: -5.0 }], 2, '#46443c');
-  line([{ x: 11.0, y: -1.2 }, { x: 8.7, y: -1.2 }], 2, '#46443c');
-  px(AX(11.3), AY(-3.9), 1.3 * CELL, 0.9 * CELL, '#45453e'); // the truck stop's lot
+  line([{ x: 2.75, y: riverYAt(2.7) - 0.45 }, { x: 2.75, y: 1.5 }, { x: 3.4, y: -0.5 }, { x: 4.6, y: -2.4 }, { x: 5.6, y: -4.2 }, { x: 6.8, y: -5.5 }], 3, road, null, GROUND.road);
+  line([{ x: 2.9, y: 0.6 }, { x: 2.0, y: -1.3 }], 2, '#46443c', null, GROUND.road);
+  line([{ x: 1.8, y: -3.2 }, { x: 1.5, y: -4.6 }], 2, '#46443c', null, GROUND.road);
+  line([{ x: 11.0, y: -1.2 }, { x: 9.3, y: -1.2 }], 2, '#46443c', null, GROUND.road);
+  line([{ x: 11.05, y: -5.1 }, { x: 12.2, y: -5.1 }], 2, '#46443c', null, GROUND.road); // to the clinic
   // The railway: up from the south, over the river, and round to the quarry it was built for
   const rail = [{ x: 7.3, y: MAP_Y1 }, { x: 7.3, y: 2.7 }, { x: 6.2, y: 0.6 }, { x: 4.4, y: -1.0 }, { x: 2.9, y: -1.9 }];
-  line(rail, 2, '#36322c', (ax, ay, i) => { if (i % 8 === 0) px(ax - 2, ay - 0.5, 4, 1, '#4e463a'); });
+  line(rail, 2, '#36322c', (ax, ay, i) => {
+    mark(ax - 2, ay - 2, 4, 4, GROUND.water); // nothing is built on the line
+    if (i % 8 === 0) px(ax - 2, ay - 0.5, 4, 1, '#4e463a');
+  });
   // The river, the lake above the dam, then the ways across
   line(RIVER, 1, '#3a3a2e', (ax, ay) => {
     const w = (ay / CELL + MAP_Y0 < 3 ? 7 : 10) + 3; // the banks: mud and reeds
     px(ax - w / 2, ay - w / 2, w, w, '#38382c');
+    mark(ax - w / 2, ay - w / 2, w, w, GROUND.water);
   });
   line(RIVER, 1, '#28393f', (ax, ay, i) => {
     const cy = ay / CELL + MAP_Y0;
@@ -189,9 +222,10 @@ function baseMap(s: GameState): HTMLCanvasElement {
     px(ax - w / 2, ay - w / 2, w, w, '#28393f');
     if (i % 13 === 0) px(ax + ((i * 3) % 5) - 2, ay + ((i * 7) % 5) - 2, 1, 1, '#3e555c');
   });
-  for (const [dx, dy, r] of [[0, 0, 1.1], [-0.5, -0.7, 1.0], [0.4, -0.9, 0.9], [-0.8, 0.3, 0.7]]) disc(LAKE.x + dx, LAKE.y + dy, r, r * 0.8, '#28393f');
+  for (const [dx, dy, r] of [[0, 0, 1.1], [-0.5, -0.7, 1.0], [0.4, -0.9, 0.9], [-0.8, 0.3, 0.7]]) disc(LAKE.x + dx, LAKE.y + dy, r, r * 0.8, '#28393f', GROUND.water);
   for (let i = 0; i < 24; i++) px(AX(LAKE.x - 1 + rnd() * 2), AY(LAKE.y - 1.2 + rnd() * 1.6), 2, 1, '#3e555c');
   px(AX(DAM.x - 0.75), AY(DAM.y) - 2, 1.5 * CELL, 4, '#8a8678'); // the dam wall
+  mark(AX(DAM.x - 0.75) - 2, AY(DAM.y) - 4, 1.5 * CELL + 4, 14, GROUND.water);
   px(AX(DAM.x - 0.75), AY(DAM.y) + 2, 1.5 * CELL, 1, '#5a5850');
   for (let i = 0; i < 8; i++) px(AX(DAM.x - 0.4 + rnd() * 0.8), AY(DAM.y) + 3 + rnd() * 6, 1, 1, '#c8d8d4'); // spill
   // The highway bridge, still standing
@@ -200,6 +234,7 @@ function baseMap(s: GameState): HTMLCanvasElement {
     const ry = AY(riverYAt(11.0));
     px(bx - 1, ry - 7, 9, 14, '#5a564c');
     px(bx, ry - 7, 7, 14, '#6a665a');
+    mark(bx - 1, ry - 7, 9, 14, GROUND.road);
   }
   // The bridges the Tollmen blew: a stump on each bank, rubble in the water
   for (const b of BLOWN) {
@@ -227,26 +262,38 @@ function baseMap(s: GameState): HTMLCanvasElement {
     for (let i = -5; i <= 5; i++) px(bx + i * 0.5 - 1, ry + i, 2, 1, '#8a9a98');
     for (let i = 0; i < 10; i++) px(bx + 1 + rnd() * 3, ry - 5 + rnd() * 10, 1, 1, '#c8d8d4');
   }
-  // The town: houses on their lots, shops downtown, the places drawn as themselves (render-landmarks.ts)
+  // The wreck in the woods (step 17c), before the places look for their plots
+  mark(AX(9.0) - 1, AY(-4.2) - 3, 16, 12, GROUND.built);
+  // The places drawn as themselves, each on a clear plot by its spot; then the town round them
+  landmarks(paint);
   town(paint);
-  // Warehouses in the east, barns in the west
-  for (let i = 0; i < 9; i++) {
-    const wx = AX(9.5) + rnd() * 1.2 * CELL;
-    const wy = AY(9) + rnd() * 2.6 * CELL;
+  // Warehouses in the east, barns in the west: only on open ground
+  for (let i = 0, n = 0; i < 60 && n < 9; i++) {
+    const wx = AX(9.5) + rnd() * 1.4 * CELL;
+    const wy = AY(8.4) + rnd() * 3.6 * CELL;
+    if (!free(wx - 1, wy - 1, 12, 8)) continue;
     px(wx + 1, wy + 1, 9, 5, 'rgba(8,10,6,0.55)');
     px(wx, wy, 9, 5, '#45463e');
     px(wx, wy, 9, 1, '#56574e');
+    mark(wx, wy, 10, 6, GROUND.built);
+    n++;
   }
-  for (let i = 0; i < 4; i++) px(AX(0.4) + rnd() * 1.8 * CELL, AY(5) + rnd() * 6 * CELL, 5, 4, '#4a2e26');
-  // Places worth finding in the north (step 17c): the checkpoint across the highway, the clinic
-  // off the north road, the wreck in the woods
+  for (let i = 0, n = 0; i < 40 && n < 4; i++) {
+    const bx = AX(0.4) + rnd() * 1.8 * CELL;
+    const by = AY(5) + rnd() * 6 * CELL;
+    if (!free(bx - 1, by - 1, 8, 7)) continue;
+    px(bx + 1, by + 1, 5, 4, 'rgba(8,10,6,0.55)');
+    px(bx, by, 5, 4, '#4a2e26');
+    px(bx, by, 5, 1, '#5e3a30');
+    mark(bx, by, 6, 5, GROUND.built);
+    n++;
+  }
+  // The checkpoint across the highway (step 17c): meant to block it
   px(AX(10.6), AY(-6.35), 0.8 * CELL, 2, '#8a8678');
   for (let i = 0; i < 3; i++) px(AX(10.5) + i * 5, AY(-6.15), 4, 3, '#4a5038');
-  line([{ x: 11.05, y: -5.1 }, { x: 12.4, y: -5.1 }], 2, '#46443c');
   px(AX(9.1), AY(-4.0), 7, 3, '#4a5038');
   px(AX(9.1) + 6, AY(-4.0) - 2, 1, 6, '#3a3e2c'); // a rotor blade, snapped
   for (let i = 0; i < 6; i++) px(AX(9.0) + rnd() * 12, AY(-4.2) + rnd() * 8, 1, 1, '#2a2620'); // scorch
-  landmarks(paint);
   wrecks(paint);
   base = { key, c };
   return c;
@@ -305,6 +352,11 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   }
   const sx = (cx: number) => fit.x + AX(cx) * fit.k;
   const sy = (cy: number) => fit.y + AY(cy) * fit.k;
+  /** Where a place is drawn on the screen: its spot, shifted onto its plot. */
+  const spot = (z: { id: string; x: number; y: number }) => {
+    const o = placed.get(z.id);
+    return { x: sx(z.x) + (o?.dx ?? 0) * fit.k, y: sy(z.y) + (o?.dy ?? 0) * fit.k };
+  };
   const k = fit.k;
 
   // Mood: darker at the edges
@@ -326,6 +378,9 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   };
   const fontBig = Math.max(11, Math.min(14, k * 4.2));
   const fontSmall = fontBig - 2;
+  /** Names of places wait until every marker is drawn. */
+  const later: (() => void)[] = [];
+  const placeLabel = (...a: Parameters<typeof label>) => later.push(() => label(...a));
   // Zoomed out, the places crowd together: first the status lines go, then the names
   const names = k >= 1.3;
   const statuses = k >= 1.8;
@@ -373,8 +428,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     const r = s.city[z.id];
     if (!r || !placeKnown(s, z)) continue;
     const v = shown(s, z); // as it is if it's in sight, as you last saw it if not
-    const x = sx(z.x);
-    const gy = sy(z.y); // the place itself, drawn on the map
+    const { x, y: gy } = spot(z); // the place itself, drawn on the map
     const size = 9 * k;
     const y = gy - PIN * k; // its marker, on a pin above it so the place shows
     const ly = gy + 9 * k; // its name, under the place
@@ -400,13 +454,13 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.textBaseline = 'middle';
     if (holder) ctx.fillStyle = color;
     ctx.fillText(holder ? (met ? holder.icon : '⚑') : r.claimed ? '⚑' : v.undead === 0 ? '✓' : r.scouted ? '☠' : '?', x, y + k * 0.5);
-    if (names || selected === z.id) label(z.name, x, ly, fontBig, '#e8e4d4');
+    if (names || selected === z.id) placeLabel(z.name, x, ly, fontBig, '#e8e4d4');
     const nest = v.nest && !holder && !r.claimed;
     const status = holder ? (met ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
       : r.claimed ? 'Claimed' : nest ? `Nest · ${v.undead} undead` : v.undead === 0 ? 'Cleared' : r.scouted ? `${v.undead} undead` : 'Not scouted';
-    if (statuses || selected === z.id) label(status, x, ly + 1 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
+    if (statuses || selected === z.id) placeLabel(status, x, ly + 1 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
     const ago = statuses || selected === z.id ? seenAgo(s, z) : '';
-    if (ago) label(ago, x, ly + 2 + fontBig + fontSmall, fontSmall - 1, '#8a887c');
+    if (ago) placeLabel(ago, x, ly + 2 + fontBig + fontSmall, fontSmall - 1, '#8a887c');
     if (s.rescue?.zone === z.id) {
       // Someone trapped here, calling on the radio: a pulsing ring
       const pulse = 0.5 + 0.5 * Math.sin(time * 4);
@@ -458,8 +512,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     const f = s.factions[id];
     const d = FACTIONS[id];
     const gone = !!f.gone;
-    const x = sx(z.x);
-    const gy = sy(z.y); // the place itself, drawn on the map
+    const { x, y: gy } = spot(z); // the place itself, drawn on the map
     const size = 9 * k;
     const y = gy - PIN * k; // its marker, on a pin above it so the place shows
     const ly = gy + 9 * k; // its name, under the place
@@ -496,15 +549,14 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.textBaseline = 'middle';
     ctx.fillStyle = f.met && !gone ? d.color : '#9a988c';
     ctx.fillText(gone ? '☠' : f.met ? d.icon : '?', x, y + k * 0.5);
-    if (names || selected === z.id) label(z.name, x, ly, fontBig, '#e8e4d4');
+    if (names || selected === z.id) placeLabel(z.name, x, ly, fontBig, '#e8e4d4');
     const mood = moodOf(f.score);
-    if (statuses || selected === z.id) label(gone ? 'Empty. Overrun' : f.met ? `${d.name} · ${mood}` : 'Not scouted', x, ly + 1 + fontBig, fontSmall, gone ? '#9a988c' : f.met ? MOOD_COLOR[mood] : '#9a988c');
+    if (statuses || selected === z.id) placeLabel(gone ? 'Empty. Overrun' : f.met ? `${d.name} · ${mood}` : 'Not scouted', x, ly + 1 + fontBig, fontSmall, gone ? '#9a988c' : f.met ? MOOD_COLOR[mood] : '#9a988c');
   }
 
   // Your base
   const b = SITE_POS[s.site];
-  const bx = sx(b.x);
-  const bgy = sy(b.y);
+  const { x: bx, y: bgy } = spot({ id: s.site, ...b });
   const by = bgy - (PIN + 2) * k;
   pin(ctx, bx, by, bgy, 10 * k, k);
   ctx.fillStyle = 'rgba(0,0,0,0.7)';
@@ -518,8 +570,9 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   ctx.fillRect(bx - 4 * k, by - k, 8 * k, 5 * k);
   ctx.fillStyle = Math.floor(time * 2) % 2 ? '#ffd88a' : '#e0b060';
   ctx.fillRect(bx - k, by + k, 2 * k, 3 * k);
-  label('Your base', bx, bgy + 9 * k, fontBig, '#ffe08a');
-  label(SITES[s.site].name, bx, bgy + 9 * k + fontBig + 1, fontSmall, '#c8b890');
+  placeLabel('Your base', bx, bgy + 9 * k, fontBig, '#ffe08a');
+  placeLabel(SITES[s.site].name, bx, bgy + 9 * k + fontBig + 1, fontSmall, '#c8b890');
+  for (const f of later) f(); // the names last, so no marker hides a neighbour's name
 
   drawHordes(ctx, s, fit, time, label, fontSmall);
 
@@ -535,7 +588,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     p = Math.max(0, Math.min(1, p));
     // The road they take: round by the way across, if it's over the river
     const via = crossing(t.via);
-    const path = [{ x: bx, y: by }, ...(via ? [{ x: sx(via.x), y: sy(via.y) }] : []), { x: sx(tz.x), y: sy(tz.y) }];
+    const path = [{ x: bx, y: by }, ...(via ? [{ x: sx(via.x), y: sy(via.y) }] : []), spot(tz)];
     ctx.strokeStyle = 'rgba(255,224,138,0.35)';
     ctx.setLineDash([4, 4]);
     ctx.lineWidth = 2;
@@ -655,7 +708,8 @@ export function cityZoneAt(s: GameState, fit: CityFit, x: number, y: number): st
   let bestD = Math.max(22, 14 * fit.k); // a finger's width at least, zoomed out
   for (const z of [...zonesFor(s.site), ...HOMES]) {
     if (!placeKnown(s, z)) continue;
-    const d = Math.hypot(x - (fit.x + AX(z.x) * fit.k), y - (fit.y + AY(z.y) * fit.k - (PIN / 2) * fit.k)); // the place or its pin
+    const o = placed.get(z.id) ?? { dx: 0, dy: 0 };
+    const d = Math.hypot(x - (fit.x + (AX(z.x) + o.dx) * fit.k), y - (fit.y + (AY(z.y) + o.dy) * fit.k - (PIN / 2) * fit.k)); // the place or its pin
     if (d < bestD) {
       bestD = d;
       best = z.id;
