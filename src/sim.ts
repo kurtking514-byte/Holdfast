@@ -11,6 +11,7 @@ import { gangTrip, gangsDay } from './gangs';
 import { watcherShoots, wolvesDay } from './wolves';
 import { bountiesDay, revengeDay, traitorsDay } from './bounties';
 import { campTrip, campsDay } from './camps';
+import { roadsTick } from './roads';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -299,6 +300,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   }
   travel(s, dt, log);
   if (s.games?.open && s.games.day === Math.floor(s.time / 24) + 1 && s.time % 24 >= GAMES.HOUR) resolveGames(s, log); // the fights, with or without you
+  if (Math.floor(s.time) !== Math.floor(s.time - dt)) roadsTick(s, log); // wanderers on the roads (roads.ts)
   if (Math.floor(s.time) !== Math.floor(s.time - dt)) fogTick(s); // the base looks out, the road is seen (fog.ts)
   hordesTick(s, dt, log);
 

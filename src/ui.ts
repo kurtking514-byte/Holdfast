@@ -19,6 +19,7 @@ import { gangZoneText, gangsHtml } from './gangs';
 import { WOLVES, watcherText, wolfChoices } from './wolves';
 import { boardHtml } from './bounties';
 import { campHtml } from './camps';
+import { roadHtml } from './roads';
 import { HIRE, charterHtml, guardsForHire } from './charter';
 import { pitReady } from './pit';
 const pitBusy = (s: GameState) => !pitReady(s).length;
@@ -894,7 +895,7 @@ export function contactsHtml(s: GameState): string {
     ${rivals.length ? `<p class="hint warn">${rivals.map((id) => FACTIONS[id].name).join(' and ')} see you as a rival now: a threat, and a prize. Zones you claim near them aren't safe if they turn against you.</p>` : ''}
     <ul class="slots picks">${rows}</ul>
     ${unmet ? '<p class="hint">You have a feeling you haven\'t met everyone yet.</p>' : ''}
-    ${boardHtml(s)}${gangsHtml(s)}
+    ${roadHtml(s)}${boardHtml(s)}${gangsHtml(s)}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 

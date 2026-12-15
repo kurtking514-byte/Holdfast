@@ -13,6 +13,7 @@ import { isNight } from './zones';
 import { seasonOf } from './weather';
 import { riverHigh } from './river';
 import { flooding } from './dam';
+import { drawTravellers } from './roads';
 
 const CELL = 16;
 
@@ -186,6 +187,8 @@ export function drawMapLife(ctx: CanvasRenderingContext2D, s: GameState, fit: Fi
       }
     }
   }
+
+  drawTravellers(ctx, s, (x, y) => at(fit, x, y), k, time); // wanderers on the roads, while in sight (roads.ts)
 
   // Birds: now and then a flock rises from a place where something is moving, Hollows or people.
   // You only find out which by scouting it.

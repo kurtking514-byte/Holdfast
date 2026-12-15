@@ -1264,6 +1264,7 @@ We build in small slices so there's always something you can play and test.
    - *21d done: the factions' prices on heads, the board, rival hunters, and the price on your leader.*
    - *21e done: your own bounties, hunters at your gate, and traitors who got away. Step 21 is done.*
    - *22a done: small camps you find, help, recruit, trade with or rob, and that can grow into factions.*
+   - *22b done: traders, refugees and lone travellers on the roads, seen when in sight.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -4083,6 +4084,22 @@ illness.
   fence, from day 30, they take the place of a group that fell and become a faction with a name
   (the Lake Folk, the Schoolhouse...). They remember if you helped or robbed them.
 - **Not done:** the trip itself to help them (it happens from the sheet for now).
+
+**Built (step 22b).**
+- **Travellers:** about one a day sets out: a trader with a handcart (food, materials, ammo),
+  refugees (3 to 6 people, kids among them) or someone alone. They walk from a faction's home
+  or the edge of the map to another faction, out of town, or (refugees, more if your name is
+  kind) to your gate.
+- **On the map** only while you can see them: little walking figures, a trader's handcart.
+- **Passing close:** they show in Contacts ("On the road") while they're in sight. Buy 10 food
+  for 12 materials (or ammo), sell 10 food for 8 ammo or materials, take refugees or a lone
+  traveller in, rob them (your name suffers, and whoever they were going to hears of it), or
+  let them pass.
+- **The factions live on them:** the Tollmen take a share of whatever crosses the Highway
+  Bridge; arrivals add to the faction's stores and people; the Ledger take a little from every
+  trader's deal.
+- **Refugees at your gate** stay if you have beds, and go on if you don't.
+- **Not done:** news and sickness carried by travellers (sickness in 22e).
 
 ### 14.15 The dark side and your Creed (step 23)
 
