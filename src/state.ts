@@ -183,6 +183,7 @@ export interface GameState {
   // The fog on the city map (fog.ts, step 17b):
   fog?: string; // one letter per fog square, row by row: '1' known, '0' not yet (missing: a save from before the fog)
   shown?: FactionId[]; // factions that have shown you their part of town
+  dam?: { low?: boolean; flood?: number; refill?: number }; // the dam, once you hold it (dam.ts, step 17c): water held low, the flood ends, the lake refilled
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }

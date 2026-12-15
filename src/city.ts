@@ -130,6 +130,35 @@ export const CITY: CityZone[] = [
     desc: 'A farm supply store out on the county road, past the plant.', guess: 'Feed, seed and tools: food and materials.',
     loot: 'mixed', income: { food: 10, materials: 10 },
   },
+  // Places worth finding, up in the north (step 17c)
+  {
+    id: 'helicopter', name: 'Crashed Helicopter', kind: 'crash', x: 9.3, y: -3.9, danger: 3,
+    desc: 'An army helicopter came down in the woods north of the fields in the first week. Nobody came for it.', guess: 'Army cases thrown clear of the wreck: ammo, and gear.',
+    loot: 'ammo', income: { ammo: 4, materials: 8 }, // stripping the wreck, bit by bit
+  },
+  {
+    id: 'checkpoint', name: 'Army Checkpoint', kind: 'checkpoint', x: 11.0, y: -6.3, danger: 3,
+    desc: 'Concrete blocks and army trucks across the highway north, where the soldiers turned everyone back.', guess: 'A guard post and a supply tent: ammo, if the soldiers left any.',
+    loot: 'ammo', income: { ammo: 10 },
+  },
+  {
+    id: 'dam', name: 'The Dam', kind: 'dam', x: -0.1, y: -4.3, danger: 2,
+    desc: "The dam above town, with the keeper's house and the turbine hall on the wall. Whoever holds it holds the river.", guess: "The keeper's house and the turbine hall: tools and odds and ends.",
+    loot: 'materials', income: { materials: 6, water: 10 },
+    perk: 'The river: hold the water low so the weir is always open, or open the sluices and flood the low town.',
+  },
+  {
+    id: 'sleep-clinic', name: 'Sleep Clinic', kind: 'clinic', x: 12.9, y: -5.0, danger: 2,
+    desc: 'The Kestrel Mercy Sleep Clinic, out on the north road: bedrooms, offices and a locked file room.', guess: 'A clinic: files, beds, maybe medicine.',
+    loot: 'mixed', income: { materials: 6, food: 4 },
+    perk: 'Medicine: your Clinic heals and cleans bites twice as fast.',
+  },
+  {
+    id: 'radio-station', name: 'Radio Station', kind: 'mast', x: 6.9, y: -5.3, danger: 3,
+    desc: 'The radio station on top of the hill, at the foot of the mast. Its red light still blinks every night.', guess: 'A transmitter house: spare parts, and whatever the staff left.',
+    loot: 'mixed', income: { materials: 8 },
+    perk: 'The mast: your Radio Tower reaches much further, and people find you faster.',
+  },
   // The factions' homes. They look like any unscouted place until you meet who lives there.
   {
     id: 'bridge', name: 'Highway Bridge', kind: 'home', home: true, x: 11.1, y: 3.9, danger: 3,
@@ -185,6 +214,7 @@ export interface ZoneRecord {
   guards?: number; // how many of the holder's people are posted here (real members)
   dropped?: string[]; // gear the fallen left here (GearIds)
   nest?: Nest; // the Hollows have made a nest here (nests.ts)
+  picked?: boolean; // picked over before you came: half the crates are empty (step 17c)
   seen?: Sighting; // what you saw the last time you looked (fog.ts): the map shows this when it's out of sight
 }
 
@@ -246,9 +276,23 @@ export function startingUndead(def: ZoneDef): number {
 /** The easiest zones start a little emptier, so your first fights are a fair lesson. */
 export const EASY_ZONE_SHARE = 0.7;
 
+/** Each game a few places were picked over before you came (step 17c), so the map is never learned by heart. */
+export const PICKED_SHARE = 0.25;
+
 export function newRecord(seed: number, z: CityZone): ZoneRecord {
-  const n = Math.round(startingUndead(zoneDef(seed, z)) * (z.danger === 1 ? EASY_ZONE_SHARE : 1));
-  return { scouted: false, undead: n, start: n, searched: [], claimed: false, found: [] };
+  const def = zoneDef(seed, z);
+  const n = Math.round(startingUndead(def) * (z.danger === 1 ? EASY_ZONE_SHARE : 1));
+  const rec: ZoneRecord = { scouted: false, undead: n, start: n, searched: [], claimed: false, found: [] };
+  const h = hash(seed ^ 0x9e37, z.id);
+  if ((h % 1000) / 1000 < PICKED_SHARE && z.kind !== 'corner') {
+    // Half the crates and shelves are already empty, which ones depends on the game
+    const w = def.map[0].length;
+    def.map.forEach((row, y) => [...row].forEach((ch, x) => {
+      if ((ch === 'L' || ch === 'S') && hash(h, `${x},${y}`) % 2 === 0) rec.searched.push(y * w + x);
+    }));
+    rec.picked = true;
+  }
+  return rec;
 }
 
 /** "the Diner", but "Maple Row": how a zone's name reads in a sentence. */

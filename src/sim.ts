@@ -1,5 +1,6 @@
 // The simulation: everything that happens as game time passes.
 
+import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
   BUILDINGS, BuildingDef, CONCRETE_FARM_MULT, FOOD_PER_SURVIVOR_HOUR, HUNGER_LEAVE_HOURS,
@@ -519,7 +520,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     }, 0);
     if (totalBeds(s) > s.survivors.length) {
       s.bedWarned = false;
-      s.radioTimer += power * hungerMult * darkMult(s, rectOf(radio)) * siteOf(s).radioMult * radioMult(s) * dt;
+      s.radioTimer += power * hungerMult * darkMult(s, rectOf(radio)) * siteOf(s).radioMult * radioMult(s) * (s.city['radio-station']?.claimed ? MAST_RADIO : 1) * dt;
       if (s.radioTimer >= radioHours(s)) {
         s.radioTimer = 0;
         const v = makeSurvivor(s);

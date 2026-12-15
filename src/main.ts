@@ -45,6 +45,7 @@ import { CLAIM_COST, cityZone, the, zoneDef } from './city';
 import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
 import { snap } from './fog';
+import { heldLow, openSluices, setLow } from './dam';
 import { CityFit, MapArea, cityFit, cityToWorld, cityZoneAt, clampCity, drawCity, homeCity } from './render-city';
 import { bury } from './history';
 
@@ -414,6 +415,14 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     // Idle people first: they're the easiest to spare
     const idle = s.survivors.filter((v) => v.job === null && !v.away).slice(0, Z.MAX_SQUAD).map((v) => v.id);
     mode = { kind: 'squad', zone: id, picked: idle };
+  },
+  'dam-low': () => {
+    setLow(s, !heldLow(s), toast);
+    saveNow();
+  },
+  'dam-open': () => {
+    openSluices(s, toast);
+    saveNow();
   },
   claim: (el) => {
     const z = cityZone(el.dataset.zone ?? '');

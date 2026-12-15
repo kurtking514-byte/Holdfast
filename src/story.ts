@@ -102,6 +102,31 @@ export const NOTES: Note[] = [
     id: 'feed-slip', zone: 'feed-store', title: 'An order slip',
     text: 'Kestrel Mercy Sleep Clinic: 40 bags of lime, standing order. Deliver to the back gate on the north road. Driver to stay in the cab. Somebody has written under it: "What does a sleep clinic want with lime?"',
   },
+  // Places worth finding (step 17c)
+  {
+    id: 'heli-log', zone: 'helicopter', title: "The helicopter's radio log",
+    text: "Day 3: ordered north of the river to secure the relay at the mast. Day 4: compass won't settle near the hill, it swings to the mast. Day 5: told to hold the north road at the checkpoint, nobody through. Sgt asked about the ones walking north. Answer: they are not to be stopped.",
+  },
+  {
+    id: 'checkpoint-orders', zone: 'checkpoint', title: 'Orders pinned in the guard post',
+    text: 'NO CIVILIAN TRAFFIC NORTH. Personnel reporting a hum are to be relieved and sent up the road to the relay, not to the medics. Under it, in pen: Half the platoon has gone up the road. The rest of us call ourselves the Guard now. We hold the line. Nobody told us which side of it to stand on.',
+  },
+  {
+    id: 'dam-log', zone: 'dam', title: "The dam keeper's log",
+    text: "Let the water down another foot, slowly, so the weir stays low enough to walk. If they blow the highway bridge too, people need a way across. Open the sluices all the way and the low town floods to the church steps. I could. I won't. Different pen, last line: Going up the mast road tonight to check on it.",
+  },
+  {
+    id: 'clinic-file', zone: 'sleep-clinic', title: 'A patient file',
+    text: "Patient 0114. Ringing ears, can't sleep. Referred by Kestrel Mercy. Overnight study: sleeps with the headset on, listening to the 'calming tone'. Week 3: says the tone goes on with the headset off. Week 5: says nothing at all. Discharged north. There are four hundred files like it.",
+  },
+  {
+    id: 'clinic-lime', zone: 'sleep-clinic', title: 'A note in the file room',
+    text: "The lime is for the ones who didn't take to the tone. The ones who did went north on the bus, smiling. I was told it's a sleep study. I don't sleep at all now. I can hear it from here, through the walls, like the building is humming along.",
+  },
+  {
+    id: 'mast-tape', zone: 'radio-station', title: 'The transmitter room',
+    text: "The North Light broadcast doesn't start here. It comes in on the dead north line, a tape on a loop, and goes out from the mast. Between messages the transmitter never goes quiet: the meter shows a carrier, one low note, all night. The log says the source is further north.",
+  },
 ];
 
 /** What the factions tell you once they trust you (never found in crates). */

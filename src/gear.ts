@@ -118,12 +118,19 @@ const FINDS: Record<string, GearId[]> = {
   outdoor: ['rifle', 'backpack', 'machete', 'hood', 'knife', 'hoodie'],
   mall: ['hoodie', 'backpack', 'bat', 'bikehelmet', 'knife', 'overalls', 'scrubs'],
   sawmill: ['overalls', 'crowbar', 'machete', 'bikehelmet', 'hood'],
+  crash: ['rifle', 'riothelmet', 'policevest', 'backpack', 'hazmat'],
+  checkpoint: ['policevest', 'riothelmet', 'rifle', 'shotgun', 'hazmat', 'riotarmour'],
+  dam: ['overalls', 'crowbar', 'hood', 'bikehelmet'],
+  clinic: ['scrubs', 'hazmat', 'hood', 'knife'],
+  mast: ['overalls', 'hood', 'backpack', 'crowbar'],
 };
+/** The army's places hold far more gear than a shop. */
+const GEAR_MULT: Record<string, number> = { crash: 4, checkpoint: 3 };
 export const GEAR_CHANCE = 0.05; // per crate or shelf searched: about one piece in a fully searched zone
 
 /** Maybe some gear in a crate: earlier entries in the zone's list come up more often. */
 export function rollGear(kind: string, rnd: () => number = Math.random): GearId | null {
-  if (rnd() >= GEAR_CHANCE) return null;
+  if (rnd() >= GEAR_CHANCE * (GEAR_MULT[kind] ?? 1)) return null;
   const list = FINDS[kind] ?? FINDS.corner;
   // Weights 5, 4, 3, 2, 1...
   const total = list.reduce((n, _, i) => n + (list.length - i), 0);

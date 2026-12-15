@@ -1233,6 +1233,9 @@ We build in small slices so there's always something you can play and test.
    - *17b done: fog of war. You start knowing what you see from your fence and the skyline; trips,
      scouts, the Watchtower, sketched maps in notes, newcomers and friendly factions fill it in, and
      what you saw can be out of date.*
+   - *17c done: places worth finding in the north (the crashed helicopter, the army checkpoint, the
+     dam, the sleep clinic and the radio station), factions that started before you or only just
+     formed, and places picked over before you came.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3199,6 +3202,40 @@ north at each site always crossed by the bridge or the weir and reached the base
 
 **First test** (the bot, 30 days at the Farmstead): no errors; 9 places came onto the map from
 newcomers and a stash, none twice.
+
+**Built (step 17c).** Places worth finding, and a world already in motion:
+
+| Place | Where | Danger | Claimed, it sends | And |
+|---|---|---|---|---|
+| **Crashed Helicopter** | the woods north of the fields | 3 | 4 ammo, 8 materials | army gear turns up 4 times as often |
+| **Army Checkpoint** | across the highway north | 3 | 10 ammo | army gear 3 times as often |
+| **The Dam** | above the river bend | 2 | 6 materials, 10 water | you hold the river |
+| **Sleep Clinic** | off the north road | 2 | 6 materials, 4 food | medicine: the Clinic works twice as fast |
+| **Radio Station** | on the hill, at the foot of the mast | 3 | 8 materials | your Radio Tower finds people 1.5 times as fast |
+
+- **Each has its own fight map** (the wreck in the trees, the guard post and supply tent with
+  trucks across the road, the keeper's house and turbine hall, the long clinic, the transmitter
+  house and the fenced foot of the mast) and a note: the helicopter's radio log (the ones walking
+  north are not to be stopped), the orders at the checkpoint (the soldiers who stayed call
+  themselves the Guard), the dam keeper's log, two from the clinic (four hundred files, and the
+  lime), and the transmitter room (North Light comes in on a tape over the dead north line, and the
+  mast hums one low note between messages). Six notes now sketch the way to one of these places.
+- **The dam:** once you hold it, **hold the water low** (the weir can be walked whatever the
+  weather) or **open the sluices**: the low town (within a cell of the river) floods for three
+  days, 70% of the Hollows there and in any horde on the low ground are swept away, the factions
+  living by the river (the Tollmen on their bridge) lose 40% of their food and materials and like
+  you 25 less, and the roads hear of it. The lake takes 14 days to fill again. The quarry is left
+  for step 18.
+- **Factions that started before you:** each game, each faction is old (35%: dug in for months,
+  a third more people, half as much again put by, 6 more beds, the scrap round home picked over),
+  settled (35%) or new (30%: two thirds the people, a little over half the stores). Their panel
+  says which. Old saves keep the factions as they were.
+- **Picked over:** each game a quarter of the places (never the Corner Store) were gone through
+  before you came: half their crates and shelves are empty, which ones changes each game, and the
+  panel says so once it's scouted.
+
+**First test** (the bot, 40 days at each site): no errors, none lost. The five new fight maps,
+60 seeds each: every Hollow and crate reachable.
 
 ### 14.10 The quarry crew and the Pit (step 18)
 

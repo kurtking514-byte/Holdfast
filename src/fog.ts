@@ -217,11 +217,15 @@ export const SKETCHES: Record<string, string> = {
   'gas-sign': 'truck-stop', // gone north by the back roads: a map of the way, to the truck stop
   'scrap-chalk': 'motel', // the ways across: the weir, the rail bridge, the far bank
   'trailer-letter': 'sawmill',
-  'feed-slip': 'hollins-farm', // the delivery route north
-  'cabins-book': 'lake-cabins',
+  'feed-slip': 'sleep-clinic', // the delivery route north
+  'cabins-book': 'dam',
   'outdoor-tag': 'lake-cabins', // the hunters' map of the north
-  'hollins-door': 'truck-stop',
-  'truck-log': 'hollins-farm',
+  'hollins-door': 'helicopter', // the cattle faced the hill: and the wreck is up there
+  'truck-log': 'checkpoint',
+  'heli-log': 'radio-station',
+  'checkpoint-orders': 'sleep-clinic',
+  'dam-log': 'radio-station',
+  'sawmill-chalk': 'radio-station',
 };
 
 /** A note that came home with a sketched map on it. */

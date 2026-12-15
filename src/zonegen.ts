@@ -8,7 +8,8 @@ import { seeded } from './art';
 
 export type ZoneKind =
   | 'houses' | 'diner' | 'hardware' | 'motel' | 'school' | 'supermarket' | 'police'
-  | 'farmstead' | 'warehouse' | 'gasstation' | 'pharmacy' | 'outdoor' | 'mall' | 'sawmill';
+  | 'farmstead' | 'warehouse' | 'gasstation' | 'pharmacy' | 'outdoor' | 'mall' | 'sawmill'
+  | 'crash' | 'checkpoint' | 'dam' | 'clinic' | 'mast'; // places worth finding in the north (step 17c)
 
 const MW = 30;
 const MH = 22;
@@ -95,7 +96,8 @@ export function allReachable(m: string[]): boolean {
 function buildZone(kind: ZoneKind, rnd: () => number, danger: number): string[] {
   const int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
   const chance = (p: number) => rnd() < p;
-  const residential = kind === 'houses' || kind === 'farmstead' || kind === 'school' || kind === 'outdoor' || kind === 'sawmill';
+  const residential = kind === 'houses' || kind === 'farmstead' || kind === 'school' || kind === 'outdoor' || kind === 'sawmill'
+    || kind === 'crash' || kind === 'dam' || kind === 'mast';
   const ground = residential ? '"' : ',';
   const m = new Map2(ground);
 
@@ -352,6 +354,71 @@ function buildZone(kind: ZoneKind, rnd: () => number, danger: number): string[] 
       inside(23, 18, 4, 2, 'S', 1);
       scatter('T', 12, 1, 28, 16, 21);
       scatter('c', 1, 3, 25, 12, 14);
+      break;
+    }
+    case 'crash': {
+      // A crashed army helicopter in the woods: the hull split open, ammo cases thrown clear
+      m.building(10, 3, 10, 5);
+      m.set(int(12, 17), 7, '/');
+      m.set(19, int(4, 6), '/');
+      inside(11, 4, 8, 3, 'L', 3);
+      scatter('L', 3, 3, 27, 2, 9);
+      scatter('T', 10, 2, 28, 1, 9);
+      scatter('T', 6, 2, 28, 16, 21);
+      break;
+    }
+    case 'checkpoint': {
+      // The army checkpoint on the north road: a guard post, a supply tent, trucks across the road
+      m.building(4, 3, 8, 6);
+      m.set(int(6, 9), 8, '+');
+      inside(5, 4, 6, 4, 'L', 3);
+      m.building(17, 2, 10, 7);
+      m.set(int(19, 24), 8, '+');
+      inside(18, 3, 8, 5, 'L', 3);
+      for (let k = 0; k < 3; k++) m.set(int(14, 27), int(12, 14), 'c');
+      for (let k = 0; k < 4; k++) m.set(int(3, 27), int(17, 21), 'c');
+      break;
+    }
+    case 'dam': {
+      // The dam: the keeper's control house and the turbine hall on top of the wall
+      m.building(3, 2, 9, 7);
+      m.wallV(7, 3, 7, int(4, 6));
+      m.set(int(4, 6), 8, '+');
+      inside(4, 3, 3, 5, 'L', 2);
+      inside(8, 3, 3, 5, 'S', 2);
+      m.building(16, 3, 9, 6);
+      m.set(int(18, 22), 8, '+');
+      inside(17, 4, 7, 4, 'L', 3);
+      scatter('T', 5, 2, 28, 16, 21);
+      break;
+    }
+    case 'clinic': {
+      // The sleep clinic: a long low building of bedrooms and offices, the files in the front
+      m.building(3, 1, 24, 9);
+      m.wallV(10, 2, 8, int(3, 7));
+      m.wallV(18, 2, 8, int(3, 7));
+      m.wallH(5, 11, 17, int(12, 16));
+      m.set(int(5, 8), 9, '+');
+      m.set(int(20, 25), 9, '+');
+      inside(4, 2, 6, 7, 'S', 3);
+      inside(11, 2, 7, 3, 'L', 2);
+      inside(11, 6, 7, 3, 'S', 2);
+      inside(19, 2, 7, 7, 'L', 3);
+      for (let k = 0; k < 3; k++) m.set(int(3, 27), int(17, 21), 'c');
+      break;
+    }
+    case 'mast': {
+      // The radio station: the transmitter house, and the fenced foot of the mast
+      m.building(5, 2, 11, 7);
+      m.wallV(11, 3, 7, int(4, 6));
+      m.set(int(6, 10), 8, '+');
+      inside(6, 3, 5, 5, 'S', 2);
+      inside(12, 3, 3, 5, 'L', 2);
+      m.fill(19, 2, 6, 6, 'f');
+      m.fill(20, 3, 4, 4, '"');
+      m.set(21, 4, 'b');
+      m.set(22, 7, '"');
+      scatter('T', 8, 2, 28, 16, 21);
       break;
     }
     case 'gasstation': {

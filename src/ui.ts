@@ -22,6 +22,7 @@ import { BROADCASTS, noteById } from './story';
 import {
   FACTIONS, FACTION_IDS, FactionId, MOOD_COLOR, RELATION_TEXT, TRADES_PER_DAY, canTrade, eventChoices, eventText, theyHave,
   heldBy, homeZone, lifeText, moodOf, nameIn, quietLeft, relation, requestReady, requestText, resText, rumoursOf, tradeGet,
+  AGE_TEXT,
 } from './factions';
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 import { LOOK_PARTS, fullUrl, partColor, partText, portraitUrl } from './people';
@@ -40,6 +41,7 @@ import { stashAt } from './talk';
 import { nameText } from './reputation';
 import { SPY, caughtChance, mySpyAt, radioBuilt, spyCaseChoices, spyCaseText, spyCaseTitle, spyTargets } from './spies';
 import { seenAgo, shown } from './fog';
+import { canFlood, damText, heldLow } from './dam';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
 
@@ -526,7 +528,8 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   else if (v.undead === 0) state = `<p class="good">✓ Cleared. No undead left, for now.</p>`;
   else if (r.scouted) state = `<p>⚠ Danger ${skulls(z.danger)} · <b>${v.undead}</b> undead inside<br>🎒 ${LOOT_TEXT[z.loot]}</p>`;
   else state = `<p>⚠ Danger: ? <small class="hint">(not scouted)</small><br>🎒 Might hold: ${z.guess}</p>`;
-  const searched = r.searched.length ? `<p class="hint">${r.searched.length} crates and shelves already searched.</p>` : '';
+  const searched = r.picked && r.scouted && !r.claimed ? `<p class="hint">🕳 Someone has been through here before you: about half the crates and shelves are already empty.</p>`
+    : r.searched.length && !r.picked ? `<p class="hint">${r.searched.length} crates and shelves already searched.</p>` : '';
   const kinds = v.undead > 0 ? newKindsText(Math.floor(s.time / 24) + 1, z.danger) : '';
   const learned = v.undead > 0 && !holder ? expectText(s, isNight(s.time + hours)) : '';
   const noisy = noiseText(s, z.id);
@@ -536,7 +539,8 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const fire = (hidden ? `<p class="good">🗺 ${hidden.who} said there's something hidden here: ${hidden.where}. A squad or a scout who comes here brings it home.</p>` : '') + (burningWoods(s, z.id) ? '<p class="bad">🔥 A wildfire is burning all round it. Nobody can get in or out until it burns out.</p>' : '');
   const watch = fire + (nest ? `<p class="bad">☣ ${nest}</p>` : '') + (coming ? `<p class="bad">🧟 ${coming}</p>` : '') + (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '')
     + (noisy && !r.claimed ? `<p class="hint warn">🔊 ${noisy}</p>` : '')
-    + (z.woods && (r.scouted || r.claimed) ? `<p class="hint">🌲 ${woodsText(s)} Everyone cuts here, the factions too.</p>` : '');
+    + (z.woods && (r.scouted || r.claimed) ? `<p class="hint">🌲 ${woodsText(s)} Everyone cuts here, the factions too.</p>` : '')
+    + (z.id === 'dam' && r.claimed ? `<p>🌊 ${damText(s)}</p><div class="row"><button class="btn" data-action="dam-low">${heldLow(s) ? '🌊 Let the river run' : '🌊 Hold the water low'}</button><button class="btn" data-action="dam-open" ${canFlood(s) ? '' : 'disabled'}>💥 Open the sluices</button></div><p class="hint">Opening the sluices floods the low town for three days: most of the Hollows by the river are swept away, but so are the stores of anyone living there, and they'll know it was you.</p>` : '');
   const claimRow = !r.claimed && !holder && v.undead === 0 && (v.nest || r.nest)
     ? '<p class="hint">The nest is still here. Burn it before you can claim the place, or the Hollows will be back by morning.</p>'
     : !r.claimed && !holder && v.undead === 0
@@ -796,7 +800,8 @@ export function factionHtml(s: GameState, id: FactionId): string {
     <p class="hint">${d.who}</p>
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
   const life = lifeText(f);
-  const lifeRow = `<p>👥 ${cap(life.people)} · 🥫 ${life.food} · 💧 ${life.water} · 🎯 ${life.ammo}${heldBy(s, id).length ? ` · ⚑ hold ${heldBy(s, id).length} zone${heldBy(s, id).length > 1 ? 's' : ''}` : ''}</p>`;
+  const ageRow = f.age ? `<p class="hint">🕰 ${AGE_TEXT[f.age]}</p>` : '';
+  const lifeRow = ageRow + `<p>👥 ${cap(life.people)} · 🥫 ${life.food} · 💧 ${life.water} · 🎯 ${life.ammo}${heldBy(s, id).length ? ` · ⚑ hold ${heldBy(s, id).length} zone${heldBy(s, id).length > 1 ? 's' : ''}` : ''}</p>`;
   let standing = '';
   if (m === 'Friendly' || m === 'Allied') standing = `<p class="good">🎁 They send you ${resText(d.friendGift, m === 'Allied' ? 2 : 1)} every day.</p>`;
   if (m === 'Hostile') standing = `<p class="bad">${id === 'mercy' ? '🚫 They won\'t trade or help you.' : '⚠ They raid you every other day, and won\'t trade.'}</p>`;

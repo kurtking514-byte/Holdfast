@@ -8,6 +8,7 @@ import { moodOf } from './factions';
 import { seasonOf, dayOf, SEASON_DAYS } from './weather';
 import type { CityZone } from './city';
 import { SITE_POS } from './city';
+import { flooding, heldLow } from './dam';
 import { CROSSINGS, Crossing, CrossingId, P, crossing, sameBank } from './geo';
 
 export * from './geo';
@@ -18,6 +19,8 @@ const NEAR = 0.45; // this close to a crossing, you're on it: either bank
 
 /** Spring melt fills the river for the first week of spring, and so does rain while it lasts. */
 export function riverHigh(s: GameState): boolean {
+  if (flooding(s)) return true; // the sluices are open: the low town is under water
+  if (heldLow(s)) return false; // whoever holds the dam keeps the water down
   const k = s.weather.kind;
   const intoSeason = (dayOf(s) - 1) % SEASON_DAYS;
   return k === 'rain' || k === 'storm' || (seasonOf(s) === 'spring' && intoSeason < 7);

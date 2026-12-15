@@ -224,6 +224,16 @@ function baseMap(s: GameState): HTMLCanvasElement {
   for (let i = 0; i < 16; i++) px(AX(12.2) + rnd() * 1.8 * CELL, AY(5.6) + rnd() * 1.6 * CELL, 3, 2, rnd() < 0.5 ? '#5a3a2a' : '#4a4a46');
   px(AX(12.5), AY(11.7), 10, 6, '#45463e');
   for (let i = 0; i < 6; i++) px(AX(0.6) + i * 5 + rnd() * 2, AY(-5.0) + rnd() * 10, 4, 3, '#4a3a2a');
+  // Places worth finding in the north (step 17c): the checkpoint across the highway, the clinic
+  // off the north road, the wreck in the woods
+  px(AX(10.6), AY(-6.35), 0.8 * CELL, 2, '#8a8678');
+  for (let i = 0; i < 3; i++) px(AX(10.5) + i * 5, AY(-6.15), 4, 3, '#4a5038');
+  px(AX(12.4), AY(-5.4), 1.0 * CELL, 0.6 * CELL, '#5a5a52');
+  px(AX(12.4), AY(-5.4), 1.0 * CELL, 1, '#7a7a70');
+  line([{ x: 11.05, y: -5.1 }, { x: 12.4, y: -5.1 }], 2, '#46443c');
+  px(AX(9.1), AY(-4.0), 7, 3, '#4a5038');
+  px(AX(9.1) + 6, AY(-4.0) - 2, 1, 6, '#3a3e2c'); // a rotor blade, snapped
+  for (let i = 0; i < 6; i++) px(AX(9.0) + rnd() * 12, AY(-4.2) + rnd() * 8, 1, 1, '#2a2620'); // scorch
   base = { key, c };
   return c;
 }
@@ -323,10 +333,6 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   if (Math.floor(time * 1.5) % 2) {
     ctx.fillStyle = '#ff4a3a';
     ctx.fillRect(rx - k, ry - 11 * k, 2 * k, 2 * k);
-  }
-  if (names) {
-    label('Radio station', rx, ry + 7 * k, fontSmall, '#b8b4a4');
-    label('too far, for now', rx, ry + 7 * k + fontSmall + 1, fontSmall - 1, '#7a786c');
   }
 
   if (s.wildfire > 0) drawWildfire(ctx, fit, time);

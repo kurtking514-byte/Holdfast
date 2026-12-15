@@ -193,6 +193,7 @@ export interface FactionRecord {
   humLost?: number; // game hour one of theirs last walked off to the Hum
   tells?: number; // the Choir: they tell you where the hordes go, until this game hour
   knows?: number; // their spy at your base told them what you have, good until this game hour (spies.ts)
+  age?: FactionAge; // how long they've been going (missing: a save from before step 17c)
 }
 
 export interface FactionEvent {
@@ -213,15 +214,37 @@ export interface Rumour { day: number; text: string; faction?: FactionId }
 export function newFactions(): Record<FactionId, FactionRecord> {
   const out = {} as Record<FactionId, FactionRecord>;
   for (const id of FACTION_IDS) {
+    // A world already in motion (step 17c): some have been here for months, some only just came together
+    const r = Math.random();
+    const age: FactionAge = r < AGE_OLD ? 'old' : r < AGE_OLD + AGE_NEW ? 'new' : 'settled';
+    const k = AGE_SIZE[age];
+    const stock = { ...LIFE[id].stock };
+    for (const res of Object.keys(stock) as ResourceId[]) stock[res] = Math.round(stock[res] * k.stock);
     out[id] = {
       met: false, score: START_SCORE, clues: 0, knowLikes: false, knowRivals: false,
       request: null, nextRequest: 0, nextDemand: 0, tradesToday: 0, truth: 0,
-      people: LIFE[id].people, stock: { ...LIFE[id].stock }, hungry: 0, recruit: 0, beds: LIFE[id].beds, gone: false,
-      scrap: FACTION_SCRAP, brass: 0,
+      people: Math.max(4, Math.round(LIFE[id].people * k.people)), stock, hungry: 0, recruit: 0,
+      beds: Math.max(6, LIFE[id].beds + k.beds), gone: false,
+      scrap: Math.round(FACTION_SCRAP * k.scrap), brass: 0, age,
     };
   }
   return out;
 }
+
+/** How long a faction has been going (step 17c): dug in for months, settled, or only just formed. */
+export type FactionAge = 'old' | 'settled' | 'new';
+const AGE_OLD = 0.35;
+const AGE_NEW = 0.3;
+const AGE_SIZE: Record<FactionAge, { people: number; stock: number; beds: number; scrap: number }> = {
+  old: { people: 1.35, stock: 1.5, beds: 6, scrap: 0.6 }, // more of them, more put by, the scrap round home picked over
+  settled: { people: 1, stock: 1, beds: 0, scrap: 1 },
+  new: { people: 0.65, stock: 0.6, beds: -4, scrap: 1 },
+};
+export const AGE_TEXT: Record<FactionAge, string> = {
+  old: "They've been here since the first weeks: dug in, with more people and more put by than most.",
+  settled: 'They came together a while after it all began, and have held their place since.',
+  new: 'They only came together lately: few of them, and not much put by yet.',
+};
 
 // ---------- Their own life: people and supplies ----------
 
