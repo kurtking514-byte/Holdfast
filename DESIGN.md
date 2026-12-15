@@ -1226,7 +1226,8 @@ We build in small slices so there's always something you can play and test.
 21. **Life on the roads:** small camps, wanderers, prisoners, outposts and sickness that
     spreads (14.13).
 22. **The dark side and your Creed:** evil choices and what they cost, a tree of beliefs
-    that makes them normal for your people, and a Free hand option with no consequences (14.14).
+    that makes them normal for your people, laws, rituals, splits, a price on your head, the
+    city's name for you, and a Free hand option with no consequences (14.14).
 23. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
     squads, stashes and rescues (14.15).
 24. **People and life at the base** (14.16).
@@ -2967,18 +2968,73 @@ deeper beliefs unlocked one after another.
 - **The world still reacts outside your walls,** by its own beliefs. That's what keeps everyone
   else real.
 
+**Living with a Creed:**
+- **Your group can split too.** A new leader (14.8) who believes something different can push
+  too hard: part of your base walks out under someone of their own and forms a faction (14.12),
+  taking their share of the stores. It's the same as the Choir and the Kindled, and the old
+  quarrel goes with them.
+- **Spreading your Creed:**
+  - preach to prisoners, strangers and small camps (14.13) to win them over: a won-over prisoner
+    may join, and a won-over camp may become your ally;
+  - send someone to talk to a faction, and some of its own people may start to doubt. They come
+    to your gate, or a split starts there (14.12);
+  - the factions preach to your people too, and a believer of theirs may leave you for them.
+- **Base laws:** a simple rule board for the base, one rule for each kind of trouble:
+
+| Trouble | What can happen to them |
+|---|---|
+| **A thief** (stores taken) | Warned, put to labour, sent away, or killed |
+| **A deserter** (left on a trip, came back) | Forgiven, put to labour, sent away, or killed |
+| **Someone who hears the Hum** (14.5) | Kept and watched, handed to Mercy Ward or the Choir, sent away, or burned |
+| **A fight between your people** | Left alone, settled by the leader, or settled in a fight (the Pit, if Iron) |
+
+  - laws your Creed holds as fair cost nothing, and laws that clash with it hurt morale
+    (burning a hearer is fair to Faith, monstrous to Mercy);
+  - strangers and spies (14.6) hear about your laws: harsh ones scare off thieves and spies,
+    and kind ones bring more people to your gate.
+- **Rituals,** one for each path, every so often or when the leader calls one. They lift morale
+  for the believers and draw the group together:
+  - **Faith:** a burning (Hollows, the dead, or the damned), loud and bright;
+  - **Iron:** a fight night inside your walls;
+  - **Coin:** a market day at your gate, wanderers (14.13) welcome;
+  - **Hunger:** a feast after a hard time, of whatever there is;
+  - **Mercy:** a shared meal, open to strangers.
+  Each costs something (food, fuel, a day's work) and some are loud: the Hollows hear a burning
+  too.
+- **Your Creed shows on the base** (14.7): a shrine and pyres for Faith, a fighting ring and
+  chains for Iron, market stalls for Coin, smoking racks and bones for Hunger (told, not shown
+  close up), a healer's tent and a shared kitchen for Mercy. Strangers and traders can tell what
+  kind of place it is before anyone says a word.
+- **A price on your head:** go dark enough, and the factions you've hurt put a reward out for
+  your leader. Bounty hunters come: a stranger at the gate may be one, and a squad on a trip may
+  be followed. The price grows with every crime they hear of, and drops if the ones who set it
+  fall or forgive you.
+- **A name the city gives you:** the factions' news and strangers' talk give your group a name
+  from what you've done: "the Butchers of the Mill", "the Healers on the Hill", "the Chain
+  Gang", "the Bridge Breakers". It shows in the news, in how strangers greet you, and in how
+  scared or glad camps are to see you. It changes slowly as you do.
+- **Turning back:** you can leave a dark path, but it's slow. The belief fades over weeks, and
+  people who joined for it may leave. The factions remember: the price on your head stays until
+  it's paid off or forgiven, and the city's name for you sticks a long time. Old crimes come
+  back: a family you raided turns up years later, or a prisoner you sold escapes and talks.
+
 **Free hand: an option for a game with no consequences.** On the new-game screen, next to the
 start site:
 - **Off (the normal game):** everything above.
 - **On:** dark acts cost nothing anywhere. Your people never mind, the factions don't hear about
   them, and nothing comes back to you. The Hollows, hunger and the factions' own plans are still
   there, so the game is still hard, just never because of what you did.
+- With it on, there's no price on your head and no old crimes coming back. The city still gives
+  you a name, just for fun, and the Creed still shapes rituals, laws and how the base looks.
 - It's set once for each game, and the save remembers it.
 
 **Build in parts:**
 - **22a:** the dark acts and what they cost.
 - **22b:** the Creed tree, for you and for the factions.
-- **22c:** the Free hand option.
+- **22c:** base laws and rituals, and the Creed showing on the base.
+- **22d:** spreading your Creed, and your own group splitting.
+- **22e:** the city's name for you, a price on your head, and turning back.
+- **22f:** the Free hand option.
 
 ### 14.15 Power, travel and the city (step 23)
 
