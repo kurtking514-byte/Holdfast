@@ -49,6 +49,7 @@ import { buyCharge } from './quarry';
 import { borrow, repay } from './loans';
 import { handOver, stepIn } from './kindled';
 import { backHeir, freeCaptive, strike, talkTo } from './leaders';
+import { type GangId, buyBack, feedStarvelings, hitHideout, payGang } from './gangs';
 import { guardLost, hireGuards, joinCharter, leaveCharter } from './charter';
 import { stealPick } from './steal';
 import { type Entrant, drugFighter, enterGames, gamesHtml, placeBet, resolveGames } from './games';
@@ -423,6 +424,22 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  'gang-hit': (el) => {
+    hitHideout(s, el.dataset.gang as GangId, toast);
+    saveNow();
+  },
+  'gang-pay': (el) => {
+    payGang(s, el.dataset.gang as GangId, toast);
+    saveNow();
+  },
+  'gang-buy': () => {
+    buyBack(s, toast);
+    saveNow();
+  },
+  'gang-feed': () => {
+    feedStarvelings(s, toast);
     saveNow();
   },
   'kp-talk': (el) => {

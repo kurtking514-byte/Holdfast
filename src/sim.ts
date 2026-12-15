@@ -7,6 +7,7 @@ import { charterDay, hiredHome } from './charter';
 import { kindledDay, splitDay } from './kindled';
 import { guardDay } from './guard';
 import { leadersDay } from './leaders';
+import { gangTrip, gangsDay } from './gangs';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -279,6 +280,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     kindledDay(s, log);
     guardDay(s, log); // the Guard come south, and desert (guard.ts)
     leadersDay(s, log); // the factions' leaders (leaders.ts)
+    gangsDay(s, log); // gangs and their hideouts (gangs.ts)
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);
@@ -690,6 +692,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     stashHome(s, t.zone, people.map((p) => p.name), log);
     crossingMishap(t.via, people, null, log);
     for (const v of people) v.away = false;
+    gangTrip(s, t, people, log); // gangs on the way home (gangs.ts)
     homecoming(s, t.ids);
     s.trip = null;
     log(`${people[0]?.name ?? 'The scout'} is back from ${the(name)}${r ? `: ${r.undead} undead inside.${r.nest ? ' The Hollows have made a nest there.' : ''} Tap it on the map.` : '.'}`);
@@ -697,6 +700,7 @@ function travel(s: GameState, dt: number, log: Log): void {
   } else if (t.phase === 'back') {
     crossingMishap(t.via, people, t.carry, log);
     for (const v of people) v.away = false;
+    gangTrip(s, t, people, log); // gangs on the way home (gangs.ts)
     homecoming(s, t.ids);
     for (const k of Object.keys(t.carry) as ResourceId[]) s.res[k] += t.carry[k];
     for (const id of t.notes) if (!s.notes.includes(id)) {

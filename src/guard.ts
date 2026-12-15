@@ -65,6 +65,7 @@ export function guardDay(s: GameState, log: Log): void {
       return;
     }
     g.people--;
+    if (s.gangs && !s.gangs.dogs.gone && Math.random() < 0.5) s.gangs.dogs.people++; // to Royce
     if (g.met && Math.random() < 0.5) newsOf(s, 'Another soldier walked off from the Guard in the night. Their lieutenant has stopped sending anyone after them.', log, 'guard');
   }
 }

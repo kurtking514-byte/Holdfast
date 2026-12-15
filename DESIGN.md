@@ -1259,6 +1259,7 @@ We build in small slices so there's always something you can play and test.
    - *20b done: the Kindled: the Choir's split, its signs, stepping in, and the Kindled as a faction.*
    - *20c done: the Guard, and the pool that keeps four or five groups alive. Step 20 is done.*
    - *21a done: every faction's leader and heir, succession, and talking, taking or killing them.*
+   - *21b done: four gangs with hideouts that move, who rob the factions and you and get hunted.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3914,6 +3915,34 @@ and the factions sometimes hire them. A gang that grows big enough can become a 
   your gate when it breaks up.
 - **Not done:** challenging Hollis in the Pit by name (the Pit boss fight stands in for it);
   leaders showing up at fight nights and in people's talk; prices on their heads (21d).
+
+**Built (step 21b).**
+- **Four gangs:** Royce's Dogs (6 at the start, the strongest), the Copper Rats (5), the
+  Chainmen (5), and in winter the Starvelings. Each has a hideout in an empty place nobody holds,
+  and moves on every 5 to 9 days. When they move you have to find them again.
+- **They live off others:** they rob the nearest faction (the Dogs take ammo, the Rats
+  materials, the Chainmen food) and eat what they take. Fed gangs grow, up to 14; hungry ones
+  shrink. Guard deserters sometimes go to Royce.
+- **Hunted:** the Guard and the Ledger hunt the Dogs, the Grid hunts the Rats, the Choir and Mercy
+  Ward hunt the Chainmen. A gang hunted down to nobody is finished.
+- **What they do to you:**
+  - the Rats cut wire out of your fence at night (materials);
+  - the Dogs come out on squads coming home near their hideout: someone bitten, half of what
+    they carry gone;
+  - the Chainmen take a scout who travels alone near them, and nail a note to your gate: 40
+    food, or in 6 days they sell them on;
+  - a faction that hates you sometimes pays a gang to hit your base at night: your fit people
+    fight them off, or they take a fifth of something and hurt someone.
+- **Finding them:** trips that come home near a hideout may spot it. Known gangs show in
+  Contacts and on the hideout's zone sheet.
+- **What you can do:** hit their hideout with up to five fit people (settled in text, like the
+  factions' battles: you may lose someone; win and you take their stash and free anyone they
+  hold, and their enemies like you more); pay them 25 food to leave you alone for 10 days; buy
+  back someone the Chainmen took.
+- **The Starvelings:** once a winter, a crowd of hungry people at your gate. Feed them (2 food
+  each) and up to three stay. Leave them two days and they take what they can find.
+- **Not done:** gang fights on the fight map; a gang growing into a faction (step 22); hiring a
+  gang yourself.
 
 ### 14.14 Life on the roads (step 22)
 
