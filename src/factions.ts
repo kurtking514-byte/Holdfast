@@ -1196,7 +1196,7 @@ function cityWar(s: GameState, log: Log): void {
  */
 export function takeYourZone(s: GameState, id: FactionId, chance: number, log: Log): void {
   if (Math.random() >= chance * AGGRESSION[id] * (s.factions[id].temper ?? 1) || heldBy(s, id).length >= MAX_HELD + 1) return;
-  const mine = Object.keys(s.city).filter((z) => s.city[z].claimed && z !== s.trip?.zone && !cityZone(z)?.home && homeDist(id, z) < ATTACK_RANGE && cityZone(z)?.site !== s.site);
+  const mine = Object.keys(s.city).filter((z) => s.city[z].claimed && !s.outposts?.[z] && z !== s.trip?.zone && !cityZone(z)?.home && homeDist(id, z) < ATTACK_RANGE && cityZone(z)?.site !== s.site);
   const zone = mine.sort((a, b) => homeDist(id, a) - homeDist(id, b))[0];
   if (!zone || spare(s, id) < guardsWanted(id, zone)) return;
   s.city[zone].claimed = false;

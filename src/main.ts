@@ -51,6 +51,7 @@ import { handOver, stepIn } from './kindled';
 import { backHeir, freeCaptive, strike, talkTo } from './leaders';
 import { answerWolf, dealWithWatcher } from './wolves';
 import { roadAction } from './roads';
+import { type OutpostKind, bringHome, buildOutpost } from './outposts';
 import { PRISON, heldAction, maybeCaught, prisonerAction, takePrisoner } from './prisoners';
 import { type CampId, helpCamp, recruitCamp, robCamp, tradeCamp } from './camps';
 import { type TargetKind, demandBack, hireHunter, hunt, judge, postYours } from './bounties';
@@ -435,6 +436,12 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  outpost: (el) => {
+    const zone = el.dataset.zone!;
+    if (el.dataset.what === 'home') bringHome(s, zone, toast);
+    else buildOutpost(s, zone, el.dataset.what as OutpostKind, toast);
     saveNow();
   },
   prisoner: (el) => {

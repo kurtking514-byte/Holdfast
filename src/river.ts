@@ -9,6 +9,7 @@ import { seasonOf, dayOf, SEASON_DAYS } from './weather';
 import type { CityZone } from './city';
 import { SITE_POS } from './city';
 import { flooding, heldLow } from './dam';
+import { OUTPOST, restStop } from './outposts';
 import { CROSSINGS, Crossing, CrossingId, P, crossing, sameBank } from './geo';
 
 export * from './geo';
@@ -57,7 +58,7 @@ export function routeVia(s: GameState, a: P, b: P, who: 'us' | 'horde'): { dist:
 
 /** Travel hours from the base to a zone, one way, round by a crossing if it's over the river. */
 export function travelHours(s: GameState, z: CityZone): number {
-  return Math.max(1, Math.round(routeVia(s, SITE_POS[s.site], z, 'us').dist));
+  return Math.max(1, Math.round(routeVia(s, SITE_POS[s.site], z, 'us').dist * (restStop(s, z) ? OUTPOST.REST : 1))); // an outpost on the way: they rest there
 }
 
 /** Which way your people would cross to get there, if they have to. */

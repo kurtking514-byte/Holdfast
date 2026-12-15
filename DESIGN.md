@@ -1266,6 +1266,7 @@ We build in small slices so there's always something you can play and test.
    - *22a done: small camps you find, help, recruit, trade with or rob, and that can grow into factions.*
    - *22b done: traders, refugees and lone travellers on the roads, seen when in sight.*
    - *22c done: prisoners, theirs and yours.*
+   - *22d done: outposts (lookout, farm, water pump).*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -4120,6 +4121,29 @@ illness.
   (35%). Pay 20 food for them (not while they're Hostile) or send two people to break them out.
   A faction that turns Friendly lets them go; a Hostile one may kill them after a week.
 - **The bot** questions its prisoners, then trades them back.
+
+**Built (step 22d).**
+- **Building one:** on the sheet of a zone you've claimed, post 2 people there for 20
+  materials. You can keep 3 outposts, and need people to spare, with some left at home. A farm
+  takes a farmer and a lookout takes a scout first, if you have one to spare. Your leader and
+  hired guards never go.
+- **Kinds:**
+  - **Lookout post:** sees 2.4 cells round it (the map shows it live) and calls in any horde
+    that comes close, saying where it's heading.
+  - **Farm:** 6 food a day.
+  - **Water pump:** 12 water a day.
+- **On the way:** a trip whose road passes an outpost rests there; its legs are a fifth shorter.
+- **Held:** the factions can't just walk into a zone with an outpost on it.
+- **On its own:**
+  - Hollows (more when a horde is near, and in dangerous zones), Hostile factions close by (the
+    Tollmen most) and the Dogs or the Chainmen nearby come for it at night.
+  - Held, someone takes a knock. Lost, one of the two may die, the other runs home, and the
+    zone isn't yours any more.
+  - Left alone, about one outpost in four falls within 40 days.
+- **Bring them home** at any time. The people posted are away: they don't work at the base or
+  go on trips.
+- **On the map:** a post with a flag (yellow lookout, green farm, blue pump).
+- **The bot** doesn't claim zones, so it never builds one; checked by hand.
 
 ### 14.15 The dark side and your Creed (step 23)
 

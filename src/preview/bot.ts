@@ -10,6 +10,7 @@ import { netRates, tick } from '../sim';
 import { answerStranger } from '../strangers';
 import { answerWolf, wolfChoices } from '../wolves';
 import { prisonerAction } from '../prisoners';
+import { buildOutpost, canBuildOutpost } from '../outposts';
 import { heirs, pickLeader } from '../group';
 import { answerPast } from '../pasts';
 import { answerSpyCase } from '../spies';
@@ -198,6 +199,11 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
     if (s.spyCase) { spyCases.push(`d${Math.floor(s.time / 24) + 1} ${s.spyCase.faction}`); answerSpyCase(s, 0, log); } // a spy of theirs caught: thrown out
     // Someone at the gate with no bed: take them in while there's food and the floor isn't crowded
     // Someone with a past: keep them (the bot never meets the factions, so it can't hand them back)
+    // An outpost: a farm at the first zone it claimed, once it has people to spare
+    if (!Object.keys(s.outposts ?? {}).length && s.survivors.length >= 10) {
+      const z = Object.keys(s.city).find((id) => !canBuildOutpost(s, id));
+      if (z) buildOutpost(s, z, 'farm', log);
+    }
     // Prisoners: question them, then trade them back
     for (let i = (s.prisoners ?? []).length - 1; i >= 0; i--) {
       const p = s.prisoners![i];

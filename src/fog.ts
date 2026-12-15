@@ -9,6 +9,7 @@ import type { GameState, Trip } from './state';
 import { CITY, CityZone, HOMES, RADIO_STATION, SITE_POS, cityZone, the, zonesFor } from './city';
 import { MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, P, crossing } from './geo';
 import { BUILDINGS } from './data';
+import { outpostSees } from './outposts';
 import { FACTION_IDS, FACTIONS, FactionId, moodOf } from './factions';
 
 type Log = (msg: string) => void;
@@ -132,7 +133,7 @@ export function inSight(s: GameState, z: P): boolean {
     const p = tripPos(s, t);
     if (p && Math.hypot(z.x - p.x, z.y - p.y) <= (t.kind === 'scout' ? SCOUT_SEE : SQUAD_SEE)) return true;
   }
-  return false;
+  return outpostSees(s, z); // your outposts see round them (outposts.ts)
 }
 
 /** What the map shows of a zone: as it is if it's in sight (or you hold it), as you last saw it if not. */
