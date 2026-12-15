@@ -14,6 +14,7 @@ import { chargeHtml } from './quarry';
 import { marketHtml } from './market';
 import { loansHtml } from './loans';
 import { kindledHtml, splitHtml } from './kindled';
+import { leaderHtml } from './leaders';
 import { HIRE, charterHtml, guardsForHire } from './charter';
 import { pitReady } from './pit';
 const pitBusy = (s: GameState) => !pitReady(s).length;
@@ -838,7 +839,7 @@ export function factionHtml(s: GameState, id: FactionId): string {
     <p>Mood: ${moodBadge(f.score)} ${moodBar(f.score)}</p>
     <p class="hint">${d.who}</p>
     <p>🏠 Home: ${the(home.name)} · 🚶 ${hours} hour${hours > 1 ? 's' : ''} away</p>
-    ${lifeRow}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}${id === 'ledger' ? marketHtml(s) + loansHtml(s) + charterHtml(s) : ''}${id === 'choir' ? splitHtml(s) : ''}${id === 'kindled' ? kindledHtml(s) : ''}${id === 'tollmen' ? `${chargeHtml(s)}${f.met && !f.gone ? `<div class="row"><button class="btn" data-action="pit">🪨 The Pit</button>${s.games && s.games.day === Math.floor(s.time / 24) + 1 ? `<button class="btn${s.games.open ? ' primary' : ''}" data-action="games">🪨 Fight night${s.games.open ? '' : ': how it went'}</button>` : ''}</div>` : ''}` : ''}
+    ${lifeRow}${leaderHtml(s, id)}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}${id === 'ledger' ? marketHtml(s) + loansHtml(s) + charterHtml(s) : ''}${id === 'choir' ? splitHtml(s) : ''}${id === 'kindled' ? kindledHtml(s) : ''}${id === 'tollmen' ? `${chargeHtml(s)}${f.met && !f.gone ? `<div class="row"><button class="btn" data-action="pit">🪨 The Pit</button>${s.games && s.games.day === Math.floor(s.time / 24) + 1 ? `<button class="btn${s.games.open ? ' primary' : ''}" data-action="games">🪨 Fight night${s.games.open ? '' : ': how it went'}</button>` : ''}</div>` : ''}` : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 

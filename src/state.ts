@@ -1,6 +1,7 @@
 // The game's saved state, plus small helpers to ask questions about it.
 
 import type { Split } from './kindled';
+import type { KeyPerson } from './leaders';
 import { guardAtStart } from './guard';
 import type { Stranger } from './strangers';
 import {
@@ -198,6 +199,9 @@ export interface GameState {
   northWay?: boolean; // you know where the Guard's north line can be crossed unseen (pasts.ts, step 20c)
   guardCame?: number; // the day the Guard came south (guard.ts)
   fewSince?: number; // the day fewer than four groups were left alive (guard.ts)
+  keyPeople?: Record<FactionId, KeyPerson>; // the factions' leaders and heirs (leaders.ts, step 21a)
+  tollFight?: { until: number; backed?: 'june' | 'dutch' }; // June and Dutch fighting over the Tollmen
+  captive?: FactionId; // a faction's leader, tied up in your HQ
   split?: Split;
   splitFated?: boolean; // this game, the Choir may split (kindled.ts) // the Choir splitting, or split (kindled.ts, step 20b)
   books?: boolean; // you kept the Ledger's old account books (pasts.ts, step 19a)

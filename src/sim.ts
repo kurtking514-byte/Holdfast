@@ -6,6 +6,7 @@ import { debtsDay } from './loans';
 import { charterDay, hiredHome } from './charter';
 import { kindledDay, splitDay } from './kindled';
 import { guardDay } from './guard';
+import { leadersDay } from './leaders';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -277,6 +278,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     splitDay(s, log); // the Choir may split, and the Kindled walk out (kindled.ts)
     kindledDay(s, log);
     guardDay(s, log); // the Guard come south, and desert (guard.ts)
+    leadersDay(s, log); // the factions' leaders (leaders.ts)
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);

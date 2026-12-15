@@ -48,6 +48,7 @@ import { snap } from './fog';
 import { buyCharge } from './quarry';
 import { borrow, repay } from './loans';
 import { handOver, stepIn } from './kindled';
+import { backHeir, freeCaptive, strike, talkTo } from './leaders';
 import { guardLost, hireGuards, joinCharter, leaveCharter } from './charter';
 import { stealPick } from './steal';
 import { type Entrant, drugFighter, enterGames, gamesHtml, placeBet, resolveGames } from './games';
@@ -422,6 +423,26 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  'kp-talk': (el) => {
+    talkTo(s, el.dataset.faction as FactionId, toast);
+    saveNow();
+  },
+  'kp-kill': (el) => {
+    strike(s, el.dataset.faction as FactionId, 'kill', toast);
+    saveNow();
+  },
+  'kp-kidnap': (el) => {
+    strike(s, el.dataset.faction as FactionId, 'kidnap', toast);
+    saveNow();
+  },
+  'kp-free': (el) => {
+    freeCaptive(s, el.dataset.ransom === '1', toast);
+    saveNow();
+  },
+  'kp-back': (el) => {
+    backHeir(s, el.dataset.who as 'june' | 'dutch', toast);
     saveNow();
   },
   'charter-join': () => {

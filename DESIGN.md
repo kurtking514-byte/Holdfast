@@ -1258,6 +1258,7 @@ We build in small slices so there's always something you can play and test.
      under a new name.*
    - *20b done: the Kindled: the Choir's split, its signs, stepping in, and the Kindled as a faction.*
    - *20c done: the Guard, and the pool that keeps four or five groups alive. Step 20 is done.*
+   - *21a done: every faction's leader and heir, succession, and talking, taking or killing them.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3889,6 +3890,30 @@ and the factions sometimes hire them. A gang that grows big enough can become a 
 - **21c:** lone wolves and unique wanderers.
 - **21d:** bounties: the board, hunters, and the factions' bounties.
 - **21e:** your own bounties, and traitors who got away.
+
+**Built (step 21a).**
+- **Leaders and heirs:** each faction has the leader from the table above, and the heir next in
+  line; after them, someone new by rank. Their names show on the faction's page.
+- **They die like anyone:** a small chance in every battle their side loses, when the Hum takes
+  someone from their faction, when Hollows get into their home, or of a fever. The heir takes
+  over, with their own temper: the Choir gentler under Tomas, the Kindled worse under the Ash
+  Woman. A few people leave with the old leader gone. If you killed the leader, the heir
+  remembers.
+- **The Tollmen fight over it:** when Hollis dies, June Crane and Dutch Mahler both want the
+  crew for five days. Send 15 ammo to one of them to tip it. June keeps the crew as they were;
+  Dutch makes them raiders. The boss you face in the Pit is whoever leads.
+- **Ruth Okoye** tells the truth when she takes over Mercy Ward: their notes go in your Journal.
+- **What you can do:** talk with a leader when Friendly or Allied (their story, and one truth
+  note); send your best scout (or anyone fit) to take them or kill them. Success is likelier
+  for a scout, and when they let you in. Either way you get everything they carried (all their
+  truth notes). If it fails, your person dies or comes home hurt, the faction hates you and
+  may raid. A captive leader sits in your HQ: trade them back for a ransom (a quarter of their
+  food and ammo, up to 60 food and 30 ammo), or let them go for goodwill. Hold them over 8 days
+  and their people come for them.
+- **A fallen faction's leader** (the Kindled's Abel, the Guard's Kell) may be the one who comes to
+  your gate when it breaks up.
+- **Not done:** challenging Hollis in the Pit by name (the Pit boss fight stands in for it);
+  leaders showing up at fight nights and in people's talk; prices on their heads (21d).
 
 ### 14.14 Life on the roads (step 22)
 

@@ -26,6 +26,7 @@ import { PLANT, plantOn } from './plant';
 import { choirBells } from './pasts';
 import { bury, fightMarks } from './history';
 import { charterGuards, hiredHome } from './charter';
+import { leaderDies } from './leaders';
 
 type Log = (msg: string) => void;
 
@@ -610,6 +611,7 @@ export function homeAttack(s: GameState, id: FactionId, n: number, log: Log, hor
       f.people--;
       lost++;
       theDeadRise(s, 1);
+      if (Math.random() < 0.25 / Math.max(8, f.people)) leaderDies(s, id, 'horde', log); // nobody is safe at the wall
     }
   }
   s.wild += left;

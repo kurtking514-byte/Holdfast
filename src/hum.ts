@@ -5,6 +5,7 @@
 // The Choir keeps theirs (chosen), Mercy Ward locks theirs up for its research, the Tollmen throw
 // theirs out, and the Grid works theirs until they walk off. You choose for yours.
 
+import { leaderDies } from './leaders';
 import { GameState, Survivor, home, makeSurvivor } from './state';
 import { FACTIONS, FactionId, FACTION_IDS, homeZone, loseOne, moodChange, moodOf, nameIn, newsOf } from './factions';
 import { W, moraleAll } from './wellbeing';
@@ -202,6 +203,7 @@ export function humFactionsDay(s: GameState, day: number, log: Log): void {
       list.splice(i, 1);
       loseOne(s, id);
       f.humLost = s.time;
+      if (Math.random() < 0.3 / Math.max(4, f.people + 1)) leaderDies(s, id, 'hum', log); // leaders hear it too
       if (id === 'mercy') f.research = (f.research ?? 0) + 1; // what they learn from it
       else s.wild += 1; // they walk out north, into the streets
       if (f.met && Math.random() < 0.5) {

@@ -5,6 +5,7 @@
 import { fightNight } from './games';
 import { MARKET, marketDay } from './market';
 import { reachNorth } from './guard';
+import { battleLoss } from './leaders';
 import { AMMO_COST, AMMO_COST_BRASS, BRASS_BACK, BUILDINGS, SCRAP_TRICKLE, WATER_PER_SURVIVOR_HOUR, FOOD_KEEP_DAYS, FOOD_PER_SURVIVOR_HOUR, FOOD_SPOIL_PER_DAY, RADIO_EASY_UP_TO, RADIO_HOURS, ResourceId, SkillId } from './data';
 import { CITY, cityZone, newRecord, the, zonesFor } from './city';
 import { reveal } from './fog';
@@ -168,7 +169,7 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
       'Fresh tyre tracks from a big army truck on the north road, the first in months.',
       'A voice on the radio, calm and tired: "This is checkpoint Kilo. The road north is closed. Turn back."',
     ],
-    meet: 'Soldiers in a line across the road {where}, rifles up but not aimed. A young lieutenant steps forward. "Lieutenant Reyes. This road is closed by order. I won\'t shoot you. I won\'t let you through either. Have you got food?"',
+    meet: 'Soldiers in a line across the road {where}, rifles up but not aimed. A tired woman with a lieutenant\'s bar steps forward. "Lieutenant Kell. This road is closed by order. I won\'t shoot you. I won\'t let you through either. Have you got food?"',
     meetChoices: ['Give them 15 food', 'Send them off'],
   },
 };
@@ -706,7 +707,9 @@ function scatter(s: GameState, id: FactionId, log: Log): void {
   // One may come to your gate, with their skills and their grudges
   let toYou = false;
   if (left > 0 && f.met && !s.event && moodOf(f.score) !== 'Hostile' && Math.random() < 0.6) {
-    s.event = { faction: id, kind: 'defector', where: 'at your gate', name: makeSurvivor(s).name, starving: true };
+    // The Kindled's preacher or the Guard's lieutenant, if they lived through it, may be the one at your gate
+    const lead = (id === 'kindled' || id === 'guard') && s.keyPeople?.[id]?.first && s.keyPeople[id].held === undefined ? s.keyPeople[id].name : null;
+    s.event = { faction: id, kind: 'defector', where: 'at your gate', name: lead ?? makeSurvivor(s).name, starving: true };
     left--;
     toYou = true;
   }
@@ -1321,6 +1324,7 @@ function fightOver(s: GameState, attacker: FactionId, defender: FactionId, zone:
     ? `Gunfire at ${the(z.name)} last night. ${a} took it from ${d}.${toll}`
     : `Gunfire at ${the(z.name)} last night. ${a} attacked ${d} there and ${s.factions[attacker].met && attacker !== 'mercy' ? 'were' : 'was'} driven off.${toll}`;
   news(s, known ? text : `Gunfire at ${the(z.name)} all night. Somebody is fighting somebody.${b.deadA + b.deadD ? ' People died.' : ''}`, log);
+  battleLoss(s, won ? defender : attacker, log); // their leader may fall (leaders.ts)
   for (const id of [attacker, defender]) if (s.factions[id].people <= 0 && !s.factions[id].gone) scatter(s, id, log);
   // What you know grows: now you know these two don't get along
   if (s.factions[attacker].met && s.factions[defender].met) {
