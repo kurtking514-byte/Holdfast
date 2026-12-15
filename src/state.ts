@@ -26,6 +26,7 @@ import { Draft, Group, defaultGroup, leaderFrom, setLeader } from './group';
 import { fogForOldSave, newFog } from './fog';
 import { quarryCrew } from './quarry';
 import type { PitRecord } from './pit';
+import type { Games } from './games';
 
 export interface Building {
   id: number;
@@ -185,6 +186,7 @@ export interface GameState {
   // The fog on the city map (fog.ts, step 17b):
   fog?: string; // one letter per fog square, row by row: '1' known, '0' not yet (missing: a save from before the fog)
   shown?: FactionId[]; // factions that have shown you their part of town
+  games?: Games; // fight night at the quarry, once a season (step 18c)
   pit?: PitRecord; // the Pit at the quarry (step 18b)
   quarrySet?: boolean; // the quarry crew have taken up their quarry (step 18a)
   charges?: number; // quarry explosives bought from the Tollmen (step 18a)

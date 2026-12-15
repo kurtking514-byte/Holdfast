@@ -22,6 +22,7 @@ export interface PitRecord {
   next: number; // game hour: they won't take another challenge before this
   tollFree?: number; // game hour: no toll until then
   fights: number; // bouts you've fought
+  banned?: boolean; // caught cheating at fight night: never again (games.ts)
 }
 
 export interface PitFighter {
@@ -59,6 +60,12 @@ export const PIT = {
 
 const CREW = ['Big Dell', 'Rook', 'Harlan', 'Sledge', 'Ma Kettle', 'Boone', 'Dutch', 'Iron Pat', 'Gravel', 'Tess Mahoney'];
 const BOSS = ['Vic Kestrel', 'Old Ambrose', 'Hank Dorsey', 'Joan Mulvey'];
+
+/** The crew's champion died: they put up a new one. */
+export function newChamp(s: GameState): void {
+  const p = pitRecord(s);
+  p.champ = pick(CREW.filter((n) => n !== p.champ));
+}
 
 export function pitRecord(s: GameState): PitRecord {
   s.pit ??= {
@@ -145,6 +152,7 @@ export function pitReady(s: GameState): Survivor[] {
 export function pitOpen(s: GameState, toll = false): { ok: boolean; why?: string; stakes: PitStakes[] } {
   const f = s.factions.tollmen;
   if (!f.met || f.gone) return { ok: false, why: 'You don\'t know the Tollmen.', stakes: [] };
+  if (pitRecord(s).banned) return { ok: false, why: 'You were caught cheating at the quarry. The crew will never let you in the Pit again.', stakes: [] };
   const p = pitRecord(s);
   if (s.time < p.next && !toll) return { ok: false, why: `The crew are still talking about the last fight. Come back in ${Math.ceil((p.next - s.time) / 24)} day(s).`, stakes: [] };
   if (!pitReady(s).length) return { ok: false, why: 'Nobody at the base is fit to fight.', stakes: [] };

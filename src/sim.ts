@@ -1,5 +1,6 @@
 // The simulation: everything that happens as game time passes.
 
+import { GAMES, gamesDay, resolveGames } from './games';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -261,6 +262,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     woodsDay(s);
     wildfireDay(s, Math.floor(s.time / 24), log);
     repDay(s, log); // what the roads say about you first: the factions and strangers act on it
+    gamesDay(s, log); // fight night at the quarry: the word goes out before anyone moves
     factionsDay(s, Math.floor(s.time / 24), log);
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
@@ -271,6 +273,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     friendsShow(s, log); // factions that trust you show you their part of town
   }
   travel(s, dt, log);
+  if (s.games?.open && s.games.day === Math.floor(s.time / 24) + 1 && s.time % 24 >= GAMES.HOUR) resolveGames(s, log); // the fights, with or without you
   if (Math.floor(s.time) !== Math.floor(s.time - dt)) fogTick(s); // the base looks out, the road is seen (fog.ts)
   hordesTick(s, dt, log);
 

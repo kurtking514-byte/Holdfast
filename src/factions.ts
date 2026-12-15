@@ -2,6 +2,7 @@
 // and everything they do: clues before you meet them, the first meeting, requests, trade,
 // demands, raids and gifts. All of it works on the saved GameState.
 
+import { fightNight } from './games';
 import { AMMO_COST, AMMO_COST_BRASS, BRASS_BACK, BUILDINGS, SCRAP_TRICKLE, WATER_PER_SURVIVOR_HOUR, FOOD_KEEP_DAYS, FOOD_PER_SURVIVOR_HOUR, FOOD_SPOIL_PER_DAY, RADIO_EASY_UP_TO, RADIO_HOURS, ResourceId, SkillId } from './data';
 import { CITY, cityZone, the, zonesFor } from './city';
 import { GameState, makeSurvivor, totalBeds } from './state';
@@ -731,7 +732,7 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
       if (Object.keys(sent).length) log(`${FACTIONS[id].icon} ${FACTIONS[id].name} sent ${resText(sent)}.`);
     }
     // Raids by enemies, every other day
-    if (mood === 'Hostile' && day % 2 === 0 && spare(s, id) >= 3 && raidGoes(s)) raid(s, id, log); // a feared base makes them think twice
+    if (mood === 'Hostile' && day % 2 === 0 && spare(s, id) >= 3 && raidGoes(s) && !fightNight(s)) raid(s, id, log); // a feared base makes them think twice
     // The Tollmen want their toll every few days, unless you're friends
     if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event && !(s.pit?.tollFree && s.time < s.pit.tollFree)) {
       const res: ResourceId = s.res.food >= s.res.ammo * 2 ? 'food' : 'ammo';
@@ -748,7 +749,7 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
   if (day >= 5 && !s.event && Math.random() < MOMENT_CHANCE) factionMoment(s);
   // Rain and fog cover a raid: more of them on wet and foggy days
   const cover = isWet(s) || s.weather.kind === 'fog' ? 1.5 : 1;
-  if (day >= 4 && Math.random() < CITY_WAR_CHANCE * cover) cityWar(s, log);
+  if (day >= 4 && Math.random() < CITY_WAR_CHANCE * cover && !fightNight(s)) cityWar(s, log); // the truce of fight night
 }
 
 // ---------- Moments: people switching sides, supply runs, peace talks ----------

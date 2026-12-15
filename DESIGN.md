@@ -1244,6 +1244,8 @@ We build in small slices so there's always something you can play and test.
      Pit's rules), the quarry on the map held by the crew, and quarry charges to buy from them.*
    - *18b done: the Pit: send one of yours to fight the crew's champion, climb to their boss,
      settle a toll or a war in the Pit.*
+   - *18c done: the Pit Games: fight night once a season, fees, each faction's fighter, rounds, the
+     pot, betting, the truce and dirty tricks.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3391,6 +3393,30 @@ everyone's eyes are on the Pit.
   Pit is how to end the war: win and they keep their word (Wary, the raids stop). They always
   accept.
 - A champion killed in the Pit is buried by the shed, and the crew put up a new one.
+
+**Built (step 18c).** Fight night at the quarry, on day 10 of every season:
+- **The word goes out** that morning, in the news. Each faction enters if it can spare the fee
+  (food, from its real stores): about 30, less for the crew's friends, more for their enemies,
+  with some luck in it; one the crew really hate (Mercy Ward) is turned away more often than not.
+  Your fee goes by how the crew feel about you: Allied 10, Friendly 20, Neutral 35, Wary 60;
+  Hostile, or ever caught cheating, and you're turned away.
+- **The fighters:** the crew's champion; a Choir zealot who keeps getting up; Mercy Ward's biggest
+  orderly; a Grid lineman with a wrench and a hard hat; each a little different every time, a
+  little better from a big faction. Yours is whoever you pick (as in the Pit).
+- **Round by round** (a bye for an odd one out), each bout fought as in the Pit. The winner takes
+  the pot less a quarter for the crew. Fighters can die: a faction loses one of its people, the
+  crew put up a new champion, and yours is buried at home. Yours comes home with bruises for every
+  bout and experience.
+- **Betting** 10 or 30 food on who wins the night, at odds from what everyone's saying (300
+  imagined nights), less a little for the house. The panel shows each fighter's chance.
+- **Dirty tricks:** you can drug one fighter's water (they fight at two thirds); 30% the crew catch
+  you: thrown out, the Tollmen Hostile for good and never let in the Pit again. Factions try it
+  too (15% a night): half the time the crew catch them, more often if your fighter is there and
+  your people spot it (then the crew owe you: 15 more), and the cheats are thrown out.
+- **The truce:** on fight night no faction raids you and no faction starts a fight over a place.
+- **It happens without you:** the fights start at 9 in the evening whether you go or not (or
+  when you tap "Watch the fights"), and the news tells who won, who took the pot and who didn't
+  walk out. In the bot's 40 days: three fight nights, won by the Grid, the Tollmen and Mercy Ward.
 
 ### 14.11 A fifth faction: the Ledger (step 19)
 

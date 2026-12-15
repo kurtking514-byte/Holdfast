@@ -46,6 +46,7 @@ import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
 import { snap } from './fog';
 import { buyCharge } from './quarry';
+import { type Entrant, drugFighter, enterGames, gamesHtml, placeBet, resolveGames } from './games';
 import { type PitBout, type PitStakes, fightPit, pitHtml } from './pit';
 import { heldLow, openSluices, setLow } from './dam';
 import { CityFit, MapArea, cityFit, cityToWorld, cityZoneAt, clampCity, drawCity, homeCity } from './render-city';
@@ -67,6 +68,7 @@ type Mode =
   | { kind: 'faction'; id: FactionId }
   | { kind: 'contacts' }
   | { kind: 'event' } // a meeting or demand that must be answered (s.event)
+  | { kind: 'games'; picked: number | null } // fight night at the quarry (step 18c)
   | { kind: 'pit'; picked: number | null; result: PitBout | null; toll?: { res: ResourceId; amount: number } } // the Pit at the quarry (step 18b)
   | { kind: 'attack' } // Hollows at the fence: take command, or let them fight
   | { kind: 'attack-report'; report: AttackReport } // the morning after
@@ -350,6 +352,31 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   trade: (el) => {
     const id = el.dataset.faction as FactionId;
     if (FACTIONS[id]) trade(s, id, Number(el.dataset.i), toast);
+    saveNow();
+  },
+  games: () => {
+    mode = { kind: 'games', picked: null };
+  },
+  'games-pick': (el) => {
+    if (mode.kind === 'games') mode.picked = Number(el.dataset.id);
+  },
+  'games-enter': () => {
+    if (mode.kind !== 'games' || mode.picked === null) return;
+    const msg = enterGames(s, mode.picked);
+    if (msg) toast(msg);
+    saveNow();
+  },
+  'games-bet': (el) => {
+    const msg = placeBet(s, el.dataset.on as Entrant, Number(el.dataset.amount));
+    if (msg) toast(msg);
+    saveNow();
+  },
+  'games-drug': (el) => {
+    drugFighter(s, el.dataset.on as Entrant, toast);
+    saveNow();
+  },
+  'games-run': () => {
+    resolveGames(s, toast);
     saveNow();
   },
   pit: () => {
@@ -956,6 +983,7 @@ function renderUI(): void {
     const cz = cityZone(mode.id)!;
     sheet = cz.home ? homeHtml(s, cz) : zoneHtml(s, cz);
   } else if (mode.kind === 'faction') sheet = factionHtml(s, mode.id);
+  else if (mode.kind === 'games') sheet = gamesHtml(s, mode.picked);
   else if (mode.kind === 'pit') sheet = pitHtml(s, mode.picked, mode.result, mode.toll);
   else if (mode.kind === 'contacts') sheet = contactsHtml(s);
   else if (mode.kind === 'event') sheet = eventHtml(s);
