@@ -50,6 +50,7 @@ import { borrow, repay } from './loans';
 import { handOver, stepIn } from './kindled';
 import { backHeir, freeCaptive, strike, talkTo } from './leaders';
 import { answerWolf, dealWithWatcher } from './wolves';
+import { type CampId, helpCamp, recruitCamp, robCamp, tradeCamp } from './camps';
 import { type TargetKind, demandBack, hireHunter, hunt, judge, postYours } from './bounties';
 import { type GangId, buyBack, feedStarvelings, hitHideout, payGang } from './gangs';
 import { guardLost, hireGuards, joinCharter, leaveCharter } from './charter';
@@ -432,6 +433,15 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  camp: (el) => {
+    const id = el.dataset.camp as CampId;
+    const how = el.dataset.how;
+    if (how === 'help') helpCamp(s, id, toast);
+    else if (how === 'recruit') recruitCamp(s, id, toast);
+    else if (how === 'trade') tradeCamp(s, id, toast);
+    else robCamp(s, id, toast);
     saveNow();
   },
   'post-bounty': (el) => {

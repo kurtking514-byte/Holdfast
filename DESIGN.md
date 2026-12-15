@@ -1263,6 +1263,7 @@ We build in small slices so there's always something you can play and test.
    - *21c done: seven wanderers who come to your gate once a game, the Watcher on the water tower, and the Ash Woman's fires.*
    - *21d done: the factions' prices on heads, the board, rival hunters, and the price on your leader.*
    - *21e done: your own bounties, hunters at your gate, and traitors who got away. Step 21 is done.*
+   - *22a done: small camps you find, help, recruit, trade with or rob, and that can grow into factions.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -4066,6 +4067,22 @@ illness.
 - **22c:** prisoners, theirs and yours.
 - **22d:** outposts.
 - **22e:** sickness that spreads.
+
+**Built (step 22a).**
+- **Five camps**, each there in three games out of four: the Ortegas in an attic on Maple Row, the
+  gym five at the High School, the Pells on a boat under the Highway Bridge, old Tobias at the
+  Sawmill, and the cabin folk at the Lake Cabins. Real people with food that goes up and down.
+- **Found by exploring:** a trip to their place, or near it, finds them. Then they show on that
+  place's sheet.
+- **What you can do:** bring 10 food (they trust you more), ask them to join once they trust you
+  (as many as you have beds for), trade 10 materials for 8 food, or rob them (your name suffers,
+  and the Choir and Mercy Ward may hear).
+- **The factions find them too:** the nearest group takes small camps in, taxes them for
+  "protection", or (the hard ones) raids them.
+- **Camps grow:** strangers join a camp that eats well; at 7 they put up a fence; at 11 with a
+  fence, from day 30, they take the place of a group that fell and become a faction with a name
+  (the Lake Folk, the Schoolhouse...). They remember if you helped or robbed them.
+- **Not done:** the trip itself to help them (it happens from the sheet for now).
 
 ### 14.15 The dark side and your Creed (step 23)
 

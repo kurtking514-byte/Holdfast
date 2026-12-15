@@ -10,6 +10,7 @@ import { leadersDay } from './leaders';
 import { gangTrip, gangsDay } from './gangs';
 import { watcherShoots, wolvesDay } from './wolves';
 import { bountiesDay, revengeDay, traitorsDay } from './bounties';
+import { campTrip, campsDay } from './camps';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -287,6 +288,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     bountiesDay(s, log); // prices on heads (bounties.ts)
     revengeDay(s, log);
     traitorsDay(s, log);
+    campsDay(s, log); // small camps (camps.ts)
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);
@@ -700,6 +702,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     for (const v of people) v.away = false;
     gangTrip(s, t, people, log); // gangs on the way home (gangs.ts)
     watcherShoots(s, t.zone, people, log);
+    campTrip(s, t.zone, log);
     homecoming(s, t.ids);
     s.trip = null;
     log(`${people[0]?.name ?? 'The scout'} is back from ${the(name)}${r ? `: ${r.undead} undead inside.${r.nest ? ' The Hollows have made a nest there.' : ''} Tap it on the map.` : '.'}`);
@@ -709,6 +712,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     for (const v of people) v.away = false;
     gangTrip(s, t, people, log); // gangs on the way home (gangs.ts)
     watcherShoots(s, t.zone, people, log);
+    campTrip(s, t.zone, log);
     homecoming(s, t.ids);
     for (const k of Object.keys(t.carry) as ResourceId[]) s.res[k] += t.carry[k];
     for (const id of t.notes) if (!s.notes.includes(id)) {

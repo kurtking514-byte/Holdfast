@@ -278,7 +278,7 @@ export interface FactionRecord {
 }
 
 /** A fallen faction's survivors, starting over. */
-export interface Reborn { name: string; home: string; was: string; times: number }
+export interface Reborn { name: string; home: string; was: string; times: number; camp?: boolean }
 
 export interface FactionEvent {
   faction: FactionId;
@@ -846,7 +846,7 @@ export function applyNames(s: GameState): void {
     const b = BASE[id];
     FACTIONS[id].name = r ? r.name.replace(/^the /, 'The ') : b.name;
     FACTIONS[id].home = r ? r.home : s.factions[id]?.homeAt ?? b.home;
-    FACTIONS[id].who = r ? `What's left of ${r.was}, starting over after they fell. ${b.who}` : b.who;
+    FACTIONS[id].who = r?.camp ? `A camp that grew: it started as ${r.was}, a few people hiding out, and now they have a fence and a name.` : r ? `What's left of ${r.was}, starting over after they fell. ${b.who}` : b.who;
   }
 }
 

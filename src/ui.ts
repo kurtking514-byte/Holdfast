@@ -18,6 +18,7 @@ import { leaderHtml } from './leaders';
 import { gangZoneText, gangsHtml } from './gangs';
 import { WOLVES, watcherText, wolfChoices } from './wolves';
 import { boardHtml } from './bounties';
+import { campHtml } from './camps';
 import { HIRE, charterHtml, guardsForHire } from './charter';
 import { pitReady } from './pit';
 const pitBusy = (s: GameState) => !pitReady(s).length;
@@ -567,7 +568,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const squadOk = !busy && !s.quiet && !cut && homeIdle.length > 0 && (!r.claimed || v.undead > 0 || !!holder || !!(v.nest || r.nest));
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
-    ${state}${gangZoneText(s, z.id)}${watcherText(s, z.id)}${searched}${watch}
+    ${state}${gangZoneText(s, z.id)}${watcherText(s, z.id)}${campHtml(s, z.id)}${searched}${watch}
     ${ago ? `<p class="hint">👁 What you know of it was ${ago}. It may have changed since.</p>` : ''}
     <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.${routeText(s, z)}</p>
     ${claimRow}${why}${r.claimed ? '' : lureHint(s)}
