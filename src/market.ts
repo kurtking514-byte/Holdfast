@@ -45,7 +45,8 @@ export function noMarket(s: GameState): string | null {
   return null;
 }
 
-export const marketDay = (s: GameState) => dayOf(s) % MARKET.EVERY === 0 && !noMarket(s);
+/** Market day for you: none if the Ledger are your enemies. */
+export const marketDay = (s: GameState) => dayOf(s) % MARKET.EVERY === 0 && !noMarket(s) && moodOf(s.factions.ledger.score) !== 'Hostile';
 
 /** The morning of market day: the factions trade with each other, and the Ledger take their cut. */
 export function marketMorning(s: GameState, log: Log): void {

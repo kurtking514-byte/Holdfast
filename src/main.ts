@@ -46,6 +46,7 @@ import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
 import { snap } from './fog';
 import { buyCharge } from './quarry';
+import { borrow, repay } from './loans';
 import { stealPick } from './steal';
 import { type Entrant, drugFighter, enterGames, gamesHtml, placeBet, resolveGames } from './games';
 import { type PitBout, type PitStakes, fightPit, pitHtml } from './pit';
@@ -405,6 +406,14 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'buy-charge': () => {
     buyCharge(s, toast);
+    saveNow();
+  },
+  borrow: (el) => {
+    borrow(s, el.dataset.res as ResourceId, toast);
+    saveNow();
+  },
+  repay: (el) => {
+    repay(s, Number(el.dataset.i), toast);
     saveNow();
   },
   'hand-in': (el) => {

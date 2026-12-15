@@ -2,6 +2,7 @@
 
 import { GAMES, gamesDay, resolveGames } from './games';
 import { marketMorning, scripDay } from './market';
+import { debtsDay } from './loans';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -267,6 +268,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     factionsDay(s, Math.floor(s.time / 24), log);
     marketMorning(s, log); // market day at the Town Square (market.ts)
     scripDay(s, log);
+    debtsDay(s, log); // the Ledger's collectors (loans.ts)
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);

@@ -1252,6 +1252,7 @@ We build in small slices so there's always something you can play and test.
      clues and meeting, trade, requests, guards, wars, the Hum, a defector, the clerk with the old
      books, spies, fight night, and their truth note.*
    - *19b done: market days at the Town Square and the Ledger's scrip.*
+   - *19c done: loans, debts, collectors, and people taken to work a debt off.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3579,6 +3580,22 @@ a little food** (they like you, and you're on their books) or **send them off**.
   (and sometimes turns up at your gate, starving), and the guards at the places they hold stop
   turning up. The news follows the notes up and down. (Their stranger with a past comes when the
   notes crash too: 19a.)
+
+**Built (step 19c).**
+- **Loans** on the Ledger's page: borrow 40 food, 30 materials or 20 ammo from their real stores
+  (they need twice that on hand), and pay back a quarter more within 10 days. One loan at a time
+  when Neutral, two when Friendly, three when Allied; none while one is late. Paying on time
+  pleases them a little.
+- **Late:** the collectors come to the gate with the book and take what they can from your
+  stores. If that's not enough, they walk someone to the Town Hall to work it off: 3 days away,
+  clearing 60 of what's owed, and they come back thin, tired and unhappy (a dark mark on your
+  name for letting it happen). What's left is due again in 3 days. Every late visit costs you
+  with the Ledger.
+- **As enemies** they call every debt in at once and the collectors come armed (a raid), and
+  there's no market day for you.
+- **Leverage:** if you kept the clerk's old books (19a), the collectors take what's in your
+  stores but leave your people alone. Hand the clerk back and your debts are struck out.
+- If the Ledger are gone, nobody is left to collect.
 
 ### 14.12 Factions rise and fall (step 20)
 

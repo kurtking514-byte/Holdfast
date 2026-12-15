@@ -187,6 +187,7 @@ export interface GameState {
   fog?: string; // one letter per fog square, row by row: '1' known, '0' not yet (missing: a save from before the fog)
   shown?: FactionId[]; // factions that have shown you their part of town
   scrip?: 'good' | 'shaky' | 'worthless'; // what the Ledger's notes were worth yesterday (market.ts)
+  owedWork?: { id: number; until: number }; // someone working a debt off at the Town Hall (loans.ts)
   books?: boolean; // you kept the Ledger's old account books (pasts.ts, step 19a)
   debts?: { res: ResourceId; owed: number; due: number }[]; // what you owe the Ledger (step 19c)
   games?: Games; // fight night at the quarry, once a season (step 18c)
@@ -561,7 +562,7 @@ export function loadGame(): GameState | null {
         v.xp ??= 0;
         healthDefaults(v);
       }
-      if (!game.trip) for (const v of game.survivors) v.away = false;
+      if (!game.trip) for (const v of game.survivors) v.away = v.id === game.owedWork?.id; // only someone working a debt off stays out
       fillCity(game);
       quarryCrew(game);
   if (!game.fog) fogForOldSave(game); // saves from before the fog (step 17b)
