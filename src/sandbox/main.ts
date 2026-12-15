@@ -180,6 +180,18 @@ $<HTMLButtonElement>('#say').onclick = moment(null, () => talkForce.line(state))
 // (a moment after supper starts, once people have sat down together)
 $<HTMLButtonElement>('#talk').onclick = moment(18.2, () => setTimeout(() => talkForce.talk(state), 1500));
 $<HTMLButtonElement>('#secret').onclick = moment(null, () => talkForce.secret(state, (m) => { $('#status').textContent = m; }));
+// Your name on the road (step 14b): set what people say, mark someone as having come for it, and they talk about it
+// (at supper, when everyone is out together and can be seen, like Two talk)
+const name = (kind: number, fear: number, came: 'kind' | 'cold' | 'feared') => moment(18.2, () => {
+  state.rep = { kind, fear, road: [], told: [] };
+  for (const o of state.survivors) delete o.came;
+  const v = state.survivors[Math.floor(Math.random() * state.survivors.length)];
+  if (v) v.came = came;
+  setTimeout(() => talkForce.name(state), 1500);
+});
+$<HTMLButtonElement>('#name-kind').onclick = name(60, 0, 'kind');
+$<HTMLButtonElement>('#name-cold').onclick = name(-50, 0, 'cold');
+$<HTMLButtonElement>('#name-fear').onclick = name(0, 55, 'feared');
 $<HTMLButtonElement>('#fresh').onclick = () => {
   for (const b of state.buildings) if (b.type !== 'hq') b.builtAt = state.time;
   sync();

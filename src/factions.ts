@@ -12,6 +12,7 @@ import { hearGuns } from './director';
 import { farmMult, isWet, seasonOf, spoilMult } from './weather';
 import { cutWoods } from './woods';
 import { BURN_WOOD } from './nests';
+import { deed, raidGoes, tollWait } from './reputation';
 
 export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid';
 export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid'];
@@ -698,13 +699,13 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
       if (Object.keys(sent).length) log(`${FACTIONS[id].icon} ${FACTIONS[id].name} sent ${resText(sent)}.`);
     }
     // Raids by enemies, every other day
-    if (mood === 'Hostile' && day % 2 === 0 && spare(s, id) >= 3) raid(s, id, log);
+    if (mood === 'Hostile' && day % 2 === 0 && spare(s, id) >= 3 && raidGoes(s)) raid(s, id, log); // a feared base makes them think twice
     // The Tollmen want their toll every few days, unless you're friends
     if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event) {
       const res: ResourceId = s.res.food >= s.res.ammo * 2 ? 'food' : 'ammo';
       const amount = res === 'food' ? Math.max(10, Math.min(25, Math.round(s.res.food * 0.2))) : Math.max(5, Math.min(12, Math.round(s.res.ammo * 0.2)));
       s.event = { faction: id, kind: 'demand', where: 'at your gate', res, amount };
-      f.nextDemand = s.time + 72;
+      f.nextDemand = s.time + tollWait(s); // longer when you're feared
     }
     // A new request, a day after the last one
     if (!f.request && s.time >= f.nextRequest && mood !== 'Hostile') f.request = newRequest(s, id);
@@ -1087,11 +1088,14 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
       moraleAll(s, W.JOINED);
       if (!e.starving) f.people = Math.max(0, f.people - 1); // a starving one had already left
       moodChange(s, e.faction, e.starving ? -4 : -12, log);
+      deed(s, e.starving ? `You fed ${v.name}, starving and run from ${nameIn(e.faction)}, and took them in.` : `You took in ${v.name}, who left ${nameIn(e.faction)}.`, e.starving ? 6 : 5);
       log(`${d.icon} ${v.name} joins you${e.starving ? '' : ', and brings what they had'}. ${d.name} will hear about it.`);
     } else if (e.starving) {
       log(`${d.icon} You sent ${e.name ?? 'them'} away. They walked off toward the city.`);
+      deed(s, `You sent ${e.name ?? 'someone'}, starving, away from your gate.`, -4);
     } else {
       moodChange(s, e.faction, 5, log);
+      deed(s, `You sent ${e.name ?? 'someone'} back to ${nameIn(e.faction)}, the people they'd left.`, -6);
       log(`${d.icon} You sent ${e.name ?? 'them'} back. ${d.name} take note.`);
     }
     return;
@@ -1109,6 +1113,7 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
       s.res.ammo += cut.ammo;
       moodChange(s, e.faction, 8, log);
       moodChange(s, b, -6, null, false);
+      deed(s, `You told ${nameIn(e.faction)} where to hit ${who(s, b)}'s supply run.`, -3, 3);
       news(s, `${d.name} hit ${who(s, b)}'s supply run near ${the(cityZone(e.zone!)!.name)}${loot.food + loot.ammo > 0 ? `. They sent you a cut: ${resText(cut)}` : ', but the carts were nearly empty'}.`, log);
       if (Math.random() < 0.4) {
         moodChange(s, b, -12, null, false);
@@ -1116,6 +1121,7 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
       }
     } else {
       moodChange(s, b, 8, log);
+      deed(s, `You warned ${who(s, b)} that their supply run was going to be hit.`, 2);
       log(`${FACTIONS[b].icon} You warned ${nameIn(b)}. Their carts took the long way round. They won't forget it.`);
     }
     return;
@@ -1127,6 +1133,7 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
       f.stock.ammo += PLEA_AMMO;
       moodChange(s, e.faction, 10, log);
       moodChange(s, attacker, -8, null, false);
+      deed(s, `You sent ammo to ${nameIn(e.faction)} when they were attacked.`, 4);
       fightOver(s, attacker, e.faction, e.zone!, log, PLEA_AMMO); // your ammo goes straight to the fight
     } else {
       moodChange(s, e.faction, -4, log);
@@ -1142,6 +1149,7 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
       moodChange(s, e.faction, 7, null, false);
       moodChange(s, b, 7, null, false);
       s.truces.push({ a: e.faction, b, until: s.time + TRUCE_DAYS * 24 });
+      deed(s, `You fed ${nameIn(e.faction)} and ${nameIn(b)} at your table, and stopped a war.`, 4);
       news(s, `${d.name} and ${nameIn(b)} talked at your table, and agreed to hold their fire for ${TRUCE_DAYS} days.`, log);
     } else {
       log(`🕊 You stayed out of it. ${d.name} and ${nameIn(b)} will settle it their own way.`);
@@ -1153,9 +1161,11 @@ export function answerEvent(s: GameState, choice: 0 | 1, log: Log): void {
       s.res[e.res!] -= e.amount!;
       f.stock[e.res!] += e.amount!;
       moodChange(s, 'tollmen', 6, log);
+      deed(s, 'You paid the Tollmen their toll.', 0, -2);
       log('⛓ The Tollmen take their toll and drive off. "Pleasure doing business."');
     } else {
       moodChange(s, 'tollmen', -15, log);
+      deed(s, 'You sent the Tollmen off without their toll.', 0, 4);
       log('⛓ The Tollmen drive off without their toll. They won\'t forget it.');
     }
     return;
@@ -1248,6 +1258,7 @@ export function completeRequest(s: GameState, id: FactionId, log: Log): void {
   f.knowLikes = true;
   log(`${FACTIONS[id].icon} ${FACTIONS[id].name}: "We won't forget this." ${Object.keys(paid).length ? `You got ${resText(paid)}` : 'They had nothing to give'}${short ? ', all they could spare' : ''}.`);
   moodChange(s, id, 15, log);
+  deed(s, `You did what ${nameIn(id)} asked of you.`, 2);
 }
 
 /** Guns were fired: the Choir's quiet request fails. */
@@ -1397,7 +1408,13 @@ export function afterAttack(s: GameState, id: FactionId, zone: string, res: Guar
     log(`${FACTIONS[id].icon} Now you know who they were: ${nameIn(id)}. Their home, ${the(homeZone(id).name)}, is on the map.`);
   }
   if (noticed) moodChange(s, id, -12 - Math.min(30, killed * 6), log);
-  if ((gone || (r && !r.guards)) && r?.holder === id) {
+  const out = (gone || (r && !r.guards)) && r?.holder === id;
+  if (noticed) {
+    // The ones who ran home tell it; if none did, it's only rumour and people who never came back
+    const what = `You attacked ${nameIn(id)} at ${the(z.name)}${killed ? `, and ${killed} of them died` : ''}${out ? ', and drove them out' : ''}.`;
+    deed(s, what, -3, 4 + Math.min(12, killed * 2) + (out ? 4 : 0), !!out && killed > 0 && res.fled === 0);
+  }
+  if (out) {
     abandon(s, zone);
     news(s, `You drove ${nameIn(id)} out of ${the(z.name)}.${killed ? ` ${killed} of them won't be going home.` : ''}`, log, id);
   }

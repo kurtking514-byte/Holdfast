@@ -160,6 +160,17 @@ const LINES: Line[] = [
   { id: 'me-quiet', topic: 'me', who: trait('quiet'), say: '...' },
   { id: 'me-brave', topic: 'me', who: trait('brave'), say: 'Scared? Course I\'m scared. I just do it scared.' },
 
+  // ----- Your name on the road (reputation.ts): why they came, and what people say -----
+  { id: 'came-kind', topic: 'came', who: (v) => v.came === 'kind', say: 'Everyone on the road said you\'d take anybody. I didn\'t believe it till the gate opened.' },
+  { id: 'came-kind2', topic: 'came', who: (v) => v.came === 'kind', say: 'I walked three days on a story about this place. Turned out true. That never happens.' },
+  { id: 'came-cold', topic: 'came', who: (v) => v.came === 'cold', say: 'They said don\'t bother with this place. I had nowhere else to try.' },
+  { id: 'came-cold2', topic: 'came', who: (v) => v.came === 'cold', say: 'I keep waiting for you lot to throw me out. Like they said you would.' },
+  { id: 'came-feared', topic: 'came', who: (v) => v.came === 'feared', say: 'I heard nobody pushes you around. I\'m tired of being pushed.' },
+  { id: 'name-kind', topic: 'name', when: (c) => (c.s.rep?.kind ?? 0) >= 50, say: 'Folk on the road call this place the open gate. Don\'t let it go to your head.' },
+  { id: 'name-cold', topic: 'name', when: (c) => (c.s.rep?.kind ?? 0) <= -40, say: 'People out there say we\'re no better than the Tollmen. Maybe they\'re right.' },
+  { id: 'name-fear', topic: 'name', when: (c) => (c.s.rep?.fear ?? 0) >= 45, say: 'Trucks slow down when they pass us now. Did you notice that?' },
+  { id: 't-name', topic: 'talk', when: (c) => (c.s.rep?.kind ?? 0) <= -25, say: ['That one at the gate yesterday. Where do you think they went?', 'Down the road.', 'And then?', 'Don\'t.'] },
+
   // ----- Dark jokes and small talk -----
   { id: 'j-toaster', topic: 'joke', best: true, say: 'Day {day}. Still no working toaster. The real tragedy.' },
   { id: 'j-well', topic: 'joke', best: true, say: 'If the Hollows ever learn to climb, I\'m moving into the well.' },
@@ -481,6 +492,15 @@ export const talkForce = {
     const me = people.find((v) => partner(v, people));
     if (!me || !pairs.length) return;
     nextAt = say(s, any(pairs), me, c, people, () => {}) + 1;
+  },
+  /** Someone says a line about your name on the road, or why they came (step 14b). */
+  name(s: GameState): void {
+    const people = anyone(s);
+    const c = ctxOf(s);
+    const ls = LINES.filter((o) => (o.topic === 'came' || o.topic === 'name') && sayers(o, c, people).length);
+    if (!ls.length) return;
+    const l = any(ls);
+    nextAt = say(s, l, any(sayers(l, c, people)), c, people, () => {}) + 1;
   },
   /** Someone lets slip where a stash is. */
   secret(s: GameState, log: Log): void {

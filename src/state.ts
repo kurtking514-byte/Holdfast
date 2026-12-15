@@ -19,6 +19,7 @@ import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
 import type { Grave, Junk, Mark, Mend } from './history';
 import type { Heard, Stash } from './talk';
+import type { Rep } from './reputation';
 
 export interface Building {
   id: number;
@@ -63,6 +64,7 @@ export interface Survivor {
   hum?: number; // hours since they started hearing the Hum (missing: they don't) (hum.ts)
   humTurn?: number; // the game hour tonight when it takes them
   humSlow?: boolean; // Mercy Ward's runaway patient: their clock runs at half speed (pasts.ts)
+  came?: 'kind' | 'cold' | 'feared'; // came because of what they'd heard of you (reputation.ts)
 }
 
 export interface Debris {
@@ -157,6 +159,7 @@ export interface GameState {
   said?: string[]; // lines that come once a game and have, and lines already in the Journal
   overheard?: Heard[]; // the best lines heard, for the Journal, oldest first
   stash?: Stash | null; // somewhere a survivor said something good was hidden
+  rep?: Rep; // your name on the road: what people say about you, and the stories on their way (reputation.ts, step 14b)
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }

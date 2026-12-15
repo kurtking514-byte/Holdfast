@@ -12,6 +12,7 @@ import { isNight } from './zones';
 import { the } from './city';
 import { HUM_NOTES } from './story';
 import { PLANT, plantOn } from './plant';
+import { deed } from './reputation';
 
 type Log = (msg: string) => void;
 
@@ -147,6 +148,7 @@ export function giveHearer(s: GameState, v: Survivor, to: FactionId, log: Log, r
   if (to === 'mercy') {
     log(`${FACTIONS.mercy.icon} Two nurses came for ${v.name} with a wheelchair and a blanket. They're in Ward 3 now.`);
     moodChange(s, 'mercy', 6, log);
+    deed(s, `You gave ${v.name}, one of your own, to Mercy Ward's Ward 3.`, -6);
     const n = s.humGiven ?? 0;
     s.humGiven = n + 1;
     const note = HUM_NOTES[n];
@@ -158,6 +160,7 @@ export function giveHearer(s: GameState, v: Survivor, to: FactionId, log: Log, r
     f.people++;
     log(`${FACTIONS.choir.icon} The Choir came with lanterns and a bell and walked ${v.name} to the church, singing. To them, ${v.name} is chosen.`);
     moodChange(s, 'choir', 8, log);
+    deed(s, `You gave ${v.name}, one of your own, to the Choir.`, -3);
   }
 }
 

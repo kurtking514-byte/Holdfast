@@ -35,6 +35,7 @@ import { DARK_MULT, FIRE_BURN, FIRE_REACH, WOODEN, litAt, rainedOut } from './fi
 import { TREE_WOOD, burningWoods, woodsText } from './woods';
 import { nestText, nestsText } from './nests';
 import { stashAt } from './talk';
+import { nameText } from './reputation';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
 
@@ -631,13 +632,19 @@ export function journalHtml(s: GameState): string {
     .reverse()
     .map((e) => `<div class="note heard"><b>💬 Day ${e.day}</b><p>${e.text.split('\n').join('<br>')}</p></div>`)
     .join('');
+  const name = nameText(s);
+  const told = name
+    ? `<p class="journal-head">What people say about you</p><p class="hint">🗣 ${name.line}</p>${name.stories
+      .map((st) => `<div class="note told"><b>🗣 Day ${st.day}</b><p>${st.text}</p></div>`)
+      .join('')}`
+    : '';
   const stash = s.stash ? stashAt(s, s.stash.zone) : null;
   const stashZone = s.stash ? cityZone(s.stash.zone) : null;
   const stashText = stash && stashZone ? `<p class="hint warn">🗺 ${stash.who} said there's something hidden at ${the(stashZone.name)}: ${stash.where}. Send a squad or a scout to bring it home.</p>` : '';
-  const empty = !notes && !radio && !signs && !hollows && !said
+  const empty = !notes && !radio && !signs && !hollows && !said && !told
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${stashText}${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}${said ? `<p class="journal-head">Overheard at the base</p>${said}` : ''}
+  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${stashText}${empty}${told}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}${said ? `<p class="journal-head">Overheard at the base</p>${said}` : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 

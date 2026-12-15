@@ -1210,10 +1210,13 @@ We build in small slices so there's always something you can play and test.
      for them: a Tollmen deserter with the car-alarm trick, a Choir runaway with a hand bell, a
      Mercy Ward patient who hears the Hum and hasn't turned, a Grid engineer who fears the
      plant. Keep them, hand them back, or send them on (section 14.6, "How step 14 was built").*
-   - **Next:** 14b, reputation that spreads.
+   - *14b done: your name on the road. What you do to people becomes a story that reaches the
+     roads days later, and changes who comes to you, how they feel, and how often enemies raid.*
+   - **Next:** 14c, spies.
 15. **A base that looks like yours:** bigger buildings with their own looks, a grittier
     style, a fence for each site, worn ground, a base that shows its history, people with
     routines, animals and crows, and talk that reacts to the world, with jokes and secrets (14.7).
+   - *Done, all of 15a to 15f (built before the rest of step 14).*
 16. **Your people become a faction:** you make your leader at the start, pick the next one if
     they die, and name your group; the factions treat you as a rival (14.8).
 17. **A bigger map, found as you go:** twice the size with the north past the river, fog of war,
@@ -2433,9 +2436,64 @@ both ways, double agents, and trading what a stranger knows (14c).
   on days 44 to 54, against 43 to 44 before. The Choir's bells rang 3 nights after the runaway
   stayed.
 
-**14b: reputation that spreads** (next). How you treat people (helping, raiding, handing
-people over, keeping runaways) builds a name. Strangers and newcomers arrive friendlier or more
-suspicious, some as spies.
+**14b: your name on the road** (new file `src/reputation.ts`).
+
+- **Two things people say about you:** how **kind** you are (-100 to 100: do you take people in,
+  or turn them away and hand them over) and how **feared** you are (0 to 100: do you hurt the ones
+  who cross you).
+- **Word travels like it really would.** Nothing is known the moment you do it. Each deed is a story
+  someone carries: the stranger you turned away, the runaway you kept, the faction whose guards you
+  shot. It reaches the roads 1 to 3 days later at the Warehouse, 1 to 2 at the Gas Station (on the
+  highway) and 2 to 4 at the Farmstead (off in the fields). If you wiped out a faction's guards and
+  none ran home, only rumour spreads: half as strong, a day later than the slowest.
+- **People forget:** every day both numbers lose 2%, about five weeks to forget half, unless you keep
+  doing it. What the roads say only changes once the new thing has held 3 days in a row, so it
+  doesn't flip back and forth.
+
+| What you did | Kind | Feared |
+|---|---|---|
+| Take in a stranger with no bed for them | +4 | |
+| Turn a stranger away | -3 | |
+| Take in the one the Tollmen threw out for hearing the Hum / turn them away | +6 / -2 | |
+| Take in someone who left a faction (starving: feed them) | +5 (+6) | |
+| Send them back to their faction / send a starving one away | -6 / -4 | |
+| Keep a stranger with a past / hand them back / send them on | +6 / -10 / -2 | |
+| Give one of yours who hears the Hum to Mercy Ward / to the Choir | -6 / -3 | |
+| Send ammo to a faction under attack | +4 | |
+| Host peace talks | +4 | |
+| Warn a faction their supply run will be hit / tell their enemy where to hit it | +2 / -3 | 0 / +3 |
+| Do what a faction asked | +2 | |
+| Pay the Tollmen's toll / refuse it | | -2 / +4 |
+| Attack a faction in a zone they hold (they noticed) | -3 | +4, +2 a death (up to +12), +4 if you drove them out |
+
+**What your name changes:**
+- **Strangers on foot** find you up to 60% more often with a kind name, and up to 60% less often
+  with a cold one. A cold name that's feared too keeps away up to half of the rest. A kind name
+  that's feared too brings up to 20% more, because it sounds safe there.
+- **Fighters go where the strength is:** for every point of fear, a 1 in 300 chance a walk-in is a
+  Shooter.
+- **How newcomers feel:** everyone new (on foot or by radio) arrives with morale moved by a fifth of
+  your kindness (up to 20 either way). Past kind 25, cold -25 or feared 40, they say why they came
+  ("They'd heard you take people in"), and later they talk about it at the base.
+- **The radio:** whoever hears it decides by what they've heard of you. Answers come up to 30%
+  faster, or slower.
+- **Runaways with a past** come up to twice as readily to a kind name, half as readily to a cold one.
+- **Enemies think twice:** for each point of fear, a 1 in 200 chance a Hostile faction calls off
+  tonight's raid. The Tollmen wait longer for their next toll, up to twice as long.
+- **Spies** (14c) will use this: a cold or feared name brings more newcomers who are secretly
+  someone else's.
+
+**Seeing it:** the Journal has "What people say about you": one line in plain words, then the last
+12 stories that reached the roads. A message comes when what they say changes. At the base,
+newcomers say why they came, and people talk about your name when it's very kind, very cold or
+feared. The sandbox has buttons to set a kind, cold or feared name and hear someone talk about it.
+
+- **Tests:** the bot over 40 days, 5 games at each site (it takes strangers in while there's food,
+  keeps everyone with a past, and never meets the factions). Its name ended between kind 0 and 28,
+  never feared, and at kind 15 or more ("decent to strangers") in 6 of 15 games. Newcomers said
+  why they came in 1 game, the only one past 25. Two games were lost: one at the Warehouse where no
+  story had reached the roads yet (so the name changed nothing), and one at the Farmstead where the
+  name only ever moved walk-ins by about a tenth.
 
 **14c: spies** (after that). Your spies in factions, theirs at your base, double agents,
 factions spying on each other, and a stranger with a past sent back as your spy, or what they

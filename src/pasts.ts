@@ -11,6 +11,7 @@ import { aimHordes } from './hordes';
 import { HUM_NOTES } from './story';
 import { PLANT, plantDone } from './plant';
 import type { Stranger } from './strangers';
+import { deed, pastMult } from './reputation';
 
 type Log = (msg: string) => void;
 
@@ -74,7 +75,7 @@ export function pastsDay(s: GameState, day: number): void {
   if (day + 1 < PAST.FROM_DAY || s.stranger || s.event) return;
   const done = (s.pasts ??= []);
   const ready = FACTION_IDS.filter((id) => !done.includes(id) && !s.factions[id].gone && s.factions[id].people > 2 && driven(s, id));
-  if (!ready.length || Math.random() >= PAST.CHANCE) return;
+  if (!ready.length || Math.random() >= PAST.CHANCE * pastMult(s)) return; // sooner to a place known to take people in
   const id = ready[Math.floor(Math.random() * ready.length)];
   done.push(id);
   const def = DEFECTOR[id];
@@ -121,11 +122,13 @@ export function answerPast(s: GameState, choice: number, log: Log): void {
   s.stranger = null;
   if (choice === 2) {
     log(`🚶 You sent ${v.name} on. They walked off down the road with what they know.`);
+    deed(s, `You sent ${v.name}, who ran from ${nameIn(id)}, on down the road.`, -2);
     return;
   }
   if (choice === 1) {
     f.people++;
     moodChange(s, id, PAST.THANKS, log);
+    deed(s, `You handed ${v.name} back to ${nameIn(id)}, the people they ran from.`, -10);
     switch (id) {
       case 'tollmen': {
         const got = takeFrom(f, 'ammo', PAST.TOLL_PAY);
@@ -162,6 +165,7 @@ export function answerPast(s: GameState, choice: number, log: Log): void {
   moraleAll(s, W.JOINED);
   log(`🚶 ${v.name} is in.`);
   moodChange(s, id, PAST.ANGER, log, false);
+  deed(s, `You kept ${v.name}, who ran from ${nameIn(id)}, and didn't give them up.`, 6);
   switch (id) {
     case 'tollmen':
       s.alarmTrick = true;
