@@ -1344,7 +1344,7 @@ function frame(now: number): void {
         lightning();
         play('thunder', Math.random() * 1.4 - 0.7, 0.8);
       }
-      drawWeather(ctx, s.weather.kind, dt);
+      drawWeather(ctx, s.weather.kind, dt, true); // the rain is drawn in the scene; this adds the lightning
     }
   }
   uiTimer += dt;

@@ -14,26 +14,31 @@ export function lightning(): void {
   flash = 1;
 }
 
-export function drawWeather(ctx: CanvasRenderingContext2D, kind: WeatherId, dt: number): void {
+/** base: the base view, which draws its own rain in the scene (render-pixel.ts); here only the lightning. */
+export function drawWeather(ctx: CanvasRenderingContext2D, kind: WeatherId, dt: number, base = false): void {
   const DW = ctx.canvas.width;
   const DH = ctx.canvas.height;
   const px = Math.max(1, Math.round(window.devicePixelRatio || 1));
   t += dt;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (kind === 'rain' || kind === 'storm') {
-    ctx.fillStyle = 'rgba(30,40,60,0.12)';
+  if (base && (kind === 'rain' || kind === 'storm')) {
+    // drawn in the scene
+  } else if (kind === 'rain' || kind === 'storm') {
+    ctx.fillStyle = kind === 'storm' ? 'rgba(20,28,46,0.22)' : 'rgba(30,40,60,0.14)';
     ctx.fillRect(0, 0, DW, DH);
-    ctx.strokeStyle = 'rgba(180,200,230,0.32)';
+    const storm = kind === 'storm';
+    ctx.strokeStyle = storm ? 'rgba(180,200,230,0.42)' : 'rgba(180,200,230,0.36)';
     ctx.lineWidth = px;
     ctx.beginPath();
-    const n = kind === 'storm' ? drops.length : 150;
+    const n = storm ? drops.length : 170;
+    const lean = storm ? 7 : 3; // the wind drives a storm's rain hard across
     for (let i = 0; i < n; i++) {
       const d = drops[i];
-      const y = (d.y + t * d.v * 1.7) % 1;
-      const x = (d.x + y * 0.12) % 1;
+      const y = (d.y + t * d.v * (storm ? 2.2 : 1.7)) % 1;
+      const x = (((d.x + y * (storm ? 0.3 : 0.12) + t * (storm ? 0.25 : 0)) % 1) + 1) % 1;
       ctx.moveTo(x * DW, y * DH);
-      ctx.lineTo(x * DW - 3 * px, y * DH + 14 * px);
+      ctx.lineTo(x * DW + lean * px, y * DH + (storm ? 18 : 14) * px);
     }
     ctx.stroke();
   } else if (kind === 'snow') {

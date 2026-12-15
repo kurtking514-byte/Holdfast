@@ -676,6 +676,16 @@ function drawBuilding(b: Building, t: number): void {
 
 /** The washing on the Shelter's line and the tarp on its roof, moving in the wind (step 15e). */
 let windNow = 0.3;
+/** The wind right now: the day's wind, rising and falling in gusts that never quite repeat. */
+let gustNow = 0.3;
+let flagPhase = 0; // how far the flag's ripple has run: it speeds up and slows down with the gusts
+
+function windGust(t: number, base: number, storm: boolean): number {
+  // Three slow waves that don't line up, so the gusts come and go unevenly
+  const n = (Math.sin(t * 0.37) + Math.sin(t * 0.91 + 1.3) * 0.7 + Math.sin(t * 2.3 + 0.4) * 0.3) / 2;
+  const lull = Math.sin(t * 0.13 + 2) > 0.75 ? 0.5 : 1; // now and then it drops away for a while
+  return clamp(base * lull * (0.75 + (storm ? 0.55 : 0.35) * n), 0, 1.3);
+}
 function flap(x: number, y: number, t: number): void {
   ([[4, '#7a7560'], [9, '#5a6070'], [14, '#7a5a4a'], [18, '#8a8676']] as const).forEach(([wx, col], i) => {
     // Pegged at the top: the bottom swings out with the gusts
@@ -693,8 +703,8 @@ function flap(x: number, y: number, t: number): void {
 // ---------- The gate and the ground's history (step 15d) ----------
 
 /** The gate, with the nights survived scratched on its board, and the Choir's bell hung over it if you have it. */
-function drawGate(s: GameState, g: World['gate'], t: number): void {
-  if (s.group) drawFlag(s.group, g.x + g.im.width - 3, g.y - 38, t);
+function drawGate(s: GameState, g: World['gate']): void {
+  if (s.group) drawFlag(s.group, g.x + g.im.width - 3, g.y - 38);
   sprite(g.im, g.x, g.y);
   const nights = Math.floor(s.time / 24);
   const b = GATE.board;
@@ -721,22 +731,31 @@ function drawGate(s: GameState, g: World['gate'], t: number): void {
 }
 
 /** Your group's flag on a pole by the gate (step 16), flapping with the wind. x, y: the top of the pole. */
-function drawFlag(g: Group, x: number, y: number, t: number): void {
+function drawFlag(g: Group, x: number, y: number): void {
   const F = 2; // each flag pixel drawn 2 by 2, so it reads from across the base
   rect(x, y, 3, 46, '#2a221a');
   rect(x, y, 1, 46, '#4a3c2c');
   rect(x - 1, y - 2, 5, 3, '#6a6a64'); // the cap
   const px = flagPixels(g);
-  const wind = Math.max(0.15, windNow);
+  const gust = gustNow;
+  // How far it stands out from the pole: hanging limp on a still day, straight out in a gale
+  const out = clamp(0.2 + gust * 1.0, 0.2, 1);
   for (let c = 0; c < 11; c++) {
-    // Each column rides a wave that runs out from the pole: still at the pole, loose at the end
-    const wave = Math.sin(t * (2 + wind * 5) - c * 0.8) * (c / 10) * (1.2 + wind * 3.2);
-    const dy = Math.round(wave + (1 - wind) * (c / 10) * 4); // a still day: it hangs a little
+    const f = c / 10; // tied at the pole, loose at the end
+    // A ripple that runs out from the pole, faster and deeper as the wind gets up
+    const ph = flagPhase - c * (0.7 + gust * 0.3);
+    const wave = Math.sin(ph) * f * (0.8 + gust * 3);
+    const flutter = gust > 0.75 ? Math.sin(flagPhase * 3.1 - c * 1.9) * f * f * 1.6 : 0; // the loose end snapping in a gale
+    const fx = x + 3 + Math.round(c * F * (0.35 + 0.65 * out)); // limp, the cloth bunches up by the pole
+    const dy = Math.round(wave + flutter + (1 - out) * f * f * 14); // and the end hangs down
     for (let r = 0; r < 8; r++) {
       const col = px[r][c];
-      if (col) rect(x + 3 + c * F, y + 2 + r * F + dy, F, F, col);
+      if (col) rect(fx, y + 2 + r * F + dy, F, F, col);
     }
-    rect(x + 3 + c * F, y + 2 + 8 * F + dy, F, 1, '#0e0d0b'); // its shadow edge
+    // The folds: the side of each ripple turned from the light is darker
+    const shade = Math.max(0, -Math.cos(ph)) * (0.15 + 0.2 * out);
+    if (shade > 0.04) rect(fx, y + 2 + dy, F, 8 * F, `rgba(0,0,0,${shade.toFixed(2)})`);
+    rect(fx, y + 2 + 8 * F + dy, F, 1, '#0e0d0b'); // its shadow edge
   }
 }
 
@@ -1123,6 +1142,75 @@ function ambient(h: number): [number, number, number] {
   return SKY[0][1];
 }
 
+// ---------- Rain, drawn in the scene ----------
+// Under the light, so it is dim at night and shines where the lamps are; in art pixels, so it
+// matches everything else. It slants with the wind, sheets of it sweep across in a storm, and
+// drops splash on the ground.
+
+const rainDrops = Array.from({ length: 460 }, () => ({ x: Math.random(), y: Math.random(), v: 0.8 + Math.random() * 0.45, l: Math.random() }));
+const splashes: { x: number; y: number; life: number }[] = [];
+let rainT = 0;
+let rainDX = 0; // how far the wind has pushed the rain sideways, in screen pixels
+
+function drawRain(s: GameState, dt: number): void {
+  const kind = s.weather?.kind;
+  if (kind !== 'rain' && kind !== 'storm') {
+    splashes.length = 0;
+    return;
+  }
+  const storm = kind === 'storm';
+  const P = S; // one art pixel on screen
+  const DW = vp.DW;
+  const DH = vp.DH;
+  const fall = (storm ? 2.3 : 1.7) * DH; // screen pixels a second
+  const slant = (storm ? 0.3 : 0.1) + gustNow * (storm ? 0.5 : 0.22); // across for every pixel down
+  rainT += dt;
+  rainDX += dt * fall * slant;
+  const n = storm ? rainDrops.length : 240;
+  const len = storm ? 7 : 5;
+  for (let i = 0; i < n; i++) {
+    const d = rainDrops[i];
+    const y = ((d.y * (DH + 60) + rainT * fall * d.v) % (DH + 60)) - 40;
+    const x = (((d.x * DW + rainDX * d.v) % DW) + DW) % DW;
+    // In a storm the rain comes in sheets that sweep across
+    const a = storm ? 0.28 + 0.22 * Math.max(0, Math.sin((x / DW) * 7 - rainT * 2.6)) + 0.1 * d.l : 0.24 + 0.12 * d.l;
+    const x0 = Math.round(x / P) * P;
+    const y0 = Math.round(y / P) * P;
+    ctx.fillStyle = `rgba(170,190,210,${a.toFixed(2)})`;
+    for (let j = 0; j < len - 1; j++) ctx.fillRect(x0 + Math.round(j * slant) * P, y0 + j * P, P, P);
+    ctx.fillStyle = `rgba(214,226,236,${Math.min(1, a + 0.2).toFixed(2)})`; // the drop itself, at the front
+    ctx.fillRect(x0 + Math.round((len - 1) * slant) * P, y0 + (len - 1) * P, P, P);
+  }
+  // Splashes where it hits the ground: a dot, then a little crown, then gone
+  const SPLASH = 0.2;
+  let born = dt * (storm ? 110 : 55);
+  while (born > 0 && splashes.length < 220) {
+    if (born >= 1 || Math.random() < born) splashes.push({ x: Math.round((Math.random() * DW) / P) * P, y: Math.round((Math.random() * DH) / P) * P, life: 0 });
+    born -= 1;
+  }
+  for (let i = splashes.length - 1; i >= 0; i--) {
+    const sp = splashes[i];
+    sp.life += dt;
+    if (sp.life >= SPLASH) {
+      splashes.splice(i, 1);
+      continue;
+    }
+    const k = sp.life / SPLASH;
+    ctx.fillStyle = `rgba(200,214,228,${(0.55 * (1 - k)).toFixed(2)})`;
+    if (k < 0.35) ctx.fillRect(sp.x, sp.y, P, P);
+    else {
+      ctx.fillRect(sp.x - P, sp.y - P, P, P);
+      ctx.fillRect(sp.x + P, sp.y - P, P, P);
+      ctx.fillRect(sp.x - 2 * P, sp.y, P, P);
+      ctx.fillRect(sp.x + 2 * P, sp.y, P, P);
+    }
+  }
+}
+
+const WEATHER_LIGHT: Record<WeatherId, [number, number, number]> = {
+  clear: [1, 1, 1], heat: [1.04, 1, 0.92], rain: [0.74, 0.78, 0.88], storm: [0.55, 0.6, 0.74], fog: [0.9, 0.91, 0.92], snow: [1.02, 1.03, 1.06],
+};
+
 const [lightCanvas, lctx] = canvasOf(1, 1);
 
 function glow(x: number, y: number, r: number, color: string, alpha: number): void {
@@ -1143,7 +1231,12 @@ function drawLighting(s: GameState, t: number): number {
     lightCanvas.width = vp.DW;
     lightCanvas.height = vp.DH;
   }
-  const [r, g, b] = ambient(s.time % 24);
+  const [r0, g0, b0] = ambient(s.time % 24);
+  // Clouds: rain dims and cools the light, a storm turns the day to dusk
+  const [wr, wg, wb] = WEATHER_LIGHT[s.weather?.kind] ?? [1, 1, 1];
+  const r = Math.min(255, r0 * wr);
+  const g = Math.min(255, g0 * wg);
+  const b = Math.min(255, b0 * wb);
   const dark = clamp((255 - g) / 190, 0, 1);
   lctx.globalCompositeOperation = 'source-over';
   lctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
@@ -1337,6 +1430,8 @@ export function drawPixel(
   site = s.site;
   now = s.time;
   windNow = windOf(s);
+  gustNow = windGust(clockT, windNow, s.weather?.kind === 'storm');
+  flagPhase += dt * (1.2 + gustNow * 7);
   const key = `${s.site}:${s.ground}:${s.gaps.map((g) => `${g.x},${g.y},${g.patch ? 1 : 0}`).join(';')}:${(s.mends ?? []).length}:${(s.graves ?? []).length}:${Math.floor(s.time / 24)}`;
   if (worldArt !== a || worldFor !== key) {
     world = buildWorld(s);
@@ -1420,7 +1515,7 @@ export function drawPixel(
   const cake = cakeAt(s);
   if (cake) list.push({ y: cake.y * TILE + 1, draw: () => drawCake(cake.x * TILE, cake.y * TILE, t) });
   list.push({ y: w.windmill.y, draw: () => drawWindmill(t) });
-  if (!s.gaps.some((g) => g.x * TILE === w.gate.x && g.y === MAP_SIZE - 1)) list.push({ y: w.gate.y + w.gate.im.height, draw: () => drawGate(s, w.gate, t) });
+  if (!s.gaps.some((g) => g.x * TILE === w.gate.x && g.y === MAP_SIZE - 1)) list.push({ y: w.gate.y + w.gate.im.height, draw: () => drawGate(s, w.gate) });
   list.sort((a2, b2) => a2.y - b2.y);
   for (const item of list) item.draw();
 
@@ -1479,6 +1574,7 @@ export function drawPixel(
     ctx.fillRect(pxx - pr, pyy - pr, pr * 2, pr * 2);
   }
 
+  drawRain(s, dt);
   const dark = drawLighting(s, t);
 
   // Heavy vignette

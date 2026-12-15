@@ -13,6 +13,7 @@ import { talkForce } from '../talk';
 import { bury } from '../history';
 import { FLAG_COLORS, FLAG_COLOR_NAMES, SYMBOLS, heirs, leaderOf, leaderTick, pickLeader, randomGroupName } from '../group';
 import { attackNow } from '../siege';
+import { drawWeather, lightning } from '../render-weather';
 import { drawPixel } from '../render-pixel';
 import { Camera, TILE, View, WORLD } from '../view';
 import type { WeatherId } from '../weather';
@@ -319,7 +320,11 @@ function frame(now: number): void {
   if (view2 === 'map') {
     clampCity(mapCam, mapArea());
     drawCity(ctx, W, H, state, cityFit(mapCam, mapArea()), now / 1000, null);
-  } else if (art) drawPixel(ctx, W, H, state, cam, view, art, dt);
+  } else if (art) {
+    drawPixel(ctx, W, H, state, cam, view, art, dt);
+    if (state.weather.kind === 'storm' && Math.random() < dt / 8) lightning(); // the odd flash, as in the game
+    drawWeather(ctx, state.weather.kind, dt, true); // snow, fog, heat and the lightning over the scene
+  }
   requestAnimationFrame(frame);
 }
 
