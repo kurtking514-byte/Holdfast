@@ -7,6 +7,7 @@ import type { Wolves } from './wolves';
 import type { Bounty, HunterJob } from './bounties';
 import type { Camp, CampId } from './camps';
 import type { Traveller } from './roads';
+import type { Held, Prisoner } from './prisoners';
 
 /** Someone who betrayed you and got away (step 21e). */
 export interface Traitor { name: string; what: string; day: number; v: Survivor; done?: boolean; seen?: string }
@@ -213,6 +214,9 @@ export interface GameState {
   keyPeople?: Record<FactionId, KeyPerson>; // the factions' leaders and heirs (leaders.ts, step 21a)
   tollFight?: { until: number; backed?: 'june' | 'dutch' }; // June and Dutch fighting over the Tollmen
   captive?: FactionId; // a faction's leader, tied up in your HQ
+  prisoners?: Prisoner[]; // theirs, tied up at your base (prisoners.ts, step 22c)
+  heldBy?: Held[]; // yours, in a faction's cell
+  freed?: { name: string; from: FactionId; day: number }[]; // let go: may come back as a friend
   travellers?: Traveller[]; // wanderers on the roads (roads.ts, step 22b)
   camps?: Record<CampId, Camp>; // small camps (camps.ts, step 22a)
   bounties?: Bounty[]; // prices on heads (bounties.ts, step 21d)

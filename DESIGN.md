@@ -1265,6 +1265,7 @@ We build in small slices so there's always something you can play and test.
    - *21e done: your own bounties, hunters at your gate, and traitors who got away. Step 21 is done.*
    - *22a done: small camps you find, help, recruit, trade with or rob, and that can grow into factions.*
    - *22b done: traders, refugees and lone travellers on the roads, seen when in sight.*
+   - *22c done: prisoners, theirs and yours.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -4100,6 +4101,25 @@ illness.
   trader's deal.
 - **Refugees at your gate** stay if you have beds, and go on if you don't.
 - **Not done:** news and sickness carried by travellers (sickness in 22e).
+
+**Built (step 22c).**
+- **Taking prisoners:** after a fight with a faction's people where some went down, one of the
+  downed may be only wounded (45%) and is tied up at your base, if you have a spare bed. The
+  same goes for a won raid on a gang's hideout, gang raiders driven off your fence, and a Copper
+  Rat caught cutting wire by a night owl or the watchtower.
+- **What you do with them** (Contacts, "Prisoners"):
+  - Question them: a faction's prisoner tells you their stores, shows the places they hold on
+    your map, and what they like and hate; a gang's tells you where the hideout is.
+  - Trade them back for food.
+  - Put them to work: 3 materials a day, but a bad name and more chance they run.
+  - Let them go: the faction likes you better, and now and then the freed one comes back later
+    to join you.
+- **Keeping them:** each eats 2 food a day. They try to run, less with three fit people at home
+  and more when you're out of food. One who gets away tells their people what they saw.
+- **Yours in their cells:** one of yours who falls fighting a faction may be dragged off alive
+  (35%). Pay 20 food for them (not while they're Hostile) or send two people to break them out.
+  A faction that turns Friendly lets them go; a Hostile one may kill them after a week.
+- **The bot** questions its prisoners, then trades them back.
 
 ### 14.15 The dark side and your Creed (step 23)
 

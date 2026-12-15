@@ -78,6 +78,8 @@ const near = (a: string | null, b: string) => {
   return !!(za && zb && Math.hypot(za.x - zb.x, za.y - zb.y) <= GANG.NEAR);
 };
 
+import { PRISON, takePrisoner } from './prisoners';
+
 export function gangs(s: GameState): Record<GangId, Gang> {
   if (!s.gangs) {
     s.gangs = {} as Record<GangId, Gang>;
@@ -219,6 +221,14 @@ function hitBase(s: GameState, id: GangId, log: Log): void {
   if (id === 'rats') {
     const took = Math.min(Math.floor(s.res.materials * 0.1), 12);
     if (took < 2) return;
+    // Someone up at night (a night owl, or a watchtower) may catch one of them at it
+    const watch = s.survivors.some((v) => !v.away && v.trait === 'nightowl') || s.buildings.some((b) => b.built && b.type === 'tower');
+    if (watch && g.people > 1 && Math.random() < PRISON.THIEF) {
+      g.people--;
+      takePrisoner(s, id, 1, log);
+      log(`🐀 Your night watch caught a Copper Rat with wire cutters in your fence.`);
+      return;
+    }
     s.res.materials -= took;
     g.stash += took;
     log(`🐀 Someone cut a stretch of wire out of your fence in the night and took ${took} materials with it. Copper Rats, by the bootprints.`);
@@ -232,6 +242,7 @@ function hitBase(s: GameState, id: GangId, log: Log): void {
     g.people -= lost;
     s.res.ammo = Math.max(0, s.res.ammo - 6);
     log(`${GANGS[id].icon} ${GANGS[id].name} came over your fence in the night${hired ? `, paid by ${FACTIONS[hired].name}` : ''}. Your people drove them off and ${lost} of them didn't make it out.`);
+    if (g.people > 0) takePrisoner(s, id, PRISON.THIEF, log);
   } else {
     const took = Math.min(Math.floor(s.res[res] * 0.2), 30);
     s.res[res] -= took;
@@ -292,6 +303,7 @@ export function hitHideout(s: GameState, id: GangId, log: Log): void {
   if (won) {
     const dead = Math.min(g.people, Math.ceil(g.people * (0.5 + Math.random() * 0.5)));
     g.people -= dead;
+    if (g.people > 0) takePrisoner(s, id, PRISON.TAKE, log);
     const res = GANGS[id].loot;
     const loot = Math.floor(g.stash * 0.8);
     s.res[res] += loot;

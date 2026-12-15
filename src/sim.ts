@@ -12,6 +12,7 @@ import { watcherShoots, wolvesDay } from './wolves';
 import { bountiesDay, revengeDay, traitorsDay } from './bounties';
 import { campTrip, campsDay } from './camps';
 import { roadsTick } from './roads';
+import { prisonersDay } from './prisoners';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -290,6 +291,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     revengeDay(s, log);
     traitorsDay(s, log);
     campsDay(s, log); // small camps (camps.ts)
+    prisonersDay(s, log); // prisoners, theirs and yours (prisoners.ts)
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);

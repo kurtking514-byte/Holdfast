@@ -51,6 +51,7 @@ import { handOver, stepIn } from './kindled';
 import { backHeir, freeCaptive, strike, talkTo } from './leaders';
 import { answerWolf, dealWithWatcher } from './wolves';
 import { roadAction } from './roads';
+import { PRISON, heldAction, maybeCaught, prisonerAction, takePrisoner } from './prisoners';
 import { type CampId, helpCamp, recruitCamp, robCamp, tradeCamp } from './camps';
 import { type TargetKind, demandBack, hireHunter, hunt, judge, postYours } from './bounties';
 import { type GangId, buyBack, feedStarvelings, hitHideout, payGang } from './gangs';
@@ -434,6 +435,14 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  prisoner: (el) => {
+    prisonerAction(s, Number(el.dataset.i), el.dataset.what as 'ask' | 'trade' | 'work' | 'free', toast);
+    saveNow();
+  },
+  held: (el) => {
+    heldAction(s, Number(el.dataset.i), el.dataset.what as 'pay' | 'rescue', toast);
     saveNow();
   },
   road: (el) => {
@@ -1003,6 +1012,7 @@ function endFight(): void {
     if (z.result === 'left') r.found.push(...z.notesFound);
     if (z.faction) afterAttack(s, z.faction as FactionId, fight.zone, { noticed: z.peopleAlerted || z.peopleKilled > 0, killed: z.peopleKilled, fled: z.peopleFled, gone: z.peopleGone, shots: z.peopleShots, lost: z.peopleAmmoLost }, toast);
     factionsAfterFight(s, fight.zone, z.shots, z.kills, r.undead === 0 && !r.holder, toast);
+    if (z.faction && z.peopleKilled > 0 && z.squad.length) takePrisoner(s, z.faction as FactionId, PRISON.TAKE, toast); // one of the downed was only wounded
   }
   // Those who made it learn from it, and carry their wounds home
   for (const f of z.squad) {
@@ -1022,6 +1032,7 @@ function endFight(): void {
   for (const f of z.fallen) {
     const v = s.survivors.find((x) => x.id === f.sid);
     if (v?.hired) guardLost(s, v, toast); // the Ledger bury their own, and send you the bill
+    else if (v && z.faction && maybeCaught(s, v, z.faction as FactionId, toast)) continue; // alive, in their cell
     else bury(s, f.name);
   }
   // Losing people hurts everyone, and those who saw it most

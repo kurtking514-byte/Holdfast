@@ -9,6 +9,7 @@ import { AttackReport, attackDue, attackNow } from '../siege';
 import { netRates, tick } from '../sim';
 import { answerStranger } from '../strangers';
 import { answerWolf, wolfChoices } from '../wolves';
+import { prisonerAction } from '../prisoners';
 import { heirs, pickLeader } from '../group';
 import { answerPast } from '../pasts';
 import { answerSpyCase } from '../spies';
@@ -197,6 +198,12 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
     if (s.spyCase) { spyCases.push(`d${Math.floor(s.time / 24) + 1} ${s.spyCase.faction}`); answerSpyCase(s, 0, log); } // a spy of theirs caught: thrown out
     // Someone at the gate with no bed: take them in while there's food and the floor isn't crowded
     // Someone with a past: keep them (the bot never meets the factions, so it can't hand them back)
+    // Prisoners: question them, then trade them back
+    for (let i = (s.prisoners ?? []).length - 1; i >= 0; i--) {
+      const p = s.prisoners![i];
+      if (!p.asked) prisonerAction(s, i, 'ask', log);
+      else prisonerAction(s, i, 'trade', log);
+    }
     if (s.stranger?.wolf) answerWolf(s, s.res.food > s.survivors.length * 20 ? 0 : wolfChoices(s, s.stranger.wolf).length - 1, log);
     if (s.stranger?.past) { pasts.push(`d${Math.floor(s.time / 24) + 1} ${s.stranger.past}`); answerPast(s, 0, log); }
     if (s.stranger) answerStranger(s, s.res.food > s.survivors.length * 20 && s.survivors.length - totalBeds(s) < 3, log);
