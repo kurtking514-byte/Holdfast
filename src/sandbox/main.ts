@@ -44,13 +44,14 @@ const view: View = { selectedBuilding: null, selectedDebris: null, ghost: null }
 /** Every building the base can have, placed round the main building as close as they fit. */
 const TEST_BUILDINGS: BuildingId[] = [
   'shelter', 'kitchen', 'workshop', 'clinic', 'commons', 'armory', 'woodshed', 'tower', 'radio', 'training', 'gunsmith',
-  'farm', 'barrel', 'firebarrel', 'well', 'bells', 'pit', 'firetrap', 'barrel', 'shelter',
+  'farm', 'barrel', 'firebarrel', 'well', 'bells', 'pit', 'firetrap', 'barrel', 'shelter', 'generator', 'freezer',
 ];
 
 function testBase(where: SiteId): GameState {
   const s = newGame(where);
   s.tutorial = -1;
   s.res.wood = 50; // so the fire barrel burns at night
+  s.fuel = 80; // so the Generator runs and the floodlights come on at night (step 24a)
   const hq = rectOf(s.buildings.find((b) => b.type === 'hq')!);
   const cx = hq.x + hq.w / 2;
   const cy = hq.y + hq.h / 2;
@@ -331,3 +332,6 @@ function frame(now: number): void {
   rebuild();
   requestAnimationFrame(frame);
 })();
+
+// For looking into from the browser's console: the copy on this page (never saved)
+(window as unknown as { sandbox: () => GameState }).sandbox = () => state;
