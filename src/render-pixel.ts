@@ -693,7 +693,7 @@ function flap(x: number, y: number, t: number): void {
 
 /** The gate, with the nights survived scratched on its board, and the Choir's bell hung over it if you have it. */
 function drawGate(s: GameState, g: World['gate'], t: number): void {
-  if (s.group) drawFlag(s.group, g.x + g.im.width - 3, g.y - 18, t);
+  if (s.group) drawFlag(s.group, g.x + g.im.width - 3, g.y - 38, t);
   sprite(g.im, g.x, g.y);
   const nights = Math.floor(s.time / 24);
   const b = GATE.board;
@@ -721,20 +721,21 @@ function drawGate(s: GameState, g: World['gate'], t: number): void {
 
 /** Your group's flag on a pole by the gate (step 16), flapping with the wind. x, y: the top of the pole. */
 function drawFlag(g: Group, x: number, y: number, t: number): void {
-  rect(x, y, 2, 26, '#2a221a');
-  rect(x, y, 1, 26, '#4a3c2c');
-  rect(x - 1, y - 1, 4, 2, '#6a6a64'); // the cap
+  const F = 2; // each flag pixel drawn 2 by 2, so it reads from across the base
+  rect(x, y, 3, 46, '#2a221a');
+  rect(x, y, 1, 46, '#4a3c2c');
+  rect(x - 1, y - 2, 5, 3, '#6a6a64'); // the cap
   const px = flagPixels(g);
   const wind = Math.max(0.15, windNow);
   for (let c = 0; c < 11; c++) {
     // Each column rides a wave that runs out from the pole: still at the pole, loose at the end
-    const wave = Math.sin(t * (2 + wind * 5) - c * 0.8) * (c / 10) * (0.6 + wind * 1.6);
-    const dy = Math.round(wave + (1 - wind) * (c / 10) * 2); // a still day: it hangs a little
+    const wave = Math.sin(t * (2 + wind * 5) - c * 0.8) * (c / 10) * (1.2 + wind * 3.2);
+    const dy = Math.round(wave + (1 - wind) * (c / 10) * 4); // a still day: it hangs a little
     for (let r = 0; r < 8; r++) {
       const col = px[r][c];
-      if (col) rect(x + 2 + c, y + 1 + r + dy, 1, 1, col);
+      if (col) rect(x + 3 + c * F, y + 2 + r * F + dy, F, F, col);
     }
-    rect(x + 2 + c, y + 9 + dy, 1, 1, '#0e0d0b'); // its shadow edge
+    rect(x + 3 + c * F, y + 2 + 8 * F + dy, F, 1, '#0e0d0b'); // its shadow edge
   }
 }
 
