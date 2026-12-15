@@ -50,7 +50,7 @@ import { borrow, repay } from './loans';
 import { handOver, stepIn } from './kindled';
 import { backHeir, freeCaptive, strike, talkTo } from './leaders';
 import { answerWolf, dealWithWatcher } from './wolves';
-import { hunt } from './bounties';
+import { type TargetKind, demandBack, hireHunter, hunt, judge, postYours } from './bounties';
 import { type GangId, buyBack, feedStarvelings, hitHideout, payGang } from './gangs';
 import { guardLost, hireGuards, joinCharter, leaveCharter } from './charter';
 import { stealPick } from './steal';
@@ -432,6 +432,22 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  'post-bounty': (el) => {
+    postYours(s, el.dataset.kind as TargetKind, el.dataset.ref!, Number(el.dataset.food), toast);
+    saveNow();
+  },
+  hunter: (el) => {
+    hireHunter(s, el.dataset.yes === '1', toast);
+    saveNow();
+  },
+  'demand-back': (el) => {
+    demandBack(s, el.dataset.who!, toast);
+    saveNow();
+  },
+  judge: (el) => {
+    judge(s, el.dataset.how as 'forgive' | 'exile' | 'execute', toast);
     saveNow();
   },
   bounty: (el) => {

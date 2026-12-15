@@ -451,6 +451,7 @@ export function answerSpyCase(s: GameState, choice: number, log: Log): void {
   if (choice === 0) {
     removeSurvivor(s, v);
     s.factions[c.faction].people++;
+    (s.traitors ??= []).push({ name: v.name, what: `spied on you for ${FACTIONS[c.faction].name}`, day: Math.floor(s.time / 24) + 1, v, seen: c.faction }); // sheltered at home
     log(`🕵 You threw ${v.name} out. They walked off toward ${the(homeZone(c.faction).name)} without looking back.`);
   } else if (choice === 1) {
     v.turned = true;

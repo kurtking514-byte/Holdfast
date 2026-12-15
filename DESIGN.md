@@ -1262,6 +1262,7 @@ We build in small slices so there's always something you can play and test.
    - *21b done: four gangs with hideouts that move, who rob the factions and you and get hunted.*
    - *21c done: seven wanderers who come to your gate once a game, the Watcher on the water tower, and the Ash Woman's fires.*
    - *21d done: the factions' prices on heads, the board, rival hunters, and the price on your leader.*
+   - *21e done: your own bounties, hunters at your gate, and traitors who got away. Step 21 is done.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3989,6 +3990,27 @@ and the factions sometimes hire them. A gang that grows big enough can become a 
   hurt, and once in a while killed.
 - **Not done:** the board as a place at the Town Hall you go to (it shows wherever you are, for
   now); the fee to post; factions sheltering targets.
+
+**Built (step 21e).**
+- **Traitors:** someone who breaks and walks out in the night sometimes takes food with them; a
+  spy you throw out goes home to the faction they spied for. Both are traitors now, out there.
+- **Your own prices** (in Contacts, "Put a price on someone"): on a traitor, a gang leader you've
+  found, a wanderer who's out on the roads, or a faction's leader (they'll hate you for it, close
+  to war). 30 or 60 food, set aside until it's paid, back if nobody collects in 30 days. Alive
+  pays all of it, dead half; the rest comes back.
+- **Who goes after them:**
+  - **bounty hunters** come to your gate and want a quarter up front. Some vanish with it; some
+    bring the wrong body, and a scout at home may spot the fake;
+  - **friendly factions** may take it on as a favour;
+  - **Royce's Dogs**, for 60 or more;
+  - **your own people**: send them and keep the food.
+- **Traitors hide:** they may turn up at a faction that doesn't like you. Demand them back (likelier
+  if that faction doesn't mind you) or they keep them.
+- **Brought in alive:** a traitor waits at your gate in ropes. Forgive them (they come back, and
+  people hear of it), send them away, or execute them (your people are shaken; some respect it).
+- **Traitors become characters:** nobody caught them, and weeks later someone sees them riding
+  with a gang, standing guard for a faction, or they come to your gate thin and ashamed.
+- **Not done:** base laws and beliefs deciding the judgement (14.15, step 23).
 
 ### 14.14 Life on the roads (step 22)
 

@@ -4,7 +4,7 @@ import type { Split } from './kindled';
 import type { KeyPerson } from './leaders';
 import type { Gang, GangId } from './gangs';
 import type { Wolves } from './wolves';
-import type { Bounty } from './bounties';
+import type { Bounty, HunterJob } from './bounties';
 
 /** Someone who betrayed you and got away (step 21e). */
 export interface Traitor { name: string; what: string; day: number; v: Survivor; done?: boolean; seen?: string }
@@ -214,6 +214,9 @@ export interface GameState {
   bounties?: Bounty[]; // prices on heads (bounties.ts, step 21d)
   revenge?: { who: string; day: number }; // a target you hunted comes back for you
   traitors?: Traitor[]; // people who betrayed you and got away (step 21e)
+  judge?: string; // a traitor at your gate in ropes, waiting for your judgement
+  hunterOffer?: HunterJob; // a bounty hunter at your gate
+  hunterJob?: HunterJob; // someone out after your bounty
   wolves?: Wolves; // lone wolves and unique wanderers (wolves.ts, step 21c)
   gangs?: Record<GangId, Gang>; // gangs and their hideouts (gangs.ts, step 21b)
   split?: Split;

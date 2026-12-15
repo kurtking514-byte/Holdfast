@@ -179,7 +179,13 @@ export function wellbeingTick(s: GameState, dt: number, log: Log, remove: (v: Su
       v.lowHours += dt;
       if (v.lowHours >= W.LEAVE_HOURS) {
         remove(v);
-        log(`${v.name} couldn't take it any more and walked out in the night.`);
+        // Some take something with them: a traitor out there now (bounties.ts, step 21e)
+        const took = Math.random() < 0.35 ? Math.min(15, Math.floor(s.res.food * 0.1)) : 0;
+        if (took >= 3) {
+          s.res.food -= took;
+          (s.traitors ??= []).push({ name: v.name, what: `took ${took} food and ran`, day: Math.floor(s.time / 24) + 1, v });
+          log(`${v.name} couldn't take it any more and walked out in the night, with ${took} of your food.`);
+        } else log(`${v.name} couldn't take it any more and walked out in the night.`);
       }
     } else v.lowHours = 0;
   }

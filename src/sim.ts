@@ -9,7 +9,7 @@ import { guardDay } from './guard';
 import { leadersDay } from './leaders';
 import { gangTrip, gangsDay } from './gangs';
 import { watcherShoots, wolvesDay } from './wolves';
-import { bountiesDay, revengeDay } from './bounties';
+import { bountiesDay, revengeDay, traitorsDay } from './bounties';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -286,6 +286,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     wolvesDay(s, log); // lone wolves and wanderers (wolves.ts)
     bountiesDay(s, log); // prices on heads (bounties.ts)
     revengeDay(s, log);
+    traitorsDay(s, log);
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);
