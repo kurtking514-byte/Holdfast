@@ -7,6 +7,7 @@ import { CITY_H, CITY_W, HOMES, RADIO_STATION, SITE_POS, cityZone, zonesFor } fr
 import { FACTIONS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
 import { SITES } from './data';
 import { GameState } from './state';
+import { stashAt } from './talk';
 import { hordeKnown, radioOn, targetPos } from './hordes';
 
 const CELL = 16; // art pixels per map cell
@@ -167,6 +168,21 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     const status = holder ? (known ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
       : r.claimed ? 'Claimed' : nest ? `Nest · ${r.undead} undead` : r.undead === 0 ? 'Cleared' : r.scouted ? `${r.undead} undead` : 'Not scouted';
     label(status, x, y + size / 2 + 4 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
+    if (stashAt(s, z.id)) {
+      // Someone said something's hidden here: a red cross on the corner, like a treasure map
+      const px = x - size / 2;
+      const py = y - size / 2;
+      ctx.fillStyle = '#0c0b09';
+      ctx.fillRect(px - 3 * k - 1, py - 3 * k - 1, 6 * k + 2, 6 * k + 2);
+      ctx.strokeStyle = '#ff5a3a';
+      ctx.lineWidth = Math.max(1.5, k * 1.2);
+      ctx.beginPath();
+      ctx.moveTo(px - 2 * k, py - 2 * k);
+      ctx.lineTo(px + 2 * k, py + 2 * k);
+      ctx.moveTo(px + 2 * k, py - 2 * k);
+      ctx.lineTo(px - 2 * k, py + 2 * k);
+      ctx.stroke();
+    }
     if (nest) {
       // A dark mound on the corner of the square, flies circling over it
       const nx = x + size / 2;

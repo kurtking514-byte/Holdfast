@@ -12,6 +12,7 @@ import { WeatherId, isWet, seasonOf } from './weather';
 import { MARK_DAYS, gateTile, gravePos } from './history';
 import { GATE } from './art-fence';
 import { cakeAt, heardFrom, lifeOf } from './life';
+import { bubblesNow } from './talk';
 import { Pen, lifeAir, lifeGlows, lifeItems, puddleSpots, snowDepth, windOf } from './render-life';
 
 const MARGIN = 12 * TILE; // scenery drawn around the walled map
@@ -1459,4 +1460,67 @@ export function drawPixel(
   ctx.globalAlpha = 1;
 
   drawMarks(s, view);
+  drawBubbles(s);
+}
+
+// ---------- Speech bubbles (talk.ts, step 15f) ----------
+
+/** Splits a line into rows that fit a width, at spaces. */
+function wrap(text: string, max: number): string[] {
+  const rows: string[] = [];
+  let row = '';
+  for (const word of text.split(' ')) {
+    const next = row ? `${row} ${word}` : word;
+    if (row && ctx.measureText(next).width > max) {
+      rows.push(row);
+      row = word;
+    } else row = next;
+  }
+  if (row) rows.push(row);
+  return rows;
+}
+
+/** Little speech bubbles over the heads of whoever's talking, drawn on top so they read at night. */
+function drawBubbles(s: GameState): void {
+  const r = vp.dpr;
+  ctx.font = `${Math.round(11 * r)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const b of bubblesNow(s)) {
+    const w = walkers.get(b.id);
+    if (!w || w.alpha < 0.5) continue; // indoors or out of the base: nobody sees it
+    const fade = Math.min(1, (s.time - b.from) * 6, (b.until - s.time) * 6);
+    const rows = wrap(b.text, 150 * r);
+    const lh = 13 * r;
+    const bw = Math.max(...rows.map((t) => ctx.measureText(t).width)) + 12 * r;
+    const bh = rows.length * lh + 8 * r;
+    const cx = sx(w.x);
+    const top = sy(w.y - 26) - bh - 5 * r;
+    const x = Math.round(Math.min(vp.DW - bw - 4 * r, Math.max(4 * r, cx - bw / 2)));
+    const y = Math.round(Math.max(4 * r, top));
+    if (cx < -bw || cx > vp.DW + bw || y > vp.DH) continue;
+    ctx.globalAlpha = 0.94 * fade;
+    ctx.fillStyle = '#e9e2cf';
+    ctx.strokeStyle = '#1c1915';
+    ctx.lineWidth = 1.5 * r;
+    ctx.beginPath();
+    ctx.roundRect(x, y, bw, bh, 5 * r);
+    ctx.fill();
+    ctx.stroke();
+    // The tail, pointing down at whoever's talking
+    const tx = Math.min(x + bw - 8 * r, Math.max(x + 8 * r, cx));
+    ctx.beginPath();
+    ctx.moveTo(tx - 4 * r, y + bh - 1);
+    ctx.lineTo(tx, y + bh + 5 * r);
+    ctx.lineTo(tx + 4 * r, y + bh - 1);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(tx - 4 * r, y + bh);
+    ctx.lineTo(tx, y + bh + 5 * r);
+    ctx.lineTo(tx + 4 * r, y + bh);
+    ctx.stroke();
+    ctx.fillStyle = '#1c1915';
+    rows.forEach((t, i) => ctx.fillText(t, x + bw / 2, y + 4 * r + lh * (i + 0.5) + 0.5 * r));
+  }
+  ctx.globalAlpha = 1;
 }

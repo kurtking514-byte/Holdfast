@@ -34,6 +34,7 @@ import { pastChoices, pastText, pastTitle } from './pasts';
 import { DARK_MULT, FIRE_BURN, FIRE_REACH, WOODEN, litAt, rainedOut } from './fire';
 import { TREE_WOOD, burningWoods, woodsText } from './woods';
 import { nestText, nestsText } from './nests';
+import { stashAt } from './talk';
 
 const pct = (mult: number) => `${Math.round(Math.abs(mult - 1) * 100)}%`;
 
@@ -516,7 +517,8 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const noisy = noiseText(s, z.id);
   const coming = hordeHereText(s, z.id);
   const nest = nestText(s, z.id);
-  const fire = burningWoods(s, z.id) ? '<p class="bad">🔥 A wildfire is burning all round it. Nobody can get in or out until it burns out.</p>' : '';
+  const hidden = stashAt(s, z.id);
+  const fire = (hidden ? `<p class="good">🗺 ${hidden.who} said there's something hidden here: ${hidden.where}. A squad or a scout who comes here brings it home.</p>` : '') + (burningWoods(s, z.id) ? '<p class="bad">🔥 A wildfire is burning all round it. Nobody can get in or out until it burns out.</p>' : '');
   const watch = fire + (nest ? `<p class="bad">☣ ${nest}</p>` : '') + (coming ? `<p class="bad">🧟 ${coming}</p>` : '') + (kinds ? `<p class="hint">👁 By now, ${kinds} may be among them.</p>` : '') + (learned ? `<p class="hint warn">🧠 They've learned how you fight. ${learned}</p>` : '')
     + (noisy && !r.claimed ? `<p class="hint warn">🔊 ${noisy}</p>` : '')
     + (z.woods && (r.scouted || r.claimed) ? `<p class="hint">🌲 ${woodsText(s)} Everyone cuts here, the factions too.</p>` : '');
@@ -624,10 +626,18 @@ export function journalHtml(s: GameState): string {
     .reverse()
     .map((e) => `<div class="note hollow"><b>🧠 Day ${e.day}</b><p>${e.text}</p></div>`)
     .join('');
-  const empty = !notes && !radio && !signs && !hollows
+  const said = (s.overheard ?? [])
+    .slice()
+    .reverse()
+    .map((e) => `<div class="note heard"><b>💬 Day ${e.day}</b><p>${e.text.split('\n').join('<br>')}</p></div>`)
+    .join('');
+  const stash = s.stash ? stashAt(s, s.stash.zone) : null;
+  const stashZone = s.stash ? cityZone(s.stash.zone) : null;
+  const stashText = stash && stashZone ? `<p class="hint warn">🗺 ${stash.who} said there's something hidden at ${the(stashZone.name)}: ${stash.where}. Send a squad or a scout to bring it home.</p>` : '';
+  const empty = !notes && !radio && !signs && !hollows && !said
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}
+  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${stashText}${empty}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}${said ? `<p class="journal-head">Overheard at the base</p>${said}` : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 

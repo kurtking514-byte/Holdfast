@@ -14,7 +14,7 @@ import { burning } from './fire';
 import { CITY, SITE_POS, cityZone } from './city';
 import { FACTIONS, FACTION_IDS } from './factions';
 import { plantOn } from './plant';
-import { takeSounds } from './life';
+import { gatherFrom, hollowsNear, takeSounds } from './life';
 import { play } from './sound';
 import { TILE, WORLD } from './view';
 import { isWet, seasonOf } from './weather';
@@ -36,22 +36,6 @@ const between = (a: number, b: number) => a + rnd() * (b - a);
 /** How hard the wind blows today, 0 to 1. */
 export function windOf(s: GameState): number {
   return { storm: 1, rain: 0.6, snow: 0.45, clear: 0.35, heat: 0.12, fog: 0.05 }[s.weather?.kind ?? 'clear'] ?? 0.3;
-}
-
-/** When the Hollows for tonight's attack start gathering in the trees: a while after dusk. */
-function gatherFrom(s: GameState): number | null {
-  const a = s.attack;
-  if (!a) return null;
-  const day = Math.floor((a.at - 21) / 24);
-  return day * 24 + 18.4 + ((a.at * 7.919) % 1) * 0.8;
-}
-
-/** Hollows close: a crowd gathering for tonight, or a horde passing near. Crows and the cat know. */
-export function hollowsNear(s: GameState): boolean {
-  const g = gatherFrom(s);
-  if (g !== null && s.time >= g) return true;
-  const me = SITE_POS[s.site];
-  return s.hordes.some((h) => Math.hypot(h.x - me.x, h.y - me.y) < 1.5);
 }
 
 const free = (s: GameState, px: number, py: number) => {

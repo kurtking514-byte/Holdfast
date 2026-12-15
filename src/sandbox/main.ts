@@ -9,6 +9,7 @@ import { BUILDINGS, BuildingId, MAP_SIZE, SiteId } from '../data';
 import { GameState, loadGame, makeSurvivor, newGame, rectOf } from '../state';
 import { removeSurvivor, tick } from '../sim';
 import { homecoming, lifeForce } from '../life';
+import { talkForce } from '../talk';
 import { bury } from '../history';
 import { attackNow } from '../siege';
 import { drawPixel } from '../render-pixel';
@@ -174,6 +175,11 @@ $<HTMLButtonElement>('#noise').onclick = moment(null, () => lifeForce.noise(stat
 $<HTMLButtonElement>('#gather').onclick = moment(18.3, () => {
   state.attack = { at: Math.floor(state.time / 24) * 24 + 23.5, size: 30, sides: ['north', 'west'], warned: true };
 });
+// Talk (step 15f): someone says something now, two talk, or someone lets slip a stash
+$<HTMLButtonElement>('#say').onclick = moment(null, () => talkForce.line(state));
+// (a moment after supper starts, once people have sat down together)
+$<HTMLButtonElement>('#talk').onclick = moment(18.2, () => setTimeout(() => talkForce.talk(state), 1500));
+$<HTMLButtonElement>('#secret').onclick = moment(null, () => talkForce.secret(state, (m) => { $('#status').textContent = m; }));
 $<HTMLButtonElement>('#fresh').onclick = () => {
   for (const b of state.buildings) if (b.type !== 'hq') b.builtAt = state.time;
   sync();

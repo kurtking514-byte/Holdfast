@@ -54,6 +54,7 @@ import { RANKS, TRAITS, XP, eatMult, rankOf, workMult } from './traits';
 import { W, hurtWork, moraleAll, moraleWork, wellbeingTick } from './wellbeing';
 import { bury, mend, newDay, tidy, wear } from './history';
 import { homecoming, lifeCrowds, lifeStep, lifeTick } from './life';
+import { stashHome, talkTick } from './talk';
 
 export type Log = (msg: string) => void;
 
@@ -575,6 +576,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
     if (v.x + v.y !== was) wear(s, v, dt); // a path wears in where people walk
   }
   tidy(s, idle.length, dt);
+  // Now and then someone says something (talk.ts, step 15f)
+  talkTick(s, log);
 }
 
 function inside(r: Rect, x: number, y: number): boolean {
@@ -646,6 +649,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     const r = s.city[t.zone];
     if (r) r.scouted = true;
     seeNest(s, t.zone);
+    stashHome(s, t.zone, people.map((p) => p.name), log);
     for (const v of people) v.away = false;
     homecoming(s, t.ids);
     s.trip = null;
@@ -656,6 +660,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     homecoming(s, t.ids);
     for (const k of Object.keys(t.carry) as ResourceId[]) s.res[k] += t.carry[k];
     for (const id of t.notes) if (!s.notes.includes(id)) s.notes.push(id);
+    stashHome(s, t.zone, people.map((p) => p.name), log);
     if (t.gear?.length) {
       s.gear.push(...t.gear);
       log(`New gear in the stash: ${t.gear.map((g) => `${GEAR[g].icon} ${GEAR[g].name}`).join(', ')}. Tap someone in the Barn to put it on.`);

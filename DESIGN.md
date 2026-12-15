@@ -2772,6 +2772,50 @@ just picks again.
   each site, twice: all lived to day 30, and the 30 days still run in under a second. (No fist
   fights in bot games: the bot keeps everyone fed and cheerful.)
 
+**15f: talk** (new file `src/talk.ts`). It's for the look, apart from the stashes, which are
+real goods.
+
+- **Who talks:** anyone up and about outside (at a habit, supper, the fire, a moment) or on night
+  watch. A line goes up in a small bubble over their head, drawn on top so it reads at night, and
+  stays long enough to read at normal speed. Someone indoors isn't seen talking.
+- **How often:** after each line or talk, a wait of 1.5 to 4 game hours: about 3 to 6 bubbles a day.
+- **What comes first:** what's really happening. A death in the last day and a half, the funeral,
+  a fist fight, meeting the squad, a birthday, a noise nearby (saying which way it came from),
+  short food or water, a moonless night, someone here hearing the Hum (or the one who hears it),
+  a horde within 2.5 map cells, the crows going up, the plant's lights at night, a faction you met
+  gone, winter, heat, rain, fog, snow, a fight at the fence last night, the squad out, the Choir's
+  bells, the wildfire, the base gone quiet, and the speaker being miserable, hurt or bitten.
+  Caught up in a funeral, a fight or meeting the squad, people only talk about that.
+- **Small talk** when nothing's happening: about what they're doing (smoking, reading, cleaning a
+  gun, sweeping, whittling, cards, supper, the fire, crying, night watch), who they are (one or two
+  lines for each trait), and dark jokes, some only at one site.
+- **Two people talking:** a third of small talk, when two are within 3 tiles (or across the cards):
+  a few lines back and forth, one after the other. Some only come when food is short, someone has
+  died, someone hears the Hum, at night, or in winter.
+- **Never too often:** a line waits 3 days before it can come again, and a topic 12 hours.
+- **Rare lines,** once a game each, from day 3: six story clues about the Hum (6% each time
+  someone speaks, while any are left), and three oddities that only one survivor in a hundred has
+  in them (fixed by the game and the person).
+- **Secrets and stashes:** from day 4, with no stash waiting, a 5% chance someone lets slip where
+  something was hidden, at a zone on this game's map that no faction holds: whiskey at the Outdoor
+  Store (everyone's mood up 8), shells under a swing on Maple Row (20 ammo), a chest of tins at the
+  Diner (30 food), the shop teacher's tools at the High School (30 materials), shells in a motel
+  toilet tank (15 ammo), and a crawlspace at the Hardware Store (20 materials, 15 wood). A red
+  cross marks the zone on the map, its panel and the Journal say what's there, and a squad or a
+  scout coming home from that zone brings it. Each secret comes once a game.
+- **The Journal** has a new part, "Overheard at the base": the best lines (the jokes marked best,
+  the talks, clues, oddities and secrets) the first time they're heard, and each stash found. The
+  last 40 are kept.
+- **Saved:** lines that came once and lines already in the Journal (`said`), the Journal's lines
+  (`overheard`) and the stash waiting (`stash`). The rest is kept in memory only.
+- **Not done:** friends and rivals talking differently (step 24), the Creed in how people talk
+  (step 22), lines about fight night at the quarry (step 18) and about dark acts (step 22). Talk
+  doesn't go in the log, so it never crowds out the news.
+- **The sandbox:** buttons to make someone talk, two talk at supper, and someone let slip a secret.
+- **Tests:** the type check, and the bot over 30 days at each site: all lived to day 30, and 30
+  days still run in about a second. Each game heard 11 to 13 lines worth keeping, and a stash came
+  up around day 10. Over 5 days, people said 1 to 6 lines a day.
+
 ### 14.8 Your people become a faction (step 16)
 
 The factions are groups with a leader, a name and a reputation. So are you.

@@ -62,10 +62,29 @@ export function lifeOf(v: Survivor): Plan | null {
 /** For the base screen: where everyone is looking, if a noise made them turn. */
 export const heardFrom = (s: GameState): { x: number; y: number } | null => (heard && s.time < heard.until ? heard : null);
 /** For the base screen: the birthday can with its candle, at the middle of supper. */
+/** Whose birthday it is tonight, if anyone's. */
+export const birthdayWho = (s: GameState): Survivor | null =>
+  (birthday && s.time < birthday.until ? s.survivors.find((v) => v.id === birthday!.id) ?? null : null);
 export function cakeAt(s: GameState): { x: number; y: number } | null {
   if (!birthday || s.time >= birthday.until) return null;
   const h = s.time % 24;
   return h >= SUPPER && h < FIRE_TO ? supperSpot(s) : null;
+}
+
+/** When the Hollows for tonight's attack start gathering in the trees: a while after dusk. */
+export function gatherFrom(s: GameState): number | null {
+  const a = s.attack;
+  if (!a) return null;
+  const day = Math.floor((a.at - 21) / 24);
+  return day * 24 + 18.4 + ((a.at * 7.919) % 1) * 0.8;
+}
+
+/** Hollows close: a crowd gathering for tonight, or a horde passing near. Crows and the cat know. */
+export function hollowsNear(s: GameState): boolean {
+  const g = gatherFrom(s);
+  if (g !== null && s.time >= g) return true;
+  const me = SITE_POS[s.site];
+  return s.hordes.some((h) => Math.hypot(h.x - me.x, h.y - me.y) < 1.5);
 }
 
 // ---------- The day ----------

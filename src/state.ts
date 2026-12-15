@@ -18,6 +18,7 @@ import { TraitId, randomTrait } from './traits';
 import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
 import type { Grave, Junk, Mark, Mend } from './history';
+import type { Heard, Stash } from './talk';
 
 export interface Building {
   id: number;
@@ -152,6 +153,10 @@ export interface GameState {
   marks?: Mark[]; // blood, drag marks and scorch, fading
   graves?: Grave[]; // the fallen, buried outside the fence
   mends?: Mend[]; // stretches of fence stood back up, and what with
+  // Talk at the base (talk.ts, step 15f):
+  said?: string[]; // lines that come once a game and have, and lines already in the Journal
+  overheard?: Heard[]; // the best lines heard, for the Journal, oldest first
+  stash?: Stash | null; // somewhere a survivor said something good was hidden
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
