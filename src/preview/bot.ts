@@ -20,7 +20,7 @@ function spot(s: GameState, type: BuildingId, near?: BuildingId): { x: number; y
   const d = BUILDINGS[type];
   const anchor = (near && s.buildings.find((b) => b.type === near && b.built)) || hq(s);
   let best: { x: number; y: number; score: number } | null = null;
-  for (let y = 1; y < 19; y++) for (let x = 1; x < 19; x++) {
+  for (let y = 1; y < MAP_SIZE - 1; y++) for (let x = 1; x < MAP_SIZE - 1; x++) {
     if (!canPlace(s, type, x, y)) continue;
     let score = Math.hypot(x - anchor.x, y - anchor.y);
     if (type === 'farm' && mostlyConcrete(s, { x, y, w: d.w, h: d.h })) score += 30;

@@ -59,7 +59,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   shelter: {
     id: 'shelter', name: 'Shelter', label: 'BEDS',
     desc: 'Adds 3 beds. The radio only calls people in while a bed is free, and anyone without one sleeps on the floor.',
-    w: 1, h: 1, cost: { materials: 10, wood: 10 }, buildHours: 3, workers: 0, beds: 3,
+    w: 2, h: 2, cost: { materials: 10, wood: 10 }, buildHours: 3, workers: 0, beds: 3,
     color: '#5f7598', buildable: true,
   },
   farm: {
@@ -72,7 +72,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   kitchen: {
     id: 'kitchen', name: 'Kitchen', label: 'KITCH',
     desc: 'Hot meals waste less: everyone the cook feeds eats a quarter less food. Makes no food itself. One cook feeds about 8, more touching a Farm or a burning fire.',
-    w: 1, h: 1, cost: { materials: 30 }, buildHours: 3, workers: 1,
+    w: 2, h: 2, cost: { materials: 30 }, buildHours: 3, workers: 1,
     cooks: 8, skill: 'farmer',
     bonus: { near: 'farm', mult: 1.5, text: 'Touching a Farm: feeds 50% more' },
     color: '#b0663a', buildable: true,
@@ -80,14 +80,14 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   workshop: {
     id: 'workshop', name: 'Workshop', label: 'WORK',
     desc: 'Salvages and shapes materials for building, from the scrap lying round the base. Once that is picked clean, its workers have to range further for it: half as fast.',
-    w: 1, h: 1, cost: { materials: 20 }, buildHours: 3, workers: 2,
+    w: 2, h: 2, cost: { materials: 20 }, buildHours: 3, workers: 2,
     produces: { res: 'materials', perWorker: 1 }, skill: 'mechanic',
     color: '#7d6a5a', buildable: true,
   },
   armory: {
     id: 'armory', name: 'Armory', label: 'ARMS',
     desc: 'Makes ammo from scrap, slowly: 3 materials a round, or half that when it reloads a spent case picked up after a fight at the fence.',
-    w: 1, h: 1, cost: { materials: 40 }, buildHours: 5, workers: 1,
+    w: 2, h: 1, cost: { materials: 40 }, buildHours: 5, workers: 1,
     produces: { res: 'ammo', perWorker: 0.6 }, consumes: { res: 'materials', perWorker: 1.5 }, // the cost a round is set in sim.ts: AMMO_COST, or AMMO_COST_BRASS with a case
     skill: 'mechanic',
     bonus: { near: 'workshop', mult: 1.5, text: 'Touching a Workshop: +50%' },
@@ -102,19 +102,19 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   clinic: {
     id: 'clinic', name: 'Clinic', label: 'CLINIC',
     desc: 'Treats bites first, then the worst wound. Needs a worker. Without a Clinic, a bite is a death sentence.',
-    w: 1, h: 1, cost: { materials: 35 }, buildHours: 4, workers: 1, skill: 'medic', heals: true,
+    w: 2, h: 2, cost: { materials: 35 }, buildHours: 4, workers: 1, skill: 'medic', heals: true,
     color: '#c8c6bc', buildable: true,
   },
   commons: {
     id: 'commons', name: 'Common Room', label: 'COMMON',
     desc: "Somewhere to sit together at night: cards, a radio, a string of lights. Everyone's morale heads 8 higher. One is enough.",
-    w: 1, h: 1, cost: { materials: 30 }, buildHours: 3, workers: 0,
+    w: 3, h: 2, cost: { materials: 30 }, buildHours: 3, workers: 0,
     color: '#b89a6e', buildable: true,
   },
   training: {
     id: 'training', name: 'Training Hall', label: 'TRAIN',
     desc: 'Workers practise fighting all day instead of making anything. They gain experience 3 times as fast as at any other job.',
-    w: 1, h: 1, cost: { materials: 30 }, buildHours: 4, workers: 2, trains: true,
+    w: 2, h: 2, cost: { materials: 30 }, buildHours: 4, workers: 2, trains: true,
     color: '#8a9a80', buildable: true,
   },
   tower: {
@@ -162,14 +162,14 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   woodshed: {
     id: 'woodshed', name: 'Woodcutter\'s Shed', label: 'WOOD',
     desc: 'Axes, saws and a log pile. Its workers go out past the fence and bring back firewood from the trees outside.',
-    w: 1, h: 1, cost: { materials: 20 }, buildHours: 3, workers: 2,
+    w: 2, h: 1, cost: { materials: 20 }, buildHours: 3, workers: 2,
     produces: { res: 'wood', perWorker: 0.8 }, skill: 'builder',
     color: '#8a6a48', buildable: true,
   },
   gunsmith: {
     id: 'gunsmith', name: 'Gunsmith', label: 'GUNS',
     desc: 'With a worker, makes shotguns and rifles from materials and ammo.',
-    w: 1, h: 1, cost: { materials: 45 }, buildHours: 5, workers: 1,
+    w: 2, h: 1, cost: { materials: 45 }, buildHours: 5, workers: 1,
     color: '#6e7a84', buildable: true,
   },
 };
@@ -179,7 +179,8 @@ export const WATCH_RANGE = 4; // map cells from your base
 export const WATCH_HOURS = 4; // lookout hours (per point of worker power) to count one zone
 
 // World and timing
-export const MAP_SIZE = 20; // tiles per side, including the wall ring
+export const MAP_SIZE = 24; // tiles per side, including the wall ring (20 before step 15a: old saves are moved out, state.ts)
+export const OLD_MAP_SIZE = 20;
 export const HOUR_SECONDS = 2.5; // real seconds per game hour at 1x speed (a day = 1 minute)
 export const START_HOUR = 8;
 

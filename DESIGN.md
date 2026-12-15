@@ -2605,6 +2605,62 @@ it's in the repository, and it works on every computer, not only where the tiles
 - **Checking:** the type check and the bot for the rules and the bigger base, then up to two
   screenshots. The rest is for you to look at in the game.
 
+#### How step 15 was built
+
+**15a: bigger buildings and a bigger base** (new file `src/art-houses.ts`).
+
+- **Sizes** as in the table above. The base is **24 tiles a side** (was 20): the top of the range,
+  since most buildings now take four tiles instead of one.
+- **Each building is drawn in our own code** with its own look, following the gritty rules from
+  the start: patched boards and tin, rust under the nails, grime from the ground up, junk round
+  the walls. They're as wide as their tiles, and roofs, masts and stovepipes stick up above.
+- **Little things that move:** sparks fly at the Workshop while someone works; at night the
+  Common Room's string lights glow, the Kitchen's cooking fire glows while someone cooks, and the
+  lookout's lantern glows on a manned Watchtower. People in the Training yard stay in sight (it
+  has no walls).
+- **Old saves:** the fence moves out by two tiles each side and everything inside moves with it,
+  so the old base sits in the middle with new room all round. Gaps in the fence stay gaps on the
+  new fence line. Then each building takes its new size: the ones that didn't grow (the HQ, farms,
+  small things) keep their spots first, and each grown one grows right and down from where it
+  stood, or any other way that fits, clearing rubble and trees under it. Only if it can't grow
+  where it is does it move, to the nearest free spot. A save remembers its size now (`size`).
+- **Tests:** the bot, 12 games each at the Warehouse and the Gas Station over 30 days, before and
+  after: no worse (lost 0 of 24 games now, 2 of 24 before, both to an early horde at the
+  Warehouse; fights held 124 of 156 now, 125 of 153 before). An old base packed tight with
+  buildings side by side moved over with nothing overlapping or outside the fence; 6 of its 14
+  buildings had to shift, each by a tile or two.
+
+**15b: the grit pass** (new file `src/art-main.ts`).
+
+- **The main buildings are drawn in our own code now,** same shapes and sizes as before, so the
+  night glows still land on their doors and windows:
+  - **the barn:** a gambrel roof patched with tin and a tarp, boards with the red paint flaking
+    off, a boarded window, a hayloft, a double door with one leaf hanging open, hay bales, a
+    pitchfork and a stovepipe. The abandoned barn past the fence is the same barn left to rot:
+    bare boards, holes in the roof with the rafters showing, the door fallen in the dirt;
+  - **the warehouse:** a barrel roof of mismatched sheets, skylights gone green (one smashed), a
+    tarp held down with sandbags, a sagging gutter, concrete block walls streaked with rust, an old
+    search mark sprayed by the door, the roller door jammed half open, a boarded window, crates,
+    pallets and a drum;
+  - **the gas station:** a flat tar roof with a puddle and a rusted air conditioner, the sign with
+    letters fallen off ("GAS FOD") and a panel hanging, a garage bay rusted shut, a taped and half
+    boarded shop window, a failing lamp post, and the pumps on their island with a rusted ice
+    chest. The station across the road uses the same drawing.
+  - The warehouse and the station now have a stovepipe that smokes, like the barn.
+- **The small things are dirtier:** slime and a dent on the rain barrel, more holes, soot and
+  spilled ash on the fire barrel, a rag snagged in the spike pit, an empty can by the fire trap,
+  verdigris and a rag on the bells, and moss, a tin patch and a frayed rope on the Well.
+- **Colours:** everything shares one set of muted colours (in `art-houses.ts`), and the base no
+  longer needs any picture from the tileset for its buildings.
+- **Shadows:** everything that stands up (buildings, trees, fences, wrecks, the scarecrow) casts
+  a shadow from its foot. The sun crosses from east to west, so shadows lean left in the morning
+  and right in the evening, longest at dawn and dusk, and none at night. Clouds, rain, fog and
+  snow soften them. All shadows are laid down together, so where two overlap the ground doesn't
+  get darker twice. Flat things (pits and fire traps) cast none.
+- **Tests:** the type check, and the bot (the rules didn't change): 3 sites over 30 days, then 6
+  more at the Farmstead. One Farmstead game fell to an early horde on day 11, the same rare loss
+  seen before 15a; the other 8 lived to day 30.
+
 ### 14.8 Your people become a faction (step 16)
 
 The factions are groups with a leader, a name and a reputation. So are you.

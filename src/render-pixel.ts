@@ -8,6 +8,7 @@ import { siteKeyBuilding, siteKeyDebris } from './sim';
 import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, SmallId, canvasOf, clamp, lerp, seeded } from './art';
 import { Camera, TILE, View, Viewport, WORLD, viewport } from './view';
 import { personFrame, personSprites } from './people';
+import type { WeatherId } from './weather';
 
 const MARGIN = 12 * TILE; // scenery drawn around the walled map
 const A16 = 16; // one tileset tile
@@ -160,7 +161,7 @@ function buildWorld(s: GameState): World {
   const gas = { x: roadX + 80, y: -9 * TILE };
   let lamp: { x: number; y: number } | null = null;
   if (s.site !== 'gasstation') {
-    add(A.gas[2], gas.x, gas.y);
+    add(art.hqs.gasstation, gas.x, gas.y - 4);
     lamp = { x: gas.x + 96, y: gas.y + 19 };
   }
 
@@ -187,7 +188,7 @@ function buildWorld(s: GameState): World {
   const busy = (x: number, y: number) =>
     inMap(x, y, 40) ||
     (x > roadX - 20 && x < roadX + 80) ||
-    (x > gas.x - 30 && x < gas.x + 115 && y > gas.y - 20 && y < gas.y + 100) ||
+    (x > gas.x - 30 && x < gas.x + 115 && y > gas.y - 20 && y < gas.y + 128) ||
     (x > WORLD + 3 * TILE && x < WORLD + 8 * TILE && y < -2 * TILE) ||
     (x > WORLD + TILE && x < WORLD + 4 * TILE && y > 3 * TILE && y < 7 * TILE) ||
     (x > WORLD + 2 * TILE && x < WORLD + 6.5 * TILE && y > WORLD - 6 * TILE && y < WORLD - 1 * TILE);
@@ -220,10 +221,13 @@ function buildWorld(s: GameState): World {
 interface Walker { x: number; y: number; dir: 'down' | 'side' | 'up'; flip: boolean; anim: number; moving: number; alpha: number }
 const walkers = new Map<number, Walker>();
 
+/** Places with no walls round them: the people there stay in sight. */
+const OPEN_AIR: BuildingId[] = ['farm', 'training'];
+
 /** True when a survivor is inside a building with walls (they're indoors: hide them). */
 function indoors(s: GameState, v: Survivor): boolean {
   return s.buildings.some((b) => {
-    if (!b.built || b.type === 'farm') return false;
+    if (!b.built || OPEN_AIR.includes(b.type)) return false;
     const r = rectOf(b);
     return v.x > r.x + 0.06 && v.x < r.x + r.w - 0.06 && v.y > r.y + 0.1 && v.y < r.y + r.h - 0.02;
   });
@@ -464,6 +468,15 @@ function drawBuilding(b: Building, t: number): void {
       const bc = HOUSE_SPOTS.radio.beacon!;
       rect(p.x + bc.x, p.y + bc.y, 1, 1, '#ff3a26');
     }
+    const spark = HOUSE_SPOTS[b.type as HouseId]?.spark;
+    if (spark && b.workers.length && Math.sin(t * 2.3 + b.id) > 0.2) {
+      // Sparks off the grinder while someone works: a few bright flecks, new every frame or so
+      for (let i = 0; i < 4; i++) {
+        const k = (t * 3 + i * 0.27) % 1;
+        const a = i * 1.9 + Math.floor(t * 8) * 0.7;
+        rect(Math.round(p.x + spark.x + Math.cos(a) * k * 7), Math.round(p.y + spark.y - Math.abs(Math.sin(a)) * k * 6 + k * k * 6), 1, 1, k < 0.5 ? '#ffe08a' : '#e8802a');
+      }
+    }
     return;
   }
   // Under construction: the building rises from the ground inside its scaffolding.
@@ -486,6 +499,74 @@ function drawBuilding(b: Building, t: number): void {
   }
   rect(left, top, right - left + 2, 2, '#1e1812');
   rect(left, top, right - left + 2, 1, '#8a6a48');
+}
+
+// ---------- Shadows ----------
+
+interface Caster { im: Img; x: number; y: number; flip?: boolean }
+interface Sun { kx: number; ky: number; alpha: number }
+
+const SHADE: Record<WeatherId, number> = { clear: 1, heat: 1.1, rain: 0.35, storm: 0.2, fog: 0.15, snow: 0.45 };
+
+/**
+ * Where the sun throws shadows, or null at night. It crosses from east to west, so shadows lean
+ * left in the morning and right in the evening, longest at dawn and dusk. Clouds, rain and fog
+ * soften them.
+ */
+function sunOf(s: GameState): Sun | null {
+  const h = s.time % 24;
+  const day = clamp(Math.min(h - 5.5, 19.5 - h) / 2, 0, 1); // fades in after dawn, out at dusk
+  const alpha = 0.36 * day * (SHADE[s.weather?.kind] ?? 1);
+  if (alpha < 0.02) return null;
+  const p = clamp((h - 6) / 13, 0, 1);
+  return { kx: 0.25 + 0.75 * (2 * p - 1), ky: 0.45 + 0.25 * Math.abs(2 * p - 1), alpha };
+}
+
+/** A solid black copy of a picture's solid parts: the shape it casts. Faint pixels (baked shadows, stains) cast nothing. */
+const casts = new WeakMap<Img, HTMLCanvasElement>();
+function castOf(im: Img): HTMLCanvasElement {
+  let c = casts.get(im);
+  if (c) return c;
+  const [cv, x] = canvasOf(im.width, im.height);
+  x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, im.width, im.height);
+  for (let i = 0; i < d.data.length; i += 4) {
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = 0;
+    d.data[i + 3] = d.data[i + 3] > 160 ? 255 : 0;
+  }
+  x.putImageData(d, 0, 0);
+  casts.set(im, cv);
+  return cv;
+}
+
+const [shadeCanvas, shx] = canvasOf(1, 1);
+
+/**
+ * Lays each thing's shape flat on the ground from its foot, sheared away from the sun. They're
+ * all drawn solid on one layer first, then laid down at once, so where two shadows overlap the
+ * ground doesn't get darker twice.
+ */
+function castShadows(list: Caster[], sun: Sun): void {
+  if (shadeCanvas.width !== vp.DW || shadeCanvas.height !== vp.DH) {
+    shadeCanvas.width = vp.DW;
+    shadeCanvas.height = vp.DH;
+  }
+  shx.setTransform(1, 0, 0, 1, 0, 0);
+  shx.clearRect(0, 0, vp.DW, vp.DH);
+  shx.imageSmoothingEnabled = false;
+  for (const c of list) {
+    const w = c.im.width;
+    const h = c.im.height;
+    const lean = sun.kx * h;
+    const foot = c.y + h;
+    if (sx(Math.max(c.x + w, c.x + w + lean)) < 0 || sx(Math.min(c.x, c.x + lean)) > vp.DW || sy(foot) < 0 || sy(foot - sun.ky * h) > vp.DH) continue;
+    shx.setTransform(c.flip ? -S : S, 0, -sun.kx * S, sun.ky * S, vp.ox + (c.x + lean + (c.flip ? w : 0)) * S, vp.oy + (foot - sun.ky * h) * S);
+    shx.drawImage(castOf(c.im), 0, 0);
+  }
+  shx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = sun.alpha;
+  ctx.drawImage(shadeCanvas, 0, 0);
+  ctx.globalAlpha = 1;
 }
 
 // ---------- Light and weather ----------
@@ -554,11 +635,13 @@ function drawLighting(s: GameState, t: number): number {
         spots.glows.forEach((gl, i) => glow(p.x + gl.x, p.y + gl.y, gl.r * flick, i === 0 ? '255,196,110' : '255,170,90', (i === 0 ? 0.85 : 0.5) * dark));
         if (spots.lamp) glow(p.x + spots.lamp.x, p.y + spots.lamp.y + 10, 60, '255,226,160', 0.8 * dark);
       } else if (bd.built && bd.type !== 'farm' && bd.type in HOUSE_SPOTS) {
-        const lit = bd.workers.length > 0 || bd.type === 'shelter';
+        const lit = bd.workers.length > 0 || bd.type === 'shelter' || bd.type === 'commons';
         const p = spritePos(bd.type, bd.x, bd.y);
-        const door = HOUSE_SPOTS[bd.type as HouseId].door;
-        if (lit) glow(p.x + door.x, p.y + door.y, 26 * flick, '255,196,110', 0.65 * dark);
-        if (bd.type === 'kitchen' && bd.workers.length) glow(fx + 16, fy + 30, 34 * flick, '255,140,60', 0.5 * dark);
+        const spots = HOUSE_SPOTS[bd.type as HouseId];
+        if (lit) glow(p.x + spots.door.x, p.y + spots.door.y, 26 * flick, '255,196,110', 0.65 * dark);
+        // String lights, a lookout's lantern
+        if (lit) for (const l of spots.lamps ?? []) glow(p.x + l.x, p.y + l.y + 1, 10 * flick, '255,214,140', 0.7 * dark);
+        if (spots.fire && bd.workers.length) glow(p.x + spots.fire.x, p.y + spots.fire.y, 34 * flick, '255,140,60', 0.5 * dark);
         if (bd.type === 'radio' && bd.workers.length && Math.sin(t * 4) > 0.3) {
           const bc = HOUSE_SPOTS.radio.beacon!;
           glow(p.x + bc.x, p.y + bc.y, 12, '255,50,30', 0.9 * dark);
@@ -695,8 +778,7 @@ function drawMarks(s: GameState, view: View): void {
 function spritePosTop(b: Building): number {
   if (b.type === 'farm') return b.y * TILE;
   const p = spritePosOf(b);
-  // Small houses have empty space above the roof unless they have a chimney or mast
-  return b.type === 'hq' || b.type === 'kitchen' || b.type === 'radio' || b.type === 'tower' || b.type in art.smalls ? p.y : p.y + 11;
+  return p.y + roofOf(houseOf(b.type)!); // the top of what's drawn: a roof, a mast, a stovepipe
 }
 
 // ---------- The frame ----------
@@ -737,6 +819,26 @@ export function drawPixel(
       const r = rectOf(b);
       rect(r.x * TILE + 1, (r.y + r.h) * TILE - 2, r.w * TILE - 2, 3, 'rgba(0,0,0,0.3)');
     }
+  }
+
+  // Shadows cast by the sun, under everything that stands up
+  const sun = sunOf(s);
+  if (sun) {
+    const casters: Caster[] = w.props.map((p) => ({ im: p.im, x: p.x, y: p.y, flip: p.flip }));
+    for (const b of s.buildings) {
+      if (!b.built || b.type === 'pit' || b.type === 'firetrap') continue;
+      if (b.type === 'farm') casters.push({ im: art.A.scarecrow[0], x: b.x * TILE + 3, y: b.y * TILE + 2 });
+      else {
+        const p = spritePosOf(b);
+        casters.push({ im: houseOf(b.type)!, x: p.x, y: p.y });
+      }
+    }
+    for (const deb of s.debris) {
+      if (!deb.tree) continue;
+      const im = art.trees[(deb.x * 5 + deb.y * 3) % art.trees.length];
+      casters.push({ im, x: deb.x * TILE, y: deb.y * TILE + TILE - im.height + 2, flip: (deb.x + deb.y) % 2 === 0 });
+    }
+    castShadows(casters, sun);
   }
 
   // Everything that stands up, drawn back to front

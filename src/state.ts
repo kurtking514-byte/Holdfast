@@ -2,7 +2,7 @@
 
 import type { Stranger } from './strangers';
 import {
-  BUILDINGS, BuildingId, CHOP_HOURS, CLEAR_HOURS, Cost, MAP_SIZE, ResourceId, SITES, SiteDef, SiteId, SkillId, START_HOUR,
+  BUILDINGS, BuildingId, CHOP_HOURS, CLEAR_HOURS, Cost, MAP_SIZE, OLD_MAP_SIZE, ResourceId, SITES, SiteDef, SiteId, SkillId, START_HOUR,
 } from './data';
 import { Look, randomLook } from './people';
 import { ZoneRecord, newRecord, zonesFor } from './city';
@@ -111,6 +111,7 @@ export interface GameState {
   bedWarned: boolean;
   site: SiteId; // where this game started
   ground: string; // one letter per tile, row by row: 'd' soil (dirt), 'c' concrete
+  size?: number; // tiles per side of the base (missing: OLD_MAP_SIZE, a save from before step 15a)
   seed: number; // makes this game's zone maps
   city: Record<string, ZoneRecord>;
   trip: Trip | null;
@@ -246,6 +247,7 @@ export function newGame(siteId: SiteId = 'farmstead'): GameState {
     bedWarned: false,
     site: siteId,
     ground: '',
+    size: MAP_SIZE,
     seed: Math.floor(Math.random() * 2 ** 31),
     city: {},
     trip: null,
@@ -433,6 +435,8 @@ export function loadGame(): GameState | null {
     const game = s.version === 1 ? upgradeFrom1(s) : s.version === 2 ? (s as GameState) : null;
     // Saves from before starting sites existed began at the farmstead, on soil.
     if (game && !game.site) game.site = 'farmstead';
+    // Saves from before the bigger base and bigger buildings (step 15a)
+    if (game && (game.size ?? OLD_MAP_SIZE) !== MAP_SIZE) growBase(game);
     if (game && game.ground?.length !== MAP_SIZE * MAP_SIZE) game.ground = 'd'.repeat(MAP_SIZE * MAP_SIZE);
     if (game) {
       // Saves from before the city map existed
@@ -504,7 +508,7 @@ function upgradeFrom1(old: Omit<GameState, 'version'>): GameState | null {
   const h = hq(s);
   const grown = { x: h.x, y: h.y, w: SITES.farmstead.hq.w, h: SITES.farmstead.hq.h };
   const inGrown = (x: number, y: number) => x >= grown.x && x < grown.x + grown.w && y >= grown.y && y < grown.y + grown.h;
-  if (grown.x + grown.w > MAP_SIZE - 1 || grown.y + grown.h > MAP_SIZE - 1) return null;
+  if (grown.x + grown.w > OLD_MAP_SIZE - 1 || grown.y + grown.h > OLD_MAP_SIZE - 1) return null;
   for (const b of s.buildings) {
     if (b === h) continue;
     const r = rectOf(b);
@@ -514,6 +518,80 @@ function upgradeFrom1(old: Omit<GameState, 'version'>): GameState | null {
   h.w = grown.w;
   h.h = grown.h;
   return s;
+}
+
+/**
+ * Moves a save from the smaller base (step 15a) onto the bigger one: the fence moves out and
+ * everything inside moves with it, so the old base sits in the middle with new room all
+ * round. Buildings are bigger now, so each one grows where it stands if it can (rubble and
+ * trees under it are cleared away). One that can't is moved to the nearest free spot.
+ */
+export function growBase(s: GameState): void {
+  const from = s.size ?? OLD_MAP_SIZE;
+  const o = Math.floor((MAP_SIZE - from) / 2);
+  // The ring of fence stays the ring: its tiles go to the new ring, everything else moves in by o
+  const ring = (v: number) => (v <= 0 ? 0 : v >= from - 1 ? MAP_SIZE - 1 : v + o);
+  // The ground: the old tiles in the middle, and the new band round them like the nearest old tile
+  const old = s.ground?.length === from * from ? s.ground : null;
+  let g = '';
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      const ox = Math.min(from - 2, Math.max(1, x - o));
+      const oy = Math.min(from - 2, Math.max(1, y - o));
+      g += old ? old[oy * from + ox] : 'd';
+    }
+  }
+  s.ground = g;
+  for (const b of s.buildings) {
+    b.x += o;
+    b.y += o;
+  }
+  for (const d of s.debris) {
+    d.x += o;
+    d.y += o;
+  }
+  for (const v of s.survivors) {
+    v.x += o;
+    v.y += o;
+    v.tx += o;
+    v.ty += o;
+  }
+  for (const gp of s.gaps ?? []) {
+    gp.x = ring(gp.x);
+    gp.y = ring(gp.y);
+  }
+  s.size = MAP_SIZE;
+
+  // Now let each building take its new size: first the ones that stay the same (the HQ,
+  // farms, small things), then the grown ones, oldest first
+  const placed: Rect[] = [];
+  const grew = (b: Building) => b.type !== 'hq' && b.type !== 'farm' && rectOf(b).w * rectOf(b).h > 1;
+  const free = (r: Rect) =>
+    r.x >= 1 && r.y >= 1 && r.x + r.w <= MAP_SIZE - 1 && r.y + r.h <= MAP_SIZE - 1 &&
+    !placed.some((p) => r.x < p.x + p.w && p.x < r.x + r.w && r.y < p.y + p.h && p.y < r.y + r.h);
+  const order = [...s.buildings].sort((a, b) => Number(grew(a)) - Number(grew(b)) || (a.type === 'hq' ? -1 : b.type === 'hq' ? 1 : a.id - b.id));
+  for (const b of order) {
+    const { w, h } = rectOf(b);
+    const was = { x: b.x, y: b.y };
+    // Grow from where it stood, in whichever direction has room; else the nearest free spot
+    let best: { x: number; y: number; d: number } | null = null;
+    for (let y = 1; y < MAP_SIZE - 1; y++) {
+      for (let x = 1; x < MAP_SIZE - 1; x++) {
+        const covers = x <= was.x && was.x < x + w && y <= was.y && was.y < y + h;
+        // Growing right and down from where it stood is best, then any other way, then moving
+        const d = covers ? (was.x - x + was.y - y) * 0.1 : Math.hypot(x - was.x, y - was.y) + 1;
+        if (best && d >= best.d) continue;
+        if (free({ x, y, w, h })) best = { x, y, d };
+      }
+    }
+    if (best && b.type !== 'hq') {
+      b.x = best.x;
+      b.y = best.y;
+    }
+    const r = rectOf(b);
+    placed.push(r);
+    s.debris = s.debris.filter((d) => !(d.x >= r.x && d.x < r.x + r.w && d.y >= r.y && d.y < r.y + r.h));
+  }
 }
 
 /** Gives every zone on this game's map a record, if it doesn't have one yet. */

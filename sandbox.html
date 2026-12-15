@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#120f0c" />
+    <title>Holdfast: sandbox</title>
+    <script>
+      // The sandbox never saves anything: block every write to storage before the game's code loads,
+      // so your save (holdfast-save-v1) can only ever be read here.
+      Storage.prototype.setItem = function () {};
+      Storage.prototype.removeItem = function () {};
+      Storage.prototype.clear = function () {};
+    </script>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #120f0c; overscroll-behavior: none; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; cursor: grab; }
+      #hud {
+        position: fixed; left: 10px; top: calc(env(safe-area-inset-top) + 10px); max-width: min(420px, calc(100vw - 110px));
+        display: flex; flex-direction: column; gap: 6px;
+        font: 600 12px/1.3 system-ui, sans-serif; color: #efe6d2;
+      }
+      .panel { background: rgba(18,15,12,0.86); padding: 6px 8px; border-radius: 8px; border: 1px solid #3d342a; }
+      #title b { font-size: 15px; letter-spacing: 1px; color: #e9a948; }
+      #title small, .note { display: block; font-weight: 400; opacity: 0.75; }
+      .row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+      .label { width: 54px; opacity: 0.7; font-weight: 400; }
+      button {
+        min-height: 28px; padding: 0 8px; border-radius: 6px;
+        border: 1px solid #4a3f33; background: rgba(30,25,20,0.92); color: #efe6d2;
+        font: 600 12px system-ui, sans-serif; cursor: pointer;
+      }
+      button.on { background: #e9a948; color: #1a140d; border-color: #f2c272; }
+      button:disabled { opacity: 0.35; cursor: default; }
+      input[type=range] { flex: 1; min-width: 120px; accent-color: #e9a948; }
+      #clock { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+      #check summary { cursor: pointer; }
+      #check ul { margin: 4px 0 0; padding-left: 18px; font-weight: 400; }
+      #check li { margin: 2px 0; }
+      #hide { position: fixed; right: 10px; top: calc(env(safe-area-inset-top) + 10px); }
+      body.min #hud > :not(#title) { display: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="hud">
+      <div id="title" class="panel"><b>HOLDFAST</b> · sandbox<small>Nothing here is ever saved. Drag to move, scroll to zoom.</small></div>
+      <div class="panel">
+        <div class="row"><span class="label">Base</span>
+          <button data-base="test" class="on">Test base</button>
+          <button data-base="save">My save (read-only)</button>
+        </div>
+        <span class="note" id="savenote"></span>
+        <div class="row"><span class="label">Site</span>
+          <button data-site="farmstead" class="on">Farmstead</button>
+          <button data-site="warehouse">Warehouse</button>
+          <button data-site="gasstation">Gas Station</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="row"><span class="label">Time</span>
+          <input id="time" type="range" min="0" max="24" step="0.1" value="16" />
+          <span id="clock"></span>
+        </div>
+        <div class="row" style="margin-top:4px"><span class="label"></span>
+          <button data-time="6.2">Dawn</button>
+          <button data-time="9">Morning</button>
+          <button data-time="12.5">Noon</button>
+          <button data-time="16">Afternoon</button>
+          <button data-time="18.8">Dusk</button>
+          <button data-time="23">Night</button>
+          <button id="run">▶ Run clock</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="row"><span class="label">Weather</span>
+          <button data-weather="clear" class="on">Clear</button>
+          <button data-weather="heat">Heat</button>
+          <button data-weather="rain">Rain</button>
+          <button data-weather="storm">Storm</button>
+          <button data-weather="fog">Fog</button>
+          <button data-weather="snow">Snow</button>
+        </div>
+        <div class="row" style="margin-top:4px"><span class="label">People</span>
+          <button id="work" class="on">At work</button>
+          <span class="note">lights, sparks, smoke, fires</span>
+        </div>
+        <div class="row" style="margin-top:4px"><span class="label">Zoom</span>
+          <button data-zoom="-1">−</button>
+          <button data-zoom="1">＋</button>
+          <button id="centre">Centre</button>
+        </div>
+      </div>
+      <details id="check" class="panel"><summary>What to look at (step 15)</summary>
+        <ul>
+          <li>Do the shadows feel too dark or too light? Try Morning, Afternoon and Rain.</li>
+          <li>At Night, do the barn's glows sit on the hayloft and the open door?</li>
+          <li>Does the "GAS FOD" sign read as broken, not as a typo?</li>
+          <li>Are the 2×2 buildings tall enough? Does the white Clinic stand out too much?</li>
+          <li>My save: how does your base look after moving to the bigger base?</li>
+        </ul>
+      </details>
+    </div>
+    <button id="hide">Hide panel</button>
+    <script type="module" src="/src/sandbox/main.ts"></script>
+  </body>
+</html>

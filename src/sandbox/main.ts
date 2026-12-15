@@ -1,0 +1,173 @@
+// The sandbox (sandbox.html): a page for looking at the base without playing. Pick a site, the
+// time of day and the weather, and drag round a made-up base with every building on it, or
+// round a copy of your own save moved over to the current base. Nothing here runs the game's
+// rules and nothing is ever saved: sandbox.html blocks every write to storage before this loads.
+
+import { Art, loadArt } from '../art';
+import { BUILDINGS, BuildingId, MAP_SIZE, SiteId } from '../data';
+import { GameState, loadGame, newGame, rectOf } from '../state';
+import { drawPixel } from '../render-pixel';
+import { Camera, TILE, View, WORLD } from '../view';
+import type { WeatherId } from '../weather';
+
+const canvas = document.getElementById('c') as HTMLCanvasElement;
+const ctx = canvas.getContext('2d')!;
+const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+const all = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)];
+
+let art: Art | null = null;
+let base: 'test' | 'save' = 'test';
+let site: SiteId = 'farmstead';
+let time = 16;
+let weather: WeatherId = 'clear';
+let working = true;
+let running = false;
+let state: GameState;
+const cam: Camera = { x: WORLD / 2, y: WORLD / 2, zoom: 2 };
+const view: View = { selectedBuilding: null, selectedDebris: null, ghost: null };
+
+/** Every building the base can have, placed round the main building as close as they fit. */
+const TEST_BUILDINGS: BuildingId[] = [
+  'shelter', 'kitchen', 'workshop', 'clinic', 'commons', 'armory', 'woodshed', 'tower', 'radio', 'training', 'gunsmith',
+  'farm', 'barrel', 'firebarrel', 'well', 'bells', 'pit', 'firetrap', 'barrel', 'shelter',
+];
+
+function testBase(where: SiteId): GameState {
+  const s = newGame(where);
+  s.tutorial = -1;
+  s.res.wood = 50; // so the fire barrel burns at night
+  const hq = rectOf(s.buildings.find((b) => b.type === 'hq')!);
+  const cx = hq.x + hq.w / 2;
+  const cy = hq.y + hq.h / 2;
+  const taken = (x: number, y: number, w: number, h: number) =>
+    x < 2 || y < 2 || x + w > MAP_SIZE - 2 || y + h > MAP_SIZE - 2 ||
+    s.buildings.some((b) => {
+      const r = rectOf(b);
+      return x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y;
+    }) ||
+    s.debris.some((d) => d.x >= x && d.x < x + w && d.y >= y && d.y < y + h);
+  let id = 1000;
+  for (const type of TEST_BUILDINGS) {
+    const d = BUILDINGS[type];
+    let best: { x: number; y: number; score: number } | null = null;
+    for (let y = 2; y < MAP_SIZE - 2; y++) {
+      for (let x = 2; x < MAP_SIZE - 2; x++) {
+        if (taken(x - 1, y - 1, d.w + 2, d.h + 2)) continue; // a path all round each one
+        const score = Math.hypot(x + d.w / 2 - cx, y + d.h / 2 - cy);
+        if (!best || score < best.score) best = { x, y, score };
+      }
+    }
+    if (best) s.buildings.push({ id: id++, type, x: best.x, y: best.y, built: true, progress: 0, workers: [] });
+  }
+  return s;
+}
+
+function rebuild(): void {
+  const saved = base === 'save' ? loadGame() : null;
+  if (base === 'save' && !saved) {
+    base = 'test';
+    $('#savenote').textContent = 'No save found in this browser. (Saves live in the browser you play in.)';
+  }
+  state = saved ?? testBase(site);
+  if (saved) {
+    site = saved.site;
+    $('#savenote').textContent = `Your save: day ${Math.floor(saved.time / 24) + 1}, ${saved.survivors.length} people. Only read, never changed.`;
+  }
+  centre();
+  sync();
+}
+
+function centre(): void {
+  const hq = state.buildings.find((b) => b.type === 'hq');
+  const r = hq ? rectOf(hq) : { x: MAP_SIZE / 2, y: MAP_SIZE / 2, w: 0, h: 0 };
+  cam.x = (r.x + r.w / 2) * TILE;
+  cam.y = (r.y + r.h / 2) * TILE;
+}
+
+/** Puts the chosen time, weather and workers onto the state, and lights up the buttons. */
+function sync(): void {
+  state.time = Math.floor(state.time / 24) * 24 + time;
+  state.weather = { ...state.weather, kind: weather };
+  const ids = state.survivors.map((v) => v.id);
+  state.buildings.forEach((b, i) => {
+    if (b.type === 'hq' || !b.built) return;
+    if (base === 'test') b.workers = working && ids.length ? [ids[i % ids.length]] : [];
+  });
+  for (const b of all('[data-base]')) b.classList.toggle('on', b.dataset.base === base);
+  for (const b of all('[data-site]')) {
+    b.classList.toggle('on', b.dataset.site === site);
+    b.disabled = base === 'save';
+  }
+  for (const b of all('[data-weather]')) b.classList.toggle('on', b.dataset.weather === weather);
+  for (const b of all('[data-time]')) b.classList.toggle('on', Math.abs(Number(b.dataset.time) - time) < 0.05);
+  $<HTMLButtonElement>('#work').classList.toggle('on', working);
+  $<HTMLButtonElement>('#work').disabled = base === 'save';
+  $<HTMLButtonElement>('#run').classList.toggle('on', running);
+  $<HTMLInputElement>('#time').value = String(time);
+  const h = Math.floor(time);
+  $('#clock').textContent = `${String(h).padStart(2, '0')}:${String(Math.floor((time - h) * 60)).padStart(2, '0')}`;
+}
+
+// ---------- Controls ----------
+
+for (const b of all('[data-base]')) b.onclick = () => { base = b.dataset.base as 'test' | 'save'; $('#savenote').textContent = ''; rebuild(); };
+for (const b of all('[data-site]')) b.onclick = () => { site = b.dataset.site as SiteId; rebuild(); };
+for (const b of all('[data-time]')) b.onclick = () => { time = Number(b.dataset.time); running = false; sync(); };
+for (const b of all('[data-weather]')) b.onclick = () => { weather = b.dataset.weather as WeatherId; sync(); };
+for (const b of all('[data-zoom]')) b.onclick = () => { cam.zoom = Math.min(5, Math.max(1, cam.zoom + Number(b.dataset.zoom))); };
+$<HTMLInputElement>('#time').oninput = (e) => { time = Number((e.target as HTMLInputElement).value); running = false; sync(); };
+$<HTMLButtonElement>('#run').onclick = () => { running = !running; sync(); };
+$<HTMLButtonElement>('#work').onclick = () => { working = !working; sync(); };
+$<HTMLButtonElement>('#centre').onclick = () => centre();
+$<HTMLButtonElement>('#hide').onclick = () => {
+  document.body.classList.toggle('min');
+  $('#hide').textContent = document.body.classList.contains('min') ? 'Show panel' : 'Hide panel';
+};
+
+// Drag to move round, scroll to zoom
+let drag: { x: number; y: number } | null = null;
+canvas.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; };
+canvas.onpointermove = (e) => {
+  if (!drag) return;
+  const k = Math.max(1, Math.round(cam.zoom * devicePixelRatio)) / devicePixelRatio; // CSS pixels per world pixel
+  cam.x -= (e.clientX - drag.x) / k;
+  cam.y -= (e.clientY - drag.y) / k;
+  drag = { x: e.clientX, y: e.clientY };
+};
+canvas.onpointerup = () => { drag = null; canvas.style.cursor = 'grab'; };
+canvas.onwheel = (e) => {
+  e.preventDefault();
+  cam.zoom = Math.min(5, Math.max(1, cam.zoom + (e.deltaY < 0 ? 0.5 : -0.5)));
+};
+
+// ---------- The frame ----------
+
+let last = performance.now();
+function frame(now: number): void {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (running) {
+    time = (time + dt * 0.5) % 24; // an hour every two seconds
+    sync();
+  }
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const dw = Math.round(W * devicePixelRatio);
+  const dh = Math.round(H * devicePixelRatio);
+  if (canvas.width !== dw || canvas.height !== dh) {
+    canvas.width = dw;
+    canvas.height = dh;
+  }
+  if (art) drawPixel(ctx, W, H, state, cam, view, art, dt);
+  requestAnimationFrame(frame);
+}
+
+(async () => {
+  art = await loadArt();
+  if (!art) {
+    $('#title small').textContent = 'The pixel art is not set up on this computer, so there is nothing to show.';
+    return;
+  }
+  rebuild();
+  requestAnimationFrame(frame);
+})();
