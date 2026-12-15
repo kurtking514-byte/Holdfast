@@ -1211,8 +1211,8 @@ We build in small slices so there's always something you can play and test.
      Mercy Ward patient who hears the Hum and hasn't turned, a Grid engineer who fears the
      plant. Keep them, hand them back, or send them on (section 14.6, "How step 14 was built").*
    - **Next:** 14b, reputation that spreads.
-15. **A base that looks like yours:** each start looks different, built from what you found,
-    buildings that show their job and their history (14.7). Talk it through first.
+15. **A base that looks like yours:** bigger buildings with their own looks, a grittier
+    style, a fence for each site, worn ground, and a base that shows its history (14.7).
 16. **Your people become a faction:** you make your leader at the start, pick the next one if
     they die, and name your group; the factions treat you as a rival (14.8).
 17. **A bigger map, found as you go:** twice the size with the north past the river, fog of war,
@@ -1245,7 +1245,6 @@ We build in small slices so there's always something you can play and test.
 - How long is one full game: a few hours, or many days of short sessions?
 - What is North Light really? (A real safe zone, a trap, or tied to the Hum.)
 - After an ending, does the game stop, or can you keep playing in the same town?
-- What should the base look like (14.7)? To talk through before step 15.
 - How much of the map and the factions is shuffled each game (14.9, 14.12)?
 - Final name.
 
@@ -2440,45 +2439,105 @@ know traded to a rival.
 
 ### 14.7 A base that looks like yours (step 15)
 
-Right now a base is fences and plain houses. It works, but it could be anyone's. The base is
-where the player spends most of the game, so it should look like **where you started, who you
-are and what you've been through.** Nothing here changes the rules: it's how the base looks and
-feels, in the same gritty pixel art as the rest of the game.
+Right now a base is fences and plain houses. It works, but it could be anyone's, and it isn't
+gritty enough. The base is where the player spends most of the game, so it should look like
+**where you started, who you are and what you've been through.**
 
-**Talk this through before building.** These are ideas to pick from, not a finished plan. The
-best way in is to look at the base together first and say what feels most generic.
+**What's wrong now** (found in the drawing code):
+- **Eleven buildings are the same little house.** The Shelter, Kitchen, Workshop, Armory, Radio,
+  Clinic, Common Room, Training Hall, Watchtower, Gunsmith and Woodshed are all one 32-pixel
+  house put together from the tileset's pieces, with only the wall colour changed.
+- **Everything is one tile.** Every building sits on a single 32 by 32 square, so there's no
+  room for detail.
+- **One fence for everyone:** the same picket fence all the way round, at every site.
+- **The plan's looks never got drawn:** the Watchtower should be a platform on stilts, the
+  Training Hall a yard with a target (section 2, "More buildings"). Both are the little house.
+- **Too clean:** bright, even colours and tidy edges. The things drawn in our own code (the
+  Well, barrels, fire pit, fire traps, bells) already look better than the tileset houses.
 
-- **Each start looks different from the first minute,** built round its main building:
-  - the **Farmstead:** the barn, a windmill, a hand pump, hay bales, a split-rail fence, fields;
-  - the **Warehouse:** loading docks, shipping containers, a forklift, pallets, chain-link and
-    concrete;
-  - the **Gas Station:** the pumps under the canopy, the shop, a car wash, wrecks pushed into a
-    wall.
-- **Built from what you found.** Walls and buildings are patched together from real junk: car
-  doors, pallets, road signs, tyres, corrugated sheets, a bus dragged across a gap. No two pieces
-  of fence look the same, and a wall of Sawmill timber looks different from one of scrap.
-- **Every building looks like its job:** smoke from the Kitchen chimney, crops that grow, ripen
-  and go brown in winter, sparks at the Workshop, a red cross on the Clinic, crates by the
-  Armory, washing on a line by the Shelter.
-- **Buildings grow up.** A first Shelter is tarps and mattresses on pallets; later it's a real
-  bunkhouse. Walls go from wood to scrap to concrete (section 2), and the look follows.
-- **The base shows its history:**
-  - scorch marks after a fire, and patched holes where the fence broke;
-  - graves outside the wall for the fallen (the memorial, 14.16);
-  - a tally of nights survived scratched on the gate;
-  - things brought home: the Choir runaway's bell over the gate (14.6), a Tollmen road sign, a
-    trophy from the Pit (14.10).
-- **Your banner** (14.8): your group's name and colour on a flag over the gate, painted on the
-  walls and on your people's armbands.
-- **It feels lived in:** people sit round the fire at night, someone sweeps, the lookout paces
-  the tower, a dog sleeps by the gate (14.16). Small things they do when they have no job.
-- **Time and weather change it:** lit windows at night, snow on the roofs, mud in spring.
+**Decided:** all of it gets redone, the buildings get **bigger**, and everything gets
+**grittier**.
 
-**Questions to answer first:**
-- What feels most generic now: the buildings, the fence, the ground, or the empty space between?
-- Bigger buildings with more detail, or the same size with more going on around them?
-- All looks (the same rules, better pictures), or should some of it count, like decorations
-  that lift morale (14.16)?
+**How gritty looks** (rules for every new drawing):
+- **Muted, dirty colours:** greys, browns, rust and washed-out greens. Bright colour only where
+  it means something: fire, a red cross, a warning light, blood.
+- **Grime from the ground up:** dirt and damp darken the bottom of every wall, rust streaks run
+  down from every nail and bolt, water stains spread under roofs.
+- **Nothing matches:** walls patched from different planks and sheets, a door from another
+  building, a window boarded with a road sign.
+- **Broken and mended:** sagging roofs held up with a post, tarps tied over holes, cracked
+  windows taped, wire holding things together.
+- **Hard outlines and strong shadows,** so it still reads clearly on a small phone screen.
+- **Junk round every building:** crates, buckets, tyres, a broken chair, cans, sacks.
+
+**Bigger buildings.** The rules don't change, only the size and the look. Bigger buildings
+touch more neighbours, so where you put them matters more (section 2):
+
+| Building | Size (tiles) | Its own look |
+|---|---|---|
+| **Shelter** | 2 by 2 | A bunkhouse patched from pallets and sheets, tarps over the holes, washing on a line |
+| **Kitchen** | 2 by 2 | An open-sided cook shack: a smoking stovepipe, pots on a fire, a table and stools outside |
+| **Workshop** | 2 by 2 | An open shed: workbench, vice, sawhorses, scrap piles, sparks while someone works |
+| **Clinic** | 2 by 2 | A stained white army tent with a red cross, a cot and a bloody basin outside |
+| **Common Room** | 3 by 2 | A long hall with string lights, a bench and a fire barrel by the door |
+| **Training Hall** | 2 by 2 | A fenced yard: a target painted on boards, a punching bag on a frame, a weight bench |
+| **Armory** | 2 by 1 | A rusted shipping container behind sandbags, ammo crates, a padlocked door |
+| **Gunsmith** | 2 by 1 | A tin awning over a bench and a rack of long guns |
+| **Woodshed** | 2 by 1 | An open lean-to stacked with logs, a chopping block and an axe |
+| **Radio** | 1 by 1, tall | A tiny shack with a tall wire mast, guy wires and a blinking light |
+| **Watchtower** | 1 by 1, tall | A platform on stilts with a ladder, a sheet-metal shield and a lantern |
+
+- Small things (barrels, the Well, fire pits, traps, bells) stay one tile, made a little
+  dirtier.
+- **The base grows a little** to make room (about 22 to 24 tiles a side instead of 20, to tune).
+- **Old saves:** the fence moves out with the bigger base, and any building that no longer fits
+  where it was is moved to the nearest free spot.
+
+**The main buildings** (the barn, the warehouse, the gas station) keep their shapes and get the
+same grit: grime, rust, boarded windows, patched roofs, junk round them.
+
+**Each site gets its own fence:**
+- **Farmstead:** split rails and barbed wire, with old farm gates;
+- **Warehouse:** chain-link with razor wire, and concrete blocks;
+- **Gas Station:** wrecked cars pushed end to end, with sheet metal between them.
+- **Patches show:** every gap mended after an attack shows what filled it (a car door, a
+  pallet, a road sign, a mattress), so no two stretches of fence look the same.
+- **Wall levels** (wood, scrap, concrete; section 2) change the look as they come.
+
+**The ground:**
+- paths worn into the dirt where people walk most, between beds, jobs and the gate;
+- mud after rain, frozen ruts in winter, oil stains on concrete, weeds through the cracks;
+- litter and junk that builds up, and gets cleared when someone tidies;
+- old blood and drag marks where fights happened, fading over days.
+
+**Buildings age.** Nothing new: just built, a building looks rough and bare. Over the days it
+stands, it gets lived in: a patch here, a shelf there, junk outside, a name painted on the door.
+
+**The base shows its history:**
+- scorch marks after a fire, and patched holes where the fence broke;
+- graves outside the wall for the fallen (the memorial, 14.16);
+- a tally of nights survived scratched on the gate;
+- things brought home: the Choir runaway's bell over the gate (14.6), a Tollmen road sign, a
+  trophy from the Pit (14.10).
+
+**It feels lived in:** people sit round the fire at night, someone sweeps, the lookout paces the
+tower, a dog sleeps by the gate (14.16). Small things they do when they have no job. Lit windows
+at night, snow on the roofs, mud in spring.
+
+**Later steps add to it:** your banner and colour over the gate (14.8), and signs of your Creed
+(14.14).
+
+**All drawn in our own code,** like the Well already is, not cut from the tileset. It's ours,
+it's in the repository, and it works on every computer, not only where the tileset is set up.
+
+**Build in parts:**
+- **15a:** bigger buildings and a bigger base, with old saves moved safely; each building gets
+  its own look.
+- **15b:** the grit pass: the main buildings, the small things, colours and shadows.
+- **15c:** a fence for each site, with patches that show and wall levels.
+- **15d:** the ground, buildings that age, history, and people doing small things.
+- **Checking:** the type check and the bot for the rules and the bigger base, then up to two
+  screenshots. The rest is for you to look at in the game.
 
 ### 14.8 Your people become a faction (step 16)
 
