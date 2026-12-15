@@ -1212,11 +1212,13 @@ We build in small slices so there's always something you can play and test.
      plant. Keep them, hand them back, or send them on (section 14.6, "How step 14 was built").*
    - **Next:** 14b, reputation that spreads.
 15. **A base that looks like yours:** bigger buildings with their own looks, a grittier
-    style, a fence for each site, worn ground, and a base that shows its history (14.7).
+    style, a fence for each site, worn ground, a base that shows its history, people with
+    routines, animals and crows, and talk that reacts to the world, with jokes and secrets (14.7).
 16. **Your people become a faction:** you make your leader at the start, pick the next one if
     they die, and name your group; the factions treat you as a rival (14.8).
 17. **A bigger map, found as you go:** twice the size with the north past the river, fog of war,
-    drag and pinch, places worth finding, and factions that started before you (14.9).
+    drag and pinch, places worth finding, factions that started before you, and life on the
+    map: patrols, hordes you can watch, smoke, lights and birds (14.9).
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -2520,9 +2522,70 @@ stands, it gets lived in: a patch here, a shelf there, junk outside, a name pain
 - things brought home: the Choir runaway's bell over the gate (14.6), a Tollmen road sign, a
   trophy from the Pit (14.10).
 
-**It feels lived in:** people sit round the fire at night, someone sweeps, the lookout paces the
-tower, a dog sleeps by the gate (14.16). Small things they do when they have no job. Lit windows
-at night, snow on the roofs, mud in spring.
+**Life at the base.** Most of the life comes from things moving that you didn't tell to move.
+
+- **Everyone has a routine,** not just the workers: up at dawn, a meal together at the Kitchen,
+  work, and the fire at dusk. Night owls stay up late, and the lookout paces the tower.
+- **Small habits when they have no job:** someone smokes by the fence, reads, cleans a gun,
+  sweeps, whittles; two people play cards; a dog sleeps by the gate (14.16).
+- **Moments that happen on their own:**
+  - a **funeral** when someone dies, with people standing at the grave;
+  - a birthday, a fist fight between two who don't get along, someone crying alone after a bad
+    trip;
+  - the squad coming home through the gate, and people walking over to meet them.
+- **Animals:** chickens and a goat at the Farmstead, rats round the food store, a stray cat that
+  hangs about. **Crows** sit on the fence and all fly up at once when Hollows come near: pretty,
+  and a warning.
+- **Weather you can see:** washing and tarps flapping in the wind, puddles after rain, leaves
+  blowing in autumn, breath steaming in winter, snow piling against the fence, lit windows at
+  night.
+- **The world past the fence:** a Hollow shambling along the road in the distance, smoke on the
+  horizon from a faction's fire, a far gunshot or car alarm that makes your people stop and look.
+  Only what's really there: the Hollow on the road is a real one, and the smoke is a real fire.
+
+**Talk.** People say short lines in little speech bubbles, now and then, and the best ones go
+into the Journal. Every line is our own writing.
+
+- **They react to the world,** to what's really going on at that moment, for the base and for
+  the city:
+
+| What's happening | Someone might say |
+|---|---|
+| Someone died yesterday | "I keep setting a plate for {name}." |
+| Food is short | "I dreamed about bread. Just bread. Plain." |
+| A moonless night (14.5) | "No moon tonight. Keep your voice down." |
+| Someone here hears the Hum | "{name} hasn't slept in three days. Just sits there, listening." |
+| A horde is coming | "The birds left the trees an hour ago. All of them." |
+| The plant is running (14.5) | "Lights at the plant. Feels like the old days. Feels wrong." |
+| A faction fell (14.12) | "The hospital's gone dark. Who's going to stitch us up now?" |
+| Fight night at the quarry (14.10) | "Five cans says the Grid's wrench guy folds in the first round." |
+| Deep winter | "Can't feel my toes. Can't feel my opinions either." |
+| After a dark act (14.14) | "Nobody talks about it. That's how you know." |
+
+- **Who's talking matters:** their trait and mood change how they say it. The brave one jokes
+  about the horde, the clumsy one apologises for the noise, the big eater counts the cans. Your
+  Creed (14.14) shows too: believers talk about it as right, and doubters mutter.
+- **Two people can talk,** a few lines back and forth, and friends and rivals (14.16) talk
+  differently:
+  > "You think there's still people on the moon?"
+  >
+  > "There were never people on the moon."
+  >
+  > "...Well, that's worse."
+- **Funny lines,** dark and dry, the way people really joke when things are bad:
+  - "Day forty. Still no working toaster. The real tragedy."
+  - "If the Hollows ever learn to climb, I'm moving into the well."
+  - "I used to be an accountant. Now I count cans. Same job, honestly."
+  - "Who keeps putting the hammer back in the wrong crate? I will find you."
+- **Secrets and Easter eggs:** rare lines where someone lets slip something real:
+  - **story clues,** tying into the Hum: "My cousin drove a truck of earplugs north the first
+    week. Came back on foot. Never said why." / "That summer the sleep clinic had a line round
+    the block. Nobody could sleep." / someone humming a tune and not knowing where they heard it;
+  - **a real stash:** "My dad hid his good whiskey in a tackle box under the boathouse." The spot
+    goes on the map, and something is really there (14.15);
+  - **rare oddities** to find, like a line that only one survivor in a hundred ever says.
+- **Never the same line too often:** each line waits a while before it can come again, story
+  clues and secrets come once a game, and reacting to the world always comes before small talk.
 
 **Later steps add to it:** your banner and colour over the gate (14.8), and signs of your Creed
 (14.14).
@@ -2535,7 +2598,10 @@ it's in the repository, and it works on every computer, not only where the tiles
   its own look.
 - **15b:** the grit pass: the main buildings, the small things, colours and shadows.
 - **15c:** a fence for each site, with patches that show and wall levels.
-- **15d:** the ground, buildings that age, history, and people doing small things.
+- **15d:** the ground, buildings that age, and the base's history.
+- **15e:** life at the base: routines, habits, moments, animals and crows, weather, and the world
+  past the fence.
+- **15f:** talk: lines that react to the world, two-person talks, funny lines, and secrets.
 - **Checking:** the type check and the bot for the rules and the bigger base, then up to two
   screenshots. The rest is for you to look at in the game.
 
@@ -2632,6 +2698,26 @@ choice:
 - homes with a story stay put (the Choir at the church, Mercy Ward at the hospital, the Tollmen
   at the bridge), but newer groups settle wherever they can hold;
 - the lootable zones are shuffled a little each game, so the map is never learned by heart.
+
+**Life on the map.** Only where you've seen (the fog hides the rest), and only what's really
+there:
+- **Things moving:** faction patrols and supply runs as small figures on the roads, wanderers
+  and traders (14.13), and **hordes drifting** like a dark smudge along a road, so you can watch
+  one coming.
+- **Signs of people:** smoke from faction homes and camps by day, their lights at night, the
+  plant's glow (14.5), the church bell, fires burning after a raid.
+- **Birds:** flocks rise from zones where something is moving. Hollows or people? You only know
+  once you scout.
+- **The map remembers what happened:** a zone that burned stays black, a fallen faction's home
+  goes dark, barricades go up and come down after wars.
+- **Seasons:** a green summer, a brown autumn, a white winter, and the river high and brown in a
+  spring flood.
+
+**Build in parts:**
+- **17a:** the bigger map, the north and the river crossings, drag and pinch.
+- **17b:** fog of war and the ways to learn the map.
+- **17c:** places worth finding, and factions that started before you.
+- **17d:** life on the map.
 
 **To decide when built:** how much is shuffled each game, and how far the north goes.
 
