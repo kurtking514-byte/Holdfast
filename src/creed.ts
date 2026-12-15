@@ -8,6 +8,7 @@ import type { GameState } from './state';
 import { FACTION_IDS, type FactionId, type Log, moodChange } from './factions';
 import { dayOf } from './weather';
 import { type Path, PATH_IDS, FACTION_CREED, creedOf, holds } from './dark';
+import { infamyHtml } from './infamy';
 
 export const PATHS: Record<Path, { name: string; icon: string; who: string; beliefs: string[]; why: string[] }> = {
   faith: {
@@ -133,11 +134,11 @@ export function creedHtml(s: GameState): string {
   const c = creedOf(s);
   const held = PATH_IDS.filter((p) => c.held[p]);
   const waiting = PATH_IDS.map((p) => ({ p, level: ready(s, p) })).filter((x) => x.level) as { p: Path; level: number }[];
-  if (!held.length && !waiting.length) return '';
-  const rows = held.map((p) => `<p>${PATHS[p].icon} <b>${PATHS[p].name}</b> <small class="hint">(${PATHS[p].who}): ${PATHS[p].beliefs.slice(0, c.held[p]).join(' → ')}${c.fading === p ? ', fading' : ''}</small></p>`);
+  if (!held.length && !waiting.length) return infamyHtml(s);
+  const rows = held.map((p) => `<p>${PATHS[p].icon} <b>${PATHS[p].name}</b> <small class="hint">(${PATHS[p].who}): ${PATHS[p].beliefs.slice(0, c.held[p]).join(' → ')}${c.fading === p ? ', fading' : ''}</small> <button class="btn tiny" data-action="creed-fade" data-path="${p}">${c.fading === p ? 'Hold on to it' : 'Let it go'}</button></p>`);
   const asks = waiting.map(({ p, level }) => `<p class="good">📜 Your people are ready to believe: <b>"${PATHS[p].beliefs[level - 1]}"</b>. <small class="hint">${PATHS[p].why[level - 1]}${clashes(s, p) ? ' It clashes with what you already hold: people caught in between will take it hard.' : ''}</small></p>
     <div class="row"><button class="btn" data-action="creed" data-path="${p}" data-yes="1">Hold it</button><button class="btn" data-action="creed" data-path="${p}" data-yes="0">Not us</button></div>`);
-  return `<h3>What you believe</h3>${rows.join('')}${asks.join('')}<p class="hint">Acts your Creed holds as right cost your people nothing.</p>`;
+  return `<h3>What you believe</h3>${infamyHtml(s)}${rows.join('')}${asks.join('')}<p class="hint">Acts your Creed holds as right cost your people nothing.</p>`;
 }
 
 /** On a faction's page: what they believe. */

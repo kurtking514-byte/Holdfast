@@ -3,6 +3,7 @@
 // mouth; word travels at the speed of people. Alive pays more than dead. Other hunters go after
 // the same target, and targets hear about it: they hide, move, or come for the hunter first.
 
+import { freeHand } from './dark';
 import type { GameState, Survivor } from './state';
 import { FACTIONS, FACTION_IDS, type FactionId, type Log, moodChange, moodOf, newsOf, relation } from './factions';
 import { dayOf } from './weather';
@@ -98,8 +99,9 @@ export function bountiesDay(s: GameState, log: Log): void {
     if (can.length && f.stock.food > 60) post(s, can[Math.floor(Math.random() * can.length)], log);
     // A price on your leader's head
     const me = yourLeader(s);
-    if (me && moodOf(f.score) === 'Hostile' && Math.random() < BOUNTY.HEAD / BOUNTY.POST && !has(s, 'you', String(me.id))) {
-      post(s, { who: me.name, kind: 'you', ref: String(me.id), by: id, food: 60, ammo: 10, hard: 0.5 }, log);
+    const crimes = s.creed?.crimes ?? 0; // every crime they've heard of makes it likelier, and dearer (step 23e)
+    if (me && !freeHand(s) && moodOf(f.score) === 'Hostile' && Math.random() < (BOUNTY.HEAD * (1 + crimes / 10)) / BOUNTY.POST && !has(s, 'you', String(me.id))) {
+      post(s, { who: me.name, kind: 'you', ref: String(me.id), by: id, food: Math.min(200, 60 + crimes * 5), ammo: 10, hard: 0.5 }, log);
     }
   }
   for (const b of [...list(s)]) {

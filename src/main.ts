@@ -55,6 +55,7 @@ import { type OutpostKind, bringHome, buildOutpost } from './outposts';
 import { helpSick, sickTent } from './sickness';
 import { type Path, cookDrugs, eatTheDead, poison, sellDrugs, walk } from './dark';
 import { decide, holyWar } from './creed';
+import { letGo as fadeBelief } from './infamy';
 import { type Trouble, ritual, setLaw } from './laws';
 import { preachCamp, preachFaction, preachPrisoner } from './spread';
 import { PRISON, heldAction, maybeCaught, prisonerAction, takePrisoner } from './prisoners';
@@ -455,6 +456,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   ritual: (el) => {
     ritual(s, el.dataset.path as Path, toast);
+    saveNow();
+  },
+  'creed-fade': (el) => {
+    fadeBelief(s, el.dataset.path as Path, toast);
     saveNow();
   },
   creed: (el) => {

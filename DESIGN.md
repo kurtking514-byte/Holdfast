@@ -4319,7 +4319,7 @@ start site:
 - **23b:** the Creed tree, for you and for the factions. *(done)*
 - **23c:** base laws and rituals, and the Creed showing on the base. *(done)*
 - **23d:** spreading your Creed, and your own group splitting. *(done)*
-- **23e:** the city's name for you, a price on your head, and turning back.
+- **23e:** the city's name for you, a price on your head, and turning back. *(done)*
 - **23f:** the Free hand option.
 
 **Built (step 23a).**
@@ -4431,6 +4431,24 @@ start site:
   - If a fallen faction leaves room in the city, they set up in an empty zone near you as
     "<name>'s people", known to you and cool towards you. If not, they're just gone.
 - **Not done:** a new leader pushing a different belief, as a cause of a split.
+
+**Built (step 23e).**
+- **The city's name for you:**
+  - Looked at once a week, from the act you've done most (twice or more): the Butchers of the
+    Farm, the Chain Gang, the Pill Men, the Well Poisoners, the Burners, the Road Wolves.
+  - Otherwise from your deepest belief and your name: the Healers at the Warehouse, the Pyre
+    Folk, the Traders at the Edge, the Iron of the Gas Station, the Closed Gate.
+  - A new name sticks only after two weekly looks agree, so it changes slowly.
+  - It shows in Contacts, and strangers at the gate say it.
+- **A price on your head:** every dark act the city hears of makes a Hostile faction likelier to
+  put a price on your leader (a tenth more per crime). The price starts at 60 food, plus 5 per
+  crime, and an open price grows by 5 with each new crime, up to 200.
+- **Turning back:** "Let it go" on a belief. Each day it may lose a step (10%), and someone who
+  came for it may leave. "Hold on to it" stops it fading.
+- **Old crimes come back:** a small chance each day, growing with how many crimes there are:
+  - someone you robbed steals food back;
+  - someone you sold gets away and talks;
+  - an old story makes the rounds and every faction likes you a little less.
 
 ### 14.16 Power, travel and the city (step 24)
 

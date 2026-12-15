@@ -27,6 +27,7 @@ import { darkFactionHtml, darkHtml } from './dark';
 import { creedHtml, factionCreedText } from './creed';
 import { lawsHtml } from './laws';
 import { preachFactionButton } from './spread';
+import { cityName } from './infamy';
 import { HIRE, charterHtml, guardsForHire } from './charter';
 import { pitReady } from './pit';
 const pitBusy = (s: GameState) => !pitReady(s).length;
@@ -995,7 +996,7 @@ export function eventHtml(s: GameState): string {
   }
   if (s.stranger) {
     return `<div class="sheet-head"><b>🚶 Someone at the gate</b></div>
-    <p>${strangerText(s)}${s.stranger.sick ? ' <span class="warn">They\'re flushed and coughing: a fever, and it may spread.</span>' : ''}</p>
+    <p>${strangerText(s)}${cityName(s) ? ` "So this is ${cityName(s)}."` : ''}${s.stranger.sick ? ' <span class="warn">They\'re flushed and coughing: a fever, and it may spread.</span>' : ''}</p>
     <div class="row"><button class="btn primary" data-action="answer" data-choice="0">Take them in${totalBeds(s) > s.survivors.length ? '' : ' (no bed)'}</button><button class="btn" data-action="answer" data-choice="1">Turn them away</button></div>`;
   }
   const e = s.event!;

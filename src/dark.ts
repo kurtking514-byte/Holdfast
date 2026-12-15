@@ -9,6 +9,7 @@ import { FACTION_IDS, type FactionId, type Log, moodChange, moodOf, nameIn } fro
 import { dayOf } from './weather';
 import { deed } from './reputation';
 import { fallIll } from './sickness';
+import { counted } from './infamy';
 
 export type Path = 'faith' | 'iron' | 'coin' | 'hunger' | 'mercy';
 export const PATH_IDS: Path[] = ['faith', 'iron', 'coin', 'hunger', 'mercy'];
@@ -21,6 +22,9 @@ export interface Creed {
   asked?: Record<Path, number>; // the level the leader last turned down
   fading?: Path; // you're turning away from it (23e)
   crimes: number; // dark acts the city has heard of
+  acts?: Partial<Record<Act, number>>; // each act, counted (infamy.ts)
+  name?: string; // what the city calls you
+  next?: { name: string; n: number }; // a new name catching on
 }
 
 /** What each act costs and which path makes it normal (at which belief). */
@@ -83,6 +87,7 @@ function stomach(v: Survivor): number {
 export function darkAct(s: GameState, act: Act, log: Log, what?: string): void {
   const a = ACTS[act];
   walk(s, a.path);
+  counted(s, act, !freeHand(s)); // the city's name for you, and the price on your head (infamy.ts)
   if (freeHand(s)) return;
   const c = creedOf(s);
   c.crimes++;
