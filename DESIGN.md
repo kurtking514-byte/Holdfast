@@ -4486,7 +4486,7 @@ start site:
 - **24a:** fuel and the Generator. *(done)*
 - **24b:** machines on power: the Freezer, a powered Workshop and radio, a wired fence and alarms. *(done)*
 - **24c:** carrying limits, a cart and a vehicle. *(done)*
-- **24d:** two squads at once.
+- **24d:** two squads at once. *(done)*
 - **24e:** notes that lead to hidden stashes, and rescue calls on the radio.
 
 **Built (step 24a).**
@@ -4537,6 +4537,18 @@ start site:
 - **Lost:** if a squad doesn't come back, the cart or pickup they took is lost too.
 - **Checked:** tests of the routes, the fuel and the hidden leftovers. The bot doesn't send
   squads, so there was no bot run for this part.
+
+**Built (step 24d).**
+- **A second team:** once you have 6 people, a scout, a lure or the cut of the Grid's feeder can
+  go out while a squad is away, and a squad can set out while one of those is on the road.
+- **One fighting squad at a time:** the second team never fights; it's for scouting and errands,
+  as the plan said (a scouting team and a supply team).
+- **On the map and in the bottom bar:** both teams show, each walking its own road, and both see
+  through the fog round them.
+- **Fewer than 6 people:** one trip at a time, as before, and the zone panel says how many people
+  a second team needs.
+- **Checked:** a test with a squad and a scout out at once: both came home in the same hours,
+  and the place was scouted.
 
 ### 14.17 People and life at the base (step 25)
 

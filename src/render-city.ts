@@ -7,7 +7,7 @@ import { plantOn } from './plant';
 import { HOMES, QUARRY, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
 import { FACTIONS, FACTION_IDS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
 import { SITES } from './data';
-import { GameState } from './state';
+import { GameState, trips } from './state';
 import { stashAt } from './talk';
 import { hordeKnown, radioOn, targetPos } from './hordes';
 import { BLOWN, CROSSINGS, DAM, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, RIVER, crossing, northBank, riverYAt } from './geo';
@@ -477,10 +477,10 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
 
   drawHordes(ctx, s, fit, time, label, fontSmall);
 
-  // A trip on the road: a dot walking between the base and the zone
-  const t = s.trip;
-  const tz = t ? cityZone(t.zone) : undefined;
-  if (t && tz) {
+  // Teams on the road: a dot walking between the base and the zone, for each (two at once: step 24d)
+  for (const t of trips(s)) {
+    const tz = cityZone(t.zone);
+    if (!tz) continue;
     let p: number;
     if (t.kind === 'scout') {
       const done = 1 - t.hours / (t.leg * 2);

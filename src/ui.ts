@@ -53,7 +53,7 @@ import { Draft, FLAG_COLORS, FLAG_COLOR_NAMES, LEAN, SYMBOLS, flagUrl, groupName
 import { noiseText, streetsText } from './hollows';
 import { anyHordeKnown, hordeHereText, hordesText } from './hordes';
 import { skyText } from './weather';
-import { BED_FROM, BED_TO, Survivor, clearHours, quartersOf, touches } from './state';
+import { BED_FROM, BED_TO, SECOND_TEAM, Survivor, Trip, clearHours, errandSlot, quartersOf, touches, trips } from './state';
 import { STAGE_TEXT, humStage, moonless, takers } from './hum';
 import { PLANT, cutCaught, plantDone } from './plant';
 import { pastChoices, pastText, pastTitle } from './pasts';
@@ -514,8 +514,10 @@ function forgeHtml(s: GameState, b: Building): string {
 
 /** Where the trip is, in a few words, or '' when nobody is out. */
 export function tripText(s: GameState): string {
-  const t = s.trip;
-  if (!t) return '';
+  return trips(s).map((t) => tripLine(t)).join(' · ');
+}
+
+function tripLine(t: Trip): string {
   const z = cityZone(t.zone);
   const h = Math.ceil(t.hours);
   if (t.kind === 'scout') return `🧭 Scouting ${the(z?.name ?? '')}: back in ${h}h`;
@@ -542,9 +544,10 @@ const skulls = (n: number) => '☠'.repeat(n);
 export function zoneHtml(s: GameState, z: CityZone): string {
   const r = s.city[z.id];
   const hours = travelHours(s, z);
-  const busy = !!s.trip;
+  const busy = !!s.trip; // the squad is out
+  const errandBusy = !errandSlot(s); // and nobody free to scout or lure (a second team once you have the people: step 24d)
   const homeIdle = s.survivors.filter((v) => !v.away);
-  const there = s.trip && s.trip.zone === z.id;
+  const there = trips(s).some((t) => t.zone === z.id);
   let state: string;
   const ago = seenAgo(s, z);
   const v = shown(s, z); // what you last saw there: it may be out of date (fog.ts)
@@ -576,12 +579,12 @@ export function zoneHtml(s: GameState, z: CityZone): string {
     ? `<p class="hint">Claim it to get ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''} Unclaimed zones fill up with undead again.</p>
        <div class="row"><button class="btn primary" data-action="claim" data-zone="${z.id}" ${s.res.materials >= CLAIM_COST ? '' : 'disabled'}>⚑ Claim (${CLAIM_COST} 🔩)</button></div>`
     : '';
-  const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>`
+  const why = busy || errandBusy ? `<p class="hint">${there ? 'Your people are on this trip now.' : errandBusy ? (s.survivors.length >= SECOND_TEAM ? 'Both teams are out.' : `Someone is already out. With ${SECOND_TEAM} people, a second team could scout while a squad is out.`) : 'The squad is out, but a second team can still scout or lure.'}</p>`
     : s.quiet ? '<p class="hint">🤫 The base is keeping quiet: nobody goes out. Light the fires again to send a trip.</p>'
     : holder ? `<p class="hint">⚔ They will fight back from cover, and their gunfire draws Hollows. If they see you, ${knownHolder ? nameIn(holder) : 'whoever they are'} will hate you for it. Drive them all out or down, and the zone is free to claim.</p>` : '';
   const canScout = holder ? !knownHolder : !r.scouted && v.undead > 0;
   const cut = burningWoods(s, z.id);
-  const scoutOk = !busy && !s.quiet && !cut && canScout && homeIdle.length > 0;
+  const scoutOk = !errandBusy && !s.quiet && !cut && canScout && homeIdle.length > 0;
   const squadOk = !busy && !s.quiet && !cut && homeIdle.length > 0 && (!r.claimed || v.undead > 0 || !!holder || !!(v.nest || r.nest));
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
@@ -610,7 +613,7 @@ function lureHint(s: GameState): string {
 }
 function lureButton(s: GameState, zone: string): string {
   if (!anyHordeKnown(s) && !s.alarmTrick) return '';
-  const ok = !s.trip && !s.quiet && s.survivors.some((v) => !v.away);
+  const ok = !!errandSlot(s) && !s.quiet && s.survivors.some((v) => !v.away);
   return `<button class="btn" data-action="lure" data-zone="${zone}" ${ok ? '' : 'disabled'}>📢 Lure</button>`;
 }
 
@@ -798,10 +801,10 @@ const moodBar = (score: number) =>
 /** A faction's home before you've met them: just a place on the map. */
 export function homeHtml(s: GameState, z: CityZone): string {
   const hours = travelHours(s, z);
-  const busy = !!s.trip;
-  const there = s.trip && s.trip.zone === z.id;
+  const busy = !errandSlot(s);
+  const there = trips(s).some((t) => t.zone === z.id);
   const someone = s.survivors.some((v) => !v.away);
-  const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : 'Someone is already out. One trip at a time for now.'}</p>` : '';
+  const why = busy ? `<p class="hint">${there ? 'Your people are on this trip now.' : `Someone is already out.${s.survivors.length >= SECOND_TEAM ? '' : ` With ${SECOND_TEAM} people, a second team could go at the same time.`}`}</p>` : '';
   const coming = hordeHereText(s, z.id);
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
@@ -883,7 +886,7 @@ function plantHtml(s: GameState): string {
   const f = s.factions.grid;
   const heard = s.rumours.some((r) => r.text.includes('make the Hum louder'));
   const rumour = heard ? ' People say a running plant makes the Hum louder.' : '';
-  const busy = !!s.trip || s.quiet || !s.survivors.some((v) => !v.away);
+  const busy = !errandSlot(s) || s.quiet || !s.survivors.some((v) => !v.away);
   const scout = s.survivors.some((v) => !v.away && v.skill === 'scout');
   const risk = Math.round(cutCaught(s, scout, true) * 50); // at night: half the daytime chance
   const cut = `<button class="btn danger" data-action="plant-cut" ${busy ? 'disabled' : ''}>Cut the north feeder</button>`;

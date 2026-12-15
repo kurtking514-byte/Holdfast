@@ -129,6 +129,18 @@ export interface Trip {
   ride?: 'foot' | 'cart' | 'truck'; // what they took to carry things home in (travel.ts)
 }
 
+/** With this many people, a second team can scout, lure or cut the feeder while the squad is out (step 24d). */
+export const SECOND_TEAM = 6;
+
+/** Every team out on the road: the squad's trip, and the second team's. */
+export const trips = (s: GameState): Trip[] => [s.trip, s.errand].filter((t): t is Trip => !!t);
+
+/** Where a scout, a lure or the feeder cut would go: the second team, once you have the people, or the one trip (null: nobody free to go). */
+export function errandSlot(s: GameState): 'trip' | 'errand' | null {
+  if (s.survivors.length >= SECOND_TEAM && !s.errand) return 'errand';
+  return s.trip ? null : 'trip';
+}
+
 export interface GameState {
   version: 2;
   time: number; // game hours since the start of day 1 (midnight)
@@ -173,6 +185,7 @@ export interface GameState {
   calm: number; // the last day the Hollows went quiet everywhere
   hordes: Horde[]; // big groups on the city map (hordes.ts)
   nextHorde: number; // the day the next one walks into town
+  errand?: Trip | null; // a second team out at the same time: a scout, a lure or the feeder cut (step 24d)
   quiet: boolean; // the base has gone quiet: no fires, no trips, to keep the hordes away
   wildfire: number; // days the woods have left to burn (0: no fire) (woods.ts)
   weather: Weather; // today's weather (weather.ts)
@@ -629,7 +642,7 @@ export function loadGame(): GameState | null {
         v.xp ??= 0;
         healthDefaults(v);
       }
-      if (!game.trip) for (const v of game.survivors) v.away = v.id === game.owedWork?.id || !!v.post; // only someone working a debt off stays out
+      if (!game.trip && !game.errand) for (const v of game.survivors) v.away = v.id === game.owedWork?.id || !!v.post; // only someone working a debt off stays out
       fillCity(game);
       quarryCrew(game);
   if (!game.fog) fogForOldSave(game); // saves from before the fog (step 17b)

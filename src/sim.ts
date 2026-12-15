@@ -317,7 +317,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
     directorDay(s, log);
     friendsShow(s, log); // factions that trust you show you their part of town
   }
-  travel(s, dt, log);
+  travel(s, 'trip', dt, log);
+  travel(s, 'errand', dt, log); // the second team, out at the same time (step 24d)
   if (s.games?.open && s.games.day === Math.floor(s.time / 24) + 1 && s.time % 24 >= GAMES.HOUR) resolveGames(s, log); // the fights, with or without you
   if (Math.floor(s.time) !== Math.floor(s.time - dt)) outpostsTick(s, log); // the lookout keeps watch
   if (Math.floor(s.time) !== Math.floor(s.time - dt)) roadsTick(s, log); // wanderers on the roads (roads.ts)
@@ -680,8 +681,8 @@ function walk(v: Survivor, r: Rect, dt: number): void {
 }
 
 /** Trips on the road. A squad that reaches its zone waits there (hours 0) for main.ts to start the fight. */
-function travel(s: GameState, dt: number, log: Log): void {
-  const t = s.trip;
+function travel(s: GameState, slot: 'trip' | 'errand', dt: number, log: Log): void {
+  const t = s[slot];
   if (!t || t.hours <= 0) return;
   t.hours = Math.max(0, t.hours - dt);
   if (t.hours > 0) return;
@@ -700,7 +701,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     }
     t.ids = t.ids.filter((id) => !caught.includes(id));
     if (!t.ids.length) {
-      s.trip = null;
+      s[slot] = null;
       return;
     }
     t.phase = 'back';
@@ -715,7 +716,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     crossingMishap(t.via, people, null, log);
     for (const v of people) v.away = false;
     homecoming(s, t.ids);
-    s.trip = null;
+    s[slot] = null;
     log(`${people.map((p) => p.name).join(' and ')} ${people.length === 1 ? 'is' : 'are'} back from ${the(name)}.`);
   } else if (t.kind === 'scout') {
     const r = s.city[t.zone];
@@ -728,7 +729,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     watcherShoots(s, t.zone, people, log);
     campTrip(s, t.zone, log);
     homecoming(s, t.ids);
-    s.trip = null;
+    s[slot] = null;
     log(`${people[0]?.name ?? 'The scout'} is back from ${the(name)}${r ? `: ${r.undead} undead inside.${r.nest ? ' The Hollows have made a nest there.' : ''} Tap it on the map.` : '.'}`);
     factionsTrip(s, t.zone, log);
   } else if (t.phase === 'back') {
@@ -749,7 +750,7 @@ function travel(s: GameState, dt: number, log: Log): void {
       s.gear.push(...t.gear);
       log(`New gear in the stash: ${t.gear.map((g) => `${GEAR[g].icon} ${GEAR[g].name}`).join(', ')}. Tap someone in the Barn to put it on.`);
     }
-    s.trip = null;
+    s[slot] = null;
     const got = [...(Object.keys(t.carry) as ResourceId[]).filter((k) => t.carry[k] > 0).map((k) => `${Math.floor(t.carry[k])} ${k}`), ...(t.fuel ? [`${t.fuel} fuel`] : [])].join(', ');
     log(`The squad is home from ${the(name)}${got ? ` with ${got}` : ''}.`);
     if (t.notes.length) log(`New in the Journal: ${t.notes.map((id) => `"${noteById(id)?.title}"`).join(', ')}.`);

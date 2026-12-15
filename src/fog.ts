@@ -6,6 +6,7 @@
 // shows what was there a week ago.
 
 import type { GameState, Trip } from './state';
+import { trips } from './state';
 import { CITY, CityZone, HOMES, RADIO_STATION, SITE_POS, cityZone, the, zonesFor } from './city';
 import { MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, P, crossing } from './geo';
 import { BUILDINGS } from './data';
@@ -128,8 +129,7 @@ export function inSight(s: GameState, z: P): boolean {
   if (!s.fog) return true;
   const b = SITE_POS[s.site];
   if (Math.hypot(z.x - b.x, z.y - b.y) <= baseSee(s)) return true;
-  const t = s.trip;
-  if (t) {
+  for (const t of trips(s)) {
     const p = tripPos(s, t);
     if (p && Math.hypot(z.x - p.x, z.y - p.y) <= (t.kind === 'scout' ? SCOUT_SEE : SQUAD_SEE)) return true;
   }
@@ -194,8 +194,11 @@ export function tripPos(s: GameState, t: Trip): P | null {
 export function fogTick(s: GameState): void {
   if (!s.fog) return;
   seeFromBase(s);
-  const t = s.trip;
-  if (!t) return;
+  for (const t of trips(s)) seeFromTrip(s, t);
+}
+
+/** Whoever is on the road sees round them, and round the place once they get there. */
+function seeFromTrip(s: GameState, t: Trip): void {
   const p = tripPos(s, t);
   if (p) reveal(s, p, t.kind === 'scout' ? SCOUT_SEE : SQUAD_SEE);
   const arrived = t.kind === 'scout' ? t.hours <= t.leg : t.phase === 'back' || t.hours <= 0;

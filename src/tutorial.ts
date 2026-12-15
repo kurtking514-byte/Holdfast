@@ -52,7 +52,7 @@ const GOALS: Goal[] = [
   {
     text: 'Tap a zone close to home and <b>Scout</b> it. One person sneaks over, counts the undead and comes back. No fight.',
     nudge: ['[data-action="scout"]:not([disabled])', '[data-action="set-out"]:not([disabled])'],
-    done: (s) => s.trip?.kind === 'scout' || Object.values(s.city).some((r) => r.scouted && !r.holder && !r.claimed),
+    done: (s) => s.trip?.kind === 'scout' || s.errand?.kind === 'scout' || Object.values(s.city).some((r) => r.scouted && !r.holder && !r.claimed),
     where: 'base',
   },
   {

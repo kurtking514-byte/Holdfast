@@ -10,6 +10,7 @@ import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId, SkillId, type Resou
 import {
   GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, mostlyConcrete, newGame,
   newId, pay, rectOf, refund, saveGame,
+  errandSlot, trips,
 } from './state';
 import { gainXp, removeSurvivor, tick } from './sim';
 import { sparkRisk, trapRisk } from './fire';
@@ -611,7 +612,8 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'plant-cut': () => {
     const z = cityZone(FACTIONS.grid.home);
-    if (!z || s.trip || s.quiet || !s.factions.grid.met || s.factions.grid.gone) return;
+    const slot = errandSlot(s); // the second team goes, once you have the people (step 24d)
+    if (!z || !slot || s.quiet || !s.factions.grid.met || s.factions.grid.gone) return;
     // One person, quiet and quick: a scout if there is one
     const here = s.survivors.filter((v) => !v.away);
     const score = (v: (typeof here)[number]) => (v.skill === 'scout' ? 2 : 0) + (v.job === null ? 1 : 0);
@@ -620,14 +622,15 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     takeOffJob(v.id);
     v.away = true;
     const leg = Math.max(1, Math.round(travelHours(s, z) / (v.skill === 'scout' ? 2 : 1)));
-    s.trip = { kind: 'cut', zone: z.id, ids: [v.id], phase: 'out', hours: leg, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
+    s[slot] = { kind: 'cut', zone: z.id, ids: [v.id], phase: 'out', hours: leg, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
     mode = { kind: 'none' };
     toast(`${v.name} slips out with a pair of cutters, for the Grid's north feeder. There in about ${leg} hour${leg > 1 ? 's' : ''}.`);
     saveNow();
   },
   lure: (el) => {
     const z = cityZone(el.dataset.zone ?? '');
-    if (!z || s.trip || s.quiet || burningWoods(s, z.id)) return;
+    const slot = errandSlot(s);
+    if (!z || !slot || s.quiet || burningWoods(s, z.id)) return;
     // One person, fast on their feet: a scout if there is one
     const here = s.survivors.filter((v) => !v.away);
     const score = (v: (typeof here)[number]) => (v.skill === 'scout' ? 2 : 0) + (v.job === null ? 1 : 0);
@@ -636,14 +639,15 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     takeOffJob(v.id);
     v.away = true;
     const leg = Math.max(1, Math.round(travelHours(s, z) / (v.skill === 'scout' ? 2 : 1)));
-    s.trip = { kind: 'lure', zone: z.id, ids: [v.id], phase: 'out', hours: leg, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
+    s[slot] = { kind: 'lure', zone: z.id, ids: [v.id], phase: 'out', hours: leg, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
     mode = { kind: 'none' };
     toast(`${v.name} heads out to make a racket at ${the(z.name)}. There in about ${leg} hour${leg > 1 ? 's' : ''}.`);
     saveNow();
   },
   scout: (el) => {
     const z = cityZone(el.dataset.zone ?? '');
-    if (!z || s.trip || s.quiet || burningWoods(s, z.id)) return;
+    const slot = errandSlot(s);
+    if (!z || !slot || s.quiet || burningWoods(s, z.id)) return;
     // An idle scout first, then anyone idle, then a scout at work
     const here = s.survivors.filter((v) => !v.away);
     const score = (v: (typeof here)[number]) => (v.job === null ? 2 : 0) + (v.skill === 'scout' ? 1 : 0);
@@ -653,7 +657,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     v.away = true;
     const leg = travelHours(s, z);
     const hours = v.skill === 'scout' ? leg : leg * 2; // there and back; a Scout moves twice as fast
-    s.trip = { kind: 'scout', zone: z.id, ids: [v.id], phase: 'out', hours, leg: hours / 2, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
+    s[slot] = { kind: 'scout', zone: z.id, ids: [v.id], phase: 'out', hours, leg: hours / 2, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
     mode = { kind: 'none' };
     toast(`${v.name} heads out to scout ${the(z.name)}. Back in about ${hours} hours.`);
   },
@@ -1248,7 +1252,7 @@ function renderUI(): void {
     bottomEl.innerHTML = lastBottom = bottom;
     bottomEl.hidden = !bottom;
     bottomEl.classList.toggle('in-fight', !!fight);
-    bottomEl.classList.toggle('has-trip', !fight && !!s.trip);
+    bottomEl.classList.toggle('has-trip', !fight && trips(s).length > 0);
     document.body.classList.toggle('fighting', !!fight);
   }
 
