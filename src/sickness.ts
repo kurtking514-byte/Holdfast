@@ -12,6 +12,8 @@ import { dayOf, seasonOf } from './weather';
 import { bury } from './history';
 import { W, moraleAll } from './wellbeing';
 import { deed } from './reputation';
+import { healers } from './creed';
+import { walk } from './dark';
 
 export const SICK = {
   DAYS_MIN: 3,
@@ -52,7 +54,7 @@ function care(s: GameState): number {
   const medic = s.survivors.some((v) => !v.away && v.skill === 'medic' && !isSick(v));
   const meds = s.city.pharmacy?.claimed || s.city['sleep-clinic']?.claimed;
   const mercy = !s.factions.mercy.gone && ['Friendly', 'Allied'].includes(moodOf(s.factions.mercy.score));
-  return (clinic ? 0.35 : 1) * (medic ? 0.6 : 1) * (meds ? 0.6 : 1) * (mercy ? 0.6 : 1);
+  return (clinic ? 0.35 : 1) * (medic ? 0.6 : 1) * (meds ? 0.6 : 1) * (mercy ? 0.6 : 1) * healers(s);
 }
 
 /** Every hour: the fever runs its course (faster with care). */
@@ -150,6 +152,7 @@ export function helpSick(s: GameState, id: FactionId, log: Log): void {
   moodChange(s, id, 10, null, false);
   moodChange(s, 'mercy', 4, null, false);
   deed(s, `You sent food to ${nameIn(id)} while they were sick.`, 3);
+  walk(s, 'mercy');
   log(`🤒 You sent ${SICK.HELP} food to ${nameIn(id)} for their sick. They'll remember who came.`);
 }
 

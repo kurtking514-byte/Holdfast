@@ -16,6 +16,7 @@ import { prisonersDay } from './prisoners';
 import { outpostsDay, outpostsTick } from './outposts';
 import { sickWork, sicknessDay, sicknessTick } from './sickness';
 import { darkDay } from './dark';
+import { creedDay, noWaste, sharing } from './creed';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -234,11 +235,11 @@ export function netRates(s: GameState): Record<ResourceId, number> {
     if (!s.city[z.id]?.claimed || burningWoods(s, z.id)) continue;
     for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += (k === 'wood' && z.woods && s.woods <= 0 ? 0 : v ?? 0) / 24;
   }
-  net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR * eatShare(s) * lean(s).eat;
+  net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR * eatShare(s) * lean(s).eat * sharing(s);
   net.water += (s.res.water < waterCap(s) ? waterIn(s) : 0) - thirst(s);
   net.wood -= s.buildings.filter((b) => burning(s, b)).length * FIRE_BURN;
   // Spoiling shows in the rate, so a big pile that stops growing makes sense
-  net.food -= Math.max(0, s.res.food - foodKeeps(s)) * (FOOD_SPOIL_PER_DAY / 24) * spoilMult(s);
+  net.food -= Math.max(0, s.res.food - foodKeeps(s)) * (FOOD_SPOIL_PER_DAY / 24) * spoilMult(s) * noWaste(s);
   return net;
 }
 
@@ -297,7 +298,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
     prisonersDay(s, log);
     outpostsDay(s, log);
     sicknessDay(s, log);
-    darkDay(s, log); // the marks dark acts leave (dark.ts) // fever: how it starts, spreads and ends (sickness.ts) // outposts send home what they make, and get attacked (outposts.ts) // prisoners, theirs and yours (prisoners.ts)
+    darkDay(s, log);
+    creedDay(s, log); // beliefs taking hold, and what they bring (creed.ts) // the marks dark acts leave (dark.ts) // fever: how it starts, spreads and ends (sickness.ts) // outposts send home what they make, and get attacked (outposts.ts) // prisoners, theirs and yours (prisoners.ts)
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);
@@ -381,8 +383,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
 
   // 2. Eating, and food going off when there's far more than anyone can eat
   const extra = s.res.food - foodKeeps(s);
-  if (extra > 0) s.res.food -= extra * (FOOD_SPOIL_PER_DAY / 24) * spoilMult(s) * dt;
-  const eat = s.survivors.reduce((n, v) => n + eatMult(v), 0) * FOOD_PER_SURVIVOR_HOUR * eatShare(s) * lean(s).eat * dt;
+  if (extra > 0) s.res.food -= extra * (FOOD_SPOIL_PER_DAY / 24) * spoilMult(s) * noWaste(s) * dt; // Hunger: nothing goes to waste
+  const eat = s.survivors.reduce((n, v) => n + eatMult(v), 0) * FOOD_PER_SURVIVOR_HOUR * eatShare(s) * lean(s).eat * sharing(s) * dt; // Mercy: shared stores
   if (s.res.food >= eat) {
     s.res.food -= eat;
     s.hungerHours = Math.max(0, s.hungerHours - NEED_RECOVER * dt);

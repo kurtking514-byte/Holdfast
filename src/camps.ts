@@ -4,7 +4,7 @@
 // them too, and recruit, tax or raid them. Left alone, a camp can grow: strangers join, they put
 // up a fence, and one day they're a faction with a name.
 
-import { darkAct } from './dark';
+import { darkAct, walk } from './dark';
 import type { GameState } from './state';
 import { makeSurvivor, totalBeds } from './state';
 import { FACTIONS, FACTION_IDS, type FactionId, type Log, applyNames, moodOf, newsOf } from './factions';
@@ -188,6 +188,7 @@ export function helpCamp(s: GameState, id: CampId, log: Log): void {
   c.food += CAMP.HELP;
   c.trust = Math.min(100, c.trust + CAMP.HELP_TRUST);
   deed(s, `You brought food to ${CAMPS[id].name}.`, 2);
+  walk(s, 'mercy');
   log(`🏚 ${cap(CAMPS[id].name)} took the ${CAMP.HELP} food with both hands.${c.trust >= CAMP.RECRUIT_TRUST ? ' They trust you now.' : ''}`);
 }
 

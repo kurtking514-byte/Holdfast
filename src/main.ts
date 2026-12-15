@@ -53,7 +53,8 @@ import { answerWolf, dealWithWatcher } from './wolves';
 import { roadAction } from './roads';
 import { type OutpostKind, bringHome, buildOutpost } from './outposts';
 import { helpSick, sickTent } from './sickness';
-import { cookDrugs, eatTheDead, poison, sellDrugs } from './dark';
+import { type Path, cookDrugs, eatTheDead, poison, sellDrugs, walk } from './dark';
+import { decide, holyWar } from './creed';
 import { PRISON, heldAction, maybeCaught, prisonerAction, takePrisoner } from './prisoners';
 import { type CampId, helpCamp, recruitCamp, robCamp, tradeCamp } from './camps';
 import { type TargetKind, demandBack, hireHunter, hunt, judge, postYours } from './bounties';
@@ -438,6 +439,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  creed: (el) => {
+    decide(s, el.dataset.path as Path, el.dataset.yes === '1', toast);
     saveNow();
   },
   dark: (el) => {
@@ -984,7 +989,7 @@ function startFight(): void {
   if (s.firebombs) z.fireCost = 2;
   s.charges = 0;
   z.chief = s.leader; // your leader, if they went
-  z.nerve = lean(s).nerve;
+  z.nerve = lean(s).nerve * holyWar(s); // Faith's Holy war: they hold their nerve
   z.ambush = lean(s).ambush;
   if (onMap) leaveMap();
   fight = { z, zone: cz.id, barricade: false, fire: false, baseCam: { ...cam } };
@@ -1031,7 +1036,10 @@ function endFight(): void {
     makeNoise(s, fight.zone, z.shots); // and more will come over the next days
     r.scouted = true;
     seeNest(s, fight.zone);
-    if (z.nestBurned) nestBurned(s, fight.zone, toast);
+    if (z.nestBurned) {
+      nestBurned(s, fight.zone, toast);
+      walk(s, 'faith'); // fire makes things pure
+    }
     r.searched = [...z.loot.entries()].filter(([, v]) => v === null).map(([i]) => i);
     // Gear stays where it fell; a wiped squad leaves what it found too
     r.dropped = [...z.leftover, ...z.dropped, ...(z.result === 'wiped' ? z.foundGear : [])];

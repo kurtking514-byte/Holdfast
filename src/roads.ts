@@ -14,7 +14,7 @@ import { inSight } from './fog';
 import { deed, repOf } from './reputation';
 import { W, moraleAll } from './wellbeing';
 import { factionFalls, fallIll, maybeCarrying } from './sickness';
-import { DARK, darkAct } from './dark';
+import { DARK, darkAct, walk } from './dark';
 
 export type TravellerKind = 'trader' | 'refugees' | 'lone';
 
@@ -172,6 +172,7 @@ export function roadAction(s: GameState, id: number, what: 'buy' | 'sell' | 'tak
     t.goods.food = (t.goods.food ?? 0) - ROAD.DEAL;
     s.res.food += ROAD.DEAL;
     log(`🚶 ${t.name} sold you ${ROAD.DEAL} food for ${cost} ${res}.`);
+    walk(s, 'coin', 0.5);
   } else if (what === 'sell') {
     // Your food for their ammo or materials
     const res: ResourceId = (t.goods.ammo ?? 0) >= 8 ? 'ammo' : 'materials';
@@ -181,6 +182,7 @@ export function roadAction(s: GameState, id: number, what: 'buy' | 'sell' | 'tak
     t.goods[res] = (t.goods[res] ?? 0) - 8;
     s.res[res] += 8;
     log(`🚶 ${t.name} gave you 8 ${res} for ${ROAD.DEAL} food.`);
+    walk(s, 'coin', 0.5);
   } else if (what === 'take') {
     const room = Math.max(0, totalBeds(s) - s.survivors.length);
     const n = Math.min(t.people, Math.max(1, room));
@@ -194,6 +196,7 @@ export function roadAction(s: GameState, id: number, what: 'buy' | 'sell' | 'tak
     t.people -= n;
     if (t.people <= 0) s.travellers = (s.travellers ?? []).filter((x) => x !== t);
     deed(s, `You took in ${t.name} off the road.`, 2);
+    walk(s, 'mercy');
     log(`🚶 ${n === 1 ? t.name.replace(/'s people$/, '') : `${n} of ${t.name}`} turned off the road and came in through your gate.`);
   } else {
     const got: string[] = [];

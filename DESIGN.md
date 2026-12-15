@@ -4316,7 +4316,7 @@ start site:
 
 **Build in parts:**
 - **23a:** the dark acts and what they cost. *(done)*
-- **23b:** the Creed tree, for you and for the factions.
+- **23b:** the Creed tree, for you and for the factions. *(done)*
 - **23c:** base laws and rituals, and the Creed showing on the base.
 - **23d:** spreading your Creed, and your own group splitting.
 - **23e:** the city's name for you, a price on your head, and turning back.
@@ -4349,6 +4349,41 @@ start site:
 - **Not done:** using the Hollows as a weapon and betrayal are already in the game (luring
   trips, broken truces) but don't count as dark acts yet. Poison doesn't flow downstream.
   Drugs for your own people.
+
+**Built (step 23b).**
+- **Five paths**, beliefs in order: Faith (Penance labour, Burning the damned, Holy war), Iron
+  (Raiding is honest, Chains for the beaten, The Pit decides all), Coin (Everything has a price,
+  Debt workers, The drug trade), Hunger (Eat the dead, Hunting people), Mercy (Open gates,
+  Shared stores, Healers).
+- **How a belief grows:** every act along a path counts:
+  - dark acts count for their own path (eating and hunting for Hunger, selling and drugs for
+    Coin, robbing, chains and poison for Iron);
+  - attacking a faction counts for Iron;
+  - burning a nest counts for Faith;
+  - trading with travellers counts a little for Coin;
+  - taking travellers in, helping camps, freeing prisoners and sending food to the sick count
+    for Mercy.
+- **Taking hold:** at 2, 5 and 9 deeds the log says your people are ready, and Contacts ("What
+  you believe") asks the leader: Hold it, or Not us. Turned down, it comes back only after more
+  of the same.
+- **Once held:**
+  - morale lifts a little;
+  - every faction that believes the same likes you more;
+  - Mercy factions hate a dark belief, and the Choir hate Faith.
+- **A clash** (Mercy with any dark path) costs morale when the belief is taken, and brings part
+  of the cost of dark acts back.
+- **What the beliefs do:**
+  - Open gates: 30% more walk-ins.
+  - Shared stores: 5% less food eaten.
+  - Healers: the sick die much less.
+  - Eat the dead: food spoils a fifth slower.
+  - Holy war: a third less panic in fights.
+  - The drug trade: buyers come to your gate for your doses.
+  - The other beliefs make their acts normal.
+- **The factions' Creeds:** the Kindled Faith; the Tollmen, the Grid and the Guard Iron; the
+  Ledger Coin; the Choir and Mercy Ward Mercy. It shows on their page. Every week, factions
+  who share your deepest path like you a little more, and Mercy factions like a deep dark path
+  a little less.
 
 ### 14.16 Power, travel and the city (step 24)
 

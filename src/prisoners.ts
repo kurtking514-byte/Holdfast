@@ -15,7 +15,7 @@ import { W, moraleAll } from './wellbeing';
 import { bury } from './history';
 import { GANGS, type GangId, gangs } from './gangs';
 import { maybeCarrying } from './sickness';
-import { DARK, buyer, darkAct } from './dark';
+import { DARK, buyer, darkAct, walk } from './dark';
 
 export interface Prisoner {
   name: string;
@@ -190,6 +190,7 @@ export function prisonerAction(s: GameState, i: number, what: 'ask' | 'trade' | 
     s.factions[from].people++;
     moodChange(s, from, 8, null, false);
     deed(s, `You let ${p.name} of ${nameIn(from)} go home.`, 3);
+    walk(s, 'mercy');
     if (Math.random() < PRISON.FRIEND_BACK) (s.freed ??= []).push({ name: p.name, from, day: dayOf(s) + 5 + Math.floor(Math.random() * 10) });
     log(`⛓ You let ${p.name} go home to ${nameIn(from)}. They said they won't forget it.`);
   }

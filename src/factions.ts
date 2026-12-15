@@ -15,6 +15,7 @@ import { Look, Outfit, factionLook } from './people';
 import { fromStreets, makeNoise, theDeadRise } from './hollows';
 import { hearGuns } from './director';
 import { dayOf, farmMult, isWet, seasonOf, spoilMult } from './weather';
+import { walk } from './dark';
 import { cutWoods } from './woods';
 import { BURN_WOOD } from './nests';
 import { deed, raidGoes, tollWait } from './reputation';
@@ -1819,6 +1820,7 @@ export function afterAttack(s: GameState, id: FactionId, zone: string, res: Guar
     log(`${FACTIONS[id].icon} Now you know who they were: ${nameIn(id)}. Their home, ${the(homeZone(id).name)}, is on the map.`);
   }
   if (noticed) moodChange(s, id, -12 - Math.min(30, killed * 6), log);
+  if (noticed) walk(s, 'iron'); // taking what you want
   const out = (gone || (r && !r.guards)) && r?.holder === id;
   if (noticed) {
     // The ones who ran home tell it; if none did, it's only rumour and people who never came back

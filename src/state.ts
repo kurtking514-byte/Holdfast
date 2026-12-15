@@ -220,6 +220,7 @@ export interface GameState {
   tollFight?: { until: number; backed?: 'june' | 'dutch' }; // June and Dutch fighting over the Tollmen
   captive?: FactionId; // a faction's leader, tied up in your HQ
   creed?: Creed; // what your group believes, and the dark things it has done (dark.ts, creed.ts; step 23)
+  creedTold?: string; // the belief last told as ready (creed.ts)
   eaten?: number[]; // graves (by index) that went to the pot instead
   drugs?: number; // doses cooked and not sold
   dealing?: number; // you sell drugs: addicts and thieves round your fence until this day

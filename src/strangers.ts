@@ -15,6 +15,7 @@ import { maybePlant } from './spies';
 import { toldTheWay } from './fog';
 import type { WolfId } from './wolves';
 import { fallIll, maybeCarrying } from './sickness';
+import { openGates } from './creed';
 
 type Log = (msg: string) => void;
 
@@ -46,7 +47,7 @@ export function strangersTick(s: GameState, dt: number, log: Log): void {
   const day = Math.floor(s.time / 24) + 1;
   if (day < FROM_DAY || s.stranger || isCalm(s) || !s.survivors.length) return;
   const fires = s.quiet ? 0 : Math.min(FIRE_MAX, s.buildings.filter((b) => b.built && BUILDINGS[b.type].fire).length);
-  const perDay = WALK_IN[s.site] * (1 + PER_FIRE * fires) * (s.quiet ? QUIET : 1) * walkInMult(s);
+  const perDay = WALK_IN[s.site] * (1 + PER_FIRE * fires) * (s.quiet ? QUIET : 1) * walkInMult(s) * openGates(s);
   if (Math.random() >= (perDay / 24) * dt) return;
   const v = makeSurvivor(s, walkInSkill(s));
   const why = newcomer(s, v); // what they'd heard of you, if anything
