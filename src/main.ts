@@ -53,6 +53,7 @@ import { answerWolf, dealWithWatcher } from './wolves';
 import { roadAction } from './roads';
 import { type OutpostKind, bringHome, buildOutpost } from './outposts';
 import { helpSick, sickTent } from './sickness';
+import { cookDrugs, eatTheDead, poison, sellDrugs } from './dark';
 import { PRISON, heldAction, maybeCaught, prisonerAction, takePrisoner } from './prisoners';
 import { type CampId, helpCamp, recruitCamp, robCamp, tradeCamp } from './camps';
 import { type TargetKind, demandBack, hireHunter, hunt, judge, postYours } from './bounties';
@@ -439,6 +440,15 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     handOver(s, Number(el.dataset.id), toast);
     saveNow();
   },
+  dark: (el) => {
+    const id = el.dataset.faction as FactionId;
+    const what = el.dataset.what;
+    if (what === 'eat') eatTheDead(s, toast);
+    else if (what === 'cook') cookDrugs(s, toast);
+    else if (what === 'sell-drugs') sellDrugs(s, id, toast);
+    else if (what === 'poison') poison(s, id, toast);
+    saveNow();
+  },
   'sick-tent': () => {
     sickTent(s, toast);
     saveNow();
@@ -454,7 +464,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     saveNow();
   },
   prisoner: (el) => {
-    prisonerAction(s, Number(el.dataset.i), el.dataset.what as 'ask' | 'trade' | 'work' | 'free', toast);
+    prisonerAction(s, Number(el.dataset.i), el.dataset.what as 'ask' | 'trade' | 'work' | 'free' | 'sell', toast);
     saveNow();
   },
   held: (el) => {
@@ -462,7 +472,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     saveNow();
   },
   road: (el) => {
-    roadAction(s, Number(el.dataset.id), el.dataset.what as 'buy' | 'sell' | 'take' | 'rob', toast);
+    roadAction(s, Number(el.dataset.id), el.dataset.what as 'buy' | 'sell' | 'take' | 'rob' | 'hunt', toast);
     saveNow();
   },
   camp: (el) => {

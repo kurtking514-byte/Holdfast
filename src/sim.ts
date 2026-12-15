@@ -15,6 +15,7 @@ import { roadsTick } from './roads';
 import { prisonersDay } from './prisoners';
 import { outpostsDay, outpostsTick } from './outposts';
 import { sickWork, sicknessDay, sicknessTick } from './sickness';
+import { darkDay } from './dark';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -295,7 +296,8 @@ export function tick(s: GameState, dt: number, log: Log): void {
     campsDay(s, log); // small camps (camps.ts)
     prisonersDay(s, log);
     outpostsDay(s, log);
-    sicknessDay(s, log); // fever: how it starts, spreads and ends (sickness.ts) // outposts send home what they make, and get attacked (outposts.ts) // prisoners, theirs and yours (prisoners.ts)
+    sicknessDay(s, log);
+    darkDay(s, log); // the marks dark acts leave (dark.ts) // fever: how it starts, spreads and ends (sickness.ts) // outposts send home what they make, and get attacked (outposts.ts) // prisoners, theirs and yours (prisoners.ts)
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);

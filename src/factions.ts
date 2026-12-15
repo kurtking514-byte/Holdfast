@@ -268,6 +268,7 @@ export interface FactionRecord {
   beaten?: number; // game hour they last lost a fight with another faction
   humLost?: number; // game hour one of theirs last walked off to the Hum
   tells?: number; // the Choir: they tell you where the hordes go, until this game hour
+  hooked?: number; // on drugs you sold them until this day: weaker (dark.ts)
   sick?: number; // a fever is going through them until this day (sickness.ts)
   knows?: number; // their spy at your base told them what you have, good until this game hour (spies.ts)
   age?: FactionAge; // how long they've been going (missing: a save from before step 17c)
@@ -526,7 +527,7 @@ function lifeDay(s: GameState, id: FactionId, log: Log): void {
   if (f.gone) return;
   const L = LIFE[id];
   // Hunger slows them bit by bit over three days, thirst over one, like yours
-  const k = (1 - 0.5 * Math.min(1, f.hungry / 3)) * (1 - 0.6 * Math.min(1, f.thirsty ?? 0)) * ((f.sick ?? 0) > dayOf(s) ? 0.5 : 1); // a fever: half of them can't work
+  const k = (1 - 0.5 * Math.min(1, f.hungry / 3)) * (1 - 0.6 * Math.min(1, f.thirsty ?? 0)) * ((f.sick ?? 0) > dayOf(s) ? 0.5 : 1) * ((f.hooked ?? 0) > dayOf(s) ? 0.85 : 1); // a fever: half of them can't work; hooked on your drugs
   const workers = Math.max(0, spare(s, id) - (id === 'mercy' ? f.hum?.length ?? 0 : 0)); // Mercy Ward's Ward 3 patients don't work
   const split = workSplit(f, id, s);
   // Winter: their fields give little, like yours, and fewer travellers pay the Tollmen's toll

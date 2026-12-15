@@ -4315,12 +4315,40 @@ start site:
 - It's set once for each game, and the save remembers it.
 
 **Build in parts:**
-- **23a:** the dark acts and what they cost.
+- **23a:** the dark acts and what they cost. *(done)*
 - **23b:** the Creed tree, for you and for the factions.
 - **23c:** base laws and rituals, and the Creed showing on the base.
 - **23d:** spreading your Creed, and your own group splitting.
 - **23e:** the city's name for you, a price on your head, and turning back.
 - **23f:** the Free hand option.
+
+**Built (step 23a).**
+- **The acts:**
+  - **Eat the dead:** in Contacts, when food is almost gone and your dead from the last 3 days
+    aren't buried yet: 12 food each. Everyone at home ate: now and then one falls slowly sick,
+    and they dream badly (unless your group holds Hunger).
+  - **Hunt people:** on a refugee or a lone traveller in sight, when food is almost gone.
+  - **Cook drugs:** with a staffed Clinic or a claimed Pharmacy, 10 food makes 4 doses. Sell
+    them from a faction's page ("Darker ways"; not Mercy Ward or the Choir, nor anyone who
+    hates you) for food and ammo. A faction that buys works a little worse for 20 days, and
+    Copper Rats come round your fence more while you deal.
+  - **Chains:** putting a prisoner to work.
+  - **Sell people:** a prisoner sold to the Ledger, the Tollmen or the Guard, whoever buys
+    first.
+  - **Rob the weak:** camps and travellers.
+  - **Foul their water:** from the faction page: a few of them die, they go thirsty, and there's
+    a 40% chance they know it was you.
+- **What it costs:**
+  - Every act lowers everyone's morale, by their nature (tough and brave people half as much).
+  - Someone may refuse and leave.
+  - Word spreads as a deed (your name), and every faction you've met judges it by its Creed
+    (same path a little better, Mercy factions much worse).
+  - Once your Creed holds the act as right (23b), there's no cost and believers feel a little
+    better; holding Mercy as well brings part of the cost back.
+- **Each act** counts toward its path, which is how a belief grows (23b).
+- **Not done:** using the Hollows as a weapon and betrayal are already in the game (luring
+  trips, broken truces) but don't count as dark acts yet. Poison doesn't flow downstream.
+  Drugs for your own people.
 
 ### 14.16 Power, travel and the city (step 24)
 

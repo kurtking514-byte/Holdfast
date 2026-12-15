@@ -177,7 +177,7 @@ export function gangsDay(s: GameState, log: Log): void {
         g.stash += 20;
       }
     }
-    if (g.hiredBy || (id === 'rats' && Math.random() < GANG.RATS_STEAL)) hitBase(s, id, log);
+    if (g.hiredBy || (id === 'rats' && Math.random() < GANG.RATS_STEAL * ((s.dealing ?? 0) > day ? 2.5 : 1))) hitBase(s, id, log);
     // The Chainmen sell on who they hold
     if (id === 'chainmen' && g.holding && day - (g.holdingSince ?? day) >= GANG.SELL_DAYS) {
       log(`⛓ The Chainmen have sold ${g.holding.name} on. Nobody knows to whom.`);

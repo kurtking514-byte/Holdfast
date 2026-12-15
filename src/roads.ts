@@ -14,6 +14,7 @@ import { inSight } from './fog';
 import { deed, repOf } from './reputation';
 import { W, moraleAll } from './wellbeing';
 import { factionFalls, fallIll, maybeCarrying } from './sickness';
+import { DARK, darkAct } from './dark';
 
 export type TravellerKind = 'trader' | 'refugees' | 'lone';
 
@@ -148,9 +149,19 @@ function arrive(s: GameState, t: Traveller, log: Log): void {
 
 export const onRoad = (s: GameState) => (s.travellers ?? []).filter((t) => t.met && t.dest !== 'you' && s.time - t.start < t.hours);
 
-export function roadAction(s: GameState, id: number, what: 'buy' | 'sell' | 'take' | 'rob', log: Log): void {
+export function roadAction(s: GameState, id: number, what: 'buy' | 'sell' | 'take' | 'rob' | 'hunt', log: Log): void {
   const t = (s.travellers ?? []).find((x) => x.id === id);
   if (!t) return;
+  if (what === 'hunt') {
+    // Hunger's last step: not robbed, butchered
+    const food = t.people * DARK.HUNT_FOOD + (t.goods.food ?? 0);
+    s.res.food += food;
+    s.travellers = (s.travellers ?? []).filter((x) => x !== t);
+    for (const v of s.survivors) if (!v.away) v.ate = true;
+    log(`🦴 ${t.name} never got where they were going. Your people came back with ${food} food, and didn't talk about it.`);
+    darkAct(s, 'hunt', log, `They hunted ${t.name} on the road, for meat`);
+    return;
+  }
   if (what === 'buy') {
     // Your materials (or ammo) for their food
     const res: ResourceId = s.res.materials >= ROAD.DEAL * ROAD.PRICE ? 'materials' : 'ammo';
@@ -192,7 +203,7 @@ export function roadAction(s: GameState, id: number, what: 'buy' | 'sell' | 'tak
       t.goods[k] = 0;
     }
     s.travellers = (s.travellers ?? []).filter((x) => x !== t);
-    deed(s, `Your people robbed ${t.name} on the road.`, -5, 3);
+    darkAct(s, 'rob', log, `They robbed ${t.name} on the road`);
     if (t.dest !== 'away' && t.dest !== 'you' && !s.factions[t.dest].gone) {
       moodChange(s, t.dest, -8, null, false);
       if (s.factions[t.dest].met) newsOf(s, `${t.name} never reached ${FACTIONS[t.dest].name}: robbed on the road, near your place. They have a good idea who did it.`, log, t.dest);
@@ -214,6 +225,7 @@ export function roadHtml(s: GameState): string {
       <div class="row wrap">
         ${t.kind === 'trader' ? `<button class="btn" data-action="road" data-id="${t.id}" data-what="buy" ${near && (t.goods.food ?? 0) >= ROAD.DEAL ? '' : 'disabled'}>Buy ${ROAD.DEAL} 🥫</button><button class="btn" data-action="road" data-id="${t.id}" data-what="sell" ${near && s.res.food >= ROAD.DEAL ? '' : 'disabled'}>Sell ${ROAD.DEAL} 🥫</button>` : `<button class="btn" data-action="road" data-id="${t.id}" data-what="take" ${near ? '' : 'disabled'}>Take them in</button>`}
         <button class="btn" data-action="road" data-id="${t.id}" data-what="rob" ${near ? '' : 'disabled'}>Rob them</button>
+        ${s.res.food < s.survivors.length * 3 && t.kind !== 'trader' && near ? `<button class="btn" data-action="road" data-id="${t.id}" data-what="hunt">🦴 Hunt them</button>` : ''}
       </div>`;
   }).join('')}<p class="hint">Let them pass and they go on their way.</p>`;
 }

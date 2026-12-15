@@ -13,7 +13,7 @@ import { siteOf } from './state';
 type Log = (msg: string) => void;
 
 /** Your group's name and flag. color and symbol index FLAG_COLORS and SYMBOLS. */
-export interface Group { name: string; color: number; symbol: number }
+export interface Group { name: string; color: number; symbol: number; freeHand?: boolean } // freeHand: dark acts cost nothing (step 23f)
 
 /** What the start screen makes: your leader and your group. */
 export interface Draft { name: string; look: Look; skill: SkillId; group: Group }

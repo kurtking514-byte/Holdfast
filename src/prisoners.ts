@@ -15,6 +15,7 @@ import { W, moraleAll } from './wellbeing';
 import { bury } from './history';
 import { GANGS, type GangId, gangs } from './gangs';
 import { maybeCarrying } from './sickness';
+import { DARK, buyer, darkAct } from './dark';
 
 export interface Prisoner {
   name: string;
@@ -116,10 +117,27 @@ function release(s: GameState, h: Held): void {
 
 // ---------- What you can do ----------
 
-export function prisonerAction(s: GameState, i: number, what: 'ask' | 'trade' | 'work' | 'free', log: Log): void {
+export function prisonerAction(s: GameState, i: number, what: 'ask' | 'trade' | 'work' | 'free' | 'sell', log: Log): void {
   const p = prisoners(s)[i];
   if (!p) return;
   const from = p.from;
+  if (what === 'sell') {
+    const b = buyer(s);
+    if (!b) return;
+    s.prisoners = prisoners(s).filter((x) => x !== p);
+    const bf = s.factions[b];
+    const food = Math.min(DARK.SELL_FOOD, Math.floor(bf.stock.food * 0.3));
+    const ammo = Math.min(DARK.SELL_AMMO, Math.floor(bf.stock.ammo * 0.3));
+    bf.stock.food -= food;
+    bf.stock.ammo -= ammo;
+    bf.people++;
+    s.res.food += food;
+    s.res.ammo += ammo;
+    log(`⛓ ${nameIn(b, true)} paid ${food} food and ${ammo} ammo for ${p.name}, and led them away on a rope.`);
+    if (!isGang(from) && from !== b && !s.factions[from].gone) moodChange(s, from, -12, null, false);
+    darkAct(s, 'sell', log, `They sold ${p.name} to ${nameIn(b)}`);
+    return;
+  }
   if (what === 'ask') {
     if (p.asked) return;
     p.asked = true;
@@ -159,7 +177,7 @@ export function prisonerAction(s: GameState, i: number, what: 'ask' | 'trade' | 
   } else if (what === 'work') {
     p.working = !p.working;
     if (p.working) {
-      deed(s, `You put a prisoner, ${p.name}, to work.`, -2, 2);
+      darkAct(s, 'chains', log, `They work a prisoner, ${p.name}, in chains`);
       log(`⛓ ${p.name} hauls scrap in the yard now, roped at the ankle. More chance they run.`);
     }
   } else {
@@ -213,6 +231,7 @@ export function prisonersHtml(s: GameState): string {
       <button class="btn" data-action="prisoner" data-i="${i}" data-what="trade">Trade them back</button>
       <button class="btn" data-action="prisoner" data-i="${i}" data-what="work">${p.working ? 'Stop the work' : 'Put them to work'}</button>
       <button class="btn" data-action="prisoner" data-i="${i}" data-what="free">Let them go</button>
+      ${buyer(s) ? `<button class="btn" data-action="prisoner" data-i="${i}" data-what="sell">Sell them to ${nameIn(buyer(s)!)}</button>` : ''}
     </div>`);
   const theirs = held.map((h, i) => `<p class="warn">⛓ <b>${h.v.name}</b> <small>is held by ${nameIn(h.by)}, ${dayOf(s) - h.since} days now.</small></p>
     <div class="row"><button class="btn" data-action="held" data-i="${i}" data-what="pay" ${s.res.food >= PRISON.RANSOM && moodOf(s.factions[h.by].score) !== 'Hostile' ? '' : 'disabled'}>Pay for them (${PRISON.RANSOM} 🥫)</button><button class="btn" data-action="held" data-i="${i}" data-what="rescue" ${!s.trip ? '' : 'disabled'}>Break them out</button></div>`);

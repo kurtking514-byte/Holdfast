@@ -9,6 +9,7 @@ import type { Camp, CampId } from './camps';
 import type { Traveller } from './roads';
 import type { Held, Prisoner } from './prisoners';
 import type { Outpost } from './outposts';
+import type { Creed } from './dark';
 
 /** Someone who betrayed you and got away (step 21e). */
 export interface Traitor { name: string; what: string; day: number; v: Survivor; done?: boolean; seen?: string }
@@ -78,6 +79,7 @@ export interface Survivor {
   morale: number; // 0 to 100
   lowHours: number; // hours spent at breaking point
   away?: boolean; // out on a trip: not at the base, can't work
+  ate?: boolean; // ate human flesh (dark.ts): slow sickness, bad dreams
   sick?: number; // hours of fever left (sickness.ts, step 22e)
   post?: string; // keeping an outpost at this zone (outposts.ts)
   watch?: boolean; // on night watch: awake all night, so an attack doesn't catch the base asleep
@@ -217,6 +219,10 @@ export interface GameState {
   keyPeople?: Record<FactionId, KeyPerson>; // the factions' leaders and heirs (leaders.ts, step 21a)
   tollFight?: { until: number; backed?: 'june' | 'dutch' }; // June and Dutch fighting over the Tollmen
   captive?: FactionId; // a faction's leader, tied up in your HQ
+  creed?: Creed; // what your group believes, and the dark things it has done (dark.ts, creed.ts; step 23)
+  eaten?: number[]; // graves (by index) that went to the pot instead
+  drugs?: number; // doses cooked and not sold
+  dealing?: number; // you sell drugs: addicts and thieves round your fence until this day
   sickTent?: boolean; // the sick are kept apart (sickness.ts)
   outposts?: Record<string, Outpost>; // your people posted out in the city (outposts.ts, step 22d)
   prisoners?: Prisoner[]; // theirs, tied up at your base (prisoners.ts, step 22c)

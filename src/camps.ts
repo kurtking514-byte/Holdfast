@@ -4,6 +4,7 @@
 // them too, and recruit, tax or raid them. Left alone, a camp can grow: strangers join, they put
 // up a fence, and one day they're a faction with a name.
 
+import { darkAct } from './dark';
 import type { GameState } from './state';
 import { makeSurvivor, totalBeds } from './state';
 import { FACTIONS, FACTION_IDS, type FactionId, type Log, applyNames, moodOf, newsOf } from './factions';
@@ -223,7 +224,7 @@ export function robCamp(s: GameState, id: CampId, log: Log): void {
   c.trust = 0;
   c.robbed = true;
   if (c.people > 1 && Math.random() < 0.4) c.people--;
-  deed(s, `You robbed ${CAMPS[id].name}, who had almost nothing.`, CAMP.ROB_DEED, 3);
+  darkAct(s, 'rob', log, `They robbed ${CAMPS[id].name}, who had almost nothing`);
   log(`🏚 Your people took ${took} food off ${CAMPS[id].name}. Nobody fought back. ${c.fence ? 'They watched from behind their fence.' : 'The kids watched from the corner.'}`);
   for (const f of ['choir', 'mercy'] as FactionId[]) if (!s.factions[f].gone && s.factions[f].met && moodOf(s.factions[f].score) !== 'Hostile' && Math.random() < 0.5) s.factions[f].score -= 5;
 }
