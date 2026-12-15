@@ -1225,7 +1225,8 @@ We build in small slices so there's always something you can play and test.
     fallen factions starting over, and new groups filling the gaps (14.12).
 21. **Life on the roads:** small camps, wanderers, prisoners, outposts and sickness that
     spreads (14.13).
-22. **The dark side:** evil choices and what they cost (14.14).
+22. **The dark side and your Creed:** evil choices and what they cost, a tree of beliefs
+    that makes them normal for your people, and a Free hand option with no consequences (14.14).
 23. **Power, travel and the city:** the Generator and machines, fuel, carts and vehicles, two
     squads, stashes and rescues (14.15).
 24. **People and life at the base** (14.16).
@@ -2889,10 +2890,13 @@ illness.
 - **21d:** outposts.
 - **21e:** sickness that spreads.
 
-### 14.14 The dark side (step 22)
+### 14.14 The dark side and your Creed (step 22)
 
 You can play this world as a good person, a hard one, or a monster. Nothing stops you: the world
-just reacts the way it really would. **Evil is allowed, but it always costs something.**
+just reacts the way it really would. **Nothing is ever blocked.** What your own people think of
+it depends on what your group believes (the Creed, below), and how the rest of the world
+reacts depends on what *they* believe. For a game with no reactions at all, there's the Free
+hand option (below).
 
 **What you can do:**
 
@@ -2907,9 +2911,10 @@ just reacts the way it really would. **Evil is allowed, but it always costs some
 | **The Hollows as a weapon** | A horde lured onto an enemy's home on purpose (the car-alarm trick, the bell, 14.6). |
 | **Betrayal** | A deal broken, an ally attacked, the truce broken, the Pit rigged (14.10). |
 
-**What it costs:**
+**What it costs** (until your Creed makes it normal):
 - **Your own people react,** each by their trait: some refuse and leave, some go quiet and
   scared (morale), a few hard ones don't mind, and one act too many can break a good survivor.
+  Once your group's Creed holds an act as right, this cost goes away (below).
 - **Word spreads** (14b): factions and camps hear about it. Some stop trading, some won't take
   your people in, and some hunt you.
 - **Some doors open:** the Kindled respect cruelty to "the damned", hard buyers only deal with
@@ -2926,6 +2931,54 @@ just reacts the way it really would. **Evil is allowed, but it always costs some
 
 **Told, not shown.** Dark acts are short text in the log and the Journal, not pictures: gritty,
 not gore. That also keeps the game fine for the phone app stores.
+
+**Your Creed: what your group believes.** People who believe something is right don't feel bad
+doing it. Your group takes on beliefs over time, through the leader's choices and what you do,
+and each one makes certain acts **normal** for your people. It's a tree: five paths, each with
+deeper beliefs unlocked one after another.
+
+| Path | What becomes normal | Beliefs, in order |
+|---|---|---|
+| **Faith** (zealots) | "Cleansing": the damned (people who hear the Hum, prisoners, outsiders) work off their sins as penance labour, and fire makes things pure | Penance labour → Burning the damned → Holy war |
+| **Iron** (strength rules) | Taking what you want. The weak serve the strong | Raiding is honest → Chains for the beaten → The Pit decides all |
+| **Coin** (trade above all) | Anything can be sold: drugs, people, debts | Everything has a price → Debt workers → The drug trade |
+| **Hunger** (survival first) | Nothing goes to waste, not even the dead | Eat the dead → Hunting people |
+| **Mercy** (the good path) | Sharing and healing | Open gates → Shared stores → Healers |
+
+- **How a belief takes hold:** the leader chooses it when the moment comes (the first time food
+  runs out, the first prisoner, the first big raid), or it grows from doing the same thing again
+  and again. A new leader (14.8) can push the group another way, slowly.
+- **Inside the base, the cost goes away:** once your group holds a belief, those acts no longer
+  hurt morale. Some people even feel *better* doing them, because to them it's right.
+- **The base sorts itself out:** people who disagree slowly leave, and the strangers and camps
+  who join are the ones who share the belief. In time the whole base believes it, and there's no
+  inner cost left at all.
+- **Going deeper makes it stronger:** Holy war has your people fight harder against heretics,
+  The Pit decides all lets your leader settle any quarrel by a fight, and The drug trade brings
+  buyers to your gate.
+- **Paths can mix,** within reason: Iron and Coin sit together easily, while Mercy clashes with
+  every dark path. Holding two beliefs that clash brings back the morale cost for the people
+  caught in between.
+- **The factions have Creeds too,** and it's why they like and hate what they do: the Kindled are
+  Faith, the Tollmen are Iron with a code of honour, the Ledger are Coin, the Choir and Mercy Ward
+  lean Mercy. **The same beliefs draw groups together:** a Faith group is loved by the Kindled and
+  hated by the Choir, and a deep enough path can make you *the* dark power of the city, with
+  others joining because of it.
+- **The world still reacts outside your walls,** by its own beliefs. That's what keeps everyone
+  else real.
+
+**Free hand: an option for a game with no consequences.** On the new-game screen, next to the
+start site:
+- **Off (the normal game):** everything above.
+- **On:** dark acts cost nothing anywhere. Your people never mind, the factions don't hear about
+  them, and nothing comes back to you. The Hollows, hunger and the factions' own plans are still
+  there, so the game is still hard, just never because of what you did.
+- It's set once for each game, and the save remembers it.
+
+**Build in parts:**
+- **22a:** the dark acts and what they cost.
+- **22b:** the Creed tree, for you and for the factions.
+- **22c:** the Free hand option.
 
 ### 14.15 Power, travel and the city (step 23)
 
