@@ -1,6 +1,7 @@
 // The game's saved state, plus small helpers to ask questions about it.
 
 import type { Split } from './kindled';
+import { guardAtStart } from './guard';
 import type { Stranger } from './strangers';
 import {
   BUILDINGS, BuildingId, CHOP_HOURS, CLEAR_HOURS, Cost, MAP_SIZE, OLD_MAP_SIZE, ResourceId, SITES, SiteDef, SiteId, SkillId, START_HOUR,
@@ -194,6 +195,9 @@ export interface GameState {
   charter?: { since: number; paid: number }; // under the Ledger's Charter: paid on this day (charter.ts)
   charterLeft?: number; // when you last left it
   firebombs?: boolean; // the Kindled's runaway showed you how they make firebombs (pasts.ts, step 20b)
+  northWay?: boolean; // you know where the Guard's north line can be crossed unseen (pasts.ts, step 20c)
+  guardCame?: number; // the day the Guard came south (guard.ts)
+  fewSince?: number; // the day fewer than four groups were left alive (guard.ts)
   split?: Split;
   splitFated?: boolean; // this game, the Choir may split (kindled.ts) // the Choir splitting, or split (kindled.ts, step 20b)
   books?: boolean; // you kept the Ledger's old account books (pasts.ts, step 19a)
@@ -366,6 +370,7 @@ export function newGame(siteId: SiteId = 'farmstead', draft?: Draft): GameState 
   }
   setLeader(s, lead, null);
   applyNames(s); // every faction under its first name, in its first home (step 20a)
+  guardAtStart(s); // some games the Guard are already at the checkpoint (step 20c)
   return s;
 }
 

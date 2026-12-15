@@ -69,6 +69,12 @@ const WHO: Record<FactionId, { title: string; text: string; keep: string; give: 
     keep: 'Keep them: they hear the Hum, and they know how the Kindled make their firebombs. The Kindled will come for them.',
     give: 'Hand them back: the Kindled burn them in the street, and like you for it. Everyone hears what you did.',
   },
+  guard: {
+    title: 'A deserter who knows the way north',
+    text: '{name}, a soldier with no patch on their sleeve, is at your gate, out of breath. "I walked the line every night for a year. I know where it can be crossed. The lieutenant will want me back to stand in front of the others."',
+    keep: 'Keep them: they know where the north line can be crossed without the Guard seeing. The Guard will come for their deserter.',
+    give: 'Hand them back: the Guard trust you, and share what they know about the first week.',
+  },
 };
 
 /** What drives someone out of each faction now. */
@@ -81,6 +87,7 @@ function driven(s: GameState, id: FactionId): boolean {
     case 'mercy': return (f.hum?.length ?? 0) > 0; // someone in Ward 3 gets out
     case 'grid': return plantDone(s) >= 0.4 && !f.plantOn; // close enough to scare the one who knows
     case 'ledger': return f.hungry > 0 || f.stock.food < f.people * 10;
+    case 'guard': return f.hungry > 0 || (f.hum?.length ?? 0) > 0; // hungry, or the Hum getting into the ranks
     case 'kindled': return (f.hum?.length ?? 0) > 0 || (f.beaten !== undefined && s.time - f.beaten < 72); // one of their own hears it, or they lost a fight // the scrip crashes when the storehouse runs low
   }
 }
@@ -203,6 +210,10 @@ export function answerPast(s: GameState, choice: number, log: Log): void {
         }
         break;
       }
+      case 'guard':
+        log(`${d.icon} Two soldiers marched ${v.name} back up the north road. The lieutenant sent you a nod, and the orders they never talk about.`);
+        if (!s.notes.includes('guard-truth')) s.notes.push('guard-truth');
+        break;
       case 'kindled':
         log(`${d.icon} The Kindled took ${v.name} into the street and lit the fire. You could see the smoke from the gate.`);
         moraleAll(s, -6);
@@ -244,6 +255,11 @@ export function answerPast(s: GameState, choice: number, log: Log): void {
     case 'grid':
       s.engineer = 'kept';
       log('⚡ Without their engineer, the Grid will be slow with the plant.');
+      break;
+    case 'guard':
+      s.northWay = true;
+      log('🧭 They know where the north line can be crossed without the Guard seeing.');
+      if (f.met) raid(s, 'guard', log); // the Guard come for their deserter
       break;
     case 'kindled':
       v.hum = 0; // they hear it: it's only just begun

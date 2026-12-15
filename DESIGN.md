@@ -1257,6 +1257,7 @@ We build in small slices so there's always something you can play and test.
    - *20a done: factions that fall, their empty homes, survivors scattering, and starting over
      under a new name.*
    - *20b done: the Kindled: the Choir's split, its signs, stepping in, and the Kindled as a faction.*
+   - *20c done: the Guard, and the pool that keeps four or five groups alive. Step 20 is done.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3753,6 +3754,30 @@ starting over, or a camp that has grown (14.14). The city is never empty for lon
   a fight take 2 wood, not 3) and the Kindled come for them; hand them back and they're burned in
   the street.
 - People who left a faction to join you now remember which one (used for talking the Choir down).
+
+**Built (step 20c).**
+- **The Guard** (🪖, olive jackets and helmets): about 9 soldiers under Lieutenant Reyes, rich in
+  rifles and rounds (200), short of food, and unable to make more of either. They like order,
+  people who keep the rules and news of the north; they hate looters (the Tollmen most of all),
+  deserters and anyone going north. Friends of Mercy Ward, the Grid and the Ledger, cool on the
+  Kindled. They trade ammo for food, water or materials and ask for food. Not keen to attack.
+- **When they come:** in a quarter of games they're already at the Army Checkpoint when you
+  start. Otherwise they come south when your squad reaches the checkpoint (you meet them there),
+  by themselves from day 25 when the Hum grows louder up north (if there are five groups or
+  fewer in town), or when fewer than four groups have been alive in town for five days: the pool
+  filling the gap. They hold the checkpoint, or the nearest place to the north road if someone
+  else holds it.
+- **Desertion:** as the Hum grows, soldiers walk off in the night; some come to your gate.
+- **Their truth note:** the day-2 orders (hold the line, nobody goes north, don't fire on the
+  helicopter, don't go near the facility past the dam), and the helicopter that took the officers
+  north on day 3 and never came back.
+- **Stranger with a past:** a deserter who knows where the north line can be crossed unseen. Keep
+  them and you know the way (for the North Light ending, step 26), and the Guard come for them;
+  hand them back and the Guard trust you and share the orders.
+- **The pool:** seven groups in all now: the five old ones, the Kindled (only if the Choir split)
+  and the Guard. Groups that fall can start over under new names (20a).
+- **Not done:** a camp that grows into a faction (14.14, step 22); the Guard standing in the way of
+  an ending (step 26).
 
 ### 14.13 Key people, gangs, lone wolves and bounties (step 21)
 

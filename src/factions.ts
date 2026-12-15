@@ -4,6 +4,7 @@
 
 import { fightNight } from './games';
 import { MARKET, marketDay } from './market';
+import { reachNorth } from './guard';
 import { AMMO_COST, AMMO_COST_BRASS, BRASS_BACK, BUILDINGS, SCRAP_TRICKLE, WATER_PER_SURVIVOR_HOUR, FOOD_KEEP_DAYS, FOOD_PER_SURVIVOR_HOUR, FOOD_SPOIL_PER_DAY, RADIO_EASY_UP_TO, RADIO_HOURS, ResourceId, SkillId } from './data';
 import { CITY, cityZone, newRecord, the, zonesFor } from './city';
 import { reveal } from './fog';
@@ -19,8 +20,8 @@ import { deed, raidGoes, tollWait } from './reputation';
 import { SPY, hasSpyIn, listening, mySpyAt, spiesFall } from './spies';
 import { G as GROUP, groupName, leaderHere, leaderOf, tollTest } from './group';
 
-export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid' | 'ledger' | 'kindled';
-export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid', 'ledger', 'kindled'];
+export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid' | 'ledger' | 'kindled' | 'guard';
+export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid', 'ledger', 'kindled', 'guard'];
 
 type Res = Partial<Record<ResourceId, number>>;
 
@@ -152,6 +153,24 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     meet: 'Three people in soot-black robes with red cords stop {where}, torches unlit in their hands. "We are the Kindled. We burn what the Hum has touched. Do any of yours hear it?" The oldest one looks at each of your people in turn.',
     meetChoices: ['Give them 10 wood', 'Send them off'],
   },
+  guard: {
+    id: 'guard', name: 'The Guard', icon: '🪖', color: '#8a9a60', home: 'checkpoint',
+    who: 'What\'s left of the army unit sent in the first week to hold a quarantine line north of town. Their orders were "nobody goes north" and "shoot anyone who crosses". The officers are gone; the lieutenant left in charge refused the second order, but still keeps the first.',
+    likes: 'Order and discipline, people who keep the rules, and news about the north.',
+    hates: 'Looters, deserters, and anyone trying to go north.',
+    friendGift: { ammo: 3 },
+    trades: [
+      { give: { food: 15 }, get: { ammo: 9 } },
+      { give: { water: 15 }, get: { ammo: 5 } },
+      { give: { materials: 12 }, get: { ammo: 6 }, note: 'They have rifles and rounds, and nothing to eat. They can\'t make more of either.' },
+    ],
+    clues: [
+      'Fresh tyre tracks from a big army truck on the north road, the first in months.',
+      'A voice on the radio, calm and tired: "This is checkpoint Kilo. The road north is closed. Turn back."',
+    ],
+    meet: 'Soldiers in a line across the road {where}, rifles up but not aimed. A young lieutenant steps forward. "Lieutenant Reyes. This road is closed by order. I won\'t shoot you. I won\'t let you through either. Have you got food?"',
+    meetChoices: ['Give them 15 food', 'Send them off'],
+  },
 };
 
 /** A faction's name in the middle of a sentence: "the Tollmen", "Mercy Ward". */
@@ -174,6 +193,12 @@ const RELATION: Record<string, number> = {
   'kindled:tollmen': 0,
   'kindled:grid': 0,
   'kindled:ledger': -1, // fires are bad for business
+  'guard:tollmen': -2, // looters and highwaymen
+  'guard:choir': 0,
+  'guard:mercy': 1, // they guarded the hospital in the first week
+  'guard:grid': 1,
+  'guard:ledger': 1, // the old council kept order
+  'guard:kindled': -1, // burning people is not in any order they had
 };
 export function relation(a: FactionId, b: FactionId): number {
   return RELATION[`${a}:${b}`] ?? RELATION[`${b}:${a}`] ?? 0;
@@ -271,7 +296,7 @@ export interface FactionEvent {
 export interface Rumour { day: number; text: string; faction?: FactionId }
 
 /** Groups that don't exist when the game starts: they come later, or never. */
-export const LATER: FactionId[] = ['kindled'];
+export const LATER: FactionId[] = ['kindled', 'guard'];
 
 export function newFactions(): Record<FactionId, FactionRecord> {
   const out = {} as Record<FactionId, FactionRecord>;
@@ -359,6 +384,12 @@ export const LIFE: Record<FactionId, LifeDef> = {
     work: { food: 0.3, materials: 0.1, ammo: 0.1, water: 0.2, wood: 0.3 }, home: { food: 3, wood: 2 },
     homeText: 'what they take, and the wood they gather',
     water: { daily: 50, text: 'rain barrels' },
+  },
+  guard: {
+    people: 9, beds: 14, stock: { food: 40, materials: 30, ammo: 200, water: 60, wood: 20 },
+    work: { food: 0.4, materials: 0.2, ammo: 0, water: 0.3, wood: 0.1 }, home: { food: 2 }, // soldiers, not farmers: and nobody makes rounds for them now
+    homeText: 'what\'s left of their rations',
+    water: { daily: 40, text: 'a water truck and a stream' },
   },
 };
 
@@ -741,6 +772,7 @@ const NEW_NAMES: Record<FactionId, string[]> = {
   grid: ['the Wire Crew', 'the Linemen', 'the Fuse Box'],
   ledger: ['the New Exchange', 'the Square Traders', 'the Strongbox'],
   kindled: ['the Embers', 'the Ash Walkers', 'the Last Fire'],
+  guard: ['the Holdouts', 'the Last Post', 'Kilo Company'],
 };
 
 /** Where the survivors go: an empty place on the map, as far as they can get from whoever beat them. */
@@ -839,6 +871,7 @@ export const TRUTH_NOTES: Record<FactionId, string[]> = {
   grid: ['grid-truth'],
   ledger: ['ledger-truth'],
   kindled: [],
+  guard: ['guard-truth'],
 };
 
 const clamp = (n: number) => Math.max(-100, Math.min(100, n));
@@ -1011,6 +1044,10 @@ export const DEFECTOR: Record<FactionId, { skill: SkillId; gear: Partial<Look>; 
     skill: 'shooter', gear: { body: 'hoodie' },
     text: '{name} is at your gate with the soot scrubbed off their face, a red cord in their fist. "They wanted me to burn a girl who heard it. She was nine. I couldn\'t. I can\'t go back."',
   },
+  guard: {
+    skill: 'shooter', gear: { body: 'policevest' }, // army body armour
+    text: '{name}, a private with the unit patch cut off their sleeve, stands at your gate with their rifle slung. "Nobody\'s coming for us. The lieutenant won\'t say it. I will."',
+  },
 };
 
 /**
@@ -1073,9 +1110,9 @@ const HIT_COVER = 0.1; // defenders shoot from cover
 const HELP_PEOPLE = 3; // the extra people a faction you sent ammo to can send to the fight
 const ROUNDS = 8; // a night's fighting; attackers who haven't won by then go home
 /** Of those who go down in a fight, the share who die: the rest are wounded and carried home. Mercy Ward saves most of theirs. */
-const DIES: Record<FactionId, number> = { tollmen: 0.6, choir: 0.6, grid: 0.6, mercy: 0.3, ledger: 0.6, kindled: 0.6 };
+const DIES: Record<FactionId, number> = { tollmen: 0.6, choir: 0.6, grid: 0.6, mercy: 0.3, ledger: 0.6, kindled: 0.6, guard: 0.5 };
 /** How keen each faction is to attack: the Tollmen live for it, Mercy Ward only in need. */
-export const AGGRESSION: Record<FactionId, number> = { tollmen: 1, grid: 0.6, choir: 0.35, mercy: 0.15, ledger: 0.4, kindled: 0.9 }; // the Ledger hire their fighting done; the Kindled want a fight
+export const AGGRESSION: Record<FactionId, number> = { tollmen: 1, grid: 0.6, choir: 0.35, mercy: 0.15, ledger: 0.4, kindled: 0.9, guard: 0.3 }; // the Ledger hire their fighting done; the Kindled want a fight
 
 /** The zones a faction holds. */
 export const heldBy = (s: GameState, id: FactionId) => Object.keys(s.city).filter((z) => s.city[z].holder === id);
@@ -1307,6 +1344,7 @@ function cancelClears(s: GameState, zone: string): void {
 export function factionsTrip(s: GameState, zone: string, log: Log): void {
   const z = cityZone(zone);
   if (!z) return;
+  if (reachNorth(s, zone, log)) return; // the Guard, at the checkpoint (guard.ts)
   const at = factionAt(zone);
   if (at && !s.factions[at].met && !s.factions[at].gone) {
     // Scouting their home finds them, clues or not
@@ -1568,6 +1606,8 @@ function newRequest(s: GameState, id: FactionId): Request {
       return (roll && clear(open.filter((z) => GRID_LINES.includes(z)), { materials: 20 })) || bring('food', 15, { materials: 20 });
     case 'kindled':
       return bring('wood', 15, { ammo: 8 });
+    case 'guard':
+      return bring('food', 20, { ammo: 14 });
     case 'ledger':
       return (roll && clear(open.filter((z) => MARKET_ROADS.includes(z)), { food: 25, ammo: 5 })) || bring('materials', 20, { food: 25 });
   }
@@ -1731,8 +1771,8 @@ export function factionsAfterFight(s: GameState, zone: string, shots: number, ki
 
 // ---------- Fighting them in a zone they hold ----------
 
-const OUTFIT: Record<FactionId, Outfit> = { tollmen: 'scrap', choir: 'robe', mercy: 'scrubs', grid: 'hivis', ledger: 'suit', kindled: 'ash' };
-export const GUARD_AMMO: Record<FactionId, number> = { tollmen: 10, grid: 6, mercy: 4, choir: 2, ledger: 8, kindled: 5 };
+const OUTFIT: Record<FactionId, Outfit> = { tollmen: 'scrap', choir: 'robe', mercy: 'scrubs', grid: 'hivis', ledger: 'suit', kindled: 'ash', guard: 'army' };
+export const GUARD_AMMO: Record<FactionId, number> = { tollmen: 10, grid: 6, mercy: 4, choir: 2, ledger: 8, kindled: 5, guard: 14 };
 
 /** Who stands guard in a zone a faction holds: the people really posted there, with what ammo they can share. */
 export function guardsFor(s: GameState, id: FactionId, zone: string): { faction: string; name: string; looks: Look[]; ammo: number } {

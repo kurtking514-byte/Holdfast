@@ -27,7 +27,7 @@ export interface Look {
 }
 
 /** Faction uniforms: Tollmen scrap armour, Choir robes, Mercy Ward scrubs, Grid hi-vis and hard hats. */
-export type Outfit = 'scrap' | 'robe' | 'scrubs' | 'hivis' | 'suit' | 'ash';
+export type Outfit = 'scrap' | 'robe' | 'scrubs' | 'hivis' | 'suit' | 'ash' | 'army';
 
 /** A member of a faction: their own face and build, in the faction's uniform. */
 export function factionLook(outfit: Outfit, rnd: () => number = Math.random): Look {
@@ -46,6 +46,10 @@ export function factionLook(outfit: Outfit, rnd: () => number = Math.random): Lo
     l.hair = pick([1, 2, 3, 0]);
     l.face = pick([0, 3]);
     l.weapon = pick<Melee>(['knife', 'pipe']);
+  } else if (outfit === 'army') {
+    l.hair = 6; // a helmet, drawn like a cap
+    l.face = pick([0, 4, 5]);
+    l.weapon = 'knife';
   } else if (outfit === 'suit') {
     l.hair = pick([0, 1, 3, 4]); // shop clothes and suits
     l.face = pick([0, 1, 3, 7]);
@@ -285,6 +289,7 @@ function paletteOf(l: Look, skill: SkillId, band?: string): Palette {
   if (l.outfit === 'robe') Object.assign(p, { top: 'hoodie', torso: '#77766c', topCol: '#77766c', sleeve: '#77766c', pants: '#6a695f', under: '#77766c' });
   if (l.outfit === 'scrubs') Object.assign(p, { top: 'jacket', torso: '#3f8a82', topCol: '#3f8a82', sleeve: '#3f8a82', pants: '#3a7a72', under: '#3f8a82' });
   if (l.outfit === 'suit') Object.assign(p, { top: 'jacket', torso: '#3c3e44', topCol: '#3c3e44', sleeve: '#3c3e44', pants: '#2a2b30', under: '#d0ccc0' });
+  if (l.outfit === 'army') Object.assign(p, { top: 'jacket', torso: '#5a6240', topCol: '#5a6240', sleeve: '#5a6240', pants: '#4a5034', under: '#4a5034', hat: '#4e5636', hairStyle: 'cap' });
   if (l.outfit === 'hivis') Object.assign(p, { top: 'tshirt', torso: '#d8742a', topCol: '#d8742a', sleeve: '#4a4a46', pants: '#3a3e4a', hat: '#e0c040', hairStyle: 'cap' });
   return p;
 }

@@ -160,6 +160,10 @@ export const FACTION_NOTES: Note[] = [
     text: "Line check, north feeder. Something past the river is drawing power on a dead line, steady, day and night, like a transmitter. The plant has been off since spring. Who is paying for that electricity?",
   },
   {
+    id: 'guard-truth', zone: '', title: 'The checkpoint orders',
+    text: "ORDERS, DAY 2. Hold the line at the north road. Nobody goes north. Civilians who cross are to be stopped by any means. Do not open fire on the helicopter. Do not approach the facility past the dam. Signed for the Regional Command, by a name nobody in the unit had heard of. The helicopter came on day 3 and took the officers north. It never came back.",
+  },
+  {
     id: 'ledger-truth', zone: '', title: 'A page from the Savings & Loan books',
     text: "Account 4417, NORTH LIGHT HOLDINGS. Standing order to Kestrel Mercy Hospital, 'patient referral services', monthly. Standing order to Kestrel Falls Power, 'north feeder, line rental', monthly, still paying. Nobody at the bank ever met anyone from it. The address is a post box past the dam.",
   },
