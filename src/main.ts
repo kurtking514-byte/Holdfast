@@ -53,6 +53,7 @@ import { answerWolf, dealWithWatcher } from './wolves';
 import { roadAction } from './roads';
 import { type OutpostKind, bringHome, buildOutpost } from './outposts';
 import { helpSick, sickTent } from './sickness';
+import { GenMode, setGenerator, siphon } from './power';
 import { type Path, cookDrugs, eatTheDead, poison, sellDrugs, walk } from './dark';
 import { decide, holyWar } from './creed';
 import { letGo as fadeBelief } from './infamy';
@@ -473,6 +474,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     else if (what === 'cook') cookDrugs(s, toast);
     else if (what === 'sell-drugs') sellDrugs(s, id, toast);
     else if (what === 'poison') poison(s, id, toast);
+    saveNow();
+  },
+  generator: (el) => {
+    setGenerator(s, el.dataset.what as GenMode, toast);
     saveNow();
   },
   'sick-tent': () => {
@@ -1117,6 +1122,8 @@ function endFight(): void {
     };
     t.notes = [...z.notesFound];
     t.gear = [...z.foundGear];
+    const zd = cityZone(t.zone);
+    t.fuel = zd ? siphon(s, zd) : 0; // cars and tanks, siphoned on the way out (power.ts)
   } else s.trip = null;
   Object.assign(cam, fight.baseCam);
   fight = null;

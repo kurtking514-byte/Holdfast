@@ -20,6 +20,7 @@ import { creedDay, noWaste, sharing } from './creed';
 import { lawsDay } from './laws';
 import { spreadDay } from './spread';
 import { infamyDay } from './infamy';
+import { powerDay, powerTick } from './power';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -310,6 +311,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);
     plantDay(s, log);
+    powerDay(s, log); // the hand pumps on the fuel tanks (power.ts)
     pastsDay(s, Math.floor(s.time / 24));
     directorDay(s, log);
     friendsShow(s, log); // factions that trust you show you their part of town
@@ -435,6 +437,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
 
   // 2a. Fires: they burn wood at night, and sparks may catch a wooden building
   fireTick(s, dt, log, (b) => burnDown(s, b));
+  powerTick(s, dt, log); // the Generator burns fuel (power.ts)
 
   // 2b. Wounds, bites and morale
   wellbeingTick(s, dt, log, (v) => removeSurvivor(s, v));
@@ -735,6 +738,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     campTrip(s, t.zone, log);
     homecoming(s, t.ids);
     for (const k of Object.keys(t.carry) as ResourceId[]) s.res[k] += t.carry[k];
+    if (t.fuel) s.fuel = (s.fuel ?? 0) + t.fuel; // siphoned on the way out
     for (const id of t.notes) if (!s.notes.includes(id)) {
       s.notes.push(id);
       sketchFrom(s, id, log); // a sketched map on the back
@@ -745,7 +749,7 @@ function travel(s: GameState, dt: number, log: Log): void {
       log(`New gear in the stash: ${t.gear.map((g) => `${GEAR[g].icon} ${GEAR[g].name}`).join(', ')}. Tap someone in the Barn to put it on.`);
     }
     s.trip = null;
-    const got = (Object.keys(t.carry) as ResourceId[]).filter((k) => t.carry[k] > 0).map((k) => `${Math.floor(t.carry[k])} ${k}`).join(', ');
+    const got = [...(Object.keys(t.carry) as ResourceId[]).filter((k) => t.carry[k] > 0).map((k) => `${Math.floor(t.carry[k])} ${k}`), ...(t.fuel ? [`${t.fuel} fuel`] : [])].join(', ');
     log(`The squad is home from ${the(name)}${got ? ` with ${got}` : ''}.`);
     if (t.notes.length) log(`New in the Journal: ${t.notes.map((id) => `"${noteById(id)?.title}"`).join(', ')}.`);
     factionsTrip(s, t.zone, log);

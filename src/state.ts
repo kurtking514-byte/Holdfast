@@ -125,6 +125,7 @@ export interface Trip {
   notes: string[]; // story notes coming home
   gear?: GearId[]; // gear coming home
   via?: CrossingId; // the way they cross the river, if they have to (river.ts)
+  fuel?: number; // fuel siphoned on the way out (power.ts)
 }
 
 export interface GameState {
@@ -251,6 +252,10 @@ export interface GameState {
   quarrySet?: boolean; // the quarry crew have taken up their quarry (step 18a)
   charges?: number; // quarry explosives bought from the Tollmen (step 18a)
   woodsBurnt?: number; // the day the last wildfire burned out: the woods show black on the map (step 17d)
+  fuel?: number; // for the Generator (power.ts, step 24a)
+  power?: { mode: 'off' | 'night' | 'always' };
+  tanks?: Record<string, number>; // fuel left in the tanks under forecourts, by zone id
+  siphoned?: Record<string, number>; // fuel left to siphon at each place, by zone id
   dam?: { low?: boolean; flood?: number; refill?: number }; // the dam, once you hold it (dam.ts, step 17c): water held low, the flood ends, the lake refilled
 }
 
@@ -376,6 +381,7 @@ export function newGame(siteId: SiteId = 'farmstead', draft?: Draft): GameState 
     hordes: [],
     nextHorde: HORDE_FROM,
     quiet: false,
+    fuel: siteId === 'gasstation' ? 40 : 0, // a few cans in the station's back room
     wildfire: 0,
     weather: newWeather(),
     gear: [],

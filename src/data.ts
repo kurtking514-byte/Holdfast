@@ -3,7 +3,7 @@
 
 export type ResourceId = 'food' | 'materials' | 'wood' | 'ammo' | 'water';
 export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder' | 'medic' | 'shooter';
-export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed' | 'firebarrel' | 'pit' | 'bells' | 'firetrap';
+export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed' | 'firebarrel' | 'pit' | 'bells' | 'firetrap' | 'generator';
 export type Cost = Partial<Record<ResourceId, number>>;
 
 export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
@@ -165,6 +165,12 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     w: 2, h: 1, cost: { materials: 20 }, buildHours: 3, workers: 2,
     produces: { res: 'wood', perWorker: 0.8 }, skill: 'builder',
     color: '#8a6a48', buildable: true,
+  },
+  generator: {
+    id: 'generator', name: 'Generator', label: 'GEN',
+    desc: 'A diesel generator on a pallet, wired to floodlights on poles round the base. At night it lights the whole place: everyone works at full speed in the dark. It burns fuel, and it is loud: the Hollows hear it and see the lights from far off. When the fuel runs out, everything goes black at once.',
+    w: 2, h: 1, cost: { materials: 60 }, buildHours: 8, workers: 0,
+    color: '#5a6a4a', buildable: true,
   },
   gunsmith: {
     id: 'gunsmith', name: 'Gunsmith', label: 'GUNS',

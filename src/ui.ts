@@ -23,6 +23,7 @@ import { roadHtml } from './roads';
 import { prisonersHtml } from './prisoners';
 import { outpostHtml } from './outposts';
 import { sicknessHtml } from './sickness';
+import { fuel, fuelBurn, generatorHtml, hasGenerator } from './power';
 import { darkFactionHtml, darkHtml } from './dark';
 import { creedHtml, factionCreedText } from './creed';
 import { lawsHtml } from './laws';
@@ -89,8 +90,10 @@ export function topBarHtml(s: GameState): string {
     return `<span class="res${warn}" title="${r.name}">${r.icon} ${Math.floor(s.res[r.id])}<small class="${cls}">${rate(n)}</small></span>`;
   }).join('');
   const idle = s.survivors.filter((v) => v.job === null && !v.away).length;
+  const burn = fuelBurn(s);
+  const fuelTag = fuel(s) > 0 || hasGenerator(s) ? `<span class="res${hasGenerator(s) && fuel(s) <= 0 ? ' warn' : ''}" title="Fuel">⛽ ${Math.floor(fuel(s))}<small class="${burn > 0 ? 'neg' : ''}">${burn > 0 ? rate(-burn) : ''}</small></span>` : '';
   const people = `<span class="res" title="Survivors / beds">👥 ${s.survivors.length}/${totalBeds(s)}<small>${idle} idle</small></span>`;
-  return `<div class="clock">${clockText(s)} <small class="sky">${skyText(s)}</small></div><div class="res-row">${res}${people}</div>`;
+  return `<div class="clock">${clockText(s)} <small class="sky">${skyText(s)}</small></div><div class="res-row">${res}${fuelTag}${people}</div>`;
 }
 
 export function buildMenuHtml(s: GameState): string {
@@ -181,7 +184,7 @@ export function buildingHtml(s: GameState, b: Building): string {
     if (risky.length) html += `<p class="hint warn">⚠ Right next to the ${risky.map((o) => BUILDINGS[o.type].name).join(' and ')}: when it goes off, the fire could catch ${risky.length > 1 ? 'them' : 'it'}.</p>`;
   }
   if (d.workers > 0 && b.type !== 'hq' && isNight(s.time) && !litAt(s, rectOf(b))) {
-    html += `<p class="hint">🌙 Dark out here: they work at ${Math.round(DARK_MULT * 100)}% speed at night. A burning Fire Barrel within ${FIRE_REACH} tiles keeps them going.</p>`;
+    html += `<p class="hint">🌙 Dark out here: they work at ${Math.round(DARK_MULT * 100)}% speed at night. A burning Fire Barrel within ${FIRE_REACH} tiles keeps them going, or a running Generator.</p>`;
   }
   if (d.workers > 0) {
     const slots: string[] = [];
@@ -251,6 +254,7 @@ export function buildingHtml(s: GameState, b: Building): string {
 
   if (b.type === 'workshop' && b.built) html += makeHtml(s, b);
   if (b.type === 'gunsmith' && b.built) html += forgeHtml(s, b);
+  if (b.type === 'generator' && b.built) html += generatorHtml(s);
   if (d.trains) html += `<p>${b.workers.length ? `Training: <b>${b.workers.length}</b> ${b.workers.length > 1 ? 'people' : 'person'}, gaining experience 3× as fast.` : 'Nobody is training.'}</p>`;
   if (d.watches) {
     const left = watchable(s);

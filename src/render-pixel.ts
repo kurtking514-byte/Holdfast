@@ -4,6 +4,7 @@
 import { BUILDINGS, BuildingId, MAP_SIZE, SiteId } from './data';
 import { Building, GameState, Rect, Survivor, buildingName, clearHours, isConcrete, quartersOf, rectOf } from './state';
 import { burning } from './fire';
+import { floodlit } from './power';
 import { siteKeyBuilding, siteKeyDebris } from './sim';
 import { Art, HOUSE_SPOTS, HQ_SPOTS, HouseId, Img, SmallId, canvasOf, clamp, lerp, seeded } from './art';
 import { Camera, TILE, View, Viewport, WORLD, viewport } from './view';
@@ -1182,6 +1183,20 @@ function drawLighting(s: GameState, t: number): number {
       } else if (!bd.built && working.has(siteKeyBuilding(bd))) {
         // A work lamp on busy building sites
         glow(fx + (d.w * TILE) / 2, fy + d.h * TILE - 4, 38, '255,226,170', 0.55 * dark);
+      }
+    }
+    // The Generator's floodlights: a hard white light on the pole, and pools of it over every building
+    if (floodlit(s)) {
+      const hum = 0.97 + 0.03 * Math.sin(t * 60);
+      for (const bd of s.buildings) {
+        if (!bd.built || bd.type === 'pit' || bd.type === 'firetrap') continue;
+        const d = BUILDINGS[bd.type];
+        if (bd.type === 'generator') {
+          const p = spritePos('generator', bd.x, bd.y);
+          const l = HOUSE_SPOTS.generator.lamps![0];
+          glow(p.x + l.x, p.y + l.y + 2, 150 * hum, '226,232,255', 0.9 * dark);
+          glow(p.x + l.x, p.y + l.y + 2, 30, '255,255,240', 1 * dark);
+        } else glow(bd.x * TILE + (d.w * TILE) / 2, bd.y * TILE + (d.h * TILE) / 2, (40 + 14 * Math.max(d.w, d.h)) * hum, '214,222,250', 0.55 * dark);
       }
     }
     // A failing lamp at the gas station: steady for a while, then it stutters

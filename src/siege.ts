@@ -23,6 +23,7 @@ import { lean } from './group';
 import { hearGuns } from './director';
 import { hearerHome } from './hum';
 import { PLANT, plantOn } from './plant';
+import { generatorFires } from './power';
 import { choirBells } from './pasts';
 import { bury, fightMarks } from './history';
 import { charterGuards, hiredHome } from './charter';
@@ -160,8 +161,9 @@ function gatherNear(s: GameState, pos: { x: number; y: number }, people: number,
 
 /** Fires that will burn tonight (counted at dusk: the barrels you have, if the weather is dry). */
 function firesTonight(s: GameState): number {
-  if (s.quiet || s.weather.kind === 'rain' || s.weather.kind === 'storm' || s.res.wood <= 0) return 0;
-  return s.buildings.filter((b) => b.built && BUILDINGS[b.type].fire).length;
+  const gen = generatorFires(s); // the Generator's lights and noise, rain or not
+  if (s.quiet || s.weather.kind === 'rain' || s.weather.kind === 'storm' || s.res.wood <= 0) return gen;
+  return s.buildings.filter((b) => b.built && BUILDINGS[b.type].fire).length + gen;
 }
 
 /**

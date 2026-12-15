@@ -5,6 +5,7 @@
 import { BUILDINGS, BuildingId } from './data';
 import { Building, GameState, Rect, rectOf, touches } from './state';
 import { isNight } from './zones';
+import { floodlit } from './power';
 
 export const FIRE_BURN = 0.5; // wood an hour, each burning barrel, at night
 export const FIRE_REACH = 2; // tiles of light around a barrel
@@ -26,6 +27,7 @@ export function burning(s: GameState, b: Building): boolean {
 
 /** Is this spot within reach of a burning fire? */
 export function litAt(s: GameState, r: Rect): boolean {
+  if (floodlit(s)) return true; // the Generator's floodlights reach everywhere
   return s.buildings.some((b) => {
     if (!burning(s, b)) return false;
     const f = rectOf(b);

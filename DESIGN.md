@@ -4482,6 +4482,28 @@ start site:
 - **Rescue missions:** a radio call (someone trapped in the Mall) with a day to get there.
   Factions answer these calls too, and may get there first.
 
+**Build in parts:**
+- **24a:** fuel and the Generator. *(done)*
+- **24b:** machines on power: the Freezer, a powered Workshop and radio, a wired fence and alarms.
+- **24c:** carrying limits, a cart and a vehicle.
+- **24d:** two squads at once.
+- **24e:** notes that lead to hidden stashes, and rescue calls on the radio.
+
+**Built (step 24a).**
+- **Fuel:** its own stock, shown in the top bar once you have any.
+  - The Gas Station starts with 40, and has a tank under the forecourt (400 fuel, 8 a day by
+    hand pump).
+  - Hold the Truck Stop and its tank is yours too (600, 6 a day).
+  - Supply trips siphon fuel from cars and tanks on the way out: most at gas stations, army posts
+    and yards full of trucks. Each place holds about three trips' worth, then it's dry.
+- **Generator:** 60 materials, 2×1. Off, nights only (the default), or day and night.
+  - About 5 fuel a night, or about 9 a day running all day.
+  - At night its floodlights light the whole base: everyone works at full speed in the dark.
+  - It's loud and bright: to the Hollows it counts as 4 fires, for night attacks and for
+    hordes, rain or not. Going quiet shuts it down.
+  - When the fuel runs out, the lights go out at once.
+- **Bot check:** 0 of 16 games wiped before day 32.
+
 ### 14.17 People and life at the base (step 25)
 
 - **Kids and elders:** they can't fight but do other things (elders teach skills faster, kids

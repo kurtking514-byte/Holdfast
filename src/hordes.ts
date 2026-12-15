@@ -21,6 +21,7 @@ import { Side, homeAttack } from './siege';
 import { isNight } from './zones';
 import { HUM, hearerHome } from './hum';
 import { HORDE_NEST, startNest } from './nests';
+import { generatorFires } from './power';
 
 type Log = (msg: string) => void;
 
@@ -126,7 +127,8 @@ function draws(s: GameState): { id: string; draw: number; reach: number }[] {
   // Your base: voices and cooking, and the fires, unless you've gone quiet
   const home = s.survivors.filter((v) => !v.away).length;
   if (home) {
-    const fires = s.quiet || raining(s) || s.res.wood <= 0 ? 0 : s.buildings.filter((b) => b.built && BUILDINGS[b.type].fire).length;
+    let fires = s.quiet || raining(s) || s.res.wood <= 0 ? 0 : s.buildings.filter((b) => b.built && BUILDINGS[b.type].fire).length;
+    fires += generatorFires(s); // floodlights and an engine running all night
     const pull = home * DRAW_PERSON + fires * DRAW_FIRE;
     const noise = s.noise.base ?? 0;
     out.push({ id: 'base', draw: (s.quiet ? pull * QUIET : pull) + noise, reach: reach(s.quiet ? home * QUIET : home, fires, noise) });

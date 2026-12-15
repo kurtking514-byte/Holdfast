@@ -29,6 +29,7 @@ export const HOUSE_SPOTS: Record<HouseId, HouseSpots> = {
   woodshed: { door: { x: 32, y: 38 } },
   radio: { door: { x: 11, y: 74 }, beacon: { x: 20, y: 2 } },
   tower: { door: { x: 16, y: 26 }, lamps: [{ x: 27, y: 22 }] },
+  generator: { door: { x: 26, y: 50 }, chimney: { x: 10, y: 6 }, lamps: [{ x: 56, y: 6 }] },
 };
 
 /** Picture sizes, in pixels. The bottom of each picture is the bottom of its tiles. */
@@ -44,6 +45,7 @@ const SIZES: Record<HouseId, { w: number; h: number }> = {
   woodshed: { w: 64, h: 56 },
   radio: { w: 32, h: 88 },
   tower: { w: 32, h: 88 },
+  generator: { w: 64, h: 60 },
 };
 
 // ---------- Colours: muted and dirty, bright only where it means something ----------
@@ -210,7 +212,7 @@ export function kit(W: number, H: number, name: string, bare = false) {
     px(col, x0 + 1, y0, 1, h - 1);
   };
 
-  return { c, x, W, H, r, ri, px, pick, box, rust, planks, sheet, grime, stains, shadow, crate, bucket, tyre, sack, cans, chair, post };
+  return { c, x, W, H, r, ri, px, pick, box, rust, planks, sheet, grime, stains, shadow, crate, bucket, tyre, sack, cans, chair, post, bare };
 }
 
 export type Kit = ReturnType<typeof kit>;
@@ -635,6 +637,56 @@ function woodshed(k: Kit): void {
   for (let i = 0; i < 12; i++) px('#8a6a48', 48 + k.ri(0, 14), 46 + k.ri(0, 8), 1, 1);
 }
 
+/** A diesel generator on a pallet under a tin roof, its exhaust black with soot, and a floodlight on a pole. */
+function generator(k: Kit): void {
+  const { px, box, planks, sheet, grime, shadow, post, rust } = k;
+  shadow(1, 56, 62, 4);
+  // The floodlight pole at the back right, cable looping down to the set
+  post(54, 6, 52, '#4a4844');
+  box(50, 2, 12, 7, '#2e302e');
+  px('#d8d4c0', 51, 3, 10, 4); // the lamp face
+  px('rgba(0,0,0,0.25)', 51, 6, 10, 1);
+  for (let i = 0; i < 14; i++) px('#141210', 55 - Math.round(i * 0.4), 9 + i * 3 + (i % 2), 1, 2);
+  // The exhaust stack, sooted, with a rain cap
+  px(OUT, 8, 8, 5, 30);
+  px('#3a3a38', 9, 8, 3, 30);
+  px('#1a1816', 9, 8, 3, 9); // soot round the top
+  box(6, 5, 9, 3, '#2a2a28');
+  // A tin roof on four posts over the set
+  for (const x0 of [2, 44]) post(x0, 22, 30, WOOD[3]);
+  box(0, 16, 48, 8, OUT);
+  sheet(1, 17, 46, 6, RUST, 0.9);
+  px('rgba(0,0,0,0.4)', 2, 23, 44, 2);
+  // The pallet
+  box(3, 50, 42, 5, WOOD[1]);
+  planks(4, 51, 40, 3, WOOD, true, 5);
+  // The set itself: an olive army box, a grille, a panel and a fuel cap
+  box(5, 30, 38, 21, '#4e5638');
+  px('#5e6644', 6, 31, 36, 2);
+  px('#3a4028', 6, 48, 36, 2);
+  for (let y = 34; y < 46; y += 2) px('#2a2e20', 8, y, 12, 1); // the grille
+  box(24, 34, 12, 9, '#2a2c28');
+  px('#c8a040', 26, 36, 2, 2); // a warning lamp
+  px('#7a7a72', 30, 36, 4, 1);
+  px('#7a7a72', 30, 39, 4, 1);
+  box(38, 31, 4, 3, '#8a2a20'); // the fuel cap, painted red
+  rust(12, 46, 3);
+  rust(38, 44, 4);
+  px('rgba(16,12,8,0.45)', 5, 50, 38, 1);
+  // Diesel stains on the pallet, jerrycans and a coil of cable
+  if (!k.bare) {
+    px('rgba(10,8,6,0.5)', 14, 51, 9, 2);
+    for (const [cx, cy] of [[46, 46], [52, 47]]) {
+      box(cx, cy, 6, 9, '#7a2a1e');
+      px('#9a3a28', cx + 1, cy + 1, 4, 1);
+      px('#3a1a10', cx + 1, cy + 4, 4, 1);
+      px(OUT, cx + 2, cy - 1, 2, 1);
+    }
+    for (let i = 0; i < 6; i++) px('#141210', 46 + ((i * 3) % 12), 56 + (i % 2), 2, 1);
+  }
+  grime(3, 46, 58, 10);
+}
+
 /** A tiny shack with a tall wire mast, guy wires and a blinking light. */
 function radio(k: Kit): void {
   const { px, box, planks, sheet, grime, shadow, rust } = k;
@@ -712,7 +764,7 @@ function tower(k: Kit): void {
 }
 
 const DRAW: Record<HouseId, (k: Kit) => void> = {
-  shelter, kitchen, workshop, clinic, commons, training, armory, gunsmith, woodshed, radio, tower,
+  shelter, kitchen, workshop, clinic, commons, training, armory, gunsmith, woodshed, radio, tower, generator,
 };
 
 /** Draws one of the base's buildings, in its own look; bare: just built, before any junk piles up round it. */
