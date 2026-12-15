@@ -3,6 +3,7 @@
 import { GAMES, gamesDay, resolveGames } from './games';
 import { marketMorning, scripDay } from './market';
 import { debtsDay } from './loans';
+import { charterDay, hiredHome } from './charter';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -244,6 +245,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   const dawnBefore = Math.floor((s.time - DAWN_HOUR) / 24);
   s.time += dt;
   for (const v of s.survivors) if (v.tired) v.tired = Math.max(0, v.tired - dt);
+  if (!s.trip) hiredHome(s, log, 'trip'); // the Ledger's guards go home when the trip is over (charter.ts)
   if (Math.floor((s.time - DAWN_HOUR) / 24) !== dawnBefore) {
     // The night watch comes off: they'll be dragging their feet all day (night owls don't mind)
     const watched = s.survivors.filter((v) => v.watch && !v.away && v.trait !== 'nightowl');
@@ -269,6 +271,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     marketMorning(s, log); // market day at the Town Square (market.ts)
     scripDay(s, log);
     debtsDay(s, log); // the Ledger's collectors (loans.ts)
+    charterDay(s, log);
     spiesDay(s, log);
     groupDay(s, log); // a new leader tested, and the factions sizing you up as a rival
     humFactionsDay(s, Math.floor(s.time / 24), log);

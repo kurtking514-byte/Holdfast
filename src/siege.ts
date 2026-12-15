@@ -25,6 +25,7 @@ import { hearerHome } from './hum';
 import { PLANT, plantOn } from './plant';
 import { choirBells } from './pasts';
 import { bury, fightMarks } from './history';
+import { charterGuards, hiredHome } from './charter';
 
 type Log = (msg: string) => void;
 
@@ -356,8 +357,9 @@ export function defenders(s: GameState): Member[] {
 export const AMMO_EACH = 16;
 
 /** The fight at the fence, set up and ready to run. */
-export function startAttack(s: GameState): ZoneState {
+export function startAttack(s: GameState, log?: Log): ZoneState {
   const def = baseZoneDef(s);
+  charterGuards(s, log ?? (() => {})); // under the Charter, the Ledger's guards come to the fence
   const team = defenders(s);
   // Nobody stands inside a wall: anyone working indoors steps out to the nearest open ground
   for (const m of team) m.at = openNear(def, m.at!);
@@ -442,6 +444,7 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
   // Come morning, the spent cases are picked up off the ground for the Armory to reload
   s.brass += Math.round(report.ammoUsed * BRASS_BACK);
   fightersHome(s, z, log);
+  hiredHome(s, log, 'base'); // and the Charter's guards go back to the square
   // What's left of the boards over the gaps
   for (const g of s.gaps) {
     if (!g.patch) continue;
@@ -538,7 +541,7 @@ export function fightersHome(s: GameState, z: ZoneState, log: Log): void {
     }
   }
   const lost = new Set(z.fallen.map((f) => f.sid));
-  for (const f of z.fallen) bury(s, f.name);
+  for (const f of z.fallen) if (!s.survivors.find((v) => v.id === f.sid)?.hired) bury(s, f.name); // the Ledger bury their own
   if (lost.size) {
     moraleAll(s, W.FRIEND_FELL * lost.size);
     for (const f of z.squad) {
@@ -552,7 +555,7 @@ export function fightersHome(s: GameState, z: ZoneState, log: Log): void {
 
 /** No player at the controls (the test bot): the attack plays out by itself. */
 export function attackNow(s: GameState, log: Log): AttackReport {
-  const z = startAttack(s);
+  const z = startAttack(s, log);
   autoFight(z);
   return endAttack(s, z, log);
 }

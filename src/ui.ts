@@ -13,6 +13,7 @@ import { Z, isNight, newKindsText } from './zones';
 import { chargeHtml } from './quarry';
 import { marketHtml } from './market';
 import { loansHtml } from './loans';
+import { HIRE, charterHtml, guardsForHire } from './charter';
 import { pitReady } from './pit';
 const pitBusy = (s: GameState) => !pitReady(s).length;
 import { expectText } from './director';
@@ -591,20 +592,22 @@ function lureButton(s: GameState, zone: string): string {
 }
 
 /** Choosing who goes on a trip to a zone. */
-export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
+export function squadHtml(s: GameState, z: CityZone, picked: number[], hire = 0): string {
   const rows = s.survivors
     .filter((v) => !v.away)
     .map((v) => {
       const on = picked.includes(v.id);
       const job = v.job !== null ? s.buildings.find((b) => b.id === v.job) : undefined;
       const doing = job ? `works at the ${buildingName(s, job)}` : 'idle';
-      const full = !on && picked.length >= Z.MAX_SQUAD;
+      const full = !on && picked.length + hire >= Z.MAX_SQUAD;
       return `<li><button class="pick-row${on ? ' on' : ''}" data-action="squad-toggle" data-id="${v.id}" ${full ? 'disabled' : ''}>
         <span class="check">${on ? '✓' : ''}</span>${face(v)}<b>${v.name}${tags(v, s)}</b><small>${SKILLS[v.skill].name} · ❤${Math.max(1, Math.round(fightStats(v.skill, v.trait, v.xp, v.look).maxHp - v.injury))}</small>
         <span class="job">${doing}</span></button></li>`;
     })
     .join('');
-  const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / Math.max(1, picked.length)));
+  const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / Math.max(1, picked.length + hire)));
+  const forHire = guardsForHire(s);
+  const hireRow = forHire ? `<div class="row wrap"><span>⚖ Ledger guards <small class="hint">(${HIRE.FEE} food each; if one dies, you owe the Ledger ${HIRE.OWED})</small></span>${Array.from({ length: forHire + 1 }, (_, n) => `<button class="btn${hire === n ? ' primary' : ''}" data-action="squad-hire" data-n="${n}" ${n * HIRE.FEE > s.res.food || picked.length + n > Z.MAX_SQUAD ? 'disabled' : ''}>${n}</button>`).join('')}</div>` : '';
   const mats = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
   const wood = Math.min(Z.WOOD_PACK, Math.floor(s.res.wood));
   const hours = travelHours(s, z);
@@ -612,6 +615,7 @@ export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
   return `${head(`${attack ? 'Attack on' : 'Squad to'} ${the(z.name)}`)}
     <p><b>Who goes?</b> <small class="hint">(up to ${Z.MAX_SQUAD}; they leave their jobs)</small></p>
     <ul class="slots picks">${rows}</ul>
+    ${hireRow}
     ${arrival(s, hours)}
     <p class="hint">They pack ${ammoEach} rounds each, ${mats} materials for barricades and ${wood} wood for fires${s.city[z.id]?.nest?.known ? ' (the nest needs 3)' : ''}. ${hours} hour${hours > 1 ? 's' : ''} there and ${hours} back; the base keeps working meanwhile, and waits while they fight.${routeText(s, z)}</p>
     <div class="row">
@@ -833,7 +837,7 @@ export function factionHtml(s: GameState, id: FactionId): string {
     <p>Mood: ${moodBadge(f.score)} ${moodBar(f.score)}</p>
     <p class="hint">${d.who}</p>
     <p>🏠 Home: ${the(home.name)} · 🚶 ${hours} hour${hours > 1 ? 's' : ''} away</p>
-    ${lifeRow}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}${id === 'ledger' ? marketHtml(s) + loansHtml(s) : ''}${id === 'tollmen' ? `${chargeHtml(s)}${f.met && !f.gone ? `<div class="row"><button class="btn" data-action="pit">🪨 The Pit</button>${s.games && s.games.day === Math.floor(s.time / 24) + 1 ? `<button class="btn${s.games.open ? ' primary' : ''}" data-action="games">🪨 Fight night${s.games.open ? '' : ': how it went'}</button>` : ''}</div>` : ''}` : ''}
+    ${lifeRow}${likes}${rivals}${standing}${spyHtml(s, id)}${id === 'grid' ? plantHtml(s) : ''}${req}${trades}${id === 'ledger' ? marketHtml(s) + loansHtml(s) + charterHtml(s) : ''}${id === 'tollmen' ? `${chargeHtml(s)}${f.met && !f.gone ? `<div class="row"><button class="btn" data-action="pit">🪨 The Pit</button>${s.games && s.games.day === Math.floor(s.time / 24) + 1 ? `<button class="btn${s.games.open ? ' primary' : ''}" data-action="games">🪨 Fight night${s.games.open ? '' : ': how it went'}</button>` : ''}</div>` : ''}` : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 

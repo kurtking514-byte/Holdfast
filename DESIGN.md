@@ -1253,6 +1253,7 @@ We build in small slices so there's always something you can play and test.
      books, spies, fight night, and their truth note.*
    - *19b done: market days at the Town Square and the Ledger's scrip.*
    - *19c done: loans, debts, collectors, and people taken to work a debt off.*
+   - *19d done: hired guards and the Charter. Step 19 is done.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3596,6 +3597,21 @@ a little food** (they like you, and you're on their books) or **send them off**.
 - **Leverage:** if you kept the clerk's old books (19a), the collectors take what's in your
   stores but leave your people alone. Hand the clerk back and your debts are struck out.
 - If the Ledger are gone, nobody is left to collect.
+
+**Built (step 19d).**
+- **Hired guards:** when the Ledger are Neutral or better and have more than 6 people at home,
+  pick 0, 1 or 2 of their guards when your squad sets out (15 food each, paid up front; they take
+  a place in the squad). They're real people taken from the Ledger's count, in suits and grey
+  armbands, fighting as shooters. When the trip is over they walk back to the square. If one
+  dies, the Ledger bury their own and write 40 food on your page (a debt, as in 19c), and like
+  you a little less.
+- **The Charter:** join from the Ledger's page when Neutral or better: a twentieth of your food
+  (at least 8) now and every week after. Under it, when a horde hits your base two of their
+  guards run up the road to your fence and fight beside you (if they have people to spare), then
+  go home; the Tollmen ask no toll of a Charter base, and seldom raid one even at war. Leave
+  whenever you like: it costs you with the Ledger (-10), and they won't have you back for 15
+  days. Miss a week's share and the clerk takes the seal off your gate the same way. The Charter
+  ends by itself if the Ledger fall or turn on you. It is never forced on you.
 
 ### 14.12 Factions rise and fall (step 20)
 

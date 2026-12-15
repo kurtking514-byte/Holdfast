@@ -47,6 +47,7 @@ import { NOTES } from './story';
 import { snap } from './fog';
 import { buyCharge } from './quarry';
 import { borrow, repay } from './loans';
+import { guardLost, hireGuards, joinCharter, leaveCharter } from './charter';
 import { stealPick } from './steal';
 import { type Entrant, drugFighter, enterGames, gamesHtml, placeBet, resolveGames } from './games';
 import { type PitBout, type PitStakes, fightPit, pitHtml } from './pit';
@@ -62,7 +63,7 @@ type Mode =
   | { kind: 'debris'; x: number; y: number }
   | { kind: 'menu' }
   | { kind: 'zone'; id: string } // a zone's panel on the city map
-  | { kind: 'squad'; zone: string; picked: number[] } // choosing who goes out
+  | { kind: 'squad'; zone: string; picked: number[]; hire?: number } // choosing who goes out, and Ledger guards to hire
   | { kind: 'journal' }
   | { kind: 'survivor'; id: number; back: Mode } // one person's card; closing goes back to where you were
   | { kind: 'gear'; id: number; slot: GearSlot; back: Mode } // choosing gear for one slot
@@ -412,6 +413,14 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     borrow(s, el.dataset.res as ResourceId, toast);
     saveNow();
   },
+  'charter-join': () => {
+    joinCharter(s, toast);
+    saveNow();
+  },
+  'charter-leave': () => {
+    leaveCharter(s, toast);
+    saveNow();
+  },
   repay: (el) => {
     repay(s, Number(el.dataset.i), toast);
     saveNow();
@@ -517,14 +526,19 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const id = Number(el.dataset.id);
     const i = mode.picked.indexOf(id);
     if (i >= 0) mode.picked.splice(i, 1);
-    else if (mode.picked.length < Z.MAX_SQUAD) mode.picked.push(id);
+    else if (mode.picked.length + (mode.hire ?? 0) < Z.MAX_SQUAD) mode.picked.push(id);
+  },
+  'squad-hire': (el) => {
+    if (mode.kind !== 'squad') return;
+    mode.hire = Math.min(Number(el.dataset.n), Z.MAX_SQUAD - mode.picked.length);
   },
   'set-out': () => {
     if (mode.kind !== 'squad' || !mode.picked.length || s.trip || s.quiet) return;
     const z = cityZone(mode.zone);
     if (!z) return;
-    const ids = mode.picked;
-    const team = s.survivors.filter((v) => ids.includes(v.id) && !v.away);
+    const hired = hireGuards(s, mode.hire ?? 0, toast); // the Ledger's guards, paid up front (charter.ts)
+    const ids = [...mode.picked, ...hired];
+    const team = s.survivors.filter((v) => ids.includes(v.id) && (!v.away || hired.includes(v.id)));
     if (!team.length) return;
     const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / team.length));
     const materials = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
@@ -589,7 +603,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   'fight-done': () => endFight(),
   defend: () => startBaseFight(),
   'auto-defend': () => {
-    const z = startAttack(s);
+    const z = startAttack(s, toast);
     autoFight(z);
     mode = { kind: 'attack-report', report: endAttack(s, z, toast) };
     saveNow();
@@ -795,7 +809,7 @@ function leaveMap(): void {
 function startBaseFight(): void {
   const a = s.attack;
   if (!a) return;
-  const z = startAttack(s);
+  const z = startAttack(s, toast);
   if (onMap) leaveMap();
   fight = { z, zone: 'base', barricade: false, fire: false, baseCam: { ...cam }, base: true };
   mode = { kind: 'none' };
@@ -908,7 +922,11 @@ function endFight(): void {
   }
   if (z.squad.length) s.charges = (s.charges ?? 0) + z.charges; // charges nobody used come home
   const lost = new Set(z.fallen.map((f) => f.sid));
-  for (const f of z.fallen) bury(s, f.name);
+  for (const f of z.fallen) {
+    const v = s.survivors.find((x) => x.id === f.sid);
+    if (v?.hired) guardLost(s, v, toast); // the Ledger bury their own, and send you the bill
+    else bury(s, f.name);
+  }
   // Losing people hurts everyone, and those who saw it most
   if (lost.size) {
     moraleAll(s, WB.FRIEND_FELL * lost.size);
@@ -1010,7 +1028,7 @@ function renderUI(): void {
   else if (mode.kind === 'event') sheet = eventHtml(s);
   else if (mode.kind === 'attack') sheet = attackHtml(s);
   else if (mode.kind === 'attack-report') sheet = attackReportHtml(mode.report);
-  else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked);
+  else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked, mode.hire ?? 0);
   else if (mode.kind === 'journal') sheet = journalHtml(s);
   else if (mode.kind === 'survivor' || mode.kind === 'gear') {
     const id = mode.id;

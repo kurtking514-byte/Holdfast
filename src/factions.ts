@@ -763,9 +763,9 @@ export function factionsDay(s: GameState, day: number, log: Log): void {
       if (Object.keys(sent).length) log(`${FACTIONS[id].icon} ${FACTIONS[id].name} sent ${resText(sent)}.`);
     }
     // Raids by enemies, every other day
-    if (mood === 'Hostile' && day % 2 === 0 && spare(s, id) >= 3 && raidGoes(s) && !fightNight(s)) raid(s, id, log); // a feared base makes them think twice
+    if (mood === 'Hostile' && day % 2 === 0 && spare(s, id) >= 3 && raidGoes(s) && !fightNight(s) && !(id === 'tollmen' && s.charter && Math.random() < 0.7)) raid(s, id, log); // a feared base makes them think twice
     // The Tollmen want their toll every few days, unless you're friends
-    if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event && !(s.pit?.tollFree && s.time < s.pit.tollFree)) {
+    if (id === 'tollmen' && rank(mood) <= rank('Neutral') && mood !== 'Hostile' && s.time >= f.nextDemand && !s.event && !(s.pit?.tollFree && s.time < s.pit.tollFree) && !s.charter) { // the Tollmen leave Charter bases alone
       const res: ResourceId = s.res.food >= s.res.ammo * 2 ? 'food' : 'ammo';
       const knows = (f.knows ?? 0) > s.time ? 1.3 : 1; // their spy told them what you have
       const testing = tollTest(s); // a new leader: they see what they can get away with

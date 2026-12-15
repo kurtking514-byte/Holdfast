@@ -66,6 +66,7 @@ export interface Survivor {
   lowHours: number; // hours spent at breaking point
   away?: boolean; // out on a trip: not at the base, can't work
   watch?: boolean; // on night watch: awake all night, so an attack doesn't catch the base asleep
+  hired?: 'trip' | 'base'; // one of the Ledger's guards, here for a job (charter.ts)
   tired?: number; // hours left tired after a night on watch: works slower
   sleeping?: boolean; // in bed in their quarters (night, no night job, not on watch)
   hum?: number; // hours since they started hearing the Hum (missing: they don't) (hum.ts)
@@ -188,6 +189,8 @@ export interface GameState {
   shown?: FactionId[]; // factions that have shown you their part of town
   scrip?: 'good' | 'shaky' | 'worthless'; // what the Ledger's notes were worth yesterday (market.ts)
   owedWork?: { id: number; until: number }; // someone working a debt off at the Town Hall (loans.ts)
+  charter?: { since: number; paid: number }; // under the Ledger's Charter: paid on this day (charter.ts)
+  charterLeft?: number; // when you last left it
   books?: boolean; // you kept the Ledger's old account books (pasts.ts, step 19a)
   debts?: { res: ResourceId; owed: number; due: number }[]; // what you owe the Ledger (step 19c)
   games?: Games; // fight night at the quarry, once a season (step 18c)
