@@ -1057,6 +1057,9 @@ export function startHtml(d: Draft, canClose: boolean): string {
     <div class="flag-maker"><img class="flag big" src="${flagUrl(d.group, 6)}" alt="Your flag">
       <div><p>Colour</p><div class="swatches">${colors}</div><p>Symbol</p><div class="swatches">${symbols}</div></div></div>
     <p class="hint">It flies over your gate, and the factions use your name when they talk about you.</p>
+    <h4>How the world takes what you do</h4>
+    <div class="row"><button class="btn ${d.group.freeHand ? '' : 'primary'}" data-action="free-hand" data-on="0">Consequences</button><button class="btn ${d.group.freeHand ? 'primary' : ''}" data-action="free-hand" data-on="1">Free hand</button></div>
+    <p class="hint">${d.group.freeHand ? 'Free hand: dark acts cost your people nothing and the city doesn\'t hold them against you. For playing it any way you like.' : 'Consequences: eating the dead, selling people or poisoning water hurts your people, and the city remembers.'}</p>
     <div class="row"><button class="btn primary" data-action="make-done">Choose where to hold out →</button></div>`;
 }
 

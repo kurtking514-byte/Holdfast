@@ -135,7 +135,7 @@ export function creedHtml(s: GameState): string {
   const held = PATH_IDS.filter((p) => c.held[p]);
   const waiting = PATH_IDS.map((p) => ({ p, level: ready(s, p) })).filter((x) => x.level) as { p: Path; level: number }[];
   if (!held.length && !waiting.length) return infamyHtml(s);
-  const rows = held.map((p) => `<p>${PATHS[p].icon} <b>${PATHS[p].name}</b> <small class="hint">(${PATHS[p].who}): ${PATHS[p].beliefs.slice(0, c.held[p]).join(' → ')}${c.fading === p ? ', fading' : ''}</small> <button class="btn tiny" data-action="creed-fade" data-path="${p}">${c.fading === p ? 'Hold on to it' : 'Let it go'}</button></p>`);
+  const rows = held.map((p) => `<p>${PATHS[p].icon} <b>${PATHS[p].name}</b> <small class="hint">(${PATHS[p].who}): ${PATHS[p].beliefs.slice(0, c.held[p]).join(' → ')}${c.fading === p ? ', fading' : ''}</small> <button class="btn small" data-action="creed-fade" data-path="${p}">${c.fading === p ? 'Hold on to it' : 'Let it go'}</button></p>`);
   const asks = waiting.map(({ p, level }) => `<p class="good">📜 Your people are ready to believe: <b>"${PATHS[p].beliefs[level - 1]}"</b>. <small class="hint">${PATHS[p].why[level - 1]}${clashes(s, p) ? ' It clashes with what you already hold: people caught in between will take it hard.' : ''}</small></p>
     <div class="row"><button class="btn" data-action="creed" data-path="${p}" data-yes="1">Hold it</button><button class="btn" data-action="creed" data-path="${p}" data-yes="0">Not us</button></div>`);
   return `<h3>What you believe</h3>${infamyHtml(s)}${rows.join('')}${asks.join('')}<p class="hint">Acts your Creed holds as right cost your people nothing.</p>`;

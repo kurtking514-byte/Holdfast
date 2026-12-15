@@ -4320,7 +4320,7 @@ start site:
 - **23c:** base laws and rituals, and the Creed showing on the base. *(done)*
 - **23d:** spreading your Creed, and your own group splitting. *(done)*
 - **23e:** the city's name for you, a price on your head, and turning back. *(done)*
-- **23f:** the Free hand option.
+- **23f:** the Free hand option. *(done)*
 
 **Built (step 23a).**
 - **The acts:**
@@ -4449,6 +4449,16 @@ start site:
   - someone you robbed steals food back;
   - someone you sold gets away and talks;
   - an old story makes the rounds and every faction likes you a little less.
+
+**Built (step 23f).**
+- **The new-game screen:** under "Your group", a choice between "Consequences" (the default)
+  and "Free hand".
+- **Free hand:**
+  - Dark acts cost your people no morale, nobody leaves over them, and the faction mood and
+    city crimes are skipped.
+  - The beliefs still grow and work as normal.
+  - No price on your leader's head is set over crimes, and old crimes don't come back.
+- **Bot check after step 23:** 1 of 16 games wiped before day 32, the same as before.
 
 ### 14.16 Power, travel and the city (step 24)
 

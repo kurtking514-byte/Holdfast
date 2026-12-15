@@ -898,6 +898,9 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   'flag-symbol': (el) => {
     draft.group.symbol = Number(el.dataset.i);
   },
+  'free-hand': (el) => {
+    draft.group.freeHand = el.dataset.on === '1' || undefined;
+  },
   'make-done': () => {
     if (!draft.name.trim()) draft.name = newDraft().name;
     if (!draft.group.name.trim()) draft.group.name = randomGroupName();
