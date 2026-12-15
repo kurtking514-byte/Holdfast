@@ -1260,6 +1260,7 @@ We build in small slices so there's always something you can play and test.
    - *20c done: the Guard, and the pool that keeps four or five groups alive. Step 20 is done.*
    - *21a done: every faction's leader and heir, succession, and talking, taking or killing them.*
    - *21b done: four gangs with hideouts that move, who rob the factions and you and get hunted.*
+   - *21c done: seven wanderers who come to your gate once a game, the Watcher on the water tower, and the Ash Woman's fires.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3943,6 +3944,32 @@ and the factions sometimes hire them. A gang that grows big enough can become a 
   each) and up to three stay. Leave them two days and they take what they can find.
 - **Not done:** gang fights on the fight map; a gang growing into a faction (step 22); hiring a
   gang yourself.
+
+**Built (step 21c).**
+- **Wanderers at the gate**, each once a game, one every couple of weeks or so, with their own
+  story and choices:
+  - **Lucky Lou Ferris** (scout, lucky), wanted by the Tollmen;
+  - **"Doc" Hale** (medic), wanted by Mercy Ward; the Kindled would hide him;
+  - **Corporal Ansel Pike** (shooter), the Guard's deserter, once the Guard have come. Keep him
+    and he tells you the helicopter's orders and the way north; hand him back and the Guard are
+    grateful;
+  - **Dr. Ilse Marten** from the sleep clinic (medic): the first who heard the Hum were her
+    insomniacs, who all slept the night before it began. She slows the Hum in one of your
+    hearers;
+  - **Wren Adair**, the voice on the North Light radio (from day 30): she read a script that came
+    down the wire from the north, and the words started changing on their own;
+  - **Pip**, a kid who hears the Hum and isn't afraid: the clock never runs for them. You can
+    take Pip to the Choir;
+  - **Big Marta Kowal**, the Pit's famous fighter (shooter, tough).
+- **Wanted people:** take in someone a faction wants and that faction may find out (a small chance
+  each day). They like you a lot less, once. Hand them over for 20 food or ammo and goodwill.
+- **The Watcher** (most games): a sniper on the water tower over one of the market roads. Trips
+  there get someone shot. While he's up there, only one deal a market day gets through. Talk
+  him down (his daughter turned and he keeps her chained up there; he may join you) or shoot him
+  off it with a shooter (20 food from the Ledger). Either way the Ledger like you more.
+- **The Ash Woman:** while the Kindled are around and she doesn't lead them, she burns the
+  Choir's or Mercy Ward's food at night.
+- **Not done:** bounties on the lone wolves (21d); Marta at the Pit; meeting them out on the map.
 
 ### 14.14 Life on the roads (step 22)
 

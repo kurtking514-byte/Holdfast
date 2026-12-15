@@ -3,6 +3,7 @@
 // every deal, and you get the best prices in town. The Ledger pay in paper notes good for a meal
 // at their storehouse: when the storehouse runs low, nobody wants them.
 
+import { watcherBlocks } from './wolves';
 import type { GameState } from './state';
 import { FACTIONS, FACTION_IDS, type FactionId, type Log, moodOf, nameIn, newsOf, relation } from './factions';
 import { cityZone } from './city';
@@ -65,6 +66,7 @@ export function marketMorning(s: GameState, log: Log): void {
   let cut = 0;
   const deals: string[] = [];
   for (const b of buyers) {
+    if (watcherBlocks(s) && deals.length >= 1) break; // the Watcher has a market road: only one deal gets through (wolves.ts)
     const sell = sellers.find((x) => x !== b && relation(x, b) >= -1);
     if (!sell) continue;
     const fb = s.factions[b];

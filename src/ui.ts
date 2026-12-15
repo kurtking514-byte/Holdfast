@@ -16,6 +16,7 @@ import { loansHtml } from './loans';
 import { kindledHtml, splitHtml } from './kindled';
 import { leaderHtml } from './leaders';
 import { gangZoneText, gangsHtml } from './gangs';
+import { WOLVES, watcherText, wolfChoices } from './wolves';
 import { HIRE, charterHtml, guardsForHire } from './charter';
 import { pitReady } from './pit';
 const pitBusy = (s: GameState) => !pitReady(s).length;
@@ -565,7 +566,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const squadOk = !busy && !s.quiet && !cut && homeIdle.length > 0 && (!r.claimed || v.undead > 0 || !!holder || !!(v.nest || r.nest));
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
-    ${state}${gangZoneText(s, z.id)}${searched}${watch}
+    ${state}${gangZoneText(s, z.id)}${watcherText(s, z.id)}${searched}${watch}
     ${ago ? `<p class="hint">👁 What you know of it was ${ago}. It may have changed since.</p>` : ''}
     <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.${routeText(s, z)}</p>
     ${claimRow}${why}${r.claimed ? '' : lureHint(s)}
@@ -967,6 +968,13 @@ export function eventHtml(s: GameState): string {
     <p>${spyCaseText(s)}</p>
     ${choices.map((c) => `<p class="hint"><b>${c.label}:</b> ${c.hint}</p>`).join('')}
     <div class="row">${choices.map((c, i) => `<button class="btn${i === 0 ? ' primary' : ''}" data-action="answer" data-choice="${i}" ${c.ok ? '' : 'disabled'}>${c.label}</button>`).join('')}</div>`;
+  }
+  if (s.stranger?.wolf) {
+    const choices = wolfChoices(s, s.stranger.wolf);
+    return `<div class="sheet-head"><b>${WOLVES[s.stranger.wolf].title}</b></div>
+    <p>${WOLVES[s.stranger.wolf].text}</p>
+    ${choices.map((c) => `<p class="hint"><b>${c.label}:</b> ${c.hint}</p>`).join('')}
+    <div class="row wrap">${choices.map((c, i) => `<button class="btn${i === 0 ? ' primary' : ''}" data-action="answer" data-choice="${i}" ${c.ok ? '' : 'disabled'}>${c.label}</button>`).join('')}</div>`;
   }
   if (s.stranger?.past) {
     const choices = pastChoices(s, s.stranger);

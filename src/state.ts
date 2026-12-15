@@ -3,6 +3,7 @@
 import type { Split } from './kindled';
 import type { KeyPerson } from './leaders';
 import type { Gang, GangId } from './gangs';
+import type { Wolves } from './wolves';
 import { guardAtStart } from './guard';
 import type { Stranger } from './strangers';
 import {
@@ -75,6 +76,9 @@ export interface Survivor {
   sleeping?: boolean; // in bed in their quarters (night, no night job, not on watch)
   hum?: number; // hours since they started hearing the Hum (missing: they don't) (hum.ts)
   humTurn?: number; // the game hour tonight when it takes them
+  humCalm?: boolean; // Pip: hears it and the clock never runs (wolves.ts)
+  wanted?: FactionId; // a faction wants them back (wolves.ts)
+  wantedKnown?: boolean; // and knows they're with you
   humSlow?: boolean; // Mercy Ward's runaway patient: their clock runs at half speed (pasts.ts)
   came?: 'kind' | 'cold' | 'feared'; // came because of what they'd heard of you (reputation.ts)
   from?: FactionId; // the faction they left to join you (step 20b)
@@ -203,6 +207,7 @@ export interface GameState {
   keyPeople?: Record<FactionId, KeyPerson>; // the factions' leaders and heirs (leaders.ts, step 21a)
   tollFight?: { until: number; backed?: 'june' | 'dutch' }; // June and Dutch fighting over the Tollmen
   captive?: FactionId; // a faction's leader, tied up in your HQ
+  wolves?: Wolves; // lone wolves and unique wanderers (wolves.ts, step 21c)
   gangs?: Record<GangId, Gang>; // gangs and their hideouts (gangs.ts, step 21b)
   split?: Split;
   splitFated?: boolean; // this game, the Choir may split (kindled.ts) // the Choir splitting, or split (kindled.ts, step 20b)

@@ -49,6 +49,7 @@ import { buyCharge } from './quarry';
 import { borrow, repay } from './loans';
 import { handOver, stepIn } from './kindled';
 import { backHeir, freeCaptive, strike, talkTo } from './leaders';
+import { answerWolf, dealWithWatcher } from './wolves';
 import { type GangId, buyBack, feedStarvelings, hitHideout, payGang } from './gangs';
 import { guardLost, hireGuards, joinCharter, leaveCharter } from './charter';
 import { stealPick } from './steal';
@@ -337,6 +338,12 @@ const actions: Record<string, (el: HTMLElement) => void> = {
       saveNow();
       return;
     }
+    if (s.stranger?.wolf) {
+      answerWolf(s, Number(el.dataset.choice), toast);
+      mode = { kind: 'none' };
+      saveNow();
+      return;
+    }
     if (s.stranger?.past) {
       answerPast(s, Number(el.dataset.choice), toast);
       mode = { kind: 'none' };
@@ -424,6 +431,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   },
   'hand-over': (el) => {
     handOver(s, Number(el.dataset.id), toast);
+    saveNow();
+  },
+  watcher: (el) => {
+    dealWithWatcher(s, el.dataset.how as 'talk' | 'shoot', toast);
     saveNow();
   },
   'gang-hit': (el) => {
