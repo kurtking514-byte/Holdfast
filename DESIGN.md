@@ -4317,7 +4317,7 @@ start site:
 **Build in parts:**
 - **23a:** the dark acts and what they cost. *(done)*
 - **23b:** the Creed tree, for you and for the factions. *(done)*
-- **23c:** base laws and rituals, and the Creed showing on the base.
+- **23c:** base laws and rituals, and the Creed showing on the base. *(done)*
 - **23d:** spreading your Creed, and your own group splitting.
 - **23e:** the city's name for you, a price on your head, and turning back.
 - **23f:** the Free hand option.
@@ -4384,6 +4384,34 @@ start site:
   Ledger Coin; the Choir and Mercy Ward Mercy. It shows on their page. Every week, factions
   who share your deepest path like you a little more, and Mercy factions like a deep dark path
   a little less.
+
+**Built (step 23c).**
+- **The rule board** (Contacts, "Your laws"):
+  - **A thief:** someone low on morale steals food (4% a day while anyone is low). Warned, put
+    to labour, sent away, or killed.
+  - **Someone who hears the Hum:** applied the moment they start hearing it. Kept and watched,
+    handed to Mercy Ward (if they'll take them), sent away, or burned (a dark act, normal for
+    Faith).
+  - **A fight between two low people** (3.5% a day): left alone, settled by the leader, or
+    settled in a fight (someone gets hurt, both feel better).
+  - The deserter law from the design is left out: nobody deserts on a trip yet.
+- **Fair or not:**
+  - A harsh law carried out costs everyone morale, unless your Creed holds it as fair (Iron for
+    labour, killing and the ring; Faith for burning).
+  - Under Mercy, a harsh law always costs, half as much again.
+  - Harsh laws on the board (3 or more steps of harshness) mean 40% fewer spies planted.
+  - All-kind laws bring 15% more walk-ins.
+- **Rituals**, one for each belief you hold, once a week, lifting everyone:
+  - Faith: a burning (10 wood; draws Hollows from the streets).
+  - Iron: a fight night (someone gets hurt).
+  - Coin: a market day (a trader comes straight past your gate).
+  - Hunger: a feast (2 food each).
+  - Mercy: a shared meal (1 food each; your name is kinder).
+  - Half the lift for a dark ritual while you also hold Mercy.
+- **On the map:** beside your base, a mark for your deepest belief: a pyre, a fighting ring,
+  market stalls, smoking racks, or a healer's tent with a red cross.
+- **Not done:** the marks inside the base view itself; strangers saying what they've heard of
+  your laws.
 
 ### 14.16 Power, travel and the city (step 24)
 

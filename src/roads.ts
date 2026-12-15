@@ -91,6 +91,16 @@ function setOut(s: GameState): void {
   });
 }
 
+/** A traveller comes straight past your gate (a market day, step 23c). */
+export function travellerArrives(s: GameState, kind: TravellerKind): void {
+  const b = SITE_POS[s.site];
+  (s.travellers ??= []).push({
+    id: nextId++, kind, name: `${pick(FIRST)}${kind === 'trader' ? ' the trader' : ''}`, from: { x: b.x - 1, y: b.y + 0.4 }, to: { x: b.x + 5, y: b.y + 0.4 },
+    dest: 'away', start: s.time, hours: 6 / ROAD.SPEED, people: 1, met: true,
+    goods: { food: 25 + Math.floor(Math.random() * 20), materials: Math.floor(Math.random() * 20), ammo: 8 + Math.floor(Math.random() * 10) },
+  });
+}
+
 /** Every hour: people set out, pay the toll at the bridge, pass by you, and arrive. */
 export function roadsTick(s: GameState, log: Log): void {
   const list = (s.travellers ??= []);

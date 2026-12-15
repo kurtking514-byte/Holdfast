@@ -5,6 +5,7 @@
 // The Choir keeps theirs (chosen), Mercy Ward locks theirs up for its research, the Tollmen throw
 // theirs out, and the Grid works theirs until they walk off. You choose for yours.
 
+import { lawOnHearer } from './laws';
 import { leaderDies } from './leaders';
 import { GameState, Survivor, home, makeSurvivor } from './state';
 import { FACTIONS, FactionId, FACTION_IDS, homeZone, loseOne, moodChange, moodOf, nameIn, newsOf } from './factions';
@@ -90,6 +91,7 @@ export function humDusk(s: GameState, log: Log): void {
         const first = !s.humSeen;
         s.humSeen = true;
         log(`🎧 ${v.name} says they can hear a low hum at night. Nobody else can.${first ? ' It\'s how it started, before: first they stop sleeping, then they stop talking, then they stop being people. Nobody knows why it\'s them. They\'ll hear what the Hollows hear, too.' : ''}`);
+        lawOnHearer(s, v, log); // your law on hearers (laws.ts)
       }
       continue;
     }

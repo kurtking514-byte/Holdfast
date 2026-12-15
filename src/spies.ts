@@ -6,6 +6,7 @@
 // can catch them; then throw them out, forgive them, or feed them false word and send their
 // faction into a trap. And the factions spy on each other: you mostly hear about it when one falls.
 
+import { lawSpies } from './laws';
 import { BUILDINGS, ResourceId } from './data';
 import { GameState, Survivor, hq, rectOf } from './state';
 import { removeSurvivor } from './sim';
@@ -231,7 +232,7 @@ function nosy(s: GameState): FactionId[] {
 export function maybePlant(s: GameState, v: Survivor): void {
   const kind = s.rep?.kind ?? 0;
   const fear = s.rep?.fear ?? 0;
-  const p = SPY.PLANT + SPY.PLANT_COLD * Math.max(0, -kind) / 100 + SPY.PLANT_FEAR * fear / 100;
+  const p = (SPY.PLANT + SPY.PLANT_COLD * Math.max(0, -kind) / 100 + SPY.PLANT_FEAR * fear / 100) * lawSpies(s); // harsh laws scare them off
   const who = nosy(s);
   if (!who.length || Math.random() >= p) return;
   const total = who.reduce((n, id) => n + NOSY[id], 0);

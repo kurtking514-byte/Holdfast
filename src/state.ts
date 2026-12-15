@@ -10,6 +10,7 @@ import type { Traveller } from './roads';
 import type { Held, Prisoner } from './prisoners';
 import type { Outpost } from './outposts';
 import type { Creed } from './dark';
+import type { Laws } from './laws';
 
 /** Someone who betrayed you and got away (step 21e). */
 export interface Traitor { name: string; what: string; day: number; v: Survivor; done?: boolean; seen?: string }
@@ -220,6 +221,8 @@ export interface GameState {
   tollFight?: { until: number; backed?: 'june' | 'dutch' }; // June and Dutch fighting over the Tollmen
   captive?: FactionId; // a faction's leader, tied up in your HQ
   creed?: Creed; // what your group believes, and the dark things it has done (dark.ts, creed.ts; step 23)
+  laws?: Laws; // the rule board (laws.ts, step 23c)
+  ritualDay?: number; // the day of the last ritual
   creedTold?: string; // the belief last told as ready (creed.ts)
   eaten?: number[]; // graves (by index) that went to the pot instead
   drugs?: number; // doses cooked and not sold
