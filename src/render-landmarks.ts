@@ -1,0 +1,483 @@
+// The town on the city map, drawn small (render-city.ts): streets with pavements, house lots with
+// yards and trees, the shops downtown, wrecked cars, and every place you can go drawn as itself:
+// the mall and its car park, the school and its field, the church and its graves, the plant's
+// cooling towers. All of it is painted once into the map's picture and kept.
+
+import { CITY, type CityZone } from './city';
+
+/** What the map's painter can do: a box of colour in art pixels, map cells to art pixels, a seeded random. */
+export interface Painter {
+  px(a: number, b: number, w: number, h: number, col: string): void;
+  AX(cx: number): number;
+  AY(cy: number): number;
+  rnd(): number;
+}
+
+/** A colour lighter or darker by a factor. */
+function shade(hex: string, f: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v: number) => Math.max(0, Math.min(255, Math.round(v * f)));
+  return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`;
+}
+
+const SHADOW = 'rgba(8,10,6,0.55)';
+const ROOFS = ['#5a3e34', '#4e4a44', '#3e4650', '#5e5446', '#46382e', '#4a3a3e', '#53483a'];
+const SHOPS = ['#4c4a44', '#54504a', '#4a4842', '#56524a'];
+const CARS = ['#6a3a32', '#3e4a5a', '#5a5a52', '#7a7060', '#2e3a2e', '#8a8a80', '#6a5a3a'];
+
+/** The pieces everything is built from. */
+function kit(p: Painter) {
+  const { px, rnd } = p;
+  /** A flat roof: lit along the top edge, in shade along the bottom, its shadow to the south-east. */
+  const flat = (a: number, b: number, w: number, h: number, col: string) => {
+    px(a + 1, b + 1, w, h, SHADOW);
+    px(a, b, w, h, col);
+    px(a, b, w, 1, shade(col, 1.28));
+    px(a, b + h - 1, w, 1, shade(col, 0.75));
+  };
+  /** A pitched roof, ridge east to west: the north slope catches the light. */
+  const pitched = (a: number, b: number, w: number, h: number, col: string) => {
+    px(a + 1, b + 1, w, h, SHADOW);
+    const top = Math.max(1, Math.floor(h / 2));
+    px(a, b, w, top, shade(col, 1.22));
+    px(a, b + top, w, h - top, shade(col, 0.82));
+    px(a, b + top, w, 1, shade(col, 0.62)); // the ridge's shadow
+  };
+  /** A pitched roof, ridge north to south: the west slope catches the light. */
+  const pitchedNS = (a: number, b: number, w: number, h: number, col: string) => {
+    px(a + 1, b + 1, w, h, SHADOW);
+    const left = Math.max(1, Math.floor(w / 2));
+    px(a, b, left, h, shade(col, 1.22));
+    px(a + left, b, w - left, h, shade(col, 0.82));
+  };
+  /** A tree from above: a dark crown, lit at the top left. */
+  const tree = (a: number, b: number, big = false) => {
+    const r = big ? 4 : 3;
+    px(a + 1, b + 1, r, r, SHADOW);
+    px(a, b, r, r, '#243020');
+    px(a, b, r - 1, 1, '#34442c');
+    px(a, b + 1, 1, r - 2, '#2e3c28');
+    px(a + r - 1, b + r - 1, 1, 1, '#161e12');
+  };
+  /** A car, left where it stopped. */
+  const car = (a: number, b: number, upright = false, col = CARS[Math.floor(rnd() * CARS.length)]) => {
+    const w = upright ? 2 : 3;
+    const h = upright ? 3 : 2;
+    px(a + 1, b + 1, w, h, SHADOW);
+    px(a, b, w, h, col);
+    px(a, b, w, 1, shade(col, 1.35));
+  };
+  /** A car park: lines, and the cars nobody came back for. */
+  const parking = (a: number, b: number, w: number, h: number, full = 0.3) => {
+    px(a, b, w, h, '#3c3c38');
+    for (let i = a + 1; i < a + w - 1; i += 3) px(i, b, 1, 1, '#5e5c52');
+    for (let i = a + 1; i < a + w - 1; i += 3) if (rnd() < full) car(i, b + 1, true);
+    for (let i = 0; i < w * h * 0.03; i++) px(a + rnd() * w, b + rnd() * h, 1, 1, '#34342f'); // cracks
+  };
+  /** A fence round a yard. */
+  const fence = (a: number, b: number, w: number, h: number, col = '#4a4438') => {
+    px(a, b, w, 1, col);
+    px(a, b + h - 1, w, 1, col);
+    px(a, b, 1, h, col);
+    px(a + w - 1, b, 1, h, col);
+  };
+  /** A round thing from above (a tank, a cooling tower, a silo). */
+  const round = (cx: number, cy: number, r: number, col: string, inner?: string) => {
+    for (let dy = -r; dy <= r; dy++) {
+      const w = Math.round(Math.sqrt(r * r - dy * dy));
+      px(cx - w + 1, cy + dy + 1, 2 * w, 1, SHADOW);
+    }
+    for (let dy = -r; dy <= r; dy++) {
+      const w = Math.round(Math.sqrt(r * r - dy * dy));
+      px(cx - w, cy + dy, 2 * w, 1, dy < 0 ? shade(col, 1.15) : shade(col, 0.88));
+    }
+    if (inner) {
+      const q = Math.max(1, r - 2);
+      for (let dy = -q; dy <= q; dy++) {
+        const w = Math.round(Math.sqrt(q * q - dy * dy));
+        px(cx - w, cy + dy, 2 * w, 1, inner);
+      }
+    }
+  };
+  /** Black where it burned, a little ash blown round it. */
+  const burnt = (a: number, b: number, w: number, h: number) => {
+    px(a + 1, b + 1, w, h, SHADOW);
+    px(a, b, w, h, '#1e1a16');
+    for (let i = 0; i < w * h * 0.3; i++) px(a + rnd() * w, b + rnd() * h, 1, 1, rnd() < 0.5 ? '#2e2620' : '#121010');
+    for (let i = 0; i < 4; i++) px(a - 1 + rnd() * (w + 2), b - 1 + rnd() * (h + 2), 1, 1, '#2a2620');
+  };
+  return { flat, pitched, pitchedNS, tree, car, parking, fence, round, burnt };
+}
+
+// ---------- Streets ----------
+
+/** The town's streets, in map cells: [where, width in art pixels, from, to]. */
+const H_STREETS: [number, number, number, number][] = [[5.3, 3, 2.7, 9.0], [9.2, 3, 2.7, 9.0]];
+const V_STREETS: [number, number, number, number][] = [[4.5, 3, 4.2, 11.2]];
+const TOWN = { x0: 2.4, x1: 9.7, y0: 4.2, y1: 11.4 };
+
+/** Pavements along the town's streets: drawn first, so the roads lie over them where they cross. */
+export function curbs(p: Painter): void {
+  const { px, AX, AY } = p;
+  const kerb = '#57554c';
+  const h = (y: number, w: number, x0 = TOWN.x0, x1 = TOWN.x1) => px(AX(x0), AY(y) - 1, AX(x1) - AX(x0), w + 2, kerb);
+  const v = (x: number, w: number, y0 = TOWN.y0, y1 = TOWN.y1) => px(AX(x) - 1, AY(y0), w + 2, AY(y1) - AY(y0), kerb);
+  h(7.5, 4);
+  h(11.1, 3);
+  for (const [y, w, a, b] of H_STREETS) h(y, w, a, b);
+  for (const x of [2.7, 6.1, 8.9]) v(x, 3);
+  for (const [x, w, a, b] of V_STREETS) v(x, w, a, b);
+}
+
+/** The back streets, on top of the pavements. */
+export function streets(p: Painter): void {
+  const { px, AX, AY } = p;
+  for (const [y, w, a, b] of H_STREETS) px(AX(a), AY(y), AX(b) - AX(a), w, '#46463f');
+  for (const [x, w, a, b] of V_STREETS) px(AX(x), AY(a), w, AY(b) - AY(a), '#46463f');
+}
+
+/** Wrecks on the roads: dumped in a hurry, some burned out, a pile-up on the highway. */
+export function wrecks(p: Painter): void {
+  const { px, AX, AY, rnd } = p;
+  const k = kit(p);
+  const along: { x0: number; x1: number; y: number; w: number }[] = [
+    { x0: 0, x1: 13.5, y: 7.5, w: 4 }, { x0: 0, x1: 13.5, y: 11.1, w: 3 }, ...H_STREETS.map(([y, w, x0, x1]) => ({ x0, x1, y, w })),
+  ];
+  for (let i = 0; i < 26; i++) {
+    const r = along[Math.floor(rnd() * along.length)];
+    const x = AX(r.x0 + rnd() * (r.x1 - r.x0));
+    const y = AY(r.y) + Math.floor(rnd() * (r.w - 1));
+    if (rnd() < 0.2) k.burnt(x, y, 3, 2);
+    else k.car(x, y);
+  }
+  for (const x of [2.7, 4.5, 6.1, 8.9]) for (let i = 0; i < 2; i++) k.car(AX(x) + Math.floor(rnd() * 2), AY(4.6 + rnd() * 6.2), true);
+  // The highway: cars nose to tail where everyone tried to leave at once
+  for (let i = 0; i < 14; i++) {
+    const y = AY(4.6 + rnd() * 2.2) + i;
+    if (rnd() < 0.25) k.burnt(AX(11.0) + Math.floor(rnd() * 3), y, 2, 3);
+    else k.car(AX(11.0) + Math.floor(rnd() * 3), y, true);
+  }
+  for (let i = 0; i < 10; i++) k.car(AX(11.0) + Math.floor(rnd() * 3), AY(-6 + rnd() * 18), true);
+  px(AX(11.0) - 2, AY(5.4), 1, 6, '#2a2620'); // a scorch where one went up
+}
+
+// ---------- The town's blocks ----------
+
+/** Where the places are, in art pixels: lots aren't built over them. */
+function spots(p: Painter): { x: number; y: number }[] {
+  return CITY.map((z) => ({ x: p.AX(z.x), y: p.AY(z.y) }));
+}
+
+/** Houses on their lots along the streets; shops with flat roofs downtown; a few burned, a few fallen in. */
+export function town(p: Painter): void {
+  const { px, AX, AY, rnd } = p;
+  const k = kit(p);
+  const taken = spots(p);
+  const free = (x: number, y: number, w: number, h: number) =>
+    !taken.some((t) => x < t.x + 12 && x + w > t.x - 12 && y < t.y + 10 && y + h > t.y - 9);
+  const xs = [2.7, 4.5, 6.1, 7.3, 8.9, 9.7];
+  const ys = [4.3, 5.3, 7.5, 9.2, 11.1];
+  const streetW = (y: number) => (y === 7.5 ? 4 : y === 4.3 ? 0 : 3);
+  for (let i = 0; i < xs.length - 1; i++) {
+    for (let j = 0; j < ys.length - 1; j++) {
+      const left = AX(xs[i]) + (xs[i] === 7.3 ? 2 : 4);
+      const right = AX(xs[i + 1]) - (xs[i + 1] === 7.3 ? 2 : xs[i + 1] === 9.7 ? 0 : 2);
+      const top = AY(ys[j]) + streetW(ys[j]) + 2;
+      const bottom = AY(ys[j + 1]) - 2;
+      const downtown = (ys[j] === 5.3 || ys[j] === 7.5) && xs[i] >= 4.5 && xs[i + 1] <= 8.9;
+      const depth = Math.floor((bottom - top) / 2);
+      for (const row of [0, 1]) {
+        const ly = row ? top + depth : top;
+        const front = row ? 'south' : 'north'; // which street the lot faces
+        for (let lx = left; lx < right - 5; ) {
+          const lw = Math.min(right - lx, (downtown ? 9 : 7) + Math.floor(rnd() * 3));
+          if (lw >= 5 && free(lx, ly, lw, depth)) {
+            if (downtown) shop(p, k, lx, ly, lw, depth, front);
+            else house(p, k, lx, ly, lw, depth, front);
+          }
+          lx += lw;
+        }
+      }
+    }
+  }
+  // Out past the county road the houses thin out, with bigger yards
+  for (let i = 0; i < 26; i++) {
+    const bx = AX(0.2) + rnd() * 10 * 16;
+    const by = AY(11.5) + rnd() * 16;
+    if ([2.7, 4.5, 6.1, 7.3, 8.9].some((rx) => bx + 8 > AX(rx) - 2 && bx < AX(rx) + 5) || !free(bx, by, 8, 7)) continue;
+    house(p, k, Math.round(bx), Math.round(by), 8, 7, 'north');
+  }
+  // A few trees along the pavements
+  for (let i = 0; i < 40; i++) {
+    const x = AX(TOWN.x0 + rnd() * (TOWN.x1 - TOWN.x0));
+    const y = AY(TOWN.y0 + rnd() * (TOWN.y1 - TOWN.y0));
+    if (free(x, y, 3, 3) && rnd() < 0.5) px(x, y, 2, 2, '#2a3824');
+  }
+}
+
+type Kit = ReturnType<typeof kit>;
+
+function house(p: Painter, k: Kit, x: number, y: number, w: number, d: number, front: 'north' | 'south'): void {
+  const { px, rnd } = p;
+  px(x, y, w, d, rnd() < 0.5 ? '#2c3624' : '#303a27'); // the yard, gone to seed
+  if (rnd() < 0.35) px(x, front === 'north' ? y + d - 1 : y, w, 1, '#3e3a30'); // a back fence
+  const hw = Math.min(w - 2, 4 + Math.floor(rnd() * 3));
+  const hh = Math.min(d - 2, 3 + Math.floor(rnd() * 2));
+  const hx = x + 1;
+  const hy = front === 'north' ? y + 1 : y + d - hh - 1;
+  const roll = rnd();
+  if (roll < 0.12) k.burnt(hx, hy, hw, hh);
+  else if (roll < 0.18) for (let i = 0; i < hw * hh * 0.7; i++) px(hx + rnd() * hw, hy + rnd() * hh, 1, 1, rnd() < 0.5 ? '#4a4038' : '#2e2822'); // fallen in
+  else k.pitched(hx, hy, hw, hh, ROOFS[Math.floor(rnd() * ROOFS.length)]);
+  // The drive, down the side to the street, sometimes with the car still on it
+  const dx = x + w - 1;
+  if (hx + hw < dx) {
+    px(dx, y, 1, d, '#44423c');
+    if (rnd() < 0.2) k.car(dx - 1, front === 'north' ? y : y + d - 3, true);
+  }
+  if (rnd() < 0.45) k.tree(x + Math.floor(rnd() * Math.max(1, w - 3)), front === 'north' ? y + d - 3 : y, rnd() < 0.3);
+}
+
+function shop(p: Painter, k: Kit, x: number, y: number, w: number, d: number, front: 'north' | 'south'): void {
+  const { px, rnd } = p;
+  if (rnd() < 0.2) {
+    k.parking(x, y, w, d, 0.35);
+    return;
+  }
+  const h = d - 1;
+  const col = SHOPS[Math.floor(rnd() * SHOPS.length)];
+  if (rnd() < 0.1) k.burnt(x, y, w - 1, h);
+  else {
+    k.flat(x, y, w - 1, h, col);
+    // On the roof: air units, vents, a skylight
+    for (let i = 0; i < 2; i++) px(x + 1 + rnd() * (w - 4), y + 1 + rnd() * (h - 3), 2, 1, '#6e6e66');
+    if (rnd() < 0.4) px(x + 1 + rnd() * (w - 4), y + 1 + rnd() * (h - 3), 1, 1, '#4a5658');
+    // An awning over the pavement
+    if (rnd() < 0.5) px(x, front === 'north' ? y : y + h - 1, w - 1, 1, rnd() < 0.5 ? '#7a3a30' : '#3a5a4a');
+  }
+}
+
+// ---------- The places, drawn as themselves ----------
+
+/** Every place you can go, drawn on its spot. */
+export function landmarks(p: Painter): void {
+  const k = kit(p);
+  for (const z of CITY) {
+    const draw = LANDMARKS[z.id];
+    if (draw) draw(p, k, Math.round(p.AX(z.x)), Math.round(p.AY(z.y)), z);
+  }
+}
+
+type Landmark = (p: Painter, k: Kit, cx: number, cy: number, z: CityZone) => void;
+
+const LANDMARKS: Record<string, Landmark> = {
+  'corner-store': ({ px }, k, cx, cy) => {
+    k.flat(cx - 5, cy - 4, 10, 6, '#4e4840');
+    for (let i = 0; i < 10; i++) px(cx - 5 + i, cy + 1, 1, 1, i % 2 ? '#b8b0a0' : '#8a3a2e'); // the striped awning
+    px(cx - 2, cy - 3, 2, 1, '#6e6e66');
+    k.car(cx + 6, cy - 1, true);
+  },
+  'maple-row': ({ px }, k, cx, cy) => {
+    for (let i = 0; i < 4; i++) {
+      const x = cx - 12 + i * 6;
+      px(x, cy - 4, 6, 9, i % 2 ? '#2c3624' : '#303a27');
+      px(x + 5, cy - 4, 1, 9, '#3e3a30'); // fences between the gardens
+      k.pitched(x + 1, cy - 3, 4, 4, ROOFS[(i * 3) % ROOFS.length]);
+      if (i !== 2) k.tree(x + 1, cy + 2);
+    }
+    px(cx - 12, cy + 5, 24, 1, '#57554c');
+  },
+  diner: ({ px }, k, cx, cy) => {
+    k.flat(cx - 6, cy - 4, 12, 4, '#8a8a82'); // the chrome car
+    px(cx - 6, cy - 2, 12, 1, '#a04a3a');
+    k.parking(cx - 6, cy + 1, 12, 4, 0.4);
+    px(cx + 7, cy - 6, 1, 5, '#5a5a52'); // the sign on its pole
+    px(cx + 6, cy - 7, 3, 2, '#c8a050');
+  },
+  hardware: ({ px }, k, cx, cy) => {
+    k.flat(cx - 7, cy - 4, 9, 7, '#5a4e3e');
+    k.fence(cx + 2, cy - 4, 6, 7);
+    for (let i = 0; i < 3; i++) px(cx + 3, cy - 3 + i * 2, 4, 1, '#7a5a3a'); // stacks of lumber
+    px(cx + 6, cy - 3, 1, 5, '#8a6a46');
+  },
+  school: ({ px }, k, cx, cy) => {
+    k.flat(cx - 10, cy - 6, 11, 4, '#6a5446');
+    k.flat(cx - 10, cy - 2, 4, 6, '#6a5446');
+    px(cx - 4, cy - 1, 13, 8, '#34502c'); // the field
+    k.fence(cx - 4, cy - 1, 13, 8, '#7a5a48'); // the running track round it
+    px(cx + 2, cy - 1, 1, 8, '#8a8a7a');
+    px(cx - 3, cy + 2, 1, 2, '#9a9a8a');
+    px(cx + 7, cy + 2, 1, 2, '#9a9a8a');
+  },
+  police: ({ px }, k, cx, cy) => {
+    k.flat(cx - 5, cy - 5, 10, 6, '#3e4450');
+    px(cx - 1, cy - 4, 2, 1, '#4a6ab0'); // the light on the roof
+    px(cx + 2, cy - 4, 2, 2, '#5a5a56'); // the radio mast
+    k.parking(cx - 5, cy + 2, 10, 4, 0);
+    k.car(cx - 4, cy + 3, true, '#d8d8d0');
+    k.car(cx - 1, cy + 3, true, '#1a1a1c');
+  },
+  supermarket: ({ px, rnd }, k, cx, cy) => {
+    k.flat(cx - 9, cy - 7, 18, 7, '#58564e');
+    for (let i = 0; i < 4; i++) px(cx - 7 + i * 4, cy - 5, 2, 1, '#6e6e66');
+    px(cx - 4, cy - 1, 8, 1, '#a04a3a'); // the sign along the front
+    k.parking(cx - 9, cy + 1, 18, 6, 0.3);
+    for (let i = 0; i < 5; i++) px(cx - 8 + rnd() * 16, cy + 1 + rnd() * 5, 1, 1, '#9a9a90'); // trolleys
+  },
+  motel: ({ px }, k, cx, cy) => {
+    k.pitched(cx - 9, cy - 5, 15, 3, '#5e4a3a');
+    k.pitched(cx - 9, cy - 2, 3, 7, '#5e4a3a');
+    px(cx - 4, cy, 7, 5, '#3c3c38');
+    px(cx - 3, cy + 1, 5, 3, '#8a8678');
+    px(cx - 2, cy + 2, 3, 1, '#2a3e3a'); // the pool: green, and low
+    px(cx + 8, cy - 7, 1, 8, '#5a5a52');
+    px(cx + 7, cy - 8, 3, 2, '#b04a3a');
+  },
+  pharmacy: ({ px }, k, cx, cy) => {
+    k.flat(cx - 4, cy - 4, 8, 6, '#4e5048');
+    px(cx - 2, cy - 2, 3, 1, '#5ab05a'); // the green cross
+    px(cx - 1, cy - 3, 1, 3, '#5ab05a');
+    k.car(cx + 5, cy, true);
+  },
+  outdoor: ({ px }, k, cx, cy) => {
+    k.flat(cx - 6, cy - 4, 9, 6, '#4a4436');
+    for (const [i, col] of [[0, '#8a5a3a'], [2, '#3a6a5a'], [4, '#8a7a3a']] as const) px(cx + 4, cy - 4 + i, 4, 1, col); // canoes on the rack
+    k.pitched(cx - 6, cy + 3, 5, 3, '#4a3a2a'); // the boat shed
+  },
+  mall: ({ px }, k, cx, cy) => {
+    k.flat(cx - 12, cy - 8, 24, 9, '#55534c');
+    k.flat(cx - 3, cy - 10, 6, 3, '#5e5c54');
+    for (let i = 0; i < 5; i++) px(cx - 10 + i * 5, cy - 5, 2, 1, '#4a5a60'); // skylights
+    px(cx - 1, cy, 3, 1, '#1e1e1a'); // the doors
+    k.parking(cx - 12, cy + 2, 24, 6, 0.25);
+  },
+  sawmill: ({ px }, k, cx, cy) => {
+    k.pitched(cx - 8, cy - 4, 10, 4, '#5a4a3a');
+    px(cx - 7, cy + 1, 8, 3, '#6a5a40'); // sawdust
+    for (let r = 0; r < 4; r++) {
+      px(cx + 4, cy - 4 + r * 2, 6, 1, '#6a4a2e'); // log piles
+      px(cx + 9, cy - 4 + r * 2, 1, 1, '#9a7a52');
+    }
+  },
+  'lake-cabins': ({ px }, k, cx, cy) => {
+    for (const [dx, dy] of [[-6, -3], [0, -5], [4, 1]]) k.pitched(cx + dx, cy + dy, 4, 3, '#4a3a2a');
+    for (const [dx, dy] of [[-3, 2], [5, -4], [-8, 1], [1, 4]]) k.tree(cx + dx, cy + dy, dx < 0);
+    px(cx - 13, cy - 1, 6, 1, '#6a5a42'); // the dock, out into the lake
+  },
+  'truck-stop': ({ px }, k, cx, cy) => {
+    k.flat(cx - 6, cy - 4, 8, 3, '#7a786e'); // the canopy over the diesel pumps
+    for (let i = 0; i < 3; i++) px(cx - 5 + i * 3, cy, 1, 1, '#8a3a2e');
+    for (const dx of [4, 7]) {
+      px(cx + dx + 1, cy - 4, 2, 9, SHADOW);
+      px(cx + dx, cy - 5, 2, 8, '#7a7a72'); // trailers
+      px(cx + dx, cy + 3, 2, 2, dx === 4 ? '#8a3a2e' : '#3e4a5a'); // cabs
+    }
+  },
+  'hollins-farm': ({ px }, k, cx, cy) => {
+    k.pitched(cx - 4, cy - 5, 7, 5, '#6a2e26'); // the barn
+    k.round(cx + 6, cy - 3, 2, '#8a8a80'); // the silo
+    k.pitched(cx - 10, cy + 1, 5, 3, '#4e4a44');
+    k.fence(cx - 4, cy + 1, 10, 5, '#4a4030');
+    px(cx - 3, cy + 2, 8, 3, '#3a3a22');
+  },
+  'trailer-park': ({ px, rnd }, k, cx, cy) => {
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        const x = cx - 10 + c * 5;
+        const y = cy - 6 + r * 4;
+        if (rnd() < 0.12) k.burnt(x, y, 4, 2);
+        else k.flat(x, y, 4, 2, ['#7a7a70', '#6a6a60', '#8a8478', '#6a7070'][(r + c) % 4]);
+      }
+    }
+    px(cx - 11, cy - 7, 1, 13, '#4a4438');
+  },
+  scrapyard: ({ px, rnd }, k, cx, cy) => {
+    k.fence(cx - 9, cy - 6, 18, 12, '#5a5040');
+    for (let i = 0; i < 30; i++) k.car(cx - 8 + Math.floor(rnd() * 14), cy - 5 + Math.floor(rnd() * 9), rnd() < 0.5, ['#5a3a2a', '#4a4a46', '#6a4a32', '#3a3a36'][i % 4]);
+    px(cx + 5, cy - 8, 1, 8, '#a08a3a'); // the crane
+    px(cx + 1, cy - 8, 6, 1, '#a08a3a');
+    px(cx + 1, cy - 7, 1, 2, '#5a5a52');
+  },
+  'feed-store': ({ px }, k, cx, cy) => {
+    k.pitched(cx - 6, cy - 4, 8, 5, '#5a3a2a');
+    k.round(cx + 5, cy - 3, 2, '#8a8a80');
+    k.round(cx + 5, cy + 2, 2, '#7a7a72');
+    px(cx - 6, cy + 2, 6, 2, '#6a5a3a'); // sacks on pallets
+  },
+  quarry: ({ px }, k, cx, cy) => {
+    k.pitched(cx + 12, cy - 8, 5, 3, '#4e4a44'); // the site office
+    for (let i = 0; i < 8; i++) px(cx + 6 + i, cy - 6 + i * 0.6, 1, 1, '#6a6458'); // the conveyor down into the pit
+  },
+  'sleep-clinic': ({ px }, k, cx, cy) => {
+    k.flat(cx - 7, cy - 5, 14, 4, '#7a7a74');
+    k.flat(cx - 7, cy - 1, 4, 5, '#7a7a74');
+    px(cx - 2, cy, 8, 4, '#2e3a28'); // the garden, overgrown
+    for (let i = 0; i < 3; i++) k.tree(cx - 1 + i * 3, cy + 1);
+  },
+  bridge: ({ px }, _k, cx, cy) => {
+    px(cx + 4, cy - 3, 2, 2, '#5a4a3a'); // the toll booth
+    for (let i = 0; i < 5; i++) px(cx - 2 + i * 2, cy + 6, 1, 1, '#8a6a3a'); // the barrier across it
+  },
+  church: ({ px }, k, cx, cy) => {
+    k.pitchedNS(cx - 3, cy - 6, 6, 10, '#4a4448');
+    k.flat(cx - 2, cy + 4, 4, 3, '#5a5458'); // the tower
+    px(cx - 1, cy + 5, 2, 1, '#b8b0a0'); // its cross
+    px(cx, cy + 4, 1, 3, '#b8b0a0');
+    px(cx + 5, cy - 6, 8, 10, '#2e3826'); // the churchyard
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) px(cx + 6 + i * 2 + (j % 2), cy - 5 + j * 2, 1, 1, '#7a7a72');
+    k.tree(cx + 9, cy + 1, true);
+  },
+  hospital: ({ px }, k, cx, cy) => {
+    k.flat(cx - 10, cy - 7, 5, 13, '#8a8a84');
+    k.flat(cx + 5, cy - 7, 5, 13, '#8a8a84');
+    k.flat(cx - 5, cy - 3, 10, 5, '#82827c');
+    px(cx - 2, cy - 1, 5, 1, '#b03a32'); // the red cross on the roof
+    px(cx, cy - 3, 1, 5, '#b03a32');
+    px(cx - 3, cy + 4, 7, 4, '#4a4a46'); // the helipad
+    px(cx - 1, cy + 5, 1, 2, '#c8c8c0');
+    px(cx + 1, cy + 5, 1, 2, '#c8c8c0');
+    px(cx, cy + 6, 1, 1, '#c8c8c0');
+  },
+  plant: ({ px }, k, cx, cy) => {
+    k.fence(cx - 13, cy - 9, 26, 17, '#5a5a50');
+    px(cx - 12, cy - 8, 24, 15, '#33332e');
+    k.round(cx - 7, cy - 3, 4, '#8a8a82', '#2a2a26'); // cooling towers
+    k.round(cx + 1, cy - 4, 3, '#8a8a82', '#2a2a26');
+    for (const dx of [5, 8]) {
+      px(cx + dx + 1, cy - 7, 2, 7, SHADOW);
+      px(cx + dx, cy - 8, 2, 7, '#6a5a50'); // the stacks
+      px(cx + dx, cy - 8, 2, 1, '#a04a3a');
+    }
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 5; i++) px(cx - 10 + i * 3, cy + 3 + j * 1.5, 1, 1, '#7a7a6a'); // the switchyard
+  },
+  'town-square': ({ px }, k, cx, cy) => {
+    px(cx - 9, cy - 6, 18, 12, '#56544c'); // paving
+    for (let i = cx - 9; i < cx + 9; i += 3) px(i, cy - 6, 1, 12, '#4e4c46');
+    k.flat(cx - 7, cy - 9, 14, 4, '#6a6458'); // the town hall
+    for (let i = 0; i < 5; i++) px(cx - 5 + i * 3, cy - 5, 1, 1, '#9a9488'); // its columns
+    k.round(cx, cy + 1, 2, '#7a7a72', '#3e555c'); // the fountain, dry and black
+    for (const [dx, dy] of [[-8, -4], [6, -4], [-8, 3], [6, 3]]) k.tree(cx + dx, cy + dy);
+  },
+  farmstead: ({ px }, k, cx, cy) => {
+    k.pitched(cx - 7, cy - 5, 6, 4, '#4e4a44'); // the farmhouse
+    k.pitched(cx + 1, cy - 6, 7, 6, '#6a2e26'); // the barn
+    k.fence(cx - 9, cy - 7, 19, 14, '#4a4030');
+    for (let i = 0; i < 4; i++) px(cx - 8, cy + 1 + i, 9, 1, i % 2 ? '#3a3822' : '#4a4626'); // the kitchen garden
+  },
+  warehouse: ({ px }, k, cx, cy) => {
+    k.flat(cx - 10, cy - 6, 20, 8, '#4e4e48');
+    for (let i = cx - 9; i < cx + 10; i += 3) px(i, cy - 5, 1, 6, '#45453f'); // the roof's ribs
+    for (let i = 0; i < 4; i++) px(cx - 8 + i * 5, cy + 1, 3, 1, '#1e1e1a'); // the loading bays
+    k.parking(cx - 10, cy + 3, 20, 4, 0.1);
+    px(cx + 2, cy + 3, 2, 4, '#7a7a72'); // a trailer left at the bay
+  },
+  gasstation: ({ px }, k, cx, cy) => {
+    px(cx - 8, cy - 5, 17, 11, '#3e3e3a'); // the forecourt
+    k.flat(cx - 7, cy - 4, 9, 4, '#8a8478'); // the canopy
+    px(cx - 7, cy - 2, 9, 1, '#a04a3a');
+    for (let i = 0; i < 3; i++) px(cx - 6 + i * 3, cy + 1, 1, 1, '#c8a050'); // the pumps
+    k.flat(cx + 3, cy - 4, 5, 5, '#4e4840'); // the shop
+    px(cx + 8, cy - 7, 1, 5, '#5a5a52');
+    px(cx + 7, cy - 8, 3, 2, '#c8a050');
+  },
+};

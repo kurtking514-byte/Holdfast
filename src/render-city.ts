@@ -15,6 +15,7 @@ import { BLOWN, CROSSINGS, DAM, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, RIVER, cro
 import { bridgeShut, crossingOpen, hordeStep, riverHigh } from './river';
 import type { Camera } from './view';
 import { drawMapLife, drawSeasonAndNight } from './render-maplife';
+import { type Painter, curbs, landmarks, streets, town, wrecks } from './render-landmarks';
 import { FOG_H, FOG_W, known, placeKnown, seenAgo, shown } from './fog';
 
 const CELL = 16; // art pixels per map cell
@@ -103,13 +104,23 @@ function baseMap(s: GameState): HTMLCanvasElement {
     }
   };
   const near = (cx: number, cy: number, p: { x: number; y: number }, r: number) => Math.hypot(cx - p.x, cy - p.y) < r;
+  const paint: Painter = { px, AX, AY, rnd };
 
   // Ground
   px(0, 0, MW, MH, '#2b2f27');
   for (let i = 0; i < 2400; i++) px(rnd() * MW, rnd() * MH, 1, 1, rnd() < 0.5 ? '#262a22' : '#30352b');
+  for (let i = 0; i < 500; i++) px(rnd() * MW, rnd() * MH, 2, 1, rnd() < 0.5 ? '#2f3a28' : '#363426'); // scrub and bare earth
   // Fields: west of town, and the north fields round Hollins Farm
   for (let y = AY(4.5); y < MH; y += 4) px(0, y, AX(2.6), 2, (y / 4) % 2 ? '#3a3822' : '#33361f');
   for (let y = AY(-2.7); y < AY(0.1); y += 4) px(AX(6.8), y, 3.6 * CELL, 2, (y / 4) % 2 ? '#3a3822' : '#33361f');
+  // Patches of different crops, gone wild, with hedgerows between them
+  for (const [x0, y0, w, h, col] of [[0, 5.6, 1.2, 1.8, '#3e3a24'], [0.9, 9.6, 1.6, 1.5, '#2f3620'], [7.6, -2.7, 1.4, 1.3, '#41391f']] as const) px(AX(x0), AY(y0), w * CELL, h * CELL, col);
+  const hedge = (pts: { x: number; y: number }[]) => line(pts, 1, '#1e2a1a', (ax, ay, i) => { if (i % 7 === 0) px(ax - 1, ay - 1, 2, 2, '#243020'); });
+  hedge([{ x: -2, y: 6.6 }, { x: 2.5, y: 6.6 }]);
+  hedge([{ x: -2, y: 9.4 }, { x: 2.5, y: 9.4 }]);
+  hedge([{ x: 0.5, y: 4.5 }, { x: 0.5, y: 11.0 }]);
+  hedge([{ x: 8.6, y: -2.7 }, { x: 8.6, y: 0.1 }]);
+  hedge([{ x: 6.8, y: -1.4 }, { x: 10.4, y: -1.4 }]);
   // Industrial concrete in the east, out past the highway
   px(AX(9.3), AY(8.6), MW - AX(9.3), MH - AY(8.6), '#34352f');
   // Hills in the north: soft rings, the highest round the radio mast
@@ -125,6 +136,7 @@ function baseMap(s: GameState): HTMLCanvasElement {
     px(AX(QUARRY.x + Math.cos(a) * r), AY(QUARRY.y + Math.sin(a) * r * 0.78), 2, 1, '#6e665a');
   }
   // Woods: the north bank, and up the far side of the river past the bend
+  const woods: { x: number; y: number; big: boolean }[] = [];
   for (let i = 0; i < 900; i++) {
     const cx = MAP_X0 + rnd() * (MAP_X1 - MAP_X0);
     const cy = MAP_Y0 + rnd() * (3.6 - MAP_Y0);
@@ -133,16 +145,27 @@ function baseMap(s: GameState): HTMLCanvasElement {
     if (near(cx, cy, QUARRY, 1.4) || near(cx, cy, RADIO_STATION, 0.9) || near(cx, cy, LAKE, 1.6)) continue;
     if (cx > 6.7 && cx < 10.5 && cy > -2.8 && cy < 0.2) continue; // the north fields
     if (Math.abs(cx - 11.05) < 0.3) continue; // the highway
-    px(AX(cx), AY(cy), 3, 3, rnd() < 0.5 ? '#1e2a1c' : '#243020');
+    woods.push({ x: AX(cx), y: AY(cy), big: rnd() < 0.25 });
   }
-  for (let i = 0; i < 60; i++) px(rnd() * MW, AY(11.7) + rnd() * (MH - AY(11.7)), 3, 3, '#223020'); // trees on the south edge
+  for (let i = 0; i < 60; i++) woods.push({ x: rnd() * MW, y: AY(11.7) + rnd() * (MH - AY(11.7)), big: rnd() < 0.3 }); // trees on the south edge
+  // Shadows first, so no tree's shadow falls on another's crown
+  for (const t of woods) px(t.x + 1, t.y + 1, t.big ? 4 : 3, t.big ? 4 : 3, 'rgba(8,10,6,0.5)');
+  for (const t of woods) {
+    const r = t.big ? 4 : 3;
+    const dark = rnd() < 0.5;
+    px(t.x, t.y, r, r, dark ? '#1e2a1c' : '#243020');
+    px(t.x, t.y, r - 1, 1, dark ? '#2a3826' : '#32422a');
+    px(t.x + r - 1, t.y + r - 1, 1, 1, '#141c10');
+  }
   // Roads: a main street east-west, side streets, the highway north-south on the east side
   const road = '#4a4a44';
   const roadLine = '#6a6858';
+  curbs(paint); // pavements in town, under the roads (render-landmarks.ts)
   px(0, AY(7.5), MW, 4, road);
   for (let a = 0; a < MW; a += 8) px(a, AY(7.5) + 2, 4, 1, roadLine);
   px(0, AY(11.1), MW, 3, road);
   for (const rx of [2.7, 6.1, 8.9]) px(AX(rx), AY(riverYAt(rx) + 0.45), 3, MH - AY(riverYAt(rx) + 0.45), road);
+  streets(paint);
   px(AX(11.0), 0, 5, MH, '#504e46'); // the highway
   for (let b = 0; b < MH; b += 8) px(AX(11.0) + 2, b, 1, 4, '#8a7a50');
   // The back road north, up past the sawmill to the mast; tracks to the quarry, the cabins and the farm
@@ -155,9 +178,14 @@ function baseMap(s: GameState): HTMLCanvasElement {
   const rail = [{ x: 7.3, y: MAP_Y1 }, { x: 7.3, y: 2.7 }, { x: 6.2, y: 0.6 }, { x: 4.4, y: -1.0 }, { x: 2.9, y: -1.9 }];
   line(rail, 2, '#36322c', (ax, ay, i) => { if (i % 8 === 0) px(ax - 2, ay - 0.5, 4, 1, '#4e463a'); });
   // The river, the lake above the dam, then the ways across
+  line(RIVER, 1, '#3a3a2e', (ax, ay) => {
+    const w = (ay / CELL + MAP_Y0 < 3 ? 7 : 10) + 3; // the banks: mud and reeds
+    px(ax - w / 2, ay - w / 2, w, w, '#38382c');
+  });
   line(RIVER, 1, '#28393f', (ax, ay, i) => {
     const cy = ay / CELL + MAP_Y0;
     const w = cy < 3 ? 7 : 10;
+    if (i % 5 === 0) px(ax - w / 2 - 2 + ((i * 7) % (w + 3)), ay - w / 2 - 1, 1, 1, '#4a5232'); // reeds
     px(ax - w / 2, ay - w / 2, w, w, '#28393f');
     if (i % 13 === 0) px(ax + ((i * 3) % 5) - 2, ay + ((i * 7) % 5) - 2, 1, 1, '#3e555c');
   });
@@ -199,43 +227,27 @@ function baseMap(s: GameState): HTMLCanvasElement {
     for (let i = -5; i <= 5; i++) px(bx + i * 0.5 - 1, ry + i, 2, 1, '#8a9a98');
     for (let i = 0; i < 10; i++) px(bx + 1 + rnd() * 3, ry - 5 + rnd() * 10, 1, 1, '#c8d8d4');
   }
-  // Blocks of town: small dark roofs along the streets
-  for (let i = 0; i < 110; i++) {
-    const bx = AX(2.6) + rnd() * 7 * CELL;
-    const by = AY(4.4) + rnd() * 7.2 * CELL;
-    const w = 4 + Math.floor(rnd() * 6);
-    const h = 3 + Math.floor(rnd() * 4);
-    if (Math.abs(by - AY(7.5)) < 6 || Math.abs(by - AY(11.1)) < 5) continue;
-    if ([2.7, 6.1, 8.9].some((rx) => bx + w > AX(rx) - 1 && bx < AX(rx) + 4)) continue;
-    if (bx + w > AX(7.3) - 1 && bx < AX(7.3) + 2) continue; // the railway
-    px(bx, by, w, h, rnd() < 0.3 ? '#3a2e2a' : '#383830');
-    px(bx, by, w, 1, '#4a4840');
-  }
-  // Houses thinning out past the county road
-  for (let i = 0; i < 40; i++) {
-    const bx = AX(0.2) + rnd() * 10 * CELL;
-    const by = AY(11.6) + rnd() * 1.1 * CELL;
-    if ([2.7, 6.1, 7.3, 8.9].some((rx) => bx + 6 > AX(rx) - 1 && bx < AX(rx) + 4)) continue;
-    px(bx, by, 4, 3, '#383830');
-  }
+  // The town: houses on their lots, shops downtown, the places drawn as themselves (render-landmarks.ts)
+  town(paint);
   // Warehouses in the east, barns in the west
-  for (let i = 0; i < 9; i++) px(AX(9.5) + rnd() * 1.2 * CELL, AY(9) + rnd() * 2.6 * CELL, 9, 5, '#45463e');
+  for (let i = 0; i < 9; i++) {
+    const wx = AX(9.5) + rnd() * 1.2 * CELL;
+    const wy = AY(9) + rnd() * 2.6 * CELL;
+    px(wx + 1, wy + 1, 9, 5, 'rgba(8,10,6,0.55)');
+    px(wx, wy, 9, 5, '#45463e');
+    px(wx, wy, 9, 1, '#56574e');
+  }
   for (let i = 0; i < 4; i++) px(AX(0.4) + rnd() * 1.8 * CELL, AY(5) + rnd() * 6 * CELL, 5, 4, '#4a2e26');
-  // The outskirts: the trailer park, the scrapyard, the feed store; cabins up by the lake
-  for (let i = 0; i < 14; i++) px(AX(-1.9) + (i % 4) * 7, AY(8.9) + Math.floor(i / 4) * 5, 5, 2, '#6a6a60');
-  for (let i = 0; i < 16; i++) px(AX(12.2) + rnd() * 1.8 * CELL, AY(5.6) + rnd() * 1.6 * CELL, 3, 2, rnd() < 0.5 ? '#5a3a2a' : '#4a4a46');
-  px(AX(12.5), AY(11.7), 10, 6, '#45463e');
-  for (let i = 0; i < 6; i++) px(AX(0.6) + i * 5 + rnd() * 2, AY(-5.0) + rnd() * 10, 4, 3, '#4a3a2a');
   // Places worth finding in the north (step 17c): the checkpoint across the highway, the clinic
   // off the north road, the wreck in the woods
   px(AX(10.6), AY(-6.35), 0.8 * CELL, 2, '#8a8678');
   for (let i = 0; i < 3; i++) px(AX(10.5) + i * 5, AY(-6.15), 4, 3, '#4a5038');
-  px(AX(12.4), AY(-5.4), 1.0 * CELL, 0.6 * CELL, '#5a5a52');
-  px(AX(12.4), AY(-5.4), 1.0 * CELL, 1, '#7a7a70');
   line([{ x: 11.05, y: -5.1 }, { x: 12.4, y: -5.1 }], 2, '#46443c');
   px(AX(9.1), AY(-4.0), 7, 3, '#4a5038');
   px(AX(9.1) + 6, AY(-4.0) - 2, 1, 6, '#3a3e2c'); // a rotor blade, snapped
   for (let i = 0; i < 6; i++) px(AX(9.0) + rnd() * 12, AY(-4.2) + rnd() * 8, 1, 1, '#2a2620'); // scorch
+  landmarks(paint);
+  wrecks(paint);
   base = { key, c };
   return c;
 }
@@ -259,6 +271,22 @@ function fogMap(fog: string): HTMLCanvasElement {
 }
 
 const DANGER_COL = ['#888', '#d8c060', '#e0903a', '#e0503a'];
+
+/** How far above a place its marker stands, in art pixels. */
+const PIN = 11;
+
+/** The stem from a marker down to the place, and a dot where it stands. */
+function pin(ctx: CanvasRenderingContext2D, x: number, y: number, gy: number, size: number, k: number): void {
+  const w = Math.max(1, k * 0.8);
+  ctx.fillStyle = 'rgba(0,0,0,0.75)';
+  ctx.fillRect(x - w / 2 - 0.5, y + size / 2, w + 1, gy - y - size / 2);
+  ctx.fillStyle = '#d8d0b8';
+  ctx.fillRect(x - w / 2, y + size / 2, w, gy - y - size / 2 - k);
+  ctx.fillStyle = 'rgba(0,0,0,0.8)';
+  ctx.fillRect(x - 1.5 * k, gy - 1.5 * k, 3 * k, 3 * k);
+  ctx.fillStyle = '#d8d0b8';
+  ctx.fillRect(x - k, gy - k, 2 * k, 2 * k);
+}
 
 /** Draws the whole map. `selected` is the zone whose panel is open. */
 export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s: GameState, fit: CityFit, time: number, selected: string | null): void {
@@ -346,15 +374,18 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     if (!r || !placeKnown(s, z)) continue;
     const v = shown(s, z); // as it is if it's in sight, as you last saw it if not
     const x = sx(z.x);
-    const y = sy(z.y);
+    const gy = sy(z.y); // the place itself, drawn on the map
     const size = 9 * k;
+    const y = gy - PIN * k; // its marker, on a pin above it so the place shows
+    const ly = gy + 9 * k; // its name, under the place
     if (selected === z.id) {
       ctx.strokeStyle = '#ffe08a';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(x, y, size * 0.95, 0, Math.PI * 2);
+      ctx.arc(x, gy, 14 * k, 0, Math.PI * 2);
       ctx.stroke();
     }
+    pin(ctx, x, y, gy, size, k);
     const holder = v.holder ? FACTIONS[v.holder as keyof typeof FACTIONS] : null;
     const met = holder ? s.factions[holder.id].met : false;
     const color = holder ? (met ? holder.color : '#c8c4b4') : r.claimed ? '#7ac25a' : v.undead === 0 ? '#a8d890' : r.scouted ? DANGER_COL[z.danger] : '#9a988c';
@@ -369,20 +400,20 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.textBaseline = 'middle';
     if (holder) ctx.fillStyle = color;
     ctx.fillText(holder ? (met ? holder.icon : '⚑') : r.claimed ? '⚑' : v.undead === 0 ? '✓' : r.scouted ? '☠' : '?', x, y + k * 0.5);
-    if (names || selected === z.id) label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
+    if (names || selected === z.id) label(z.name, x, ly, fontBig, '#e8e4d4');
     const nest = v.nest && !holder && !r.claimed;
     const status = holder ? (met ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
       : r.claimed ? 'Claimed' : nest ? `Nest · ${v.undead} undead` : v.undead === 0 ? 'Cleared' : r.scouted ? `${v.undead} undead` : 'Not scouted';
-    if (statuses || selected === z.id) label(status, x, y + size / 2 + 4 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
+    if (statuses || selected === z.id) label(status, x, ly + 1 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
     const ago = statuses || selected === z.id ? seenAgo(s, z) : '';
-    if (ago) label(ago, x, y + size / 2 + 5 + fontBig + fontSmall, fontSmall - 1, '#8a887c');
+    if (ago) label(ago, x, ly + 2 + fontBig + fontSmall, fontSmall - 1, '#8a887c');
     if (s.rescue?.zone === z.id) {
       // Someone trapped here, calling on the radio: a pulsing ring
       const pulse = 0.5 + 0.5 * Math.sin(time * 4);
       ctx.strokeStyle = `rgba(255,214,90,${0.45 + 0.5 * pulse})`;
       ctx.lineWidth = Math.max(1.5, k * 1.2);
       ctx.beginPath();
-      ctx.arc(x, y, size / 2 + 3 * k + pulse * 2 * k, 0, Math.PI * 2);
+      ctx.arc(x, gy, 12 * k + pulse * 2 * k, 0, Math.PI * 2);
       ctx.stroke();
     }
     if (stashAt(s, z.id) || leadAt(s, z.id)) {
@@ -428,23 +459,26 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     const d = FACTIONS[id];
     const gone = !!f.gone;
     const x = sx(z.x);
-    const y = sy(z.y);
+    const gy = sy(z.y); // the place itself, drawn on the map
     const size = 9 * k;
+    const y = gy - PIN * k; // its marker, on a pin above it so the place shows
+    const ly = gy + 9 * k; // its name, under the place
     if (selected === z.id) {
       ctx.strokeStyle = '#ffe08a';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(x, y, size * 0.95, 0, Math.PI * 2);
+      ctx.arc(x, gy, 14 * k, 0, Math.PI * 2);
       ctx.stroke();
     }
+    pin(ctx, x, y, gy, size, k);
     if (id === 'grid' && plantOn(s)) {
       // The plant is running: its floodlights light up the sky over it, for anyone to see
       const r = size * (2.2 + 0.15 * Math.sin(time * 1.3));
-      const glow = ctx.createRadialGradient(x, y, size * 0.3, x, y, r);
+      const glow = ctx.createRadialGradient(x, gy, size * 0.3, x, gy, r);
       glow.addColorStop(0, 'rgba(255,235,150,0.45)');
       glow.addColorStop(1, 'rgba(255,235,150,0)');
       ctx.fillStyle = glow;
-      ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+      ctx.fillRect(x - r, gy - r, 2 * r, 2 * r);
     }
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(x - size / 2 - k, y - size / 2 - k, size + 2 * k, size + 2 * k);
@@ -462,15 +496,17 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.textBaseline = 'middle';
     ctx.fillStyle = f.met && !gone ? d.color : '#9a988c';
     ctx.fillText(gone ? '☠' : f.met ? d.icon : '?', x, y + k * 0.5);
-    if (names || selected === z.id) label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
+    if (names || selected === z.id) label(z.name, x, ly, fontBig, '#e8e4d4');
     const mood = moodOf(f.score);
-    if (statuses || selected === z.id) label(gone ? 'Empty. Overrun' : f.met ? `${d.name} · ${mood}` : 'Not scouted', x, y + size / 2 + 4 + fontBig, fontSmall, gone ? '#9a988c' : f.met ? MOOD_COLOR[mood] : '#9a988c');
+    if (statuses || selected === z.id) label(gone ? 'Empty. Overrun' : f.met ? `${d.name} · ${mood}` : 'Not scouted', x, ly + 1 + fontBig, fontSmall, gone ? '#9a988c' : f.met ? MOOD_COLOR[mood] : '#9a988c');
   }
 
   // Your base
   const b = SITE_POS[s.site];
   const bx = sx(b.x);
-  const by = sy(b.y);
+  const bgy = sy(b.y);
+  const by = bgy - (PIN + 2) * k;
+  pin(ctx, bx, by, bgy, 10 * k, k);
   ctx.fillStyle = 'rgba(0,0,0,0.7)';
   ctx.fillRect(bx - 6 * k, by - 6 * k, 12 * k, 11 * k);
   ctx.fillStyle = '#c8a050';
@@ -482,8 +518,8 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   ctx.fillRect(bx - 4 * k, by - k, 8 * k, 5 * k);
   ctx.fillStyle = Math.floor(time * 2) % 2 ? '#ffd88a' : '#e0b060';
   ctx.fillRect(bx - k, by + k, 2 * k, 3 * k);
-  label('Your base', bx, by + 6 * k, fontBig, '#ffe08a');
-  label(SITES[s.site].name, bx, by + 6 * k + fontBig + 1, fontSmall, '#c8b890');
+  label('Your base', bx, bgy + 9 * k, fontBig, '#ffe08a');
+  label(SITES[s.site].name, bx, bgy + 9 * k + fontBig + 1, fontSmall, '#c8b890');
 
   drawHordes(ctx, s, fit, time, label, fontSmall);
 
@@ -619,7 +655,7 @@ export function cityZoneAt(s: GameState, fit: CityFit, x: number, y: number): st
   let bestD = Math.max(22, 14 * fit.k); // a finger's width at least, zoomed out
   for (const z of [...zonesFor(s.site), ...HOMES]) {
     if (!placeKnown(s, z)) continue;
-    const d = Math.hypot(x - (fit.x + AX(z.x) * fit.k), y - (fit.y + AY(z.y) * fit.k));
+    const d = Math.hypot(x - (fit.x + AX(z.x) * fit.k), y - (fit.y + AY(z.y) * fit.k - (PIN / 2) * fit.k)); // the place or its pin
     if (d < bestD) {
       bestD = d;
       best = z.id;
