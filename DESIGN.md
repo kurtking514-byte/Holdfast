@@ -4485,7 +4485,7 @@ start site:
 **Build in parts:**
 - **24a:** fuel and the Generator. *(done)*
 - **24b:** machines on power: the Freezer, a powered Workshop and radio, a wired fence and alarms. *(done)*
-- **24c:** carrying limits, a cart and a vehicle.
+- **24c:** carrying limits, a cart and a vehicle. *(done)*
 - **24d:** two squads at once.
 - **24e:** notes that lead to hidden stashes, and rescue calls on the radio.
 
@@ -4521,6 +4521,22 @@ start site:
   - A test attack of 70 Hollows on 8 people: 47–59 Hollows were left with a live fence and
     floodlights, against 58–60 without.
   - Bot check: 0 of 16 games wiped before day 32.
+
+**Built (step 24c).**
+- **Carrying limit:** each person carries about 25 home (a round of ammo weighs a fifth of a can of
+  food). Too much and they take an even share of everything; the rest is hidden there, and the
+  next squad to that place picks it up first. Siphoned fuel only fits in the room that's left.
+- **At the Workshop** (with a worker):
+  - **Handcart** (15 materials, 15 wood): carries 50 more; trips take a fifth longer.
+  - **Pickup** (120 materials, a mechanic at the Workshop): carries 160 more and gets there in
+    40% of the time. It burns 1.2 fuel for each map square, there and back, paid up front. The
+    engine is heard round the place it goes, like 25 shots.
+- **On the squad panel:** on foot, the cart or the pickup, with how much they can carry.
+- **Wheels and the river:** carts and the pickup only cross by the highway bridge. When the
+  Tollmen turn hostile, anything over the river is on foot only.
+- **Lost:** if a squad doesn't come back, the cart or pickup they took is lost too.
+- **Checked:** tests of the routes, the fuel and the hidden leftovers. The bot doesn't send
+  squads, so there was no bot run for this part.
 
 ### 14.17 People and life at the base (step 25)
 

@@ -54,6 +54,7 @@ import { roadAction } from './roads';
 import { type OutpostKind, bringHome, buildOutpost } from './outposts';
 import { helpSick, sickTent } from './sickness';
 import { GenMode, setGenerator, siphon, wire } from './power';
+import { Ride, makeRide, packUp, rideBlocked, rideLost, rideOut, rideVia, roomLeft, tripHours } from './travel';
 import { type Path, cookDrugs, eatTheDead, poison, sellDrugs, walk } from './dark';
 import { decide, holyWar } from './creed';
 import { letGo as fadeBelief } from './infamy';
@@ -79,7 +80,7 @@ type Mode =
   | { kind: 'debris'; x: number; y: number }
   | { kind: 'menu' }
   | { kind: 'zone'; id: string } // a zone's panel on the city map
-  | { kind: 'squad'; zone: string; picked: number[]; hire?: number } // choosing who goes out, and Ledger guards to hire
+  | { kind: 'squad'; zone: string; picked: number[]; hire?: number; ride?: Ride } // choosing who goes out, and Ledger guards to hire
   | { kind: 'journal' }
   | { kind: 'survivor'; id: number; back: Mode } // one person's card; closing goes back to where you were
   | { kind: 'gear'; id: number; slot: GearSlot; back: Mode } // choosing gear for one slot
@@ -694,6 +695,17 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (i >= 0) mode.picked.splice(i, 1);
     else if (mode.picked.length + (mode.hire ?? 0) < Z.MAX_SQUAD) mode.picked.push(id);
   },
+  'squad-ride': (el) => {
+    if (mode.kind !== 'squad') return;
+    mode.ride = el.dataset.what as Ride;
+  },
+  'make-ride': (el) => {
+    const b = selectedBuilding();
+    if (!b || b.type !== 'workshop' || !b.workers.length) return;
+    const mechanic = b.workers.some((id) => s.survivors.find((v) => v.id === id)?.skill === 'mechanic');
+    makeRide(s, el.dataset.what as 'cart' | 'truck', mechanic, toast);
+    saveNow();
+  },
   'squad-hire': (el) => {
     if (mode.kind !== 'squad') return;
     mode.hire = Math.min(Number(el.dataset.n), Z.MAX_SQUAD - mode.picked.length);
@@ -702,6 +714,8 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (mode.kind !== 'squad' || !mode.picked.length || s.trip || s.quiet) return;
     const z = cityZone(mode.zone);
     if (!z) return;
+    const ride = mode.ride ?? 'foot';
+    if (rideBlocked(s, z, ride)) return;
     const hired = hireGuards(s, mode.hire ?? 0, toast); // the Ledger's guards, paid up front (charter.ts)
     const ids = [...mode.picked, ...hired];
     const team = s.survivors.filter((v) => ids.includes(v.id) && (!v.away || hired.includes(v.id)));
@@ -716,10 +730,11 @@ const actions: Record<string, (el: HTMLElement) => void> = {
       takeOffJob(v.id);
       v.away = true;
     }
-    const leg = travelHours(s, z);
-    s.trip = { kind: 'squad', zone: z.id, ids: team.map((v) => v.id), phase: 'out', hours: leg, leg, ammoEach, materials, wood, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
+    const leg = tripHours(s, z, ride);
+    rideOut(s, z, ride); // the pickup's fuel, and its engine (travel.ts)
+    s.trip = { kind: 'squad', zone: z.id, ids: team.map((v) => v.id), phase: 'out', hours: leg, leg, ammoEach, materials, wood, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: rideVia(s, z, ride)?.id, ride };
     mode = { kind: 'none' };
-    toast(`The squad sets out for ${the(z.name)}. About ${leg} hour${leg > 1 ? 's' : ''} on the road.`);
+    toast(`The squad sets out for ${the(z.name)}${ride === 'truck' ? ' in the pickup' : ride === 'cart' ? ', pushing the cart' : ''}. About ${leg} hour${leg > 1 ? 's' : ''} on the road.`);
     saveNow();
   },
   sel: (el) => {
@@ -1117,18 +1132,23 @@ function endFight(): void {
     t.ids = t.ids.filter((id) => !lost.has(id));
     t.phase = 'back';
     t.hours = t.leg;
+    // What they found, and what was hidden there last time, as much as they can carry (travel.ts)
+    const got = packUp(s, t, { ...z.found }, toast);
     t.carry = {
-      food: z.found.food,
-      materials: z.found.materials + z.materials,
-      ammo: z.found.ammo + z.squad.reduce((n, f) => n + f.ammo, 0),
-      water: z.found.water,
-      wood: z.found.wood + z.wood,
+      food: got.food,
+      materials: got.materials + z.materials,
+      ammo: got.ammo + z.squad.reduce((n, f) => n + f.ammo, 0),
+      water: got.water,
+      wood: got.wood + z.wood,
     };
     t.notes = [...z.notesFound];
     t.gear = [...z.foundGear];
     const zd = cityZone(t.zone);
-    t.fuel = zd ? siphon(s, zd) : 0; // cars and tanks, siphoned on the way out (power.ts)
-  } else s.trip = null;
+    t.fuel = zd ? siphon(s, zd, roomLeft(t)) : 0; // cars and tanks, siphoned on the way out, if there's room (power.ts)
+  } else {
+    if (t) rideLost(s, t, toast); // the cart or the pickup stays out there
+    s.trip = null;
+  }
   Object.assign(cam, fight.baseCam);
   fight = null;
   mode = { kind: 'none' };
@@ -1206,7 +1226,7 @@ function renderUI(): void {
   else if (mode.kind === 'event') sheet = eventHtml(s);
   else if (mode.kind === 'attack') sheet = attackHtml(s);
   else if (mode.kind === 'attack-report') sheet = attackReportHtml(mode.report);
-  else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked, mode.hire ?? 0);
+  else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked, mode.hire ?? 0, mode.ride ?? 'foot');
   else if (mode.kind === 'journal') sheet = journalHtml(s);
   else if (mode.kind === 'survivor' || mode.kind === 'gear') {
     const id = mode.id;

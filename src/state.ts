@@ -126,6 +126,7 @@ export interface Trip {
   gear?: GearId[]; // gear coming home
   via?: CrossingId; // the way they cross the river, if they have to (river.ts)
   fuel?: number; // fuel siphoned on the way out (power.ts)
+  ride?: 'foot' | 'cart' | 'truck'; // what they took to carry things home in (travel.ts)
 }
 
 export interface GameState {
@@ -256,6 +257,8 @@ export interface GameState {
   power?: { mode: 'off' | 'night' | 'always'; fence?: boolean; alarm?: boolean; wiring?: { what: 'fence' | 'alarm'; at: number } };
   tanks?: Record<string, number>; // fuel left in the tanks under forecourts, by zone id
   siphoned?: Record<string, number>; // fuel left to siphon at each place, by zone id
+  rides?: { cart?: boolean; truck?: boolean }; // to carry things home in (travel.ts, step 24c)
+  caches?: Record<string, Partial<Record<ResourceId, number>>>; // what a squad couldn't carry, hidden where they found it
   dam?: { low?: boolean; flood?: number; refill?: number }; // the dam, once you hold it (dam.ts, step 17c): water held low, the flood ends, the lake refilled
 }
 

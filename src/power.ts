@@ -109,10 +109,10 @@ export function powerDay(s: GameState, log: Log): void {
 }
 
 /** Fuel a supply trip siphons from the cars and tanks at a place, as it leaves. Places run dry. */
-export function siphon(s: GameState, z: CityZone): number {
+export function siphon(s: GameState, z: CityZone, room = Infinity): number {
   const each = POWER.SIPHON[z.kind] ?? POWER.SIPHON_ELSE;
   const left = (s.siphoned ??= {})[z.id] ?? each * POWER.SIPHON_TRIPS;
-  const got = Math.min(left, Math.round(each * (0.6 + Math.random() * 0.8)));
+  const got = Math.max(0, Math.min(left, room, Math.round(each * (0.6 + Math.random() * 0.8))));
   s.siphoned[z.id] = left - got;
   return got;
 }

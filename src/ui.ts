@@ -23,6 +23,7 @@ import { roadHtml } from './roads';
 import { prisonersHtml } from './prisoners';
 import { outpostHtml } from './outposts';
 import { sicknessHtml } from './sickness';
+import { Ride, rideHtml, ridesHtml, tripHours } from './travel';
 import { alarmed, freezerHtml, fuel, fuelBurn, generatorHtml, hasGenerator, shocking } from './power';
 import { darkFactionHtml, darkHtml } from './dark';
 import { creedHtml, factionCreedText } from './creed';
@@ -252,7 +253,7 @@ export function buildingHtml(s: GameState, b: Building): string {
     html += `<p>${status}</p>`;
   }
 
-  if (b.type === 'workshop' && b.built) html += makeHtml(s, b);
+  if (b.type === 'workshop' && b.built) html += makeHtml(s, b) + ridesHtml(s, b.workers.length > 0, b.workers.some((id) => s.survivors.find((v) => v.id === id)?.skill === 'mechanic'));
   if (b.type === 'gunsmith' && b.built) html += forgeHtml(s, b);
   if (b.type === 'generator' && b.built) html += generatorHtml(s);
   if (b.type === 'freezer' && b.built) html += freezerHtml(s);
@@ -614,7 +615,7 @@ function lureButton(s: GameState, zone: string): string {
 }
 
 /** Choosing who goes on a trip to a zone. */
-export function squadHtml(s: GameState, z: CityZone, picked: number[], hire = 0): string {
+export function squadHtml(s: GameState, z: CityZone, picked: number[], hire = 0, ride: Ride = 'foot'): string {
   const rows = s.survivors
     .filter((v) => !v.away)
     .map((v) => {
@@ -632,12 +633,13 @@ export function squadHtml(s: GameState, z: CityZone, picked: number[], hire = 0)
   const hireRow = forHire ? `<div class="row wrap"><span>⚖ Ledger guards <small class="hint">(${HIRE.FEE} food each; if one dies, you owe the Ledger ${HIRE.OWED})</small></span>${Array.from({ length: forHire + 1 }, (_, n) => `<button class="btn${hire === n ? ' primary' : ''}" data-action="squad-hire" data-n="${n}" ${n * HIRE.FEE > s.res.food || picked.length + n > Z.MAX_SQUAD ? 'disabled' : ''}>${n}</button>`).join('')}</div>` : '';
   const mats = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
   const wood = Math.min(Z.WOOD_PACK, Math.floor(s.res.wood));
-  const hours = travelHours(s, z);
+  const hours = tripHours(s, z, ride);
   const attack = !!s.city[z.id]?.holder;
   return `${head(`${attack ? 'Attack on' : 'Squad to'} ${the(z.name)}`)}
     <p><b>Who goes?</b> <small class="hint">(up to ${Z.MAX_SQUAD}; they leave their jobs)</small></p>
     <ul class="slots picks">${rows}</ul>
     ${hireRow}
+    ${rideHtml(s, z, picked.length + hire, ride)}
     ${arrival(s, hours)}
     <p class="hint">They pack ${ammoEach} rounds each, ${mats} materials for barricades and ${wood} wood for fires${s.city[z.id]?.nest?.known ? ' (the nest needs 3)' : ''}. ${hours} hour${hours > 1 ? 's' : ''} there and ${hours} back; the base keeps working meanwhile, and waits while they fight.${routeText(s, z)}</p>
     <div class="row">
