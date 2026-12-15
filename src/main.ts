@@ -22,7 +22,7 @@ import { Art, loadArt } from './art';
 import { advanceTutorial, tutorialGoal, tutorialHtml, TUTORIAL_DONE } from './tutorial';
 import { Sfx, play, setAmbience, setSound, soundOn, unlockSound } from './sound';
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
-import { setupInput } from './input';
+import { Pan, setupInput, snappedPan } from './input';
 import {
   attackHtml, attackReportHtml, attackResultHtml, bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml, survivorHtml, gearPickHtml,
   fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml, startHtml,
@@ -41,9 +41,10 @@ import { AttackReport, attackDue, autoFight, endAttack, listSides, startAttack }
 import { drawWeather, lightning } from './render-weather';
 import { fightWeather, seasonOf } from './weather';
 import { drawZone, resetZoneArt } from './render-zone';
-import { CLAIM_COST, cityZone, the, travelHours, zoneDef } from './city';
+import { CLAIM_COST, cityZone, the, zoneDef } from './city';
+import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
-import { CityFit, cityFit, cityZoneAt, drawCity } from './render-city';
+import { CityFit, MapArea, cityFit, cityToWorld, cityZoneAt, clampCity, drawCity, homeCity } from './render-city';
 import { bury } from './history';
 
 type Mode =
@@ -97,6 +98,9 @@ let onMap = false; // looking at the city map instead of the base
 let mapCam: Camera | null = null; // the base camera, kept while the map is open
 let fit: CityFit = { x: 0, y: 0, k: 1 };
 let mapBottom = 90; // screen pixels kept free under the map
+let mapTop = 60; // and over it
+const cityCam: Camera = { x: 0, y: 0, zoom: 0 }; // where you're looking on the city map (zoom 0: not yet)
+const mapArea = (): MapArea => ({ W, H, top: mapTop, bottom: mapBottom });
 let clock = 0; // real seconds, for blinking things
 
 /** A squad fighting in a zone. The base waits (its clock stops) until the fight ends. */
@@ -365,8 +369,8 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (!v) return;
     takeOffJob(v.id);
     v.away = true;
-    const leg = Math.max(1, Math.round(travelHours(s.site, z) / (v.skill === 'scout' ? 2 : 1)));
-    s.trip = { kind: 'cut', zone: z.id, ids: [v.id], phase: 'out', hours: leg, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [] };
+    const leg = Math.max(1, Math.round(travelHours(s, z) / (v.skill === 'scout' ? 2 : 1)));
+    s.trip = { kind: 'cut', zone: z.id, ids: [v.id], phase: 'out', hours: leg, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
     mode = { kind: 'none' };
     toast(`${v.name} slips out with a pair of cutters, for the Grid's north feeder. There in about ${leg} hour${leg > 1 ? 's' : ''}.`);
     saveNow();
@@ -381,8 +385,8 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (!v) return;
     takeOffJob(v.id);
     v.away = true;
-    const leg = Math.max(1, Math.round(travelHours(s.site, z) / (v.skill === 'scout' ? 2 : 1)));
-    s.trip = { kind: 'lure', zone: z.id, ids: [v.id], phase: 'out', hours: leg, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [] };
+    const leg = Math.max(1, Math.round(travelHours(s, z) / (v.skill === 'scout' ? 2 : 1)));
+    s.trip = { kind: 'lure', zone: z.id, ids: [v.id], phase: 'out', hours: leg, leg, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
     mode = { kind: 'none' };
     toast(`${v.name} heads out to make a racket at ${the(z.name)}. There in about ${leg} hour${leg > 1 ? 's' : ''}.`);
     saveNow();
@@ -397,9 +401,9 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (!v) return;
     takeOffJob(v.id);
     v.away = true;
-    const leg = travelHours(s.site, z);
+    const leg = travelHours(s, z);
     const hours = v.skill === 'scout' ? leg : leg * 2; // there and back; a Scout moves twice as fast
-    s.trip = { kind: 'scout', zone: z.id, ids: [v.id], phase: 'out', hours, leg: hours / 2, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [] };
+    s.trip = { kind: 'scout', zone: z.id, ids: [v.id], phase: 'out', hours, leg: hours / 2, ammoEach: 0, materials: 0, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
     mode = { kind: 'none' };
     toast(`${v.name} heads out to scout ${the(z.name)}. Back in about ${hours} hours.`);
   },
@@ -443,8 +447,8 @@ const actions: Record<string, (el: HTMLElement) => void> = {
       takeOffJob(v.id);
       v.away = true;
     }
-    const leg = travelHours(s.site, z);
-    s.trip = { kind: 'squad', zone: z.id, ids: team.map((v) => v.id), phase: 'out', hours: leg, leg, ammoEach, materials, wood, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [] };
+    const leg = travelHours(s, z);
+    s.trip = { kind: 'squad', zone: z.id, ids: team.map((v) => v.id), phase: 'out', hours: leg, leg, ammoEach, materials, wood, carry: { food: 0, materials: 0, wood: 0, ammo: 0, water: 0 }, notes: [], via: tripVia(s, z)?.id };
     mode = { kind: 'none' };
     toast(`The squad sets out for ${the(z.name)}. About ${leg} hour${leg > 1 ? 's' : ''} on the road.`);
     saveNow();
@@ -1000,7 +1004,10 @@ function frame(now: number): void {
     if (onMap) {
       // Room for the bars; a panel that opens covers the bottom of the map instead of shrinking it
       if (!bottomEl.hidden) mapBottom = H - bottomEl.getBoundingClientRect().top + 6;
-      fit = cityFit(W, H, statusEl.getBoundingClientRect().bottom + 6, mapBottom);
+      mapTop = statusEl.getBoundingClientRect().bottom + 6;
+      if (!cityCam.zoom) homeCity(cityCam, mapArea());
+      clampCity(cityCam, mapArea());
+      fit = cityFit(cityCam, mapArea());
       drawCity(ctx, W, H, s, fit, clock, mode.kind === 'zone' ? mode.id : mode.kind === 'squad' ? mode.zone : mode.kind === 'faction' ? FACTIONS[mode.id].home : null);
     } else {
       if (art) drawPixel(ctx, W, H, s, cam, viewState(), art, dt);
@@ -1055,7 +1062,15 @@ window.addEventListener('pagehide', () => saveNow());
 
 resize();
 centerOnHq();
-setupInput(canvas, cam, onTap, clampCamera);
+const basePan = snappedPan(cam, () => ({ W, H }), clampCamera);
+const cityPan: Pan = {
+  cam: cityCam,
+  scale: () => cityCam.zoom,
+  toWorld: (sx, sy) => cityToWorld(cityFit(cityCam, mapArea()), sx, sy),
+  clamp: () => clampCity(cityCam, mapArea()),
+  wheel: (up) => (up ? 1.2 : 1 / 1.2),
+};
+setupInput(canvas, () => (onMap && !fight ? cityPan : basePan), onTap);
 renderUI();
 requestAnimationFrame(frame);
 loadArt().then((a) => {

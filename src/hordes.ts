@@ -13,6 +13,8 @@ import { listening } from './spies';
 import { BUILDINGS } from './data';
 import type { GameState } from './state';
 import { CITY, SITE_POS, cityZone, the } from './city';
+import { MAP_X0, MAP_Y0, MAP_Y1 } from './geo';
+import { hordeStep, routeVia } from './river';
 import { FACTIONS, FACTION_IDS, FactionId, factionAt, nameIn, newsOf } from './factions';
 import { fromStreets, isCalm, siege, theDeadRise } from './hollows';
 import { Side, homeAttack } from './siege';
@@ -66,10 +68,10 @@ const SEE_FROM_BASE = 3; // map cells: close enough for your people to see it wi
 
 /** Where they walk in from: the highway at either end, and the roads from the west. */
 const ENTRIES = [
-  { x: 11.1, y: 0, from: 'down the highway from the north' },
-  { x: 11.1, y: 12, from: 'up the highway from the south' },
-  { x: 0, y: 7.5, from: 'along the west road' },
-  { x: 0, y: 11.1, from: 'along the county road from the southwest' },
+  { x: 11.1, y: MAP_Y0, from: 'down the highway from the north' },
+  { x: 11.1, y: MAP_Y1, from: 'up the highway from the south' },
+  { x: MAP_X0, y: 7.5, from: 'along the west road' },
+  { x: MAP_X0, y: 11.1, from: 'along the county road from the southwest' },
 ];
 
 /** A staffed Radio Tower: you hear where every horde is and where it's going. */
@@ -170,9 +172,9 @@ const onRoad = (x: number, y: number) => Math.abs(x - 11.1) < 0.8 || Math.abs(y 
 
 /** Stops along the highway and the main roads, for a horde to drift between. */
 const ROAD_STOPS = [
-  ...[1.5, 3.5, 5.5, 7.5, 9.5].map((y) => ({ x: 11.1, y })),
-  ...[1.5, 3.5, 5.5, 7.5, 9.5].map((x) => ({ x, y: 7.5 })),
-  ...[1.5, 3.5, 5.5, 7.5, 9.5].map((x) => ({ x, y: 11.1 })),
+  ...[-5.5, -3.5, -1.5, 1.5, 5.5, 7.5, 9.5, 11.5].map((y) => ({ x: 11.1, y })),
+  ...[-1.5, 1.5, 3.5, 5.5, 7.5, 9.5, 12.5].map((x) => ({ x, y: 7.5 })),
+  ...[-1.5, 1.5, 3.5, 5.5, 7.5, 9.5, 12.5].map((x) => ({ x, y: 11.1 })),
 ];
 
 /** Nothing draws it: it picks somewhere a few blocks off to drift to, the roads more often than not. */
@@ -198,7 +200,7 @@ function nearName(h: Horde): string {
 function etaText(s: GameState, h: Horde): string {
   const p = h.target && targetPos(s, h.target);
   if (!p) return '';
-  const nights = Math.hypot(p.x - h.x, p.y - h.y) / (SPEED * 10);
+  const nights = routeVia(s, h, p, 'horde').dist / (SPEED * 10);
   return nights <= 1 ? 'It could be there tonight.' : nights <= 2 ? 'It could be there in a night or two.' : 'It will take it a few nights to get there.';
 }
 
@@ -290,11 +292,13 @@ export function hordesTick(s: GameState, dt: number, log: Log): void {
         continue;
       }
       if (h.wx === undefined || h.wy === undefined || Math.hypot(h.wx - h.x, h.wy - h.y) < 0.1) drift(s, h);
-      const d = Math.hypot(h.wx! - h.x, h.wy! - h.y);
+      // Over the river only by the bridge, or the weir when it's low
+      const w = hordeStep(s, h, { x: h.wx!, y: h.wy! });
+      const d = Math.hypot(w.x - h.x, w.y - h.y);
       const step = Math.min(d, SPEED * dt);
       if (d > 0) {
-        h.x += ((h.wx! - h.x) / d) * step;
-        h.y += ((h.wy! - h.y) / d) * step;
+        h.x += ((w.x - h.x) / d) * step;
+        h.y += ((w.y - h.y) / d) * step;
       }
       if (!h.seen && hordeKnown(s, h)) tell(s, h, log);
       continue;
@@ -304,12 +308,17 @@ export function hordesTick(s: GameState, dt: number, log: Log): void {
       h.target = null;
       continue;
     }
-    const d = Math.hypot(p.x - h.x, p.y - h.y);
     const step = SPEED * dt;
     const from = { x: h.x, y: h.y };
-    if (d > step) {
-      h.x += ((p.x - h.x) / d) * step;
-      h.y += ((p.y - h.y) / d) * step;
+    // The way there: round by a crossing if it's over the river
+    const w = hordeStep(s, h, p);
+    const d = Math.hypot(w.x - h.x, w.y - h.y);
+    if (w !== p || d > step) {
+      const go = Math.min(d, step);
+      if (d > 0) {
+        h.x += ((w.x - h.x) / d) * go;
+        h.y += ((w.y - h.y) / d) * go;
+      }
       if (!h.seen || h.told !== h.target) tell(s, h, log); // close enough to be seen now
       continue;
     }

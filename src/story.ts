@@ -77,6 +77,31 @@ export const NOTES: Note[] = [
     id: 'sawmill-chalk', zone: 'sawmill', title: 'Chalk on the shed door',
     text: "The hum is quieter on this side of the river, but closer. Like it comes down off the hill. The foreman took the night shift up the mast road on Friday to see. Only he came back. He won't talk about it. He just smiles.",
   },
+  // The north and the outskirts (step 17a)
+  {
+    id: 'cabins-book', zone: 'lake-cabins', title: 'The guest book',
+    text: "Cabin 3. Came up to the lake to get away from the hum. It's quieter by the water at first. Then it isn't. The dam keeper says it's louder on the far shore, toward the mast. He walks up there at night to check on it. He says he's checking.",
+  },
+  {
+    id: 'truck-log', zone: 'truck-stop', title: "A trucker's logbook",
+    text: 'Northbound load turned back at the army checkpoint. Soldiers in masks. Nobody goes north, orders. Then one of them leaned in the cab window and asked me, quiet, if I could hear it too.',
+  },
+  {
+    id: 'hollins-door', zone: 'hollins-farm', title: 'A note on the barn door',
+    text: "Gone south to town. The cows stopped giving milk the week the hum started. Then they all stood in the top field facing the hill, day and night, till they dropped. Don't follow the cattle. R. Hollins",
+  },
+  {
+    id: 'trailer-letter', zone: 'trailer-park', title: 'A letter never sent',
+    text: "Mom, the bridges are gone. The men from the quarry blew them in the night, you could hear it all over town. They said it was to stop what was coming down from the north. Now the only way over is the highway bridge, and they want paying.",
+  },
+  {
+    id: 'scrap-chalk', zone: 'scrapyard', title: 'Chalk on the crusher',
+    text: "RAIL BRIDGE STILL GOES IF YOU DON'T LOOK DOWN. LOST 2 OFF IT. BETTER THE WEIR AT LOW WATER. NOT IN SPRING.",
+  },
+  {
+    id: 'feed-slip', zone: 'feed-store', title: 'An order slip',
+    text: 'Kestrel Mercy Sleep Clinic: 40 bags of lime, standing order. Deliver to the back gate on the north road. Driver to stay in the cab. Somebody has written under it: "What does a sleep clinic want with lime?"',
+  },
 ];
 
 /** What the factions tell you once they trust you (never found in crates). */

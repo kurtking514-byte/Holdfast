@@ -1,4 +1,5 @@
-// Touch and mouse controls for the map: tap, drag to pan, pinch or wheel to zoom.
+// Touch and mouse controls for the base, a fight and the city map: tap, drag to pan, pinch or
+// wheel to zoom. Each view says how its camera works (a Pan); the same gestures drive them all.
 
 import { Camera, dpr, screenToWorld, shownZoom } from './view';
 
@@ -6,12 +7,35 @@ import { Camera, dpr, screenToWorld, shownZoom } from './view';
 export const MIN_ZOOM = 0.5;
 export const MAX_ZOOM = 5;
 
-export function setupInput(
-  canvas: HTMLCanvasElement,
-  cam: Camera,
-  onTap: (sx: number, sy: number) => void,
-  clampCamera: () => void,
-): void {
+/** A view that can be dragged and zoomed. */
+export interface Pan {
+  cam: Camera;
+  scale(): number; // screen pixels per world pixel, as drawn
+  toWorld(sx: number, sy: number): { x: number; y: number };
+  clamp(): void; // keeps the zoom in range and the view on the map
+  wheel(up: boolean): number; // how much one wheel notch zooms
+}
+
+/** The base and the fights: snapped to whole device pixels, so the pixel art stays crisp. */
+export function snappedPan(cam: Camera, size: () => { W: number; H: number }, clamp: () => void): Pan {
+  return {
+    cam,
+    scale: () => shownZoom(cam),
+    toWorld: (sx, sy) => screenToWorld(cam, size().W, size().H, sx, sy),
+    clamp: () => {
+      cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, cam.zoom));
+      clamp();
+    },
+    wheel: (up) => {
+      // One wheel notch = one pixel-size step, so every notch visibly zooms.
+      const r = dpr();
+      const step = Math.max(1, Math.round(cam.zoom * r)) + (up ? 1 : -1);
+      return Math.max(1, step) / r / cam.zoom;
+    },
+  };
+}
+
+export function setupInput(canvas: HTMLCanvasElement, view: () => Pan, onTap: (sx: number, sy: number) => void): void {
   const pointers = new Map<number, { x: number; y: number }>();
   let tapStart: { x: number; y: number } | null = null;
   let moved = false;
@@ -29,13 +53,14 @@ export function setupInput(
   };
 
   const zoomAt = (sx: number, sy: number, factor: number) => {
-    const r = canvas.getBoundingClientRect();
-    const before = screenToWorld(cam, r.width, r.height, sx, sy);
-    cam.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, cam.zoom * factor));
-    const after = screenToWorld(cam, r.width, r.height, sx, sy);
-    cam.x += before.x - after.x;
-    cam.y += before.y - after.y;
-    clampCamera();
+    const v = view();
+    const before = v.toWorld(sx, sy);
+    v.cam.zoom *= factor;
+    v.clamp();
+    const after = v.toWorld(sx, sy);
+    v.cam.x += before.x - after.x;
+    v.cam.y += before.y - after.y;
+    v.clamp();
   };
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -59,15 +84,17 @@ export function setupInput(
     if (pointers.size === 1) {
       if (tapStart && Math.hypot(p.x - tapStart.x, p.y - tapStart.y) > 10) moved = true;
       if (moved) {
-        cam.x -= (p.x - prev.x) / shownZoom(cam);
-        cam.y -= (p.y - prev.y) / shownZoom(cam);
-        clampCamera();
+        const v = view();
+        v.cam.x -= (p.x - prev.x) / v.scale();
+        v.cam.y -= (p.y - prev.y) / v.scale();
+        v.clamp();
       }
     } else if (pointers.size === 2) {
       const now = pinchInfo();
       if (now && lastPinch) {
-        cam.x -= (now.mx - lastPinch.mx) / shownZoom(cam);
-        cam.y -= (now.my - lastPinch.my) / shownZoom(cam);
+        const v = view();
+        v.cam.x -= (now.mx - lastPinch.mx) / v.scale();
+        v.cam.y -= (now.my - lastPinch.my) / v.scale();
         zoomAt(now.mx, now.my, now.dist / lastPinch.dist);
       }
       lastPinch = now;
@@ -92,11 +119,8 @@ export function setupInput(
     'wheel',
     (e) => {
       e.preventDefault();
-      // One wheel notch = one pixel-size step, so every notch visibly zooms.
       const p = pos(e);
-      const r = dpr();
-      const step = Math.max(1, Math.round(cam.zoom * r)) + (e.deltaY < 0 ? 1 : -1);
-      zoomAt(p.x, p.y, Math.max(1, step) / r / cam.zoom);
+      zoomAt(p.x, p.y, view().wheel(e.deltaY < 0));
     },
     { passive: false },
   );

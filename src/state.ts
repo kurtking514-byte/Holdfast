@@ -6,6 +6,7 @@ import {
 } from './data';
 import { Look, randomLook } from './people';
 import { ZoneRecord, newRecord, zonesFor } from './city';
+import type { CrossingId } from './river';
 import { seeded } from './art';
 import { FACTION_IDS, FactionEvent, FactionId, FactionRecord, Rumour, fillGuards, fillLife, newFactions } from './factions';
 import { Director, newDirector } from './director';
@@ -96,6 +97,7 @@ export interface Trip {
   carry: Record<ResourceId, number>; // coming home with them
   notes: string[]; // story notes coming home
   gear?: GearId[]; // gear coming home
+  via?: CrossingId; // the way they cross the river, if they have to (river.ts)
 }
 
 export interface GameState {

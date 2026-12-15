@@ -8,6 +8,7 @@ import {
   Building, GameState, clearHours, Rect, Survivor, hq, makeSurvivor, mostlyConcrete, rectOf, siteOf, totalBeds, touches,
   goesToBed, isBedtime, quartersOf,
 } from './state';
+import { crossingMishap } from './river';
 import {
   CityZone, SITE_POS, cityZone, the, zonesFor,
 } from './city';
@@ -654,6 +655,7 @@ function travel(s: GameState, dt: number, log: Log): void {
     t.phase = 'back';
     t.hours = t.leg;
   } else if (t.kind === 'lure' || t.kind === 'cut') {
+    crossingMishap(t.via, people, null, log);
     for (const v of people) v.away = false;
     homecoming(s, t.ids);
     s.trip = null;
@@ -663,12 +665,14 @@ function travel(s: GameState, dt: number, log: Log): void {
     if (r) r.scouted = true;
     seeNest(s, t.zone);
     stashHome(s, t.zone, people.map((p) => p.name), log);
+    crossingMishap(t.via, people, null, log);
     for (const v of people) v.away = false;
     homecoming(s, t.ids);
     s.trip = null;
     log(`${people[0]?.name ?? 'The scout'} is back from ${the(name)}${r ? `: ${r.undead} undead inside.${r.nest ? ' The Hollows have made a nest there.' : ''} Tap it on the map.` : '.'}`);
     factionsTrip(s, t.zone, log);
   } else if (t.phase === 'back') {
+    crossingMishap(t.via, people, t.carry, log);
     for (const v of people) v.away = false;
     homecoming(s, t.ids);
     for (const k of Object.keys(t.carry) as ResourceId[]) s.res[k] += t.carry[k];

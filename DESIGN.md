@@ -121,8 +121,8 @@ a gas station, a school, a factory, and so on.
   reach.
 - **Infestation spreads.** Zones you ignore slowly get worse: more undead, nests, stronger
   types. You can't clear everything, so you choose what to give up.
-- **Later (step 17, section 14.9):** a map twice as big, with the north past the river, fog of
-  war, and drag and pinch to move round it.
+- **Step 17 (section 14.9):** a map twice as big, with the north past the river and drag and
+  pinch to move round it (17a, built), then fog of war.
 
 ### The first city map (build step 3)
 The first version of the map, kept small so it can be tested. Numbers are first guesses.
@@ -1227,6 +1227,9 @@ We build in small slices so there's always something you can play and test.
 17. **A bigger map, found as you go:** twice the size with the north past the river, fog of war,
     drag and pinch, places worth finding, factions that started before you, and life on the
     map: patrols, hordes you can watch, smoke, lights and birds (14.9).
+   - *17a done: the map is about twice as big, with the north past the river and outskirts round
+     the town, six new places to loot, the river crossings (the highway bridge, the rail bridge
+     girders and the weir) for trips and hordes, and drag, pinch and wheel to move round it.*
 18. **The quarry crew and the Pit:** the Tollmen's real story, the Pit, the Pit Games, and
     stealing the pot (14.10).
 19. **A fifth faction, the Ledger:** the old town council and bank at the Town Hall, who rule
@@ -3119,6 +3122,55 @@ there:
 - **17d:** life on the map.
 
 **To decide when built:** how much is shuffled each game, and how far the north goes.
+
+**Built (step 17a).** What went in, and the numbers:
+
+- **The map is 16 × 20 cells** (it was 12 × 12): the old town keeps its place, with 7 rows of
+  the north added above it, 2 columns of outskirts on each side and 1 row to the south. Old saves
+  keep every position as it was.
+- **The north:** woods, hills with the radio mast on the highest (far up the mast road, still "too
+  far, for now"), the river bending north-west up to the **dam** and its lake, and the **quarry**
+  pit on the north bank, with the old railway running to it. The quarry and the dam are drawn
+  but can't be visited yet (17c).
+- **Six new places,** each with its own fight map, gear and a note:
+
+| Place | Where | Danger | Claimed, it sends |
+|---|---|---|---|
+| **Lake Cabins** | by the lake above the dam | 2 | 4 food, 6 materials, 8 wood |
+| **Truck Stop** | on the highway north | 2 | 10 food, 4 ammo, 4 water |
+| **Hollins Farm** | on the north fields | 2 | 26 food |
+| **Trailer Park** | west edge of town | 1 | 8 food, 8 materials |
+| **Scrapyard** | east of the highway | 2 | 30 materials |
+| **Feed Store** | out on the county road | 1 | 10 food, 10 materials |
+
+  The notes tell of the dam keeper walking up to the mast at night, soldiers in masks at the army
+  checkpoint, cattle facing the hill, the night the quarry men blew the bridges, which way to
+  cross ("better the weir at low water"), and lime delivered to the sleep clinic.
+- **Crossing the river:** a trip to the other bank goes round by the best way across that's open,
+  and the panel says which. The bridges on the side streets are drawn blown.
+
+| Way across | Who | Open | Costs |
+|---|---|---|---|
+| **The highway bridge** | everyone, and the Hollows | unless the Tollmen are Hostile to you | nothing extra |
+| **The rail bridge girders** | your people only (the Hollows can't climb) | always | 1.5 hours; 12% a trip that someone slips (3 to 6 injury) |
+| **The weir** | your people and the Hollows | not when the river is high: the first week of spring, and while it rains or storms | 1 hour |
+
+  Coming home over the girders or the weir, a squad has a 12% chance of losing a bag to the
+  river (a third of what it carried most of). With the Tollmen shut, a red bar crosses their
+  bridge on the map and the Journal says so; a high river shows on the weir.
+- **Hordes** cross only by the bridge or a low weir, and walk round to them, so a horde from the
+  north takes a night or more longer to reach the south bank. They walk in from the new map
+  edges. The radio's line for a horde bends through the way it will cross.
+- **On the map:** drag to move, pinch or the mouse wheel to zoom, from the whole map on screen to
+  a few blocks. It opens on the town, about as big as the old map was. Zoomed out, the status
+  lines go first, then the names (a tapped place always keeps its own). The girders, weir and
+  blown bridges are labelled when zoomed in. A trip's path bends through its crossing.
+
+**First test** (the bot, 2 games × 3 sites × 40 days): none lost, no errors, 0 to 2 horde
+attacks a game. Trip times from the Farmstead: the Motel 12 hours by the girders, the Sawmill 9
+by the weir, the Truck Stop and Lake Cabins 17. With the Tollmen Hostile and rain falling,
+everything over the river goes by the girders (the Sawmill: 13 hours). Hordes sent from the
+north at each site always crossed by the bridge or the weir and reached the base in 2 to 5 days.
 
 ### 14.10 The quarry crew and the Pit (step 18)
 

@@ -1,32 +1,70 @@
 // Draws the city map of Kestrel Falls: the river, the roads, your base, the zones and any
 // trip on the road. Drawn small in pixels, then scaled up whole, with the labels on top.
+// The map is bigger than the screen (step 17a): drag to move round it, pinch or wheel to zoom.
 
 import { canvasOf, seeded } from './art';
 import { plantOn } from './plant';
-import { CITY_H, CITY_W, HOMES, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
+import { HOMES, QUARRY, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
 import { FACTIONS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
 import { SITES } from './data';
 import { GameState } from './state';
 import { stashAt } from './talk';
 import { hordeKnown, radioOn, targetPos } from './hordes';
+import { BLOWN, CROSSINGS, DAM, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, RIVER, crossing, northBank, riverYAt } from './geo';
+import { bridgeShut, crossingOpen, hordeStep, riverHigh } from './river';
+import type { Camera } from './view';
 
 const CELL = 16; // art pixels per map cell
-const MW = CITY_W * CELL;
-const MH = CITY_H * CELL;
+const MW = (MAP_X1 - MAP_X0) * CELL;
+const MH = (MAP_Y1 - MAP_Y0) * CELL;
+/** Art pixel of a map cell position. */
+const AX = (cx: number) => (cx - MAP_X0) * CELL;
+const AY = (cy: number) => (cy - MAP_Y0) * CELL;
 
 /** The map's place on screen: art pixel (0,0) is at (x,y), each art pixel is k screen pixels. */
 export interface CityFit { x: number; y: number; k: number }
 
-export function cityFit(W: number, H: number, top: number, bottom: number): CityFit {
-  const k = Math.max(1, Math.min(W / MW, (H - top - bottom) / MH));
-  return { k, x: (W - MW * k) / 2, y: top + (H - top - bottom - MH * k) / 2 };
+/** The part of the screen the map shows in: between the bars at the top and the bottom. */
+export interface MapArea { W: number; H: number; top: number; bottom: number }
+
+const areaH = (a: MapArea) => Math.max(50, a.H - a.top - a.bottom);
+
+/** The camera looks at art pixel (cam.x, cam.y), in the middle of the area, at cam.zoom screen pixels per art pixel. */
+export function cityFit(cam: Camera, a: MapArea): CityFit {
+  const k = cam.zoom;
+  return { k, x: a.W / 2 - cam.x * k, y: a.top + areaH(a) / 2 - cam.y * k };
 }
 
-const riverY = (x: number) => 3.55 * CELL + Math.sin(x / 23) * 5 + Math.sin(x / 9) * 1.5;
+/** Zoomed right out, the whole map fits; zoomed in, a few blocks fill the screen. */
+export function cityZoomRange(a: MapArea): { min: number; max: number } {
+  const min = Math.max(0.5, Math.min(a.W / MW, areaH(a) / MH));
+  return { min, max: Math.max(min * 5, 9) };
+}
+
+/** Keeps the zoom in range and the map on screen. */
+export function clampCity(cam: Camera, a: MapArea): void {
+  const z = cityZoomRange(a);
+  cam.zoom = Math.max(z.min, Math.min(z.max, cam.zoom));
+  const hw = a.W / 2 / cam.zoom;
+  const hh = areaH(a) / 2 / cam.zoom;
+  cam.x = MW <= 2 * hw ? MW / 2 : Math.max(hw, Math.min(MW - hw, cam.x));
+  cam.y = MH <= 2 * hh ? MH / 2 : Math.max(hh, Math.min(MH - hh, cam.y));
+}
+
+/** The first view: the town, as big as the old map was, with the north just off the top. */
+export function homeCity(cam: Camera, a: MapArea): void {
+  cam.zoom = Math.max(1, Math.min(a.W / (12 * CELL), areaH(a) / (12 * CELL)));
+  cam.x = AX(6);
+  cam.y = AY(6.2);
+  clampCity(cam, a);
+}
+
+/** Screen position to art pixel. */
+export const cityToWorld = (fit: CityFit, sx: number, sy: number) => ({ x: (sx - fit.x) / fit.k, y: (sy - fit.y) / fit.k });
 
 let base: { key: string; c: HTMLCanvasElement } | null = null;
 
-/** The parts that never change: ground, river, roads, blocks of buildings. */
+/** The parts that never change: ground, hills, woods, the river and its crossings, roads, buildings. */
 function baseMap(s: GameState): HTMLCanvasElement {
   const key = `${s.site}:${s.seed}`;
   if (base?.key === key) return base.c;
@@ -36,52 +74,155 @@ function baseMap(s: GameState): HTMLCanvasElement {
     x.fillStyle = col;
     x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h));
   };
-  // Ground: farmland west, town in the middle, concrete east, woods north of the river
+  /** A filled ellipse, in map cells. */
+  const disc = (cx: number, cy: number, rx: number, ry: number, col: string) => {
+    x.fillStyle = col;
+    const r = rx * CELL;
+    const q = ry * CELL;
+    for (let dy = -Math.ceil(q); dy <= q; dy++) {
+      const w = r * Math.sqrt(Math.max(0, 1 - (dy / q) ** 2));
+      x.fillRect(Math.round(AX(cx) - w), Math.round(AY(cy) + dy), Math.round(2 * w), 1);
+    }
+  };
+  /** A line of width w art pixels along points in map cells, with a callback for every step. */
+  const line = (pts: { x: number; y: number }[], w: number, col: string, each?: (ax: number, ay: number, i: number) => void) => {
+    let n = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const len = Math.hypot(AX(b.x) - AX(a.x), AY(b.y) - AY(a.y));
+      for (let d = 0; d <= len; d += 0.5) {
+        const ax = AX(a.x) + ((AX(b.x) - AX(a.x)) * d) / len;
+        const ay = AY(a.y) + ((AY(b.y) - AY(a.y)) * d) / len;
+        px(ax - w / 2, ay - w / 2, w, w, col);
+        if (each) each(ax, ay, n++);
+      }
+    }
+  };
+  const near = (cx: number, cy: number, p: { x: number; y: number }, r: number) => Math.hypot(cx - p.x, cy - p.y) < r;
+
+  // Ground
   px(0, 0, MW, MH, '#2b2f27');
-  for (let i = 0; i < 900; i++) px(rnd() * MW, rnd() * MH, 1, 1, rnd() < 0.5 ? '#262a22' : '#30352b');
-  for (let y = 4 * CELL + 8; y < MH; y += 4) px(0, y, 2.6 * CELL, 2, (y / 4) % 2 ? '#3a3822' : '#33361f'); // fields
-  px(9.3 * CELL, 8.6 * CELL, MW - 9.3 * CELL, MH - 8.6 * CELL, '#34352f'); // industrial concrete
-  for (let i = 0; i < 140; i++) {
-    const tx = rnd() * MW;
-    const ty = rnd() * riverY(tx) - 6;
-    if (Math.hypot(tx - RADIO_STATION.x * CELL, ty - RADIO_STATION.y * CELL) < 12) continue;
-    px(tx, ty, 3, 3, rnd() < 0.5 ? '#1e2a1c' : '#243020'); // the woods to the north
+  for (let i = 0; i < 2400; i++) px(rnd() * MW, rnd() * MH, 1, 1, rnd() < 0.5 ? '#262a22' : '#30352b');
+  // Fields: west of town, and the north fields round Hollins Farm
+  for (let y = AY(4.5); y < MH; y += 4) px(0, y, AX(2.6), 2, (y / 4) % 2 ? '#3a3822' : '#33361f');
+  for (let y = AY(-2.7); y < AY(0.1); y += 4) px(AX(6.8), y, 3.6 * CELL, 2, (y / 4) % 2 ? '#3a3822' : '#33361f');
+  // Industrial concrete in the east, out past the highway
+  px(AX(9.3), AY(8.6), MW - AX(9.3), MH - AY(8.6), '#34352f');
+  // Hills in the north: soft rings, the highest round the radio mast
+  for (const h of [{ x: 6.9, y: -5.9, r: 2.6 }, { x: 10.2, y: -6.2, r: 1.7 }, { x: 4.0, y: -5.9, r: 1.6 }, { x: 13.0, y: -1.0, r: 1.4 }]) {
+    const rings = ['#2e3328', '#333a2b', '#383f2e', '#3d4431'];
+    rings.forEach((col, i) => disc(h.x, h.y, h.r * (1 - i * 0.22), h.r * 0.75 * (1 - i * 0.22), col));
   }
+  // The quarry: a pit cut in terraces
+  ['#5a5248', '#4c463e', '#3e3a34', '#2e2b27'].forEach((col, i) => disc(QUARRY.x, QUARRY.y, 1.15 - i * 0.26, 0.9 - i * 0.2, col));
+  for (let i = 0; i < 30; i++) {
+    const a = rnd() * Math.PI * 2;
+    const r = 0.4 + rnd() * 0.7;
+    px(AX(QUARRY.x + Math.cos(a) * r), AY(QUARRY.y + Math.sin(a) * r * 0.78), 2, 1, '#6e665a');
+  }
+  // Woods: the north bank, and up the far side of the river past the bend
+  for (let i = 0; i < 900; i++) {
+    const cx = MAP_X0 + rnd() * (MAP_X1 - MAP_X0);
+    const cy = MAP_Y0 + rnd() * (3.6 - MAP_Y0);
+    if (!northBank({ x: cx, y: cy }) && !(cx < 0.4 && cy < 2.8)) continue;
+    if (cy > riverYAt(cx) - 0.35 && cx > 1.5) continue;
+    if (near(cx, cy, QUARRY, 1.4) || near(cx, cy, RADIO_STATION, 0.9) || near(cx, cy, LAKE, 1.6)) continue;
+    if (cx > 6.7 && cx < 10.5 && cy > -2.8 && cy < 0.2) continue; // the north fields
+    if (Math.abs(cx - 11.05) < 0.3) continue; // the highway
+    px(AX(cx), AY(cy), 3, 3, rnd() < 0.5 ? '#1e2a1c' : '#243020');
+  }
+  for (let i = 0; i < 60; i++) px(rnd() * MW, AY(11.7) + rnd() * (MH - AY(11.7)), 3, 3, '#223020'); // trees on the south edge
   // Roads: a main street east-west, side streets, the highway north-south on the east side
   const road = '#4a4a44';
   const roadLine = '#6a6858';
-  px(0, 7.5 * CELL, MW, 4, road);
-  for (let a = 0; a < MW; a += 8) px(a, 7.5 * CELL + 2, 4, 1, roadLine);
-  px(0, 11.1 * CELL, MW, 3, road);
-  for (const rx of [2.7, 6.1, 8.9]) px(rx * CELL, 4.2 * CELL, 3, MH - 4.2 * CELL, road);
-  px(11.0 * CELL, 0, 5, MH, '#504e46'); // the highway
-  for (let b = 0; b < MH; b += 8) px(11.0 * CELL + 2, b, 1, 4, '#8a7a50');
-  px(2.7 * CELL, 1.5 * CELL, 3, 3 * CELL, road); // the back road north
-  // The river, then the bridges over it
-  for (let a = 0; a < MW; a++) {
-    const ry = riverY(a);
-    px(a, ry - 5, 1, 10, '#28393f');
-    if ((a * 7) % 11 < 2) px(a, ry - 1 + ((a * 3) % 4) - 2, 1, 1, '#3e555c');
+  px(0, AY(7.5), MW, 4, road);
+  for (let a = 0; a < MW; a += 8) px(a, AY(7.5) + 2, 4, 1, roadLine);
+  px(0, AY(11.1), MW, 3, road);
+  for (const rx of [2.7, 6.1, 8.9]) px(AX(rx), AY(riverYAt(rx) + 0.45), 3, MH - AY(riverYAt(rx) + 0.45), road);
+  px(AX(11.0), 0, 5, MH, '#504e46'); // the highway
+  for (let b = 0; b < MH; b += 8) px(AX(11.0) + 2, b, 1, 4, '#8a7a50');
+  // The back road north, up past the sawmill to the mast; tracks to the quarry, the cabins and the farm
+  line([{ x: 2.75, y: riverYAt(2.7) - 0.45 }, { x: 2.75, y: 1.5 }, { x: 3.4, y: -0.5 }, { x: 4.6, y: -2.4 }, { x: 5.6, y: -4.2 }, { x: 6.8, y: -5.5 }], 3, road);
+  line([{ x: 2.9, y: 0.6 }, { x: 2.0, y: -1.3 }], 2, '#46443c');
+  line([{ x: 1.8, y: -3.2 }, { x: 1.5, y: -5.0 }], 2, '#46443c');
+  line([{ x: 11.0, y: -1.2 }, { x: 8.7, y: -1.2 }], 2, '#46443c');
+  px(AX(11.3), AY(-3.9), 1.3 * CELL, 0.9 * CELL, '#45453e'); // the truck stop's lot
+  // The railway: up from the south, over the river, and round to the quarry it was built for
+  const rail = [{ x: 7.3, y: MAP_Y1 }, { x: 7.3, y: 2.7 }, { x: 6.2, y: 0.6 }, { x: 4.4, y: -1.0 }, { x: 2.9, y: -1.9 }];
+  line(rail, 2, '#36322c', (ax, ay, i) => { if (i % 8 === 0) px(ax - 2, ay - 0.5, 4, 1, '#4e463a'); });
+  // The river, the lake above the dam, then the ways across
+  line(RIVER, 1, '#28393f', (ax, ay, i) => {
+    const cy = ay / CELL + MAP_Y0;
+    const w = cy < 3 ? 7 : 10;
+    px(ax - w / 2, ay - w / 2, w, w, '#28393f');
+    if (i % 13 === 0) px(ax + ((i * 3) % 5) - 2, ay + ((i * 7) % 5) - 2, 1, 1, '#3e555c');
+  });
+  for (const [dx, dy, r] of [[0, 0, 1.1], [-0.5, -0.7, 1.0], [0.4, -0.9, 0.9], [-0.8, 0.3, 0.7]]) disc(LAKE.x + dx, LAKE.y + dy, r, r * 0.8, '#28393f');
+  for (let i = 0; i < 24; i++) px(AX(LAKE.x - 1 + rnd() * 2), AY(LAKE.y - 1.2 + rnd() * 1.6), 2, 1, '#3e555c');
+  px(AX(DAM.x - 0.75), AY(DAM.y) - 2, 1.5 * CELL, 4, '#8a8678'); // the dam wall
+  px(AX(DAM.x - 0.75), AY(DAM.y) + 2, 1.5 * CELL, 1, '#5a5850');
+  for (let i = 0; i < 8; i++) px(AX(DAM.x - 0.4 + rnd() * 0.8), AY(DAM.y) + 3 + rnd() * 6, 1, 1, '#c8d8d4'); // spill
+  // The highway bridge, still standing
+  {
+    const bx = AX(11.0) - 1;
+    const ry = AY(riverYAt(11.0));
+    px(bx - 1, ry - 7, 9, 14, '#5a564c');
+    px(bx, ry - 7, 7, 14, '#6a665a');
   }
-  for (const bx of [2.7 * CELL - 1, 11.0 * CELL - 1]) {
-    const ry = riverY(bx);
-    px(bx - 1, ry - 7, bx > 100 ? 9 : 7, 14, '#5a564c');
-    px(bx, ry - 7, bx > 100 ? 7 : 5, 14, bx > 100 ? '#6a665a' : '#645e50');
+  // The bridges the Tollmen blew: a stump on each bank, rubble in the water
+  for (const b of BLOWN) {
+    const bx = AX(b.x) - 1;
+    const ry = AY(b.y);
+    px(bx - 1, ry - 7, 7, 3, '#5a564c');
+    px(bx - 1, ry + 5, 7, 3, '#5a564c');
+    for (let i = 0; i < 5; i++) px(bx + rnd() * 5, ry - 3 + rnd() * 6, 2, 1, '#4a463e');
+  }
+  // The rail bridge: twisted girders, one way left over them on foot
+  {
+    const bx = AX(7.3);
+    const ry = AY(riverYAt(7.3));
+    for (let dy = -7; dy <= 7; dy++) {
+      const bend = dy > -2 && dy < 3 ? 2 : 0;
+      px(bx - 2 + bend + Math.round(Math.sin(dy * 0.9)), ry + dy, 1, 1, '#7a6a52');
+      px(bx + 2 + bend, ry + dy, 1, 1, '#6a5a48');
+      if (dy % 3 === 0) px(bx - 2 + bend, ry + dy, 4, 1, '#5a4c3c');
+    }
+  }
+  // The weir: a low concrete lip across the river, white water below it
+  {
+    const bx = AX(4.9);
+    const ry = AY(riverYAt(4.9));
+    for (let i = -5; i <= 5; i++) px(bx + i * 0.5 - 1, ry + i, 2, 1, '#8a9a98');
+    for (let i = 0; i < 10; i++) px(bx + 1 + rnd() * 3, ry - 5 + rnd() * 10, 1, 1, '#c8d8d4');
   }
   // Blocks of town: small dark roofs along the streets
   for (let i = 0; i < 110; i++) {
-    const bx = 2.6 * CELL + rnd() * 7 * CELL;
-    const by = 4.4 * CELL + rnd() * 7.2 * CELL;
+    const bx = AX(2.6) + rnd() * 7 * CELL;
+    const by = AY(4.4) + rnd() * 7.2 * CELL;
     const w = 4 + Math.floor(rnd() * 6);
     const h = 3 + Math.floor(rnd() * 4);
-    if (Math.abs(by - 7.5 * CELL) < 6 || Math.abs(by - 11.1 * CELL) < 5) continue;
-    if ([2.7, 6.1, 8.9].some((rx) => bx + w > rx * CELL - 1 && bx < rx * CELL + 4)) continue;
+    if (Math.abs(by - AY(7.5)) < 6 || Math.abs(by - AY(11.1)) < 5) continue;
+    if ([2.7, 6.1, 8.9].some((rx) => bx + w > AX(rx) - 1 && bx < AX(rx) + 4)) continue;
+    if (bx + w > AX(7.3) - 1 && bx < AX(7.3) + 2) continue; // the railway
     px(bx, by, w, h, rnd() < 0.3 ? '#3a2e2a' : '#383830');
     px(bx, by, w, 1, '#4a4840');
   }
+  // Houses thinning out past the county road
+  for (let i = 0; i < 40; i++) {
+    const bx = AX(0.2) + rnd() * 10 * CELL;
+    const by = AY(11.6) + rnd() * 1.1 * CELL;
+    if ([2.7, 6.1, 7.3, 8.9].some((rx) => bx + 6 > AX(rx) - 1 && bx < AX(rx) + 4)) continue;
+    px(bx, by, 4, 3, '#383830');
+  }
   // Warehouses in the east, barns in the west
-  for (let i = 0; i < 9; i++) px(9.5 * CELL + rnd() * 1.2 * CELL, 9 * CELL + rnd() * 2.6 * CELL, 9, 5, '#45463e');
-  for (let i = 0; i < 4; i++) px(0.4 * CELL + rnd() * 1.8 * CELL, 5 * CELL + rnd() * 6 * CELL, 5, 4, '#4a2e26');
+  for (let i = 0; i < 9; i++) px(AX(9.5) + rnd() * 1.2 * CELL, AY(9) + rnd() * 2.6 * CELL, 9, 5, '#45463e');
+  for (let i = 0; i < 4; i++) px(AX(0.4) + rnd() * 1.8 * CELL, AY(5) + rnd() * 6 * CELL, 5, 4, '#4a2e26');
+  // The outskirts: the trailer park, the scrapyard, the feed store; cabins up by the lake
+  for (let i = 0; i < 14; i++) px(AX(-1.9) + (i % 4) * 7, AY(8.9) + Math.floor(i / 4) * 5, 5, 2, '#6a6a60');
+  for (let i = 0; i < 16; i++) px(AX(12.2) + rnd() * 1.8 * CELL, AY(5.6) + rnd() * 1.6 * CELL, 3, 2, rnd() < 0.5 ? '#5a3a2a' : '#4a4a46');
+  px(AX(12.5), AY(11.7), 10, 6, '#45463e');
+  for (let i = 0; i < 6; i++) px(AX(0.6) + i * 5 + rnd() * 2, AY(-5.0) + rnd() * 10, 4, 3, '#4a3a2a');
   base = { key, c };
   return c;
 }
@@ -96,8 +237,8 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(baseMap(s), fit.x, fit.y, MW * fit.k, MH * fit.k);
-  const sx = (cx: number) => fit.x + cx * CELL * fit.k;
-  const sy = (cy: number) => fit.y + cy * CELL * fit.k;
+  const sx = (cx: number) => fit.x + AX(cx) * fit.k;
+  const sy = (cy: number) => fit.y + AY(cy) * fit.k;
   const k = fit.k;
 
   // Mood: darker at the edges
@@ -119,6 +260,34 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   };
   const fontBig = Math.max(11, Math.min(14, k * 4.2));
   const fontSmall = fontBig - 2;
+  // Zoomed out, the places crowd together: first the status lines go, then the names
+  const names = k >= 1.3;
+  const statuses = k >= 1.8;
+
+  // Places in the north you can see but can't reach yet, and the ways over the river
+  if (names) {
+    label('Quarry', sx(QUARRY.x), sy(QUARRY.y) + 1.1 * CELL * k, fontSmall, '#9a968a');
+    label('Dam', sx(DAM.x), sy(DAM.y) + 0.3 * CELL * k, fontSmall, '#9a968a');
+  }
+  if (k >= 2.4) {
+    for (const c of CROSSINGS) {
+      if (c.id === 'highway') continue; // the Tollmen's home is drawn on it
+      const open = crossingOpen(s, c, 'us');
+      const what = c.id === 'girders' ? 'Rail bridge girders' : 'Weir';
+      label(`${what} · on foot`, sx(c.x), sy(c.y) + 0.55 * CELL * k, fontSmall - 1, '#a8b8b4');
+      if (!open) label('river high', sx(c.x), sy(c.y) + 0.55 * CELL * k + fontSmall, fontSmall - 1, '#e0903a');
+    }
+    for (const b of BLOWN) label('blown', sx(b.x), sy(b.y) + 0.55 * CELL * k, fontSmall - 1, '#7a786c');
+    if (bridgeShut(s)) {
+      // The Tollmen have shut their bridge to you: a red bar across it
+      const hb = crossing('highway')!;
+      ctx.fillStyle = '#e0503a';
+      ctx.fillRect(sx(hb.x) - 6 * k, sy(hb.y) - 0.6 * CELL * k, 12 * k, Math.max(2, k));
+    }
+  } else if (riverHigh(s) && names) {
+    const w = crossing('weir')!;
+    label('river high', sx(w.x), sy(w.y) + 0.4 * CELL * k, fontSmall - 1, '#e0903a');
+  }
 
   // The radio station, far to the north, with its blinking light
   const rx = sx(RADIO_STATION.x);
@@ -130,8 +299,10 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.fillStyle = '#ff4a3a';
     ctx.fillRect(rx - k, ry - 11 * k, 2 * k, 2 * k);
   }
-  label('Radio station', rx, ry + 7 * k, fontSmall, '#b8b4a4');
-  label('too far, for now', rx, ry + 7 * k + fontSmall + 1, fontSmall - 1, '#7a786c');
+  if (names) {
+    label('Radio station', rx, ry + 7 * k, fontSmall, '#b8b4a4');
+    label('too far, for now', rx, ry + 7 * k + fontSmall + 1, fontSmall - 1, '#7a786c');
+  }
 
   if (s.wildfire > 0) drawWildfire(ctx, fit, time);
 
@@ -163,11 +334,11 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.textBaseline = 'middle';
     if (holder) ctx.fillStyle = color;
     ctx.fillText(holder ? (known ? holder.icon : '⚑') : r.claimed ? '⚑' : r.undead === 0 ? '✓' : r.scouted ? '☠' : '?', x, y + k * 0.5);
-    label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
+    if (names || selected === z.id) label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
     const nest = !!r.nest?.known && !holder && !r.claimed;
     const status = holder ? (known ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
       : r.claimed ? 'Claimed' : nest ? `Nest · ${r.undead} undead` : r.undead === 0 ? 'Cleared' : r.scouted ? `${r.undead} undead` : 'Not scouted';
-    label(status, x, y + size / 2 + 4 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
+    if (statuses || selected === z.id) label(status, x, y + size / 2 + 4 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
     if (stashAt(s, z.id)) {
       // Someone said something's hidden here: a red cross on the corner, like a treasure map
       const px = x - size / 2;
@@ -244,9 +415,9 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.textBaseline = 'middle';
     ctx.fillStyle = f.met && !gone ? d.color : '#9a988c';
     ctx.fillText(gone ? '☠' : f.met ? d.icon : '?', x, y + k * 0.5);
-    label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
+    if (names || selected === z.id) label(z.name, x, y + size / 2 + 3, fontBig, '#e8e4d4');
     const mood = moodOf(f.score);
-    label(gone ? 'Empty. Overrun' : f.met ? `${d.name} · ${mood}` : 'Not scouted', x, y + size / 2 + 4 + fontBig, fontSmall, gone ? '#9a988c' : f.met ? MOOD_COLOR[mood] : '#9a988c');
+    if (statuses || selected === z.id) label(gone ? 'Empty. Overrun' : f.met ? `${d.name} · ${mood}` : 'Not scouted', x, y + size / 2 + 4 + fontBig, fontSmall, gone ? '#9a988c' : f.met ? MOOD_COLOR[mood] : '#9a988c');
   }
 
   // Your base
@@ -279,16 +450,18 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
       p = done < 0.5 ? done * 2 : (1 - done) * 2;
     } else p = t.phase === 'out' ? 1 - t.hours / t.leg : t.hours / t.leg;
     p = Math.max(0, Math.min(1, p));
+    // The road they take: round by the way across, if it's over the river
+    const via = crossing(t.via);
+    const path = [{ x: bx, y: by }, ...(via ? [{ x: sx(via.x), y: sy(via.y) }] : []), { x: sx(tz.x), y: sy(tz.y) }];
     ctx.strokeStyle = 'rgba(255,224,138,0.35)';
     ctx.setLineDash([4, 4]);
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(bx, by);
-    ctx.lineTo(sx(tz.x), sy(tz.y));
+    ctx.moveTo(path[0].x, path[0].y);
+    for (const q of path.slice(1)) ctx.lineTo(q.x, q.y);
     ctx.stroke();
     ctx.setLineDash([]);
-    const dx = bx + (sx(tz.x) - bx) * p;
-    const dy = by + (sy(tz.y) - by) * p;
+    const { x: dx, y: dy } = along(path, p);
     ctx.fillStyle = '#0e0d0b';
     ctx.beginPath();
     ctx.arc(dx, dy, 3 * k + 1, 0, Math.PI * 2);
@@ -300,11 +473,25 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
   }
 }
 
+/** The point a share p of the way along a path. */
+function along(path: { x: number; y: number }[], p: number): { x: number; y: number } {
+  const lens = path.slice(1).map((q, i) => Math.hypot(q.x - path[i].x, q.y - path[i].y));
+  let left = p * lens.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lens.length; i++) {
+    if (left <= lens[i] || i === lens.length - 1) {
+      const f = lens[i] > 0 ? Math.min(1, left / lens[i]) : 1;
+      return { x: path[i].x + (path[i + 1].x - path[i].x) * f, y: path[i].y + (path[i + 1].y - path[i].y) * f };
+    }
+    left -= lens[i];
+  }
+  return path[path.length - 1];
+}
+
 /** The woods north of the river on fire: an orange glow through the trees, embers, and smoke drifting off. */
 function drawWildfire(ctx: CanvasRenderingContext2D, fit: CityFit, time: number): void {
   const k = fit.k;
-  const sx = (cx: number) => fit.x + cx * CELL * k;
-  const sy = (cy: number) => fit.y + cy * CELL * k;
+  const sx = (cx: number) => fit.x + AX(cx) * k;
+  const sy = (cy: number) => fit.y + AY(cy) * k;
   const spots = [[2.6, 1.6], [3.4, 2.6], [4.6, 1.4], [5.2, 2.4], [2.2, 2.8], [4.0, 0.9], [3.0, 1.0]];
   for (const [i, [cx, cy]] of spots.entries()) {
     const x = sx(cx);
@@ -333,8 +520,8 @@ function drawWildfire(ctx: CanvasRenderingContext2D, fit: CityFit, time: number)
 /** The hordes you know of: a dark, shuffling crowd, and where the radio says it's heading. */
 function drawHordes(ctx: CanvasRenderingContext2D, s: GameState, fit: CityFit, time: number, label: (t: string, x: number, y: number, size: number, c: string) => void, font: number): void {
   const k = fit.k;
-  const sx = (cx: number) => fit.x + cx * CELL * k;
-  const sy = (cy: number) => fit.y + cy * CELL * k;
+  const sx = (cx: number) => fit.x + AX(cx) * k;
+  const sy = (cy: number) => fit.y + AY(cy) * k;
   for (const h of s.hordes) {
     if (!hordeKnown(s, h)) continue;
     const x = sx(h.x);
@@ -346,6 +533,8 @@ function drawHordes(ctx: CanvasRenderingContext2D, s: GameState, fit: CityFit, t
       ctx.lineWidth = Math.max(1, k * 0.8);
       ctx.beginPath();
       ctx.moveTo(x, y);
+      const w = hordeStep(s, h, p); // over the river by the bridge or the weir
+      if (w !== p) ctx.lineTo(sx(w.x), sy(w.y));
       ctx.lineTo(sx(p.x), sy(p.y));
       ctx.stroke();
       ctx.setLineDash([]);
@@ -380,9 +569,9 @@ function drawHordes(ctx: CanvasRenderingContext2D, s: GameState, fit: CityFit, t
 /** The zone under a tap, if any. */
 export function cityZoneAt(s: GameState, fit: CityFit, x: number, y: number): string | null {
   let best: string | null = null;
-  let bestD = 14 * fit.k;
+  let bestD = Math.max(22, 14 * fit.k); // a finger's width at least, zoomed out
   for (const z of [...zonesFor(s.site), ...HOMES]) {
-    const d = Math.hypot(x - (fit.x + z.x * CELL * fit.k), y - (fit.y + z.y * CELL * fit.k));
+    const d = Math.hypot(x - (fit.x + AX(z.x) * fit.k), y - (fit.y + AY(z.y) * fit.k));
     if (d < bestD) {
       bestD = d;
       best = z.id;

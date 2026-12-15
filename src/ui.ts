@@ -16,7 +16,8 @@ import { W as WB, moodName, moraleTarget } from './wellbeing';
 import { FORGEABLE, GEAR, GearId, GearSlot, MAKEABLE, SLOTS, SLOT_NAME, slotItem } from './gear';
 import { ZoneState, canLeave } from './zone';
 import { AttackReport, PATCH_WOOD, REPAIR_HOURS, TRAP_WOOD, listSides, needsPatch, repairCost, waking } from './siege';
-import { CLAIM_COST, CityZone, SITE_POS, LOOT_TEXT, cityZone, incomeText, the, travelHours } from './city';
+import { CLAIM_COST, CityZone, SITE_POS, LOOT_TEXT, cityZone, incomeText, the } from './city';
+import { riverText, routeText, travelHours } from './river';
 import { BROADCASTS, noteById } from './story';
 import {
   FACTIONS, FACTION_IDS, FactionId, MOOD_COLOR, RELATION_TEXT, TRADES_PER_DAY, canTrade, eventChoices, eventText, theyHave,
@@ -508,7 +509,7 @@ const skulls = (n: number) => '☠'.repeat(n);
 /** A zone's panel on the map. */
 export function zoneHtml(s: GameState, z: CityZone): string {
   const r = s.city[z.id];
-  const hours = travelHours(s.site, z);
+  const hours = travelHours(s, z);
   const busy = !!s.trip;
   const homeIdle = s.survivors.filter((v) => !v.away);
   const there = s.trip && s.trip.zone === z.id;
@@ -549,7 +550,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
     ${state}${searched}${watch}
-    <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.</p>
+    <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.${routeText(s, z)}</p>
     ${claimRow}${why}${r.claimed ? '' : lureHint(s)}
     <div class="row">
       ${!canScout ? '' : `<button class="btn" data-action="scout" data-zone="${z.id}" ${scoutOk ? '' : 'disabled'}>🔭 Scout</button>`}
@@ -593,13 +594,13 @@ export function squadHtml(s: GameState, z: CityZone, picked: number[]): string {
   const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / Math.max(1, picked.length)));
   const mats = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
   const wood = Math.min(Z.WOOD_PACK, Math.floor(s.res.wood));
-  const hours = travelHours(s.site, z);
+  const hours = travelHours(s, z);
   const attack = !!s.city[z.id]?.holder;
   return `${head(`${attack ? 'Attack on' : 'Squad to'} ${the(z.name)}`)}
     <p><b>Who goes?</b> <small class="hint">(up to ${Z.MAX_SQUAD}; they leave their jobs)</small></p>
     <ul class="slots picks">${rows}</ul>
     ${arrival(s, hours)}
-    <p class="hint">They pack ${ammoEach} rounds each, ${mats} materials for barricades and ${wood} wood for fires${s.city[z.id]?.nest?.known ? ' (the nest needs 3)' : ''}. ${hours} hour${hours > 1 ? 's' : ''} there and ${hours} back; the base keeps working meanwhile, and waits while they fight.</p>
+    <p class="hint">They pack ${ammoEach} rounds each, ${mats} materials for barricades and ${wood} wood for fires${s.city[z.id]?.nest?.known ? ' (the nest needs 3)' : ''}. ${hours} hour${hours > 1 ? 's' : ''} there and ${hours} back; the base keeps working meanwhile, and waits while they fight.${routeText(s, z)}</p>
     <div class="row">
       <button class="btn primary" data-action="set-out" ${picked.length ? '' : 'disabled'}>Set out (${picked.length})</button>
       <button class="btn" data-action="close">Cancel</button>
@@ -654,7 +655,7 @@ export function journalHtml(s: GameState): string {
   const empty = !notes && !radio && !signs && !hollows && !said && !told
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${stashText}${empty}${told}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}${said ? `<p class="journal-head">Overheard at the base</p>${said}` : ''}
+  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${riverText(s) ? `<p class="hint">🌊 ${riverText(s)}</p>` : ''}${stashText}${empty}${told}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}${said ? `<p class="journal-head">Overheard at the base</p>${said}` : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
@@ -753,7 +754,7 @@ const moodBar = (score: number) =>
 
 /** A faction's home before you've met them: just a place on the map. */
 export function homeHtml(s: GameState, z: CityZone): string {
-  const hours = travelHours(s.site, z);
+  const hours = travelHours(s, z);
   const busy = !!s.trip;
   const there = s.trip && s.trip.zone === z.id;
   const someone = s.survivors.some((v) => !v.away);
@@ -762,7 +763,7 @@ export function homeHtml(s: GameState, z: CityZone): string {
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
     <p>❔ ${z.guess}</p>${coming ? `<p class="bad">🧟 ${coming}</p>` : ''}
-    <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.</p>
+    <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.${routeText(s, z)}</p>
     ${why}${lureHint(s)}
     <div class="row">
       <button class="btn primary" data-action="scout" data-zone="${z.id}" ${!busy && !s.quiet && someone ? '' : 'disabled'}>🔭 Scout</button>
@@ -777,7 +778,7 @@ export function factionHtml(s: GameState, id: FactionId): string {
   const f = s.factions[id];
   const m = moodOf(f.score);
   const home = homeZone(id);
-  const hours = travelHours(s.site, home);
+  const hours = travelHours(s, home);
   const likes = f.knowLikes
     ? `<p>👍 <b>Likes:</b> ${d.likes}<br>👎 <b>Hates:</b> ${d.hates}</p>`
     : '<p class="hint">👍 What they like and hate: ? Trade with them or help them to find out.</p>';

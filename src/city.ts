@@ -10,7 +10,7 @@ export interface CityZone {
   id: string;
   name: string;
   kind: ZoneKind | 'corner' | 'home'; // home: a faction lives here (no fights there yet)
-  x: number; // position on the city map, in map cells (the map is CITY_W x CITY_H)
+  x: number; // position on the city map, in map cells (the map runs MAP_X0..MAP_X1, MAP_Y0..MAP_Y1: see geo.ts)
   y: number;
   danger: 1 | 2 | 3;
   desc: string;
@@ -23,9 +23,6 @@ export interface CityZone {
   woods?: boolean; // its wood is cut from the woods everyone shares, so it dries up when they're stripped
 }
 
-export const CITY_W = 12;
-export const CITY_H = 12;
-
 /** Where each starting site sits on the map. */
 export const SITE_POS: Record<SiteId, { x: number; y: number }> = {
   farmstead: { x: 1.6, y: 8.6 },
@@ -33,7 +30,11 @@ export const SITE_POS: Record<SiteId, { x: number; y: number }> = {
   gasstation: { x: 10.4, y: 6.2 },
 };
 
-export const RADIO_STATION = { x: 6.2, y: 0.9 };
+/** The radio station's mast, far up the mast road in the north hills. */
+export const RADIO_STATION = { x: 6.9, y: -5.9 };
+
+/** Places drawn on the map that can't be reached yet (section 14.9: places worth finding, 17c). */
+export const QUARRY = { x: 1.9, y: -2.2 };
 
 export const CITY: CityZone[] = [
   {
@@ -97,10 +98,41 @@ export const CITY: CityZone[] = [
     desc: 'The old sawmill in the woods north of the river.', guess: 'A lumber yard: stacks of boards and beams.',
     loot: 'materials', income: { materials: 8, wood: 30 }, woods: true,
   },
+  // The north, past the river, and the outskirts round the town (step 17a)
+  {
+    id: 'lake-cabins', name: 'Lake Cabins', kind: 'motel', x: 1.4, y: -5.4, danger: 2,
+    desc: 'Holiday cabins on the shore of the reservoir, above the dam.', guess: 'Cabins: canned food in the cupboards, firewood by the doors.',
+    loot: 'mixed', income: { food: 4, materials: 6, wood: 8 },
+  },
+  {
+    id: 'truck-stop', name: 'Truck Stop', kind: 'gasstation', x: 11.9, y: -3.4, danger: 2,
+    desc: 'A truck stop on the highway north, where the big rigs used to park overnight.', guess: 'A shop and a diner counter: food, and maybe a trucker\'s gun.',
+    loot: 'food', income: { food: 10, ammo: 4, water: 4 },
+  },
+  {
+    id: 'hollins-farm', name: 'Hollins Farm', kind: 'farmstead', x: 8.4, y: -1.2, danger: 2,
+    desc: 'A big farm on the north fields, a long way from anyone.', guess: 'A barn and a farmhouse: food, if nobody got there first.',
+    loot: 'food', income: { food: 26 },
+  },
+  {
+    id: 'trailer-park', name: 'Trailer Park', kind: 'houses', x: -1.1, y: 9.6, danger: 1,
+    desc: 'Rows of trailers on the west edge of town, off the county road.', guess: 'Trailers: a bit of food, a bit of junk.',
+    loot: 'mixed', income: { food: 8, materials: 8 },
+  },
+  {
+    id: 'scrapyard', name: 'Scrapyard', kind: 'warehouse', x: 13.1, y: 6.4, danger: 2,
+    desc: 'A scrapyard east of the highway: stacked cars, a crusher and a shed.', guess: 'Scrap metal and parts: materials, lots of them.',
+    loot: 'materials', income: { materials: 30 },
+  },
+  {
+    id: 'feed-store', name: 'Feed Store', kind: 'hardware', x: 12.9, y: 12.2, danger: 1,
+    desc: 'A farm supply store out on the county road, past the plant.', guess: 'Feed, seed and tools: food and materials.',
+    loot: 'mixed', income: { food: 10, materials: 10 },
+  },
   // The factions' homes. They look like any unscouted place until you meet who lives there.
   {
-    id: 'bridge', name: 'Highway Bridge', kind: 'home', home: true, x: 11.1, y: 3.6, danger: 3,
-    desc: 'The highway bridge over the river.', guess: 'A bridge. Cars parked across it, like a wall.',
+    id: 'bridge', name: 'Highway Bridge', kind: 'home', home: true, x: 11.1, y: 3.9, danger: 3,
+    desc: 'The highway bridge over the river: the only one left standing.', guess: 'A bridge. Cars parked across it, like a wall.',
     loot: 'mixed', income: {},
   },
   {
@@ -163,12 +195,6 @@ export function zonesFor(site: SiteId): CityZone[] {
 
 /** The factions' home zones. */
 export const HOMES = CITY.filter((z) => z.home);
-
-/** Travel hours from the base to a zone, one way. */
-export function travelHours(site: SiteId, z: CityZone): number {
-  const b = SITE_POS[site];
-  return Math.max(1, Math.round(Math.hypot(z.x - b.x, z.y - b.y)));
-}
 
 const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🔩', wood: '🪵', ammo: '🎯', water: '💧' };
 export const incomeText = (c: Cost) =>
