@@ -143,6 +143,7 @@ body.fighting #guide { top: calc(env(safe-area-inset-top) + 118px); }
 #bottombar { gap: 10px; }
 #bottombar .btn { pointer-events: auto; }
 #bottombar .btn.big { min-width: 0; flex: 1 1 0; max-width: 180px; }
+#bottombar .btn.zoom { min-width: 44px; flex: 0 0 auto; font-size: 20px; font-weight: 700; padding: 0 10px; }
 #bottombar[hidden], #sheet[hidden] { display: none; }
 
 #sheet {

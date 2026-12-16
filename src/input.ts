@@ -35,7 +35,10 @@ export function snappedPan(cam: Camera, size: () => { W: number; H: number }, cl
   };
 }
 
-export function setupInput(canvas: HTMLCanvasElement, view: () => Pan, onTap: (sx: number, sy: number) => void): void {
+/** Zoom the view in or out by one step, round the middle of the screen (the map's + and − buttons). */
+export type ZoomStep = (zoomIn: boolean) => void;
+
+export function setupInput(canvas: HTMLCanvasElement, view: () => Pan, onTap: (sx: number, sy: number) => void): ZoomStep {
   const pointers = new Map<number, { x: number; y: number }>();
   let tapStart: { x: number; y: number } | null = null;
   let moved = false;
@@ -115,13 +118,31 @@ export function setupInput(canvas: HTMLCanvasElement, view: () => Pan, onTap: (s
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
 
+  // The wheel, a touchpad's two-finger scroll or its pinch: a mouse notch is one step; a touchpad
+  // sends lots of small ones, added up until they make a step. Sideways scrolling doesn't zoom.
+  let wheelSum = 0;
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY; // lines, on some mice
+      wheelSum = Math.sign(d) !== Math.sign(wheelSum) ? d : wheelSum + d;
+      const need = e.ctrlKey ? 12 : 50; // a pinch sends tiny steps
+      if (Math.abs(wheelSum) < need) return;
       const p = pos(e);
-      zoomAt(p.x, p.y, view().wheel(e.deltaY < 0));
+      zoomAt(p.x, p.y, view().wheel(wheelSum < 0));
+      wheelSum = 0;
     },
     { passive: false },
   );
+  const step: ZoomStep = (zoomIn) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, view().wheel(zoomIn));
+  // The keyboard: + and − zoom too
+  window.addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if (e.key === '+' || e.key === '=') step(true);
+    else if (e.key === '-' || e.key === '_') step(false);
+  });
+  return step;
 }

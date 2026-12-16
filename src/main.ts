@@ -256,6 +256,8 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     mode = { kind: 'none' };
   },
   'open-base': () => leaveMap(),
+  'zoom-in': () => zoomStep(true),
+  'zoom-out': () => zoomStep(false),
   journal: () => { mode = { kind: 'journal' }; },
   survivor: (el) => {
     const id = Number(el.dataset.id);
@@ -1400,7 +1402,7 @@ const cityPan: Pan = {
   clamp: () => clampCity(cityCam, mapArea()),
   wheel: (up) => (up ? 1.2 : 1 / 1.2),
 };
-setupInput(canvas, () => (onMap && !fight ? cityPan : basePan), onTap);
+const zoomStep = setupInput(canvas, () => (onMap && !fight ? cityPan : basePan), onTap);
 renderUI();
 requestAnimationFrame(frame);
 loadArt().then((a) => {

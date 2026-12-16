@@ -536,7 +536,7 @@ export function bottomBarHtml(s: GameState, onMap: boolean): string {
   const met = FACTION_IDS.some((id) => s.factions[id].met);
   const quiet = s.quiet || anyHordeKnown(s) ? `<button class="btn big" data-action="quiet">${s.quiet ? '🔥 Light the fires' : '🤫 Go quiet'}</button>` : '';
   return onMap
-    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button>${quiet}${met ? '<button class="btn big" data-action="contacts">👥 Contacts</button>' : ''}<button class="btn big" data-action="journal">📓 Journal</button>`
+    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button><button class="btn zoom" data-action="zoom-out" title="Zoom out (−)">−</button><button class="btn zoom" data-action="zoom-in" title="Zoom in (+)">+</button>${quiet}${met ? '<button class="btn big" data-action="contacts">👥 Contacts</button>' : ''}<button class="btn big" data-action="journal">📓 Journal</button>`
     : `${status}<button class="btn primary big" data-action="open-build">🔨 Build</button><button class="btn big" data-action="open-map">🗺 Map</button>`;
 }
 

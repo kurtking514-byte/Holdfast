@@ -41,10 +41,14 @@ export function drawSeasonAndNight(ctx: CanvasRenderingContext2D, s: GameState, 
   }
   // The river high and brown: spring melt, heavy rain, or the sluices open
   if (riverHigh(s)) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(fit.x, fit.y, w * k, h * k); // the water stays on the map
+    ctx.clip();
     ctx.strokeStyle = flooding(s) ? 'rgba(110,84,50,0.75)' : 'rgba(96,78,52,0.55)';
     ctx.lineWidth = (flooding(s) ? 26 : 15) * k;
     ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
+    ctx.lineCap = 'butt';
     ctx.beginPath();
     RIVER.forEach((p, i) => {
       const q = at(fit, p.x, p.y);
@@ -61,6 +65,7 @@ export function drawSeasonAndNight(ctx: CanvasRenderingContext2D, s: GameState, 
       const q = at(fit, a.x + (b.x - a.x) * (f % 1), a.y + (b.y - a.y) * (f % 1) + ((i % 3) - 1) * 0.12);
       ctx.fillRect(q.x, q.y, 2 * k, k);
     }
+    ctx.restore();
   }
   // Woods that burned stay black for a month, fading
   if (s.woodsBurnt && s.wildfire <= 0) {

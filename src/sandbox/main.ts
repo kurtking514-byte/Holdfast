@@ -285,6 +285,7 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = () => { drag = null; canvas.style.cursor = 'grab'; };
 canvas.onwheel = (e) => {
   e.preventDefault();
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // sideways scrolling doesn't zoom
   if (view2 === 'map') {
     mapCam.zoom *= e.deltaY < 0 ? 1.2 : 1 / 1.2;
     clampCity(mapCam, mapArea());

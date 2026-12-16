@@ -4,6 +4,7 @@
 
 import { canvasOf, seeded } from './art';
 import { plantOn } from './plant';
+import { type Group, flagPixels } from './group';
 import { CITY, HOMES, QUARRY, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
 import { FACTIONS, FACTION_IDS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
 import { SITES } from './data';
@@ -43,7 +44,7 @@ export function cityFit(cam: Camera, a: MapArea): CityFit {
 /** Zoomed right out, the whole map fits; zoomed in, a few blocks fill the screen. */
 export function cityZoomRange(a: MapArea): { min: number; max: number } {
   const min = Math.max(0.5, Math.min(a.W / MW, areaH(a) / MH));
-  return { min, max: Math.max(min * 5, 9) };
+  return { min, max: Math.max(min * 6, 12) }; // close enough to see the cars in a car park
 }
 
 /** Keeps the zoom in range and the map on screen. */
@@ -647,14 +648,62 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.stroke();
     ctx.setLineDash([]);
     const { x: dx, y: dy } = along(path, p);
+    // Which way they're walking, so the flag streams out behind them
+    const key = `${t.kind}:${t.zone}`;
+    const last = walked.get(key);
+    const dir = last && Math.abs(dx - last.x) > 0.01 ? Math.sign(dx - last.x) : last?.dir ?? -1;
+    walked.set(key, { x: dx, dir });
+    banner(ctx, dx, dy, k, s.group ?? { name: '', color: 0, symbol: 0 }, Math.min(4, t.ids.length), t.kind === 'scout' ? '#6ad1e3' : t.kind === 'lure' ? '#ff9a4a' : '#ffe08a', time, dir);
+  }
+}
+
+/** Where each team on the road was last frame, and which way it was going. */
+const walked = new Map<string, { x: number; dir: number }>();
+
+/** A team on the road: a few small people walking under your flag on its pole, the flag streaming
+ *  back from the way they're going; the tip of the pole says what kind of trip it is. */
+function banner(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, g: Group, people: number, tip: string, time: number, dir: number): void {
+  const u = Math.max(1.6, k * 0.7); // screen pixels per pixel of the flag
+  // A shadow on the ground
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + u * 0.5, u * 5, u * 1.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // The people, walking
+  const spots = [-2.2, 2.2, -4.4, 4.4];
+  for (let i = 0; i < Math.max(1, people); i++) {
+    const px = x + spots[i] * u;
+    const bob = Math.sin(time * 9 + i * 1.9) > 0 ? 0 : u * 0.5;
     ctx.fillStyle = '#0e0d0b';
-    ctx.beginPath();
-    ctx.arc(dx, dy, 3 * k + 1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = t.kind === 'scout' ? '#6ad1e3' : t.kind === 'lure' ? '#ff9a4a' : '#ffe08a';
-    ctx.beginPath();
-    ctx.arc(dx, dy, 3 * k, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(px - u * 0.9, y - u * 4.4 - bob, u * 1.8, u * 4.4);
+    ctx.fillStyle = i % 2 ? '#4a4236' : '#3a3e30';
+    ctx.fillRect(px - u * 0.5, y - u * 3 - bob, u, u * 3);
+    ctx.fillStyle = '#c89a78';
+    ctx.fillRect(px - u * 0.5, y - u * 4 - bob, u, u);
+  }
+  // The pole
+  const top = y - u * 17;
+  ctx.fillStyle = '#0e0d0b';
+  ctx.fillRect(x - u * 0.6, top - u * 0.6, u * 1.2, y - top + u * 0.6);
+  ctx.fillStyle = '#6a5a44';
+  ctx.fillRect(x - u * 0.3, top, u * 0.6, y - top);
+  ctx.fillStyle = tip;
+  ctx.fillRect(x - u * 0.7, top - u * 1.2, u * 1.4, u * 1.4);
+  // The flag, rippling: the free end moves most
+  const px = flagPixels(g);
+  const side = dir > 0 ? -1 : 1; // streams out behind them
+  for (const shadow of [true, false]) {
+    for (let r = 0; r < px.length; r++) {
+      for (let c = 0; c < px[r].length; c++) {
+        const col = px[r][c];
+        if (!col) continue;
+        const wave = Math.sin(time * 5 - c * 0.75) * (c / 10) * u * 1.1;
+        const fx = side > 0 ? x + u * 0.3 + c * u : x - u * 0.3 - (c + 1) * u;
+        const fy = top + u * 0.4 + r * u + wave;
+        ctx.fillStyle = shadow ? 'rgba(0,0,0,0.6)' : col;
+        ctx.fillRect(fx + (shadow ? u * 0.4 : 0), fy + (shadow ? u * 0.4 : 0), u + 0.5, u + 0.5);
+      }
+    }
   }
 }
 
