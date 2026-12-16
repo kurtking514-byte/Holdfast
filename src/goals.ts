@@ -5,7 +5,7 @@
 
 import { BUILDINGS } from './data';
 import { bars, ENDS, humSilenced, knowLine, knowSource, northSteps, wayNorth } from './endings';
-import { needsPatch } from './siege';
+import { PATCH_WOOD, needsPatch } from './siege';
 import { netRates } from './sim';
 import { GameState, totalBeds } from './state';
 import { TUTORIAL_DONE } from './tutorial';
@@ -44,10 +44,13 @@ function trouble(s: GameState): Goal[] {
     });
   }
   if (s.hordes.some((h) => h.told === 'base')) {
-    out.push({ icon: '🧟', urgent: true, text: 'Get ready for the horde: patch the fence, or Go quiet', why: 'A horde is heading your way.' });
+    out.push({ icon: '🧟', urgent: true, text: 'Get ready for the horde, or 🤫 Go quiet', why: 'A horde is heading your way.' });
   }
+  // Idle hands board up the fence by themselves, if there's wood and someone free
   const gaps = s.gaps.filter(needsPatch).length;
-  if (gaps) out.push({ icon: '🚧', text: `Patch the fence: ${gaps} weak spot${gaps > 1 ? 's' : ''}`, why: 'Tap a gap in the fence. Hollows come in where it\'s weak.' });
+  const free = home.some((v) => v.job === null && !v.age);
+  if (gaps && s.res.wood < PATCH_WOOD) out.push({ icon: '🚧', text: 'Get wood: cut down a tree', why: `${gaps} weak spot${gaps > 1 ? 's' : ''} in the fence, and no wood to board ${gaps > 1 ? 'them' : 'it'} up.` });
+  else if (gaps && !free) out.push({ icon: '🚧', text: 'Free someone up from a job', why: `${gaps} weak spot${gaps > 1 ? 's' : ''} in the fence, and nobody idle to board ${gaps > 1 ? 'them' : 'it'} up.` });
   const hurt = home.filter((v) => v.injury > 0).length;
   if (hurt && !staffed(s, 'clinic')) {
     out.push({ icon: '🩹', text: planned(s, 'clinic') ? 'Put a worker in the Clinic' : 'Build a Clinic', why: `${hurt} hurt, and nobody to treat them.` });
@@ -93,8 +96,8 @@ function roads(s: GameState): Goal[] {
   // Answer North Light
   if (!e?.done.north) {
     const ns = northSteps(s);
-    const steps = [ns.station, ns.answered, ns.way, ns.food];
-    const near = steps.filter(Boolean).length / steps.length;
+    // Food for the road is easy: only the hard steps count toward how near this road is
+    const near = [ns.station, ns.answered, ns.way].filter(Boolean).length / 4;
     const text = !ns.station ? 'Take and hold the Radio Station'
       : !ns.answered ? 'Get North Light to answer you (Town)'
       : !ns.way ? 'Find a way past the Guard\'s line'

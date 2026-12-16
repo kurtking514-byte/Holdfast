@@ -183,6 +183,7 @@ export interface GameState {
   tutorial: number; // which first-days goal is showing; -1 once they're all done or skipped
   tutorialFought: boolean; // has the guide seen a fight yet
   goalsOff?: boolean; // the goals card after the guide is hidden (goals.ts)
+  explained?: string[]; // first-time explanations already given (tips.ts)
   event: FactionEvent | null; // a meeting or a demand waiting for your answer
   stranger?: Stranger | null; // someone at the gate with no bed for them, waiting for your answer (strangers.ts)
   rumours: Rumour[]; // signs of others and city news, for the Journal
@@ -423,6 +424,7 @@ export function newGame(siteId: SiteId = 'farmstead', draft?: Draft): GameState 
     truces: [],
     tutorial: 0,
     tutorialFought: false,
+    explained: [], // a new game: everything new gets explained (tips.ts)
     event: null,
     rumours: [],
     director: newDirector(),

@@ -23,6 +23,7 @@ import { drawPixel } from './render-pixel';
 import { Art, loadArt } from './art';
 import { advanceTutorial, tutorialGoal, tutorialHtml, TUTORIAL_DONE } from './tutorial';
 import { goalCardHtml, goals, goalsHtml, goalsShown } from './goals';
+import { tipHtml, tipNow } from './tips';
 import { Sfx, play, setAmbience, setSound, soundOn, unlockSound } from './sound';
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { Pan, setupInput, snappedPan } from './input';
@@ -128,6 +129,7 @@ lastSave(); // the story or endless mode, whichever you played last (step 27)
 const saved = loadGame();
 // With no saved game, a farmstead sits behind the site picker until the player chooses.
 let s: GameState = saved ?? newGame();
+if (saved && !saved.explained) tipNow(saved); // a save from before the tips: what's already happened needs no telling
 // Welcome back (step 27), but not for a game that has barely started: nothing to tell yet.
 const welcome = !!saved && (saved.time > START_HOUR + 2 || !!saved.recent?.length);
 let mode: Mode = !saved ? { kind: 'make', first: true } : welcome ? { kind: 'away', lines: saved.recent ?? [], hours: 0, cold: true } : { kind: 'none' };
@@ -205,7 +207,7 @@ function toastSound(msg: string): Sfx | null {
 }
 
 /** Messages that need you: they stay on screen until tapped, with a red edge. */
-const URGENT = /^🦠|bitten|\bturned\b(?! away| back| down| up| out| off| in through)|\b(is|are) starving|has run out|out of ammo|gave way|broke a door|coming (this|your) way|alight|fire took/i;
+const URGENT = /^🦠|bitten|\bturned\b(?! away| back| down| up| out| off| in through)|\b(is|are) starving|has run out|running low|out of ammo|gave way|broke a door|coming (this|your) way|alight|fire took/i;
 
 function toast(msg: string): void {
   (s.recent ??= []).push(msg); // for 'Welcome back' (step 27)
@@ -293,6 +295,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   goals: () => { mode = { kind: 'goals' }; },
   'goals-off': () => { s.goalsOff = true; toast('Goals hidden. The Menu brings them back.'); },
   'goals-on': () => { s.goalsOff = false; },
+  'tip-ok': (el) => { (s.explained ??= []).push(el.dataset.tip!); },
   // Tapping a message clears it and opens the history (in a fight it only clears it)
   toast: (el) => {
     el.remove();
@@ -323,6 +326,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const g = loadGame();
     if (g) {
       s = g;
+      if (!s.explained) tipNow(s); // a save from before the tips
       mode = { kind: 'none' };
       paused = true;
       centerOnHq();
@@ -1394,12 +1398,14 @@ function renderUI(): void {
   const goal = starting() || mode.kind === 'fallen' || mode.kind === 'event' || fight?.z.result ? null : tutorialGoal(s, tv);
   // After the guide: the goals card, with what matters most right now (goals.ts)
   const quiet = starting() || mode.kind === 'fallen' || mode.kind === 'event' || mode.kind === 'goals' || !!fight;
-  const next = !goal && !quiet && goalsShown(s) ? goals(s) : [];
-  const guide = goal ? tutorialHtml(goal, s.tutorial) : next.length ? goalCardHtml(next[0], next.length - 1) : '';
+  // Something new for the first time comes before the goals (tips.ts)
+  const tip = !goal && !quiet && s.tutorial === TUTORIAL_DONE ? tipNow(s) : null;
+  const next = !goal && !tip && !quiet && goalsShown(s) ? goals(s) : [];
+  const guide = goal ? tutorialHtml(goal, s.tutorial) : tip ? tipHtml(tip) : next.length ? goalCardHtml(next[0], next.length - 1) : '';
   if (guide !== lastGuide) {
     guideEl.innerHTML = lastGuide = guide;
     guideEl.hidden = !guide;
-    guideEl.classList.toggle('goal', !goal && !!guide);
+    guideEl.classList.toggle('goal', !goal && !tip && !!guide);
   }
   const want = new Set<Element>(goal?.nudge?.flatMap((sel) => [...document.querySelectorAll(sel)]) ?? []);
   document.querySelectorAll('.nudge').forEach((el) => { if (!want.has(el)) el.classList.remove('nudge'); });

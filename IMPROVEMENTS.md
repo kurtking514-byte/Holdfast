@@ -9,7 +9,7 @@ From a look over the game on Dec 16, 2026. Tick each one off when it's done.
   (`src/comfort.ts`, `src/main.ts`)
 
 ## Game design
-1. [ ] **Guidance after the tutorial.** The tutorial covers 9 goals; then come factions, spies,
+1. [x] **Guidance after the tutorial.** The tutorial covers 9 goals; then come factions, spies,
    prisoners, laws, the Creed, gangs, bounties, the Pit, the Ledger, power and four endings
    with nothing saying "what now".
    - a goals card that keeps going: 2 or 3 soft goals drawn from the endings and current
