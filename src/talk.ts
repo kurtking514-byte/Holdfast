@@ -272,8 +272,14 @@ let gameSeen = -1;
 /** For the base screen: the lines being said right now. */
 export const bubblesNow = (s: GameState): Bubble[] => bubbles.filter((b) => s.time >= b.from && s.time < b.until);
 
-/** How long a line stays up, in game hours: long enough to read at normal speed. */
-const lasts = (text: string) => (2.2 + text.length * 0.055) / HOUR_SECONDS;
+/** The game's speed (1×, 2×, 3×): bubbles are timed in real seconds, so a faster game doesn't rush them. */
+let talkSpeed = 1;
+export const setTalkSpeed = (n: number): void => {
+  talkSpeed = Math.max(1, n);
+};
+
+/** How long a line stays up, in game hours: about 3 to 7 real seconds, whatever the speed. */
+const lasts = (text: string) => ((3.2 + text.length * 0.07) * talkSpeed) / HOUR_SECONDS;
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 const any = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
@@ -379,7 +385,7 @@ function say(s: GameState, l: Line, me: Survivor, c: Ctx, people: Survivor[], lo
     const until = t + lasts(text);
     bubbles.push({ id: who.id, text, from: t, until });
     said.push(`${who.name}: "${text}"`);
-    t = until + 0.12;
+    t = until + (0.4 * talkSpeed) / HOUR_SECONDS; // a breath before the reply
   });
   lastSaid.set(l.id, now);
   topicSaid.set(l.topic, now);

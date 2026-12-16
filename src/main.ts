@@ -14,6 +14,7 @@ import {
   MESSAGES_KEPT,
 } from './state';
 import { gainXp, removeSurvivor, tick } from './sim';
+import { setTalkSpeed } from './talk';
 import { sparkRisk, trapRisk } from './fire';
 import { XP } from './traits';
 import { GEAR, GearId, GearSlot, equip, unequip } from './gear';
@@ -912,7 +913,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   'open-build': () => { mode = { kind: 'build' }; },
   menu: () => { mode = mode.kind === 'menu' ? { kind: 'none' } : { kind: 'menu' }; },
   pause: () => { paused = !paused; },
-  speed: () => { speed = speed >= 3 ? 1 : speed + 1; },
+  speed: () => {
+    speed = speed >= 3 ? 1 : speed + 1;
+    setTalkSpeed(speed);
+  },
 
   pick: (el) => {
     mode = { kind: 'place', type: el.dataset.type as BuildingId, x: null, y: null };
