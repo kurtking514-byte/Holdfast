@@ -6,6 +6,7 @@ import { ZoneKind, generateZone } from './zonegen';
 import { CORNER_STORE, LootBias, ZoneDef } from './zones';
 import type { Nest } from './nests';
 import type { Sighting } from './fog';
+import type { Look, UseId } from './uses';
 
 export interface CityZone {
   id: string;
@@ -22,6 +23,8 @@ export interface CityZone {
   home?: boolean; // a faction's home (see factions.ts)
   perk?: string; // what claiming it does besides sending things home
   woods?: boolean; // its wood is cut from the woods everyone shares, so it dries up when they're stripped
+  small?: boolean; // a small place (14.16c): a street, a farm, a garage; named on the map only close up
+  look?: Look; // how a small place is drawn
 }
 
 /** Where each starting site sits on the map. */
@@ -275,6 +278,66 @@ export const CITY: CityZone[] = [
   },
 ];
 
+/** The small places (14.16c): a street of houses, a garage, a farm, a cabin in the woods. Each takes
+ *  a block of town or a stretch of country, so there's land to take everywhere, not only round the
+ *  big places. [id, name, look, fight map, x, y, danger, a day once claimed, what it is, what it might hold, in the woods] */
+type Small = [string, string, Look, ZoneKind, number, number, 1 | 2 | 3, Cost, string, string, boolean?];
+const SMALL: Small[] = [
+  // Kestrel Falls: the streets with no big place on them
+  ['willow-street', 'Willow Street', 'row', 'houses', 5.55, 12.8, 1, { food: 3, wood: 2 }, 'A short street of small houses at the south end of town, most of their doors kicked in.', 'Houses: kitchens, garages, sheds.'],
+  ['birch-street', 'Birch Street', 'row', 'houses', 3.55, 12.55, 1, { food: 3, wood: 2 }, 'Bungalows with carports. One still has a fishing boat on a trailer in the drive.', 'Houses: kitchens, garages, sheds.'],
+  ['pine-court', 'Pine Court', 'row', 'houses', 1.8, 12.8, 1, { food: 3, wood: 2 }, 'A cul-de-sac of newer houses on the edge of town, the lawns gone to hay.', 'Houses: kitchens, garages, sheds.'],
+  ['rail-street', 'Rail Street', 'row', 'houses', 8.05, 12.8, 1, { food: 2, materials: 2 }, 'Railroad houses in a row along the tracks, narrow and close together.', 'Houses: kitchens, garages, sheds.'],
+  ['cedar-lane', 'Cedar Lane', 'row', 'houses', 10.55, 12.8, 1, { food: 3, wood: 2 }, 'Houses backing onto the highway behind a sound wall. You can hear the wind in the wires.', 'Houses: kitchens, garages, sheds.'],
+  ['elm-street', 'Elm Street', 'row', 'houses', 3.55, 8.55, 1, { food: 3, wood: 2 }, 'Old two-storey houses with porches, between the police station and the school.', 'Houses: kitchens, attics, garages.'],
+  ['church-street', 'Church Street', 'row', 'houses', 1.8, 6.8, 1, { food: 4, wood: 1 }, 'The houses by the church. Older folk lived here, with vegetable gardens out back.', 'Houses: pantries and garden sheds.'],
+  ['laundromat', 'Suds Laundromat', 'shop', 'diner', 9.8, 4.8, 1, { materials: 3, water: 3 }, 'A laundromat and a nail salon under one long flat roof, by the supermarket lot.', 'A shop: soap, bleach, coins in the machines.'],
+  ['tavern', "Lucky's Tavern", 'shop', 'diner', 14.3, 4.3, 1, { food: 2, water: 3 }, 'A roadhouse bar by the bridge, neon beer signs in the windows and a gravel lot.', 'A bar: bottled water, snacks, whatever is under the counter.'],
+  ['car-wash', 'Car Wash', 'garage', 'gasstation', 12.55, 4.8, 1, { water: 5 }, 'A drive-through car wash. Its tanks hold rainwater, and the vacuum stalls make good cover.', 'Tanks and a pump room: water, some tools.'],
+  ['auto-body', 'Kowalski Auto Body', 'garage', 'gasstation', 14.3, 9.3, 2, { materials: 6 }, 'A body shop with three bays and a yard of half-fixed cars.', 'A garage: tools, parts, scrap.'],
+  ['tire-barn', 'Tire Barn', 'garage', 'warehouse', 12.05, 8.55, 1, { materials: 5 }, 'A tyre place on the highway. Stacks of tyres, and an air compressor you can work by hand.', 'A garage: tools, parts, scrap.'],
+  ['bus-depot', 'School Bus Depot', 'garage', 'warehouse', 11.8, 10.55, 2, { materials: 6 }, "The county's yellow buses in rows. Some still have school bags on the seats from the last day.", 'A depot: fuel, tools, parts.'],
+  ['storage', 'U-Store-It', 'garage', 'warehouse', 13.3, 10.55, 2, { materials: 4, food: 2 }, "Rows of storage units, each one somebody's whole life behind a padlock.", 'Storage units: anything at all.'],
+  ['waterworks', 'Waterworks', 'tank', 'warehouse', 14.3, 12.8, 2, { water: 8 }, 'The town pumping station and its round tank. The pumps are dead, but the tank still fills when it rains.', 'A pump house: water, pipe, tools.'],
+  // The woods and hills north of the river
+  ['hunting-camp', 'Blackwater Hunting Camp', 'cabin', 'houses', -8.7, -9.7, 2, { wood: 3, ammo: 1 }, 'A hunters\' camp at the end of a logging road: bunk cabins, a skinning shed, a gun safe.', 'A hunting camp: ammo, maybe, and dried meat.', true],
+  ['ranger-station', 'Ranger Station', 'cabin', 'checkpoint', -3.7, -8.7, 1, { wood: 2, materials: 2 }, 'The state forest ranger post: an office, a fire truck shed and a radio aerial.', 'An office and sheds: tools, maps, first aid.', true],
+  ['cutters-cabin', "Cutter's Cabin", 'cabin', 'houses', -0.45, -9.7, 1, { wood: 4 }, 'A log cabin high in the hills, with a woodpile as long as the house.', 'A cabin: wood, and a root cellar.', true],
+  ['gravel-pit', 'Gravel Pit', 'pit', 'quarry', 8.55, -9.7, 2, { materials: 5 }, 'A gravel pit cut into the hill, a crusher and two dump trucks down at the bottom.', 'Machines and a site office: materials.'],
+  ['signal-hill', 'Signal Hill Trailer', 'cabin', 'houses', 12.3, -9.7, 1, { wood: 2, food: 1 }, 'A trailer on the ridge with a satellite dish and a fenced vegetable patch. Someone lived out here on purpose.', 'A trailer: tins, and a well-kept shed.', true],
+  ['bear-creek', 'Bear Creek Cabins', 'cabin', 'motel', 19.3, -9.7, 1, { wood: 3, food: 1 }, 'Holiday cabins by a creek, with a carved wooden bear by every door.', 'Cabins: a bit of everything.', true],
+  ['range', 'Halder Range', 'range', 'checkpoint', 20.55, -6.2, 3, { ammo: 3 }, "The army's firing range past Camp Halder: earth banks, target frames and a locked ammo bunker.", 'An ammo bunker, if the soldiers left anything.'],
+  ['logging-camp', 'Logging Camp', 'logs', 'sawmill', 16.8, -3.95, 2, { wood: 7 }, "A logging crew's camp: stacks of logs, a skidder and a trailer office.", 'Logs and machines: wood, fuel, tools.', true],
+  ['apiary', "Hiller's Apiary", 'farm', 'farmstead', 15.05, -0.2, 1, { food: 4 }, 'A farmhouse with rows of beehives behind it. The bees are still at it, with nobody to take the honey.', 'A farm: honey, jars, a pantry.'],
+  ['riverbend-farm', 'Riverbend Farm', 'farm', 'farmstead', 17.3, 2.05, 1, { food: 5 }, 'A dairy farm on a bend of the river, the milking shed open and the herd long gone.', 'A farm: a pantry and a barn.'],
+  ['mill-creek', 'Mill Creek Farm', 'farm', 'farmstead', 20.55, 2.55, 1, { food: 5 }, 'A farm by an old stone mill on the creek. The wheel still turns.', 'A farm: a pantry and a barn.'],
+  ['section-house', 'Section House', 'cabin', 'houses', 5.3, -1.7, 1, { materials: 2, wood: 2 }, 'The old railroad section house by the tracks, where the track crew lived. Tools in the shed.', 'A house and a tool shed.'],
+  ['fishing-camp', 'Fishing Camp', 'cabin', 'houses', -2.45, 1.3, 1, { food: 3, wood: 1 }, 'Shacks and a dock on the north bank, nets drying on poles.', 'Shacks: nets, tackle, tins.'],
+  ['keepers-house', "Dam Keeper's House", 'row', 'houses', -2.45, -1.95, 1, { materials: 2, food: 2 }, 'The house that came with the job of keeping the dam, below it on the north bank.', 'A house and a workshop.'],
+  ['hermit', "The Hermit's Place", 'cabin', 'houses', -3.7, -5.45, 1, { wood: 3 }, 'A shack in the woods with tin cans strung round it on fishing line. Somebody didn\'t want visitors.', 'A shack: whatever he hoarded.', true],
+  ['kennels', 'Boarding Kennels', 'farm', 'farmstead', -5.45, 0.3, 1, { food: 2, materials: 2 }, 'Dog kennels on a back road. The runs are empty and the gates hang open.', 'Kennels: dog food, wire, sheds.'],
+  ['larkin-farm', 'Larkin Farm', 'farm', 'farmstead', -8.7, 0.55, 1, { food: 5 }, 'A hill farm at the edge of the woods, with sheep pens and a stone wall round the yard.', 'A farm: a pantry and a barn.'],
+  ['ridge-cabin', 'Ridge Cabin', 'cabin', 'houses', -8.7, -5.7, 1, { wood: 3 }, 'A cabin on the ridge with a view of the whole valley, and the whole valley a view of it.', 'A cabin: wood, tins.', true],
+  // The farm country south and west
+  ['fenton-farm', 'Fenton Farm', 'farm', 'farmstead', -2.95, 6.05, 1, { food: 5 }, 'A family farm on the west road, with a fruit stand at the gate still painted "SWEET CORN".', 'A farm: a pantry and a barn.'],
+  ['wheeler-farm', 'Wheeler Farm', 'farm', 'farmstead', -8.7, 13.55, 1, { food: 5 }, 'A big farm out west, its fields of winter wheat gone to seed.', 'A farm: a pantry and a barn.'],
+  ['bramble-farm', 'Bramble Farm', 'farm', 'farmstead', -8.7, 19.55, 1, { food: 5 }, 'A run-down farm in the far corner of the county, the yard full of old machines.', 'A farm: a barn full of junk.'],
+  ['sunny-acres', 'Sunny Acres', 'farm', 'farmstead', -2.45, 16.05, 1, { food: 5 }, 'A hobby farm with goats, a pond and a painted sign. The goats are still here.', 'A farm: a pantry and a barn.'],
+  ['schoolhouse', 'Old Schoolhouse', 'schoolhouse', 'school', -1.2, 19.55, 1, { materials: 3, food: 1 }, 'A one-room schoolhouse from the old days, kept as a museum, with a bell in its little tower.', 'Desks, books and a wood stove.'],
+  ['halloran-farm', 'Halloran Farm', 'farm', 'farmstead', 2.3, 19.3, 1, { food: 5 }, 'A farm across the fields from the prison. Its people left the first week, and the prison is why.', 'A farm: a pantry and a barn.'],
+  ['weaver-farm', 'Weaver Farm', 'farm', 'farmstead', 10.05, 19.55, 1, { food: 5 }, 'A farm by the railway, with a siding where the grain cars used to load.', 'A farm: a pantry and a barn.'],
+  ['greenhouses', 'Van Dijk Greenhouses', 'greenhouse', 'farmstead', 13.05, 18.55, 1, { food: 6 }, 'Long glasshouses of tomatoes and flowers, half the panes broken. What grew on inside has gone wild.', 'Glasshouses: food, if it\'s the season.'],
+  ['miller-farm', 'Miller Farm', 'farm', 'farmstead', 16.3, 19.55, 1, { food: 5 }, 'A farm on the county line, with a windmill pumping water into a trough for nobody.', 'A farm: a pantry and a barn.'],
+  ['odell-hogs', 'Odell Hog Farm', 'farm', 'farmstead', 18.3, 16.55, 1, { food: 6 }, 'A hog farm south of Harlan. The pigs got out and went wild, and you can hear them in the woods.', 'A farm: feed, a smokehouse.'],
+  ['kessler-farm', 'Kessler Farm', 'farm', 'farmstead', 20.55, 13.8, 1, { food: 5 }, 'A Harlan family\'s farm, left when they moved inside the barricades.', 'A farm: a pantry and a barn.'],
+  ['dobson-farm', 'Dobson Farm', 'farm', 'farmstead', 20.55, 19.55, 1, { food: 5 }, 'A lonely farm at the end of a long track, curtains still drawn.', 'A farm: a pantry and a barn.'],
+];
+
+for (const [id, name, look, kind, x, y, danger, income, desc, guess, woods] of SMALL) {
+  const loot: LootBias = income.ammo ? 'ammo' : (income.food ?? 0) > (income.materials ?? 0) ? 'food' : (income.materials ?? 0) > 0 ? 'materials' : 'mixed';
+  CITY.push({ id, name, kind, x, y, danger, desc, guess, loot, income, look, small: true, ...(woods ? { woods: true } : {}) });
+}
+
 export const CLAIM_COST = 10; // materials
 export const REGROW_CLEARED_DAYS = 1; // a cleared, unclaimed zone gets a shambler this often
 export const REGROW_UNCLEARED_DAYS = 2;
@@ -295,6 +358,8 @@ export interface ZoneRecord {
   burned?: number; // the day a fire burned here (a nest, a fight): the map stays black (step 17d)
   picked?: boolean; // picked over before you came: half the crates are empty (step 17c)
   seen?: Sighting; // what you saw the last time you looked (fog.ts): the map shows this when it's out of sight
+  use?: UseId; // what you made it into (uses.ts)
+  useAt?: number; // the game hour it's ready
 }
 
 export const cityZone = (id: string) => CITY.find((z) => z.id === id);
@@ -377,8 +442,12 @@ export function newRecord(seed: number, z: CityZone): ZoneRecord {
   return rec;
 }
 
+/** Names that read without "the": streets, farms, and places named for their people. */
+const NO_THE = /(Street|Court|Lane|Farm|Acres)$|'s |^(Kowalski|U-Store-It|Bear Creek|Signal Hill|Van Dijk|Harlan$)/;
+
 /** "the Diner", but "Maple Row": how a zone's name reads in a sentence. */
 export function the(name: string, capital = false): string {
-  if (name === 'Maple Row') return name;
+  if (name === 'Maple Row' || NO_THE.test(name)) return name;
+  if (name.startsWith('The ')) return capital ? name : `the ${name.slice(4)}`;
   return `${capital ? 'The' : 'the'} ${name}`;
 }

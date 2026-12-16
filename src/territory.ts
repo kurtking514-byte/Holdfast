@@ -67,7 +67,7 @@ export const RAIL: P[] = [{ x: 7.3, y: MAP_Y1 }, { x: 7.3, y: 2.7 }, { x: 6.2, y
 export const LAKE_PARTS: [number, number, number][] = [[0, 0, 1.1], [-0.5, -0.7, 1.0], [0.4, -0.9, 0.9], [-0.8, 0.3, 0.7]];
 
 /** What can't be anyone's land: roads with their pavements, the railway, the river and the lake. */
-function barriers(): Uint8Array {
+export function barriers(): Uint8Array {
   const b = new Uint8Array(TW * TH);
   const rect = (a: number, c: number, w: number, h: number) => {
     const x0 = Math.max(0, Math.floor(a / G));

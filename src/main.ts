@@ -55,6 +55,7 @@ import { backHeir, freeCaptive, strike, talkTo } from './leaders';
 import { answerWolf, dealWithWatcher } from './wolves';
 import { roadAction } from './roads';
 import { type OutpostKind, bringHome, buildOutpost } from './outposts';
+import { type UseId, setUse } from './uses';
 import { helpSick, sickTent } from './sickness';
 import { GenMode, setGenerator, siphon, wire } from './power';
 import { Ride, makeRide, packUp, rideBlocked, rideLost, rideOut, rideVia, roomLeft, tripHours } from './travel';
@@ -502,6 +503,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const zone = el.dataset.zone!;
     if (el.dataset.what === 'home') bringHome(s, zone, toast);
     else buildOutpost(s, zone, el.dataset.what as OutpostKind, toast);
+    saveNow();
+  },
+  use: (el) => {
+    setUse(s, el.dataset.zone!, el.dataset.what === 'none' ? null : (el.dataset.what as UseId), toast);
     saveNow();
   },
   prisoner: (el) => {

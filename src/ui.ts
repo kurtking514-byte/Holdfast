@@ -22,6 +22,7 @@ import { campHtml } from './camps';
 import { roadHtml } from './roads';
 import { prisonersHtml } from './prisoners';
 import { outpostHtml } from './outposts';
+import { incomeOf, useHtml } from './uses';
 import { sicknessHtml } from './sickness';
 import { Ride, rideHtml, ridesHtml, tripHours } from './travel';
 import { alarmed, freezerHtml, fuel, fuelBurn, generatorHtml, hasGenerator, shocking } from './power';
@@ -558,7 +559,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   if (holder) state = knownHolder
     ? `<p>${FACTIONS[holder].icon} <b>Held by ${nameIn(holder)}</b> (${moodBadge(s.factions[holder].score)}). They cleared out the Hollows and moved in${r.guards ? `: ${r.guards < 3 ? 'only a couple of them' : r.guards < 5 ? 'three or four of them' : 'five or more of them'} keep watch` : ''}. You can't claim it while they hold it.</p>`
     : '<p>⚑ <b>Someone is here.</b> The Hollows are gone, and somebody has barricaded the doors. Scout it to see who.</p>';
-  else if (r.claimed) state = `<p class="good">⚑ Claimed. Sends home ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''}</p>${cutOff(s, z.id) ? '<p class="warn">Cut off from the rest of your land: half of what it sends is lost on the way. Claim the places between to join it up.</p>' : ''}`;
+  else if (r.claimed) state = `<p class="good">⚑ Claimed. ${Object.keys(incomeOf(s, z)).length ? `Sends home ${incomeText(incomeOf(s, z))}` : 'Sends nothing home'}.${z.perk ? ` ${z.perk}` : ''}</p>${cutOff(s, z.id) ? '<p class="warn">Cut off from the rest of your land: half of what it sends is lost on the way. Claim the places between to join it up.</p>' : ''}`;
   else if (v.undead === 0) state = `<p class="good">✓ Cleared. No undead left, for now.</p>`;
   else if (r.scouted) state = `<p>⚠ Danger ${skulls(z.danger)} · <b>${v.undead}</b> undead inside<br>🎒 ${LOOT_TEXT[z.loot]}</p>`;
   else state = `<p>⚠ Danger: ? <small class="hint">(not scouted)</small><br>🎒 Might hold: ${z.guess}</p>`;
@@ -594,7 +595,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   const squadOk = !busy && !s.quiet && !cut && homeIdle.length > 0 && (!r.claimed || v.undead > 0 || !!holder || !!(v.nest || r.nest));
   return `${head(z.name)}
     <p class="hint">${z.desc}</p>
-    ${state}${gangZoneText(s, z.id)}${watcherText(s, z.id)}${campHtml(s, z.id)}${outpostHtml(s, z.id)}${searched}${watch}
+    ${state}${gangZoneText(s, z.id)}${watcherText(s, z.id)}${campHtml(s, z.id)}${useHtml(s, z)}${outpostHtml(s, z.id)}${searched}${watch}
     ${ago ? `<p class="hint">👁 What you know of it was ${ago}. It may have changed since.</p>` : ''}
     <p class="hint">🚶 ${hours} hour${hours > 1 ? 's' : ''} away, each way.${routeText(s, z)}</p>
     ${claimRow}${why}${r.claimed ? '' : lureHint(s)}

@@ -6,6 +6,7 @@ import { canvasOf, seeded } from './art';
 import { plantOn } from './plant';
 import { type Group, flagPixels } from './group';
 import { CITY, HOMES, QUARRY, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
+import { USES } from './uses';
 import { FACTIONS, FACTION_IDS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
 import { SITES } from './data';
 import { GameState, trips } from './state';
@@ -531,7 +532,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     if (!r || !placeKnown(s, z)) continue;
     const v = shown(s, z); // as it is if it's in sight, as you last saw it if not
     const { x, y: gy } = spot(z); // the place itself, drawn on the map
-    const size = 9 * k;
+    const size = (z.small ? 7 : 9) * k; // the small places (14.16c) a size down
     const y = gy - PIN * k; // its marker, on a pin above it so the place shows
     const ly = gy + 9 * k; // its name, under the place
     if (selected === z.id) {
@@ -555,13 +556,15 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (holder) ctx.fillStyle = color;
-    ctx.fillText(holder ? (met ? holder.icon : '⚑') : r.claimed ? '⚑' : v.undead === 0 ? '✓' : r.scouted ? '☠' : '?', x, y + k * 0.5);
-    if (names || selected === z.id) placeLabel(z.name, x, ly, fontBig, '#e8e4d4');
+    const use = r.claimed && r.use ? USES[r.use].icon : null; // what you made it into (uses.ts)
+    ctx.fillText(holder ? (met ? holder.icon : '⚑') : use ?? (r.claimed ? '⚑' : v.undead === 0 ? '✓' : r.scouted ? '☠' : '?'), x, y + k * 0.5);
+    if ((z.small ? k >= 2.4 : names) || selected === z.id) placeLabel(z.name, x, ly, z.small ? fontSmall : fontBig, '#e8e4d4');
     const nest = v.nest && !holder && !r.claimed;
     const status = holder ? (met ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
       : r.claimed ? (cutOff(s, z.id) ? 'Claimed · cut off' : 'Claimed') : nest ? `Nest · ${v.undead} undead` : v.undead === 0 ? 'Cleared' : r.scouted ? `${v.undead} undead` : 'Not scouted';
-    if (statuses || selected === z.id) placeLabel(status, x, ly + 1 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
-    const ago = statuses || selected === z.id ? seenAgo(s, z) : '';
+    const say = (z.small ? k >= 3.2 : statuses) || selected === z.id; // the small places' lines only close up
+    if (say) placeLabel(status, x, ly + 1 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
+    const ago = say ? seenAgo(s, z) : '';
     if (ago) placeLabel(ago, x, ly + 2 + fontBig + fontSmall, fontSmall - 1, '#8a887c');
     if (s.rescue?.zone === z.id) {
       // Someone trapped here, calling on the radio: a pulsing ring

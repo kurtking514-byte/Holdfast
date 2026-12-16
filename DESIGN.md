@@ -4670,6 +4670,48 @@ outposts on the road are for (14.16).
 - None of the three has a defector with a past yet (14.x): that can come later.
 - Checked: the bot run, 0 of 16 games wiped before day 32.
 
+### 14.16c Small places, and what you make of them (between steps 24 and 25)
+
+Asked for: too few places to capture, and a way to turn a place into something more, like Rebuild 3.
+
+**Small places.** 45 new places, so most town blocks and every few miles of country have something
+to take. They're claimed like any place (scout, clear, claim), but they're smaller: danger 1 or 2,
+and a few supplies a day. Each takes its own patch of land, so they fill the gaps between the big
+places and let your land join up.
+
+| Where | What |
+|---|---|
+| Kestrel Falls | 7 house streets (Willow, Birch, Pine Court, Rail, Cedar, Elm, Church), Suds Laundromat, Lucky's Tavern, the Car Wash, Kowalski Auto Body, Tire Barn, the School Bus Depot, U-Store-It, the Waterworks |
+| North woods and hills | Blackwater Hunting Camp, the Ranger Station, Cutter's Cabin, the Gravel Pit, Signal Hill Trailer, Bear Creek Cabins, Halder Range, the Logging Camp, Hiller's Apiary, Riverbend and Mill Creek Farms, the Section House, the Fishing Camp, the Dam Keeper's House, the Hermit's Place, the Boarding Kennels, Larkin Farm, Ridge Cabin |
+| South and west farm country | Fenton, Wheeler, Bramble, Halloran, Weaver, Miller, Kessler and Dobson Farms, Sunny Acres, the Old Schoolhouse, Van Dijk Greenhouses, Odell Hog Farm |
+
+Harlan's own side streets have no small places: they're Harlan's.
+
+They're drawn as what they are (a row of houses, a garage with cars in the yard, a farm, a cabin in a
+clearing, a gravel pit, a firing range, log stacks, glasshouses, a red schoolhouse). On the map their
+markers are a size smaller, and their names show only when you zoom in close.
+
+**Uses.** Any place you hold (not your base) can be made into something. It costs materials, it
+takes a few days, and it sends nothing while your people set it up. After that it sends what the use
+makes instead of what it sent before. Going back to scavenging is free.
+
+| Use | Cost | Days | Does | Where |
+|---|---|---|---|---|
+| 🌾 Fields | 10 | 4 | 8 food a day (12 on farmland); less in winter, but not in the greenhouses | houses, farms, cabins, the school, camps |
+| 🔧 Workshop | 15 | 3 | 8 materials a day | shops, garages, warehouses and other buildings |
+| 🪓 Woodlot | 5 | 2 | 10 wood a day, from the woods everyone shares | places in the woods |
+| 🛢 Rain catch | 10 | 2 | 8 water a day | anywhere with roofs |
+| 🛏 Safehouse | 10 | 2 | trips that pass it rest there, like an outpost | anywhere with a building |
+| 🧱 Barricade | 20 | 3 | the factions can't just walk in and take it | anywhere |
+
+The marker shows the use's icon. Fields you dug are still there if you lose the place and take it
+back. Uses don't need people (outposts do): your people go out to it by day, like any worker.
+
+**Built.**
+- Done as above.
+- "the" is now left off names like streets, farms and Harlan in sentences ("Fenton Farm", not "the
+  Fenton Farm"), and "The Grange" reads "the Grange".
+
 ### 14.17 People and life at the base (step 25)
 
 - **Kids and elders:** they can't fight but do other things (elders teach skills faster, kids

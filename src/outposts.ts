@@ -11,6 +11,7 @@ import { dayOf } from './weather';
 import { bury } from './history';
 import { W, moraleAll } from './wellbeing';
 import { gangs } from './gangs';
+import { isSafehouse } from './uses';
 
 export type OutpostKind = 'lookout' | 'farm' | 'pump';
 
@@ -103,7 +104,8 @@ export function outpostSees(s: GameState, p: { x: number; y: number }): boolean 
 export function restStop(s: GameState, to: { x: number; y: number }): string | null {
   const b = SITE_POS[s.site];
   const len = Math.hypot(to.x - b.x, to.y - b.y);
-  for (const zone of Object.keys(s.outposts ?? {})) {
+  const safe = Object.keys(s.city).filter((z) => isSafehouse(s, z)); // a safehouse does the same (uses.ts)
+  for (const zone of [...Object.keys(s.outposts ?? {}), ...safe]) {
     const z = cityZone(zone);
     if (!z || (z.x === to.x && z.y === to.y)) continue;
     // Distance from the outpost to the straight road, and it lies between base and the goal

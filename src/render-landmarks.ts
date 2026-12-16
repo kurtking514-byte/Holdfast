@@ -4,6 +4,7 @@
 // cooling towers. All of it is painted once into the map's picture and kept.
 
 import { CITY, type CityZone } from './city';
+import type { Look } from './uses';
 import { HARLAN, H_STREETS, V_STREETS, districtAt } from './territory';
 import { MAP_X0, MAP_X1, MAP_Y1, TOWN_SOUTH } from './geo';
 
@@ -334,7 +335,8 @@ export function landmarks(p: Painter): void {
   const k = kit(p);
   placed.clear();
   crowded.length = 0;
-  const todo = CITY.filter((z) => LANDMARKS[z.id]).map((z) => ({ z, draw: LANDMARKS[z.id], box: footprint(LANDMARKS[z.id], z) }));
+  const drawOf = (z: CityZone) => LANDMARKS[z.id] ?? (z.look ? LOOKS[z.look] : undefined);
+  const todo = CITY.filter(drawOf).map((z) => ({ z, draw: drawOf(z)!, box: footprint(drawOf(z)!, z) }));
   todo.sort((a, b) => (b.box.x1 - b.box.x0) * (b.box.y1 - b.box.y0) - (a.box.x1 - a.box.x0) * (a.box.y1 - a.box.y0));
   const offsets: [number, number][] = [];
   for (let dy = -REACH; dy <= REACH; dy++) for (let dx = -REACH; dx <= REACH; dx++) if (Math.hypot(dx, dy) <= REACH) offsets.push([dx, dy]);
@@ -393,6 +395,102 @@ function drive(p: Painter, x0: number, y0: number, x1: number, y1: number, look 
 }
 
 type Landmark = (p: Painter, k: Kit, cx: number, cy: number, z: CityZone) => void;
+
+/** The small places (14.16c), drawn by what they are. Small plots, so they fit in a town block or a
+ *  corner of a field. */
+const LOOK_ROOFS = ['#6a5a4e', '#5a4e48', '#7a5a44', '#4e5458', '#6a4a40'];
+const LOOKS: Record<Look, Landmark> = {
+  row: ({ px, rnd }, k, cx, cy) => {
+    // Three houses side by side, each with its yard and a drive
+    const n = 3;
+    for (let i = 0; i < n; i++) {
+      const x = cx - n * 3 + i * 6;
+      px(x, cy - 3, 5, 7, '#3a4230'); // the yard
+      if (rnd() < 0.15) k.burnt(x, cy - 4, 5, 4);
+      else k.pitched(x, cy - 4, 5, 4, LOOK_ROOFS[Math.floor(rnd() * LOOK_ROOFS.length)]);
+      px(x + 3, cy, 1, 4, '#5a5850'); // the drive
+      if (rnd() < 0.35) k.car(x + 2, cy + 2, true);
+    }
+  },
+  shop: ({ px, rnd }, k, cx, cy) => {
+    k.flat(cx - 6, cy - 5, 12, 5, rnd() < 0.5 ? '#6a6458' : '#5e5a52'); // a long flat roof
+    px(cx - 6, cy, 12, 1, '#2a2a26'); // the shopfronts
+    for (let i = 0; i < 3; i++) px(cx - 5 + i * 4, cy, 2, 1, i === 1 ? '#c8a050' : '#7a8a94'); // a sign, the glass
+    k.parking(cx - 6, cy + 2, 12, 4, 0.25);
+  },
+  garage: ({ px, rnd }, k, cx, cy) => {
+    k.flat(cx - 6, cy - 5, 9, 6, '#5a5a56'); // the shop and its bays
+    for (let i = 0; i < 3; i++) px(cx - 5 + i * 3, cy + 1, 2, 1, '#2a2a28');
+    px(cx - 6, cy + 2, 13, 5, '#3c3c38'); // the yard
+    for (let i = 0; i < 3; i++) k.car(cx - 5 + Math.floor(rnd() * 10), cy + 3 + Math.floor(rnd() * 2), false, ['#5a3a2a', '#4a4a46', '#6a5a32'][i]);
+    k.fence(cx + 3, cy - 5, 4, 6, '#4a4438');
+  },
+  tank: ({ px }, k, cx, cy) => {
+    k.round(cx - 3, cy - 1, 4, '#7a7e7a', '#6a6e6a'); // the round tank
+    k.flat(cx + 2, cy - 3, 5, 4, '#6a5a4a'); // the pump house
+    px(cx + 1, cy - 1, 2, 1, '#4a4e50'); // the pipe between
+    k.fence(cx - 8, cy - 6, 16, 12, '#4a4438');
+  },
+  cabin: ({ px, rnd }, k, cx, cy) => {
+    px(cx - 5, cy - 3, 10, 7, '#34382a'); // a clearing
+    k.pitchedNS(cx - 3, cy - 3, 5, 4, rnd() < 0.5 ? '#5a4232' : '#4e3e30'); // logs and a tin roof
+    px(cx + 3, cy - 2, 2, 3, '#6a4a2a'); // the woodpile
+    px(cx + 3, cy - 2, 2, 1, '#8a6a3a');
+    if (rnd() < 0.5) k.pitchedNS(cx - 3, cy + 2, 3, 2, '#4a4a44'); // a shed
+    k.tree(cx - 7, cy - 4);
+    k.tree(cx + 5, cy + 1);
+  },
+  pit: ({ px }, _k, cx, cy) => {
+    // Stepped benches down into the hill, grey and bare
+    px(cx - 8, cy - 6, 16, 12, '#5e5a50');
+    px(cx - 6, cy - 4, 12, 8, '#4e4a42');
+    px(cx - 4, cy - 2, 8, 4, '#3e3a34');
+    px(cx - 8, cy - 6, 16, 1, '#7a766a');
+    px(cx + 2, cy - 1, 2, 1, '#c8a030'); // a dump truck at the bottom
+    px(cx - 7, cy + 2, 3, 2, '#7a7468'); // a heap of gravel
+  },
+  range: ({ px }, k, cx, cy) => {
+    px(cx - 8, cy - 5, 16, 10, '#3c4030'); // the cut grass
+    for (let i = 0; i < 4; i++) px(cx - 7 + i * 4, cy - 5, 2, 1, '#c8c0a0'); // target frames
+    px(cx - 8, cy - 6, 16, 1, '#5a4a36'); // the earth bank behind
+    px(cx - 8, cy + 3, 16, 1, '#6a6a5a'); // the firing line
+    k.flat(cx + 4, cy + 4, 4, 3, '#4a5038'); // the bunker
+  },
+  logs: ({ px }, k, cx, cy) => {
+    px(cx - 7, cy - 4, 14, 9, '#3e3a2c'); // churned ground
+    for (let i = 0; i < 3; i++) {
+      px(cx - 6, cy - 3 + i * 2, 8, 1, '#7a5a34'); // log decks
+      px(cx - 6, cy - 3 + i * 2, 1, 1, '#b08a58');
+    }
+    k.flat(cx + 3, cy - 3, 4, 2, '#8a8a80'); // the trailer office
+    px(cx + 3, cy + 1, 3, 2, '#c8a030'); // the skidder
+    k.tree(cx - 9, cy + 3);
+  },
+  farm: ({ px, rnd }, k, cx, cy) => {
+    k.pitched(cx - 6, cy - 4, 5, 4, LOOK_ROOFS[Math.floor(rnd() * LOOK_ROOFS.length)]); // the farmhouse
+    k.pitched(cx + 1, cy - 5, 6, 5, rnd() < 0.6 ? '#6a2e26' : '#5a5a54'); // the barn
+    if (rnd() < 0.5) k.round(cx + 8, cy - 3, 1, '#8a8a80'); // a silo
+    px(cx - 6, cy + 1, 13, 1, '#5a5040'); // the yard
+    k.fence(cx - 6, cy + 2, 13, 4, '#4a4030');
+    px(cx - 5, cy + 3, 11, 2, rnd() < 0.5 ? '#3a4422' : '#4a4026'); // a paddock
+    k.tree(cx - 9, cy - 4);
+  },
+  greenhouse: ({ px }, k, cx, cy) => {
+    for (let i = 0; i < 3; i++) {
+      px(cx - 7, cy - 5 + i * 4, 14, 3, '#8a9a94'); // the glass
+      px(cx - 7, cy - 5 + i * 4, 14, 1, '#b0c0b8');
+      for (let j = 0; j < 4; j++) px(cx - 6 + j * 4, cy - 4 + i * 4, 1, 1, '#2a3a2a'); // broken panes, green inside
+    }
+    k.pitched(cx + 8, cy - 4, 4, 3, '#5a4e48'); // the house
+  },
+  schoolhouse: ({ px }, k, cx, cy) => {
+    k.pitched(cx - 4, cy - 3, 8, 5, '#7a3a2e'); // red, with a little bell tower
+    px(cx - 1, cy - 5, 2, 2, '#c8c0a8');
+    px(cx - 6, cy + 3, 12, 3, '#3e4632'); // the yard
+    k.fence(cx - 6, cy + 2, 12, 4, '#6a5a44');
+    k.tree(cx + 6, cy - 3);
+  },
+};
 
 const LANDMARKS: Record<string, Landmark> = {
   'corner-store': ({ px }, k, cx, cy) => {

@@ -14,6 +14,7 @@ import { campTrip, campsDay } from './camps';
 import { roadsTick } from './roads';
 import { prisonersDay } from './prisoners';
 import { outpostsDay, outpostsTick } from './outposts';
+import { cutsWoods, incomeOf, usesDay } from './uses';
 import { sickWork, sicknessDay, sicknessTick } from './sickness';
 import { darkDay } from './dark';
 import { creedDay, noWaste, sharing } from './creed';
@@ -241,7 +242,7 @@ export function netRates(s: GameState): Record<ResourceId, number> {
   for (const z of zonesFor(s.site)) {
     if (!s.city[z.id]?.claimed || burningWoods(s, z.id)) continue;
     const share = supplyShare(s, z.id); // cut off from your land: half is lost on the way (territory.ts)
-    for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += ((k === 'wood' && z.woods && s.woods <= 0 ? 0 : v ?? 0) * share) / 24;
+    for (const [k, v] of Object.entries(incomeOf(s, z))) net[k as ResourceId] += ((k === 'wood' && cutsWoods(s, z) && s.woods <= 0 ? 0 : v ?? 0) * share) / 24; // by what it's used for (uses.ts)
   }
   net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR * eatShare(s) * lean(s).eat * sharing(s);
   net.water += (s.res.water < waterCap(s) ? waterIn(s) : 0) - thirst(s);
@@ -305,6 +306,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     campsDay(s, log); // small camps (camps.ts)
     prisonersDay(s, log);
     outpostsDay(s, log);
+    usesDay(s, log); // fields, workshops and the rest come ready (uses.ts)
     sicknessDay(s, log);
     darkDay(s, log);
     creedDay(s, log);
@@ -334,9 +336,9 @@ export function tick(s: GameState, dt: number, log: Log): void {
   for (const z of zonesFor(s.site)) {
     if (!s.city[z.id]?.claimed || burningWoods(s, z.id)) continue; // a wildfire round the Sawmill: nothing comes
     const share = supplyShare(s, z.id); // cut off from your land: half is lost on the way (territory.ts)
-    for (const [k, v] of Object.entries(z.income)) {
+    for (const [k, v] of Object.entries(incomeOf(s, z))) { // by what it's used for (uses.ts)
       const n = ((v ?? 0) / 24) * dt * share;
-      s.res[k as ResourceId] += k === 'wood' && z.woods ? cutWoods(s, n) : n; // the Sawmill cuts from the woods everyone shares
+      s.res[k as ResourceId] += k === 'wood' && cutsWoods(s, z) ? cutWoods(s, n) : n; // the Sawmill and the woodlots cut from the woods everyone shares
     }
   }
   const hungerMult = needMult(s);
