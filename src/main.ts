@@ -9,7 +9,7 @@ import './style.css';
 import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId, SkillId, type ResourceId } from './data';
 import {
   GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, mostlyConcrete, newGame,
-  newId, pay, rectOf, refund, saveGame,
+  newId, pay, rectOf, refund, saveGame, lastSave, playingEndless, useSave,
   errandSlot, trips,
 } from './state';
 import { gainXp, removeSurvivor, tick } from './sim';
@@ -27,6 +27,7 @@ import { Pan, setupInput, snappedPan } from './input';
 import {
   attackHtml, attackReportHtml, attackResultHtml, bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml, survivorHtml, gearPickHtml,
   fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml, startHtml,
+  tripText,
 } from './ui';
 import { Draft, lean, newDraft, pickLeader, randomGroupName } from './group';
 import { LOOK_PARTS, randomLook, stepLook } from './people';
@@ -45,7 +46,7 @@ import { drawZone, resetZoneArt } from './render-zone';
 import { CLAIM_COST, cityZone, the, zoneDef } from './city';
 import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
-import { rescueFound } from './leads';
+import { rescueFound, rescueLine } from './leads';
 import { cutOff } from './territory';
 import { snap } from './fog';
 import { buyCharge } from './quarry';
@@ -75,8 +76,10 @@ import { type PitBout, type PitStakes, fightPit, pitHtml } from './pit';
 import { heldLow, openSluices, setLow } from './dam';
 import { CityFit, MapArea, cityFit, cityToWorld, cityZoneAt, clampCity, drawCity, homeCity } from './render-city';
 import { bury } from './history';
-import { type EndId, callNorth, endSeen, endingDue, endingHtml, goNorth, silenceGo, townHtml } from './endings';
-import { answerAsk, canFight, rise, risenAfter, risenFight, signal } from './kin';
+import { newEndless, endlessHtml, noteBest, switchHtml } from './endless';
+import { applyComfort, awayHtml, comfort, comfortHtml, notable, notify, notifyOn, notifyReset, toggleComfort, type Comfort } from './comfort';
+import { type EndId, callNorth, endSeen, endingDue, endingHtml, goNorth, partyLine, silenceGo, townHtml } from './endings';
+import { answerAsk, canFight, rise, risenAfter, risenFight, seekLine, signal } from './kin';
 
 type Mode =
   | { kind: 'none' }
@@ -93,6 +96,8 @@ type Mode =
   | { kind: 'fallen' } // nobody is left: the game is lost
   | { kind: 'town'; ask: EndId | null } // the roads to the endings (endings.ts, step 26)
   | { kind: 'ending'; id: EndId } // an ending reached: its epilogue
+  | { kind: 'endless' } // endless mode: wave, score, today's challenges (endless.ts, step 27)
+  | { kind: 'away'; lines: string[]; hours: number; cold: boolean } // while you were away (comfort.ts)
   | { kind: 'faction'; id: FactionId }
   | { kind: 'contacts' }
   | { kind: 'event' } // a meeting or demand that must be answered (s.event)
@@ -115,10 +120,11 @@ const pauseBtn = $('pauseBtn');
 const speedBtn = $('speedBtn');
 const guideEl = $('guide');
 
+lastSave(); // the story or endless mode, whichever you played last (step 27)
 const saved = loadGame();
 // With no saved game, a farmstead sits behind the site picker until the player chooses.
 let s: GameState = saved ?? newGame();
-let mode: Mode = saved ? { kind: 'none' } : { kind: 'make', first: true };
+let mode: Mode = saved ? { kind: 'away', lines: saved.recent ?? [], hours: 0, cold: true } : { kind: 'make', first: true }; // welcome back (step 27)
 let draft: Draft = newDraft(); // the leader and group being made on the start screen
 /** On the start screen: making your people, or choosing where they hold out. */
 const starting = () => mode.kind === 'site' || mode.kind === 'make';
@@ -193,6 +199,8 @@ function toastSound(msg: string): Sfx | null {
 }
 
 function toast(msg: string): void {
+  (s.recent ??= []).push(msg); // for 'Welcome back' (step 27)
+  if (s.recent.length > 8) s.recent.shift();
   const snd = toastSound(msg);
   if (snd) play(snd);
   const el = document.createElement('div');
@@ -280,6 +288,32 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     mode = { kind: 'none' };
     saveNow();
   },
+  endless: () => { mode = { kind: 'endless' }; },
+  'switch-mode': () => {
+    // Story and endless keep their own saves: this one is saved, the other opened (step 27)
+    if (!starting()) saveNow();
+    fight = null;
+    if (onMap) leaveMap();
+    useSave(!playingEndless());
+    const g = loadGame();
+    if (g) {
+      s = g;
+      mode = { kind: 'none' };
+      paused = true;
+      centerOnHq();
+    } else {
+      s = newGame();
+      draft = newDraft();
+      mode = { kind: 'make', first: true };
+    }
+  },
+  comfort: (el) => { toggleComfort(el.dataset.k as keyof Comfort); },
+  notify: () => { void notifyOn().then(() => { lastSheet = null; renderUI(); }); },
+  photo: () => {
+    mode = { kind: 'none' };
+    document.body.classList.add('photo');
+  },
+  'photo-off': () => { document.body.classList.remove('photo'); },
   'end-seen': (el) => {
     endSeen(s, el.dataset.end as EndId);
     mode = { kind: 'none' };
@@ -999,6 +1033,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     clearSave();
     fight = null;
     s = newGame(id, draft);
+    if (playingEndless()) s.endless = newEndless(); // its own save, and no story to push it along (step 27)
     saveGame(s);
     mode = { kind: 'none' };
     paused = false;
@@ -1013,8 +1048,11 @@ document.addEventListener('input', (e) => {
   if (el.id === 'leadName') draft.name = el.value;
   else if (el.id === 'groupName') draft.group.name = el.value;
   else return;
-  if (mode.kind === 'make') lastSheet = startHtml(draft, !mode.first);
+  if (mode.kind === 'make') lastSheet = makeSheet(mode.first);
 });
+
+/** The start screen, with the way across to endless mode or back to the story (step 27). */
+const makeSheet = (first: boolean) => `${startHtml(draft, !first)}${first ? `<div class="row">${switchHtml(playingEndless())}</div>` : ''}`;
 
 document.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
@@ -1227,6 +1265,7 @@ function stealAct(action: string, el: HTMLElement): void {
 
 /** Saves the game. Mid-fight, the save is from just before the fight began. */
 function saveNow(): void {
+  noteBest(s); // endless mode's best score, kept apart from the save
   saveGame(s);
 }
 
@@ -1268,7 +1307,7 @@ function renderUI(): void {
   let sheet = '';
   if (fight) {
     if (fight.z.result) sheet = fight.base ? attackResultHtml(fight.z) : resultHtml(fight.z);
-    else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE);
+    else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE, '', comfortHtml());
   } else if (mode.kind === 'build') sheet = buildMenuHtml(s);
   else if (mode.kind === 'place') {
     const chosen = mode.x !== null && mode.y !== null;
@@ -1278,9 +1317,9 @@ function renderUI(): void {
     sheet = placeHtml(mode.type, chosen, chosen && canPlace(s, mode.type, mode.x!, mode.y!), concrete, sparks);
   } else if (mode.kind === 'building') sheet = buildingHtml(s, selectedBuilding()!);
   else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
-  else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE);
+  else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE, switchHtml(!!s.endless), comfortHtml());
   else if (mode.kind === 'site') sheet = siteHtml(siteThumbs, !mode.first);
-  else if (mode.kind === 'make') sheet = startHtml(draft, !mode.first);
+  else if (mode.kind === 'make') sheet = makeSheet(mode.first);
   else if (mode.kind === 'zone') {
     const cz = cityZone(mode.id)!;
     const owner = cz.home ? factionAt(cz.id) : null;
@@ -1296,6 +1335,8 @@ function renderUI(): void {
   else if (mode.kind === 'journal') sheet = journalHtml(s);
   else if (mode.kind === 'town') sheet = townHtml(s, mode.ask);
   else if (mode.kind === 'ending') sheet = endingHtml(s, mode.id);
+  else if (mode.kind === 'endless') sheet = endlessHtml(s);
+  else if (mode.kind === 'away') sheet = awayHtml(s, mode.lines, mode.hours, mode.cold, [tripText(s), rescueLine(s), seekLine(s), partyLine(s)].filter(Boolean));
   else if (mode.kind === 'survivor' || mode.kind === 'gear') {
     const id = mode.id;
     const v = s.survivors.find((x) => x.id === id);
@@ -1445,11 +1486,56 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !('Capacitor' in win
     setTimeout(() => void keep(), 8000);
   });
 }
+// While you were away (step 27): a game left running runs on for up to half a day in the background
+// (a day is a minute, so that's half a minute at 1×), stopping the moment anything needs you, with
+// a notification for what's worth one. A paused game, or one with the setting off, waits.
+const AWAY_HOURS = 12;
+let away: { timer: number; at: number; hours: number; lines: string[] } | null = null;
+const needsYou = () => !!s.attack || !!s.event || !!s.stranger || !!s.spyCase || !!s.pickLeader || !!s.kin?.ask || !s.survivors.length || !!endingDue(s);
+function awayStep(): void {
+  if (!away) return;
+  const now = performance.now();
+  let hours = Math.min(AWAY_HOURS - away.hours, (Math.min(10, (now - away.at) / 1000) * speed) / HOUR_SECONDS);
+  away.at = now;
+  const log = (msg: string) => {
+    away!.lines.push(msg);
+    (s.recent ??= []).push(msg);
+    if (s.recent.length > 8) s.recent.shift();
+    if (notable(msg)) notify(msg);
+  };
+  while (hours > 0 && !needsYou()) {
+    const step = Math.min(0.04, hours);
+    tick(s, step, log);
+    away.hours += step;
+    hours -= step;
+  }
+  if (needsYou() || away.hours >= AWAY_HOURS - 1e-6) {
+    if (needsYou()) notify(s.attack ? 'The Hollows are coming. You\'re needed at the base.' : 'Someone at the base needs an answer.');
+    clearInterval(away.timer);
+    away.timer = 0;
+    saveNow();
+  }
+}
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) saveNow();
+  if (document.hidden) {
+    saveNow();
+    const running = !paused && !fight && !starting() && (mode.kind === 'none' || mode.kind === 'building' || mode.kind === 'build' || mode.kind === 'zone' || mode.kind === 'survivor');
+    if (running && !comfort().stay && !needsYou()) {
+      notifyReset();
+      away = { timer: 0, at: performance.now(), hours: 0, lines: [] };
+      away.timer = window.setInterval(awayStep, 1000);
+    }
+  } else if (away) {
+    awayStep(); // the last of it
+    if (away.timer) clearInterval(away.timer);
+    if (away.hours >= 1 && away.lines.length) mode = { kind: 'away', lines: away.lines, hours: away.hours, cold: false };
+    away = null;
+    renderUI();
+  }
 });
 window.addEventListener('pagehide', () => saveNow());
 
+applyComfort(); // bigger text, colour-blind colours, thumb reach (comfort.ts)
 resize();
 centerOnHq();
 const basePan = snappedPan(cam, () => ({ W, H }), clampCamera);

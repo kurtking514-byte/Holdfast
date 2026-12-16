@@ -22,6 +22,7 @@ import { isNight } from './zones';
 import { HUM, hearerHome } from './hum';
 import { HORDE_NEST, startNest } from './nests';
 import { generatorFires } from './power';
+import { waveHorde } from './endless';
 
 type Log = (msg: string) => void;
 
@@ -259,7 +260,7 @@ export function hordesDay(s: GameState, day: number, log: Log): void {
   if (s.ends?.silenced !== undefined && Math.random() < 0.5) return; // the Hum is silent: fewer gather (endings.ts)
   s.nextHorde = day + 1 + EVERY_MIN + Math.floor(Math.random() * (EVERY_MAX - EVERY_MIN + 1));
   const loud = s.director.habits.loud ?? 0.3; // loud with guns: bigger hordes come
-  const size = Math.round((SIZE_BASE + (day + 1) * SIZE_PER_DAY) * (0.8 + Math.random() * 0.4) * (0.85 + loud * 0.5));
+  const size = Math.round((SIZE_BASE + (day + 1) * SIZE_PER_DAY) * (0.8 + Math.random() * 0.4) * (0.85 + loud * 0.5) * waveHorde(s)); // endless mode: bigger every few days
   const e = ENTRIES[Math.floor(Math.random() * ENTRIES.length)];
   const h: Horde = { id: s.nextId++, x: e.x, y: e.y, size, target: null, idle: 0, told: null, seen: false };
   s.hordes.push(h);

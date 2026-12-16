@@ -70,6 +70,14 @@ export const humSilenced = (s: GameState) => s.ends?.silenced !== undefined;
 
 export interface Bar { id: string; name: string; v: number; text: string }
 
+/** Who's still to win over: by name if you've met them. */
+function toWin(s: GameState, fs: FactionId[]): string {
+  const left = fs.filter((id) => !s.factions[id].gone && moodOf(s.factions[id].score) !== 'Allied');
+  const named = left.filter((id) => s.factions[id].met).map((id) => FACTIONS[id].name).slice(0, 4);
+  const unmet = left.filter((id) => !s.factions[id].met).length;
+  return [...named, ...(unmet ? [`${unmet === 1 ? 'one group' : `${unmet} groups`} you haven't met`] : [])].join(', ');
+}
+
 export function bars(s: GameState): Bar[] {
   const all = zonesFor(s.site);
   const need = Math.ceil(all.length * ENDS.LAND);
@@ -109,7 +117,7 @@ export function bars(s: GameState): Bar[] {
     { id: 'land', name: 'Land', v: Math.min(1, held / need), text: `${held} of the ${need} places you'd need to hold (${Math.round(ENDS.LAND * 100)}% of the country round town).` },
     { id: 'self', name: 'Self-sufficient', v: self, text: selfMiss.length ? `Still needs: ${selfMiss.join(', ')}.` : 'Food, water, medicine and power of your own.' },
     { id: 'people', name: 'People', v: people, text: `${ppl.length} of ${ENDS.PEOPLE} people, morale ${Math.round(avg)} of ${ENDS.MORALE}.` },
-    { id: 'peace', name: 'Peace', v: peace, text: peace >= 1 ? 'Nobody is at war with you: allies, or gone.' : `Every group allied with you, or gone (Friendly counts half). ${fs.filter((id) => !s.factions[id].gone && moodOf(s.factions[id].score) !== 'Allied').map((id) => FACTIONS[id].name).slice(0, 4).join(', ')} still to win over.` },
+    { id: 'peace', name: 'Peace', v: peace, text: peace >= 1 ? 'Nobody is at war with you: allies, or gone.' : `Every group allied with you, or gone (Friendly counts half). ${toWin(s, fs)} still to win over.` },
     { id: 'safe', name: 'Safe', v: safe, text: safeMiss.length ? `Still needs: ${safeMiss.join(', ')}.` : 'Walls that have broken a horde.' },
   ];
 }
@@ -287,7 +295,7 @@ export function endsAfterAttack(s: GameState, held: boolean): void {
 }
 
 /** An ending reached and not seen yet: its epilogue waits. */
-export const endingDue = (s: GameState): EndId | null => END_IDS.find((id) => s.ends?.done[id] && !s.ends.shown?.includes(id)) ?? null;
+export const endingDue = (s: GameState): EndId | null => s.endless ? null : END_IDS.find((id) => s.ends?.done[id] && !s.ends.shown?.includes(id)) ?? null;
 
 export function partyLine(s: GameState): string {
   const p = s.ends?.party;

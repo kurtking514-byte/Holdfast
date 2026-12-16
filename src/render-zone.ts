@@ -7,6 +7,7 @@ import { Corpse, Fighter, Raider, Shambler, ZoneState, canLeave, idx, tileAt } f
 import { FACTIONS, FactionId } from './factions';
 import { personFrame, personSprites } from './people';
 import { UNDEAD, UndeadKind, Z } from './zones';
+import { cbOn } from './comfort';
 
 const A16 = 16;
 let ctx: CanvasRenderingContext2D;
@@ -301,7 +302,7 @@ export function drawZone(c: CanvasRenderingContext2D, W: number, H: number, z: Z
 
   // Bars over heads
   for (const f of z.squad) {
-    bar(f.x * TILE - 7, f.y * TILE - 21, 14, f.hp / f.maxHp, f.hp > 4 ? '#8fd16a' : '#e6463c');
+    bar(f.x * TILE - 7, f.y * TILE - 21, 14, f.hp / f.maxHp, f.hp > 4 ? (cbOn() ? '#5ab0f0' : '#8fd16a') : (cbOn() ? '#f0a030' : '#e6463c'));
     if (f.work > 0 && f.order?.kind === 'fire') bar(f.x * TILE - 7, f.y * TILE - 25, 14, f.work / Z.FIRE_LIGHT, '#ff8a2a');
     if (f.work > 0 && f.order && (f.order.kind === 'search' || f.order.kind === 'barricade')) {
       const need = f.order.kind === 'search' ? Z.LOOT_TIME * f.st.searchTime : Z.BARRICADE_TIME / (f.skill === 'builder' ? 2 : 1);

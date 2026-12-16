@@ -36,6 +36,7 @@ import type { GearId } from './gear';
 import type { Grave, Junk, Mark, Mend } from './history';
 import type { KinState } from './kin';
 import type { Ends } from './endings';
+import type { Endless } from './endless';
 import type { Heard, Stash } from './talk';
 import type { Lead, Rescue } from './leads';
 import type { Rep } from './reputation';
@@ -283,6 +284,9 @@ export interface GameState {
   rides?: { cart?: boolean; truck?: boolean }; // to carry things home in (travel.ts, step 24c)
   caches?: Record<string, Partial<Record<ResourceId, number>>>; // what a squad couldn't carry, hidden where they found it
   dam?: { low?: boolean; flood?: number; refill?: number }; // the dam, once you hold it (dam.ts, step 17c): water held low, the flood ends, the lake refilled
+  endless?: Endless; // an endless game: its waves, score and challenges (endless.ts, step 27)
+  savedAt?: number; // real time of the last save, for 'Welcome back' (comfort.ts)
+  recent?: string[]; // the last few messages, for 'Welcome back'
   ends?: Ends; // the endings reached, and the roads to them (endings.ts, step 26)
   kin?: KinState; // people and life at the base: kids and elders, friends, requests, the fallen, pets, signals (kin.ts, step 25)
 }
@@ -290,6 +294,21 @@ export interface GameState {
 export interface Rect { x: number; y: number; w: number; h: number }
 
 const SAVE_KEY = 'holdfast-save-v1';
+const ENDLESS_KEY = 'holdfast-endless-v1'; // endless mode keeps its own save (step 27)
+const LAST_KEY = 'holdfast-last'; // which of the two you played last
+let saveKey = SAVE_KEY;
+/** Which save the game reads and writes: the story's, or endless mode's. */
+export function useSave(endless: boolean): void {
+  saveKey = endless ? ENDLESS_KEY : SAVE_KEY;
+  try { localStorage.setItem(LAST_KEY, endless ? 'endless' : 'story'); } catch { /* storage blocked */ }
+}
+export const playingEndless = () => saveKey === ENDLESS_KEY;
+/** Opening the game: the one you played last. */
+export function lastSave(): void {
+  try {
+    if (localStorage.getItem(LAST_KEY) === 'endless' && localStorage.getItem(ENDLESS_KEY)) saveKey = ENDLESS_KEY;
+  } catch { /* storage blocked */ }
+}
 
 export const NAMES = [
   'Ava', 'Ben', 'Cora', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivo', 'June', 'Kai', 'Lena',
@@ -576,8 +595,10 @@ export function costText(cost: Cost, frac = 1): string {
 }
 
 export function saveGame(s: GameState): void {
+  if (!!s.endless !== playingEndless()) return; // never a story game in endless mode's save, or the other way round
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+    s.savedAt = Date.now();
+    localStorage.setItem(saveKey, JSON.stringify(s));
   } catch {
     // Storage full or blocked: the game still runs, it just won't be saved.
   }
@@ -585,7 +606,7 @@ export function saveGame(s: GameState): void {
 
 export function loadGame(): GameState | null {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(saveKey);
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState | (Omit<GameState, 'version'> & { version: 1 });
     if (!Array.isArray(s.buildings) || !s.buildings.some((b) => b.type === 'hq')) return null;
@@ -771,5 +792,5 @@ export function fillCity(s: GameState): void {
 export const home = (s: GameState) => s.survivors.filter((v) => !v.away);
 
 export function clearSave(): void {
-  localStorage.removeItem(SAVE_KEY);
+  localStorage.removeItem(saveKey);
 }

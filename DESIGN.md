@@ -4874,3 +4874,40 @@ Hollows somewhere, the city's story moves on with or without you.
   - a **one-hand mode,** with the main buttons in thumb reach;
   - a **photo mode,** hiding the panels;
   - **bigger text**, and a **colour-blind** option.
+
+**Built (step 27), in endless.ts and comfort.ts.**
+- **Endless mode:** "♾ Endless mode" on the start screen and in the Menu, and "📖 Back to the
+  story" to go back. Each keeps its own save (endless mode's is `holdfast-endless-v1`), so your
+  story game is never touched, and the game opens on whichever you played last.
+  - A new wave every 3 days: night attacks likelier (+15% each wave) and bigger (+20%), hordes
+    bigger (+15%). No ending pages; the town screen still works.
+  - Score: 10 a day survived, 5 a person alive, 20 a place held, plus challenges. The ♾ button on
+    the bottom bar shows it, the wave, and your best; the best is kept on the phone apart from
+    any save, and the last screen says if you beat it.
+  - Three challenges a day (hold 3 places, store 150 food, a lookout in a Watchtower...), the same
+    for everyone that day, new at midnight real time: +50 each.
+- **While you were away:**
+  - opening the game shows "Welcome back": when you were last here, the last few things that
+    happened, and where things stand (who's out and when they're back, what's being built,
+    food or water running out, who's hurt, hordes coming);
+  - a game left running (not paused) runs on for up to half a day after you leave it (half a
+    minute at 1×), and stops the moment anything needs you (an attack, someone at the gate); when
+    you come back, a "While you were away" page says what happened. It can be turned off in the
+    Menu ("Stops when you leave"). A day is a minute, so time can't run on any longer than that:
+    a closed game waits for you.
+- **Notifications** (Menu, 🔔): while the game runs on in the background, a note when someone is
+  home, something is finished, the lookout sees them coming, or you're needed. A few at most each
+  time. Tapping one opens the game. They work in the web app (on Android phones, the installed web
+  app). **Left for you:** the Android app can't show them yet: it needs the Local Notifications
+  plugin added (`npm install @capacitor/local-notifications`, then `npx cap sync android`, then
+  build the app again), which is new native setup, so I left it.
+- **Buttons in thumb reach** (Menu, 👍): with the phone on its side, the bottom bar's first button
+  sits under your left thumb and the others to the right, and the speed, pause and menu buttons
+  move from the top corner down to the bottom right (bottom left when a panel is open).
+- **Photo mode** (Menu, 📷): hides everything but the game; the faint 📷 ✕ in the corner brings
+  it back.
+- **Bigger text** (🔠) makes the panels, bars and messages about a fifth bigger; **colour-blind
+  colours** (🎨) swap green and red for blue and orange (in the panels, the bars and fighters'
+  health). Both are kept on the phone for the story and endless alike.
+- **Checked:** the bot: the story, 16 games of 32 days, none wiped; endless, 8 games: one fell on
+  day 8, the other seven reached day 33 (wave 10) with 13 to 39 people and 100 from challenges.

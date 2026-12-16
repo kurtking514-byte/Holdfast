@@ -29,6 +29,7 @@ import { bury, fightMarks } from './history';
 import { charterGuards, hiredHome } from './charter';
 import { leaderDies } from './leaders';
 import { endsAfterAttack } from './endings';
+import { waveAttack, waveSize } from './endless';
 import { canFight, helpArrive, helpHome, risenAfter, risenFight } from './kin';
 
 type Log = (msg: string) => void;
@@ -184,9 +185,10 @@ export function duskRoll(s: GameState, log: Log): void {
   if (seasonOf(s) === 'winter') chance *= 0.8; // slow in the cold
   if (plantOn(s)) chance *= PLANT.RESTLESS; // the plant is running: the Hollows are restless
   if (s.ends?.silenced !== undefined) chance *= 0.6; // the Hum is silent: they don't gather the way they did (endings.ts)
+  chance *= waveAttack(s); // endless mode: harder every few days (endless.ts)
   chance += choirBells(s, log); // the Choir ringing bells outside the fence
   if (Math.random() >= chance) return;
-  const size = gatherNear(s, SITE_POS[s.site], people, fires);
+  const size = Math.round(gatherNear(s, SITE_POS[s.site], people, fires) * waveSize(s));
   if (size < 2) {
     s.wild += size;
     return;

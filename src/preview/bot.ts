@@ -17,6 +17,7 @@ import { answerPast } from '../pasts';
 import { answerSpyCase } from '../spies';
 import { answerAsk } from '../kin';
 import type { SiteId } from '../data';
+import { newEndless } from '../endless';
 
 type Survivor = GameState['survivors'][number];
 
@@ -180,9 +181,10 @@ export interface DayRow { wild: number; debris: number; day: number; people: num
 
 /** Play a base for some days with no trips. `opts.careless` places fires and traps without keeping
  * them away from wooden buildings, to see how often a base burns. */
-export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = {}) {
+export function runBase(site: SiteId, days = 30, opts: { careless?: boolean; endless?: boolean } = {}) {
   careless = !!opts.careless;
   const s = newGame(site);
+  if (opts.endless) s.endless = newEndless(); // endless mode: harder every few days (step 27)
   s.tutorial = -1;
   const rows: DayRow[] = [];
   const logs: string[] = [];

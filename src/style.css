@@ -453,3 +453,30 @@ body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 140px); }
   }
   #turn b { font-size: 44px; display: block; transform: rotate(90deg); }
 }
+
+/* ---------- For the phone (step 27, comfort.ts) ---------- */
+/* Bigger text: everything in the panels and bars, scaled inside their own boxes */
+body.big-text #sheet > *, body.big-text #status > *, body.big-text #bottombar > *, body.big-text .toast, body.big-text #guide > * { zoom: 1.18; }
+/* Colour-blind colours: blue for good, orange for bad, instead of green and red */
+body.cb .good, body.cb .res small.pos { color: #6cc0ff; }
+body.cb .bad, body.cb .res small.neg, body.cb .res.warn { color: #ffa63a; }
+body.cb .xpbar.mood i { background: linear-gradient(90deg, #ff9a2a, #e0d04a 40%, #5ab0f0); }
+/* Buttons in thumb reach: on a phone held sideways, the first button under the left thumb, the
+   rest and the pause, speed and menu buttons under the right; to the left when a panel is open */
+@media (orientation: landscape) {
+  body.thumbs #bottombar { justify-content: space-between; }
+  body.thumbs #controls {
+    position: fixed; z-index: 6; flex-direction: column;
+    right: calc(env(safe-area-inset-right) + 10px); bottom: calc(env(safe-area-inset-bottom) + 70px);
+  }
+  body.thumbs:has(#bottombar.has-trip) #controls { bottom: calc(env(safe-area-inset-bottom) + 96px); }
+  body.thumbs:has(#sheet:not([hidden])) #controls { right: auto; left: calc(env(safe-area-inset-left) + 10px); bottom: calc(env(safe-area-inset-bottom) + 12px); }
+  body.thumbs #status { padding-right: 0; }
+}
+/* Photo mode: nothing but the game; a faint button in the corner brings it all back */
+#photoExit { display: none; }
+body.photo #topbar, body.photo #sheet, body.photo #bottombar, body.photo #toasts, body.photo #guide, body.photo #paused { display: none !important; }
+body.photo #photoExit {
+  display: block; position: fixed; z-index: 7; right: calc(env(safe-area-inset-right) + 10px); bottom: calc(env(safe-area-inset-bottom) + 10px);
+  min-width: 44px; height: 44px; border-radius: 10px; border: 1px solid #555; background: rgba(20,20,18,0.5); color: #ece7da; font-size: 17px; opacity: 0.6;
+}

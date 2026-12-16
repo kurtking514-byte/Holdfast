@@ -64,6 +64,7 @@ import { nestText, nestsText } from './nests';
 import { stashAt } from './talk';
 import { leadAt, leadsText, rescueAt, rescueLine } from './leads';
 import { partyLine } from './endings';
+import { endlessFallenHtml, scoreOf } from './endless';
 import { askChoices, askText, askTitle, fallenList, lettersHtml, seekLine, signalHtml, tiesHtml } from './kin';
 import { cutOff } from './territory';
 import { nameText } from './reputation';
@@ -356,10 +357,11 @@ export function fallenHtml(s: GameState): string {
   const days = Math.floor(s.time / 24) + 1;
   return `<div class="sheet-head"><b>Your base has fallen</b></div>
     <p class="hint">Nobody is left. Your survivors held out for ${days} day${days === 1 ? '' : 's'} before the last of them was gone.</p>
+    ${endlessFallenHtml(s)}
     <div class="row"><button class="btn primary" data-action="start-over">Start again</button></div>`;
 }
 
-export function menuHtml(sound = true, guideOff = false): string {
+export function menuHtml(sound = true, guideOff = false, more = '', after = ''): string {
   return `${head('Menu')}
     <div class="help">
       <p><b>How to play</b></p>
@@ -382,8 +384,9 @@ export function menuHtml(sound = true, guideOff = false): string {
       ${guideOff ? '<button class="btn" data-action="replay-tutorial">🧭 Show the guide again</button>' : ''}
       <button class="btn" data-action="sound">${sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
       <button class="btn danger" data-action="new-game">Start a new game</button>
+      ${more}
       <button class="btn" data-action="close">Back</button>
-    </div>`;
+    </div>${after}`;
 }
 
 // ---------- The city map ----------
@@ -541,10 +544,11 @@ export function bottomBarHtml(s: GameState, onMap: boolean): string {
   const trip = [tripText(s), rescueLine(s), seekLine(s), partyLine(s)].filter(Boolean).join(' · ') || (s.quiet ? '🤫 Keeping quiet: fires out, no trips' : '');
   const status = trip ? `<div class="trip">${trip}</div>` : '';
   const met = FACTION_IDS.some((id) => s.factions[id].met);
+  const endless = s.endless ? `<button class="btn big" data-action="endless">♾ ${scoreOf(s).total}</button>` : '';
   const quiet = s.quiet || anyHordeKnown(s) ? `<button class="btn big" data-action="quiet">${s.quiet ? '🔥 Light the fires' : '🤫 Go quiet'}</button>` : '';
   return onMap
-    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button><button class="btn zoom" data-action="zoom-out" title="Zoom out (−)">−</button><button class="btn zoom" data-action="zoom-in" title="Zoom in (+)">+</button>${quiet}${met ? '<button class="btn big" data-action="contacts">👥 Contacts</button>' : ''}<button class="btn big" data-action="journal">📓 Journal</button><button class="btn big" data-action="town">🏘 Town</button>`
-    : `${status}<button class="btn primary big" data-action="open-build">🔨 Build</button><button class="btn big" data-action="open-map">🗺 Map</button>`;
+    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button><button class="btn zoom" data-action="zoom-out" title="Zoom out (−)">−</button><button class="btn zoom" data-action="zoom-in" title="Zoom in (+)">+</button>${quiet}${met ? '<button class="btn big" data-action="contacts">👥 Contacts</button>' : ''}<button class="btn big" data-action="journal">📓 Journal</button>${s.endless ? endless : '<button class="btn big" data-action="town">🏘 Town</button>'}`
+    : `${status}<button class="btn primary big" data-action="open-build">🔨 Build</button><button class="btn big" data-action="open-map">🗺 Map</button>${endless}`;
 }
 
 const skulls = (n: number) => '☠'.repeat(n);
