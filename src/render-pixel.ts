@@ -15,6 +15,7 @@ import { GATE } from './art-fence';
 import { Group, flagPixels } from './group';
 import { cakeAt, heardFrom, lifeOf } from './life';
 import { bubblesNow } from './talk';
+import { groundPatches, outsideJunk } from './ground';
 import { Pen, lifeAir, lifeGlows, lifeItems, puddleSpots, snowDepth, windOf } from './render-life';
 
 const MARGIN = 12 * TILE; // scenery drawn around the walled map
@@ -112,6 +113,10 @@ function buildWorld(s: GameState): World {
       if (rnd() < 0.04 && !inMap(tx * A16 - MARGIN, ty * A16 - MARGIN, 8)) g.drawImage(A.flowers[rnd() < 0.5 ? 0 : 1], tx * A16, ty * A16);
     }
   }
+  // Big soft patches of grass and mud over it, paler and darker ground, pebbles (ground.ts)
+  const patches = groundPatches(s.seed, seasonOf(s), size, MARGIN, WORLD);
+  g.drawImage(patches.ground, 0, 0);
+  if (isWet(s)) g.drawImage(patches.water, 0, 0); // rain lying in the hollows
 
   // Concrete inside the fence where the site has it, in slabs with dark seams
   for (let ty = 0; ty < MAP_SIZE * 2; ty++) {
@@ -238,14 +243,35 @@ function buildWorld(s: GameState): World {
   // Trees and bushes everywhere outside
   const trees = [A.tree[0], A.tree[1], A.tree[2], A.tree[8], A.tree[0], A.tree[4]];
   const bushes = [A.bush[1], A.bush[3], A.bush[4], A.bush[5], A.bush[7], A.bush[9]];
-  const busy = (x: number, y: number) =>
-    inMap(x, y, 40) ||
-    (x > roadX - 20 && x < roadX + 80) ||
+  const taken = (x: number, y: number) =>
     (y > WORLD - 10 && y < WORLD + 80 && x > WORLD / 2 - 3 * TILE) || // the graves
     (x > gas.x - 30 && x < gas.x + 115 && y > gas.y - 20 && y < gas.y + 128) ||
     (x > WORLD + 3 * TILE && x < WORLD + 8 * TILE && y < -2 * TILE) ||
     (x > WORLD + TILE && x < WORLD + 4 * TILE && y > 3 * TILE && y < 7 * TILE) ||
     (x > WORLD + 2 * TILE && x < WORLD + 6.5 * TILE && y > WORLD - 6 * TILE && y < WORLD - 1 * TILE);
+  const busy = (x: number, y: number) => inMap(x, y, 40) || (x > roadX - 20 && x < roadX + 80) || taken(x, y);
+
+  // Old junk lying about outside: along the road, by the pumps, where people fought at the fence, here and there
+  const lay = (x: number, y: number, w: number, h: number, col: string) => {
+    g.fillStyle = col;
+    g.fillRect(Math.round(at(x)), Math.round(at(y)), w, h);
+  };
+  outsideJunk(
+    lay,
+    (x, y, k) => drawJunk(lay, x, y, k),
+    (x, y) => !inMap(x, y, 10) && !taken(x, y) && x > -MARGIN + 4 && y > -MARGIN + 4 && x < WORLD + MARGIN - 16 && y < WORLD + MARGIN - 12,
+    [
+      { x: roadX + 32, y: WORLD * 0.3, r: 70, n: 8 },
+      { x: roadX + 32, y: WORLD * 0.85, r: 70, n: 8 },
+      { x: roadX + 40, y: -5 * TILE, r: 60, n: 5 },
+      { x: gas.x + 50, y: gas.y + 112, r: 46, n: 6 },
+      { x: WORLD / 2, y: -22, r: 100, n: 5 },
+      { x: WORLD + 24, y: WORLD / 2, r: 100, n: 5 },
+      { x: -24, y: WORLD * 0.35, r: 80, n: 4 },
+      { x: WORLD * 0.25, y: WORLD + 26, r: 70, n: 4 },
+      { x: WORLD / 2, y: WORLD / 2, r: WORLD, n: 14 },
+    ],
+  );
   for (let placed = 0, tries = 0; placed < 150 && tries < 3000; tries++) {
     const x = r(-MARGIN, WORLD + MARGIN - 16);
     const y = r(-MARGIN, WORLD + MARGIN - 16);
@@ -1442,7 +1468,7 @@ export function drawPixel(
   windNow = windOf(s);
   gustNow = windGust(clockT, windNow, s.weather?.kind === 'storm');
   flagPhase += dt * (1.2 + gustNow * 7);
-  const key = `${s.site}:${s.ground}:${s.gaps.map((g) => `${g.x},${g.y},${g.patch ? 1 : 0}`).join(';')}:${(s.mends ?? []).length}:${(s.graves ?? []).length}:${Math.floor(s.time / 24)}`;
+  const key = `${s.site}:${s.ground}:${s.gaps.map((g) => `${g.x},${g.y},${g.patch ? 1 : 0}`).join(';')}:${(s.mends ?? []).length}:${(s.graves ?? []).length}:${Math.floor(s.time / 24)}:${isWet(s)}`;
   if (worldArt !== a || worldFor !== key) {
     world = buildWorld(s);
     worldArt = a;

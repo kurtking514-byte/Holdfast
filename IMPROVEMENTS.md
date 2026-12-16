@@ -26,7 +26,7 @@ From a look over the game on Dec 16, 2026. Tick each one off when it's done.
 5. [ ] **Tileset licence** must be checked before any public release (ART_PLAN.md section 6).
 
 ## Visuals
-1. [ ] **The ground is flat and the same everywhere:** dark dirt with the same tufts spread
+1. [x] **The ground is flat and the same everywhere:** dark dirt with the same tufts spread
    evenly. Add big soft patches of grass and mud, worn paths, puddles and scattered junk.
 2. [ ] **Emoji next to pixel icons.** The top bar uses pixel icons; buttons and panels use emoji,
    which look different on every phone (one showed as a box). Make one pixel icon set and use
