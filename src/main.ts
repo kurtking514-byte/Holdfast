@@ -75,6 +75,7 @@ import { type PitBout, type PitStakes, fightPit, pitHtml } from './pit';
 import { heldLow, openSluices, setLow } from './dam';
 import { CityFit, MapArea, cityFit, cityToWorld, cityZoneAt, clampCity, drawCity, homeCity } from './render-city';
 import { bury } from './history';
+import { type EndId, callNorth, endSeen, endingDue, endingHtml, goNorth, silenceGo, townHtml } from './endings';
 import { answerAsk, canFight, rise, risenAfter, risenFight, signal } from './kin';
 
 type Mode =
@@ -90,6 +91,8 @@ type Mode =
   | { kind: 'survivor'; id: number; back: Mode } // one person's card; closing goes back to where you were
   | { kind: 'gear'; id: number; slot: GearSlot; back: Mode } // choosing gear for one slot
   | { kind: 'fallen' } // nobody is left: the game is lost
+  | { kind: 'town'; ask: EndId | null } // the roads to the endings (endings.ts, step 26)
+  | { kind: 'ending'; id: EndId } // an ending reached: its epilogue
   | { kind: 'faction'; id: FactionId }
   | { kind: 'contacts' }
   | { kind: 'event' } // a meeting or demand that must be answered (s.event)
@@ -262,6 +265,26 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   'zoom-in': () => zoomStep(true),
   'zoom-out': () => zoomStep(false),
   journal: () => { mode = { kind: 'journal' }; },
+  town: () => { mode = { kind: 'town', ask: null }; },
+  'silence-go': () => {
+    silenceGo(s, toast);
+    saveNow();
+  },
+  'call-north': () => {
+    callNorth(s, toast);
+    saveNow();
+  },
+  'end-go': (el) => { mode = { kind: 'town', ask: el.dataset.end as EndId }; },
+  'end-confirm': (el) => {
+    if (el.dataset.end === 'north') goNorth(s, toast);
+    mode = { kind: 'none' };
+    saveNow();
+  },
+  'end-seen': (el) => {
+    endSeen(s, el.dataset.end as EndId);
+    mode = { kind: 'none' };
+    saveNow();
+  },
   survivor: (el) => {
     const id = Number(el.dataset.id);
     if (s.survivors.some((v) => v.id === id)) mode = { kind: 'survivor', id, back: mode.kind === 'survivor' ? mode.back : mode };
@@ -1237,6 +1260,8 @@ function renderUI(): void {
   // A meeting or a demand waits for an answer
   else if (!fight && (s.event || s.stranger || s.spyCase || s.pickLeader || s.kin?.ask) && !starting() && mode.kind !== 'fallen') mode = { kind: 'event' };
   else if (mode.kind === 'event' && !s.event && !s.stranger && !s.spyCase && !s.pickLeader && !s.kin?.ask) mode = { kind: 'none' };
+  // An ending reached: its epilogue, once (endings.ts)
+  else if (!fight && !starting() && mode.kind !== 'fallen' && mode.kind !== 'ending' && mode.kind !== 'attack-report' && endingDue(s)) mode = { kind: 'ending', id: endingDue(s)! };
   const status = fight ? fightTopHtml(fight.z) : topBarHtml(s);
   if (status !== lastStatus) statusEl.innerHTML = lastStatus = status;
 
@@ -1269,6 +1294,8 @@ function renderUI(): void {
   else if (mode.kind === 'attack-report') sheet = attackReportHtml(mode.report);
   else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked, mode.hire ?? 0, mode.ride ?? 'foot');
   else if (mode.kind === 'journal') sheet = journalHtml(s);
+  else if (mode.kind === 'town') sheet = townHtml(s, mode.ask);
+  else if (mode.kind === 'ending') sheet = endingHtml(s, mode.id);
   else if (mode.kind === 'survivor' || mode.kind === 'gear') {
     const id = mode.id;
     const v = s.survivors.find((x) => x.id === id);

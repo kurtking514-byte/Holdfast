@@ -1296,8 +1296,11 @@ We build in small slices so there's always something you can play and test.
   fights?~~ The base pauses: its clock stops while you fight, at the fence or out in town
   (14.17).
 - How long is one full game: a few hours, or many days of short sessions?
-- What is North Light really? (A real safe zone, a trap, or tied to the Hum.)
-- After an ending, does the game stop, or can you keep playing in the same town?
+- ~~What is North Light really? (A real safe zone, a trap, or tied to the Hum.)~~ Tied to the
+  Hum: an army quarantine camp round a mast on the north line, taken by the Hum first; its
+  people read the broadcasts into the mast, and the Hum carries on it (14.18).
+- ~~After an ending, does the game stop, or can you keep playing in the same town?~~ You keep
+  playing. Endings stack; going north leaves a few behind to keep the base (14.18).
 - How much of the map and the factions is shuffled each game (14.9, 14.12)?
 - Final name.
 
@@ -4813,6 +4816,49 @@ As planned in section 9:
 
 A faction can get there before you. If the Grid restarts the plant, or the Choir leads the
 Hollows somewhere, the city's story moves on with or without you.
+
+**Built (step 26), in endings.ts.**
+- **What North Light really is** (decided, see section 13): an army quarantine camp up past the
+  Guard's line, round a relay mast on the dead north line. The Guard drove the ones who heard
+  the Hum up there, by the old orders, and the Hum took the camp first. Its people never sleep:
+  they keep the mast running and read the script into it, and the Hum's one low note rides under
+  every word, which is why the words change and why "it is quieter here" (for them, it is).
+  Nobody set a trap. The mast is how the Hum carries; that's what Ward 3's patients keep
+  drawing.
+- **The town screen** (🏘 Town on the map's bottom bar, and in the Menu) shows all four roads and
+  what each still needs. They stack, and the game goes on after each: an ending shows its own
+  page once, then "Keep playing" (or start a new game).
+- **Rebuild Kestrel Falls:** five bars, all full:
+  - **Land:** hold 40% of the places round town;
+  - **Self-sufficient:** food and water of your own, a staffed Clinic, and power (a Generator
+    with fuel, or the Grid's plant with the Grid on your side);
+  - **People:** 24 people at morale 65;
+  - **Peace:** every group allied with you or gone (Friendly counts half);
+  - **Safe:** no open gaps, a Watchtower, a Bell Line or the alarms, 10 who can fight, 150
+    rounds, and a horde held at the fence.
+- **Silence the Hum:** know where it comes from (two of Mercy Ward's Ward 3 pages, or Mercy
+  Ward on your side once they've learned enough), how to kill it (the Grid on your side, their
+  plant in your hands, or the Grid gone), and a way past the Guard's line (someone who knows the
+  crossing, the Guard on your side, or the line empty). Then send up to 4 north to the mast, 3
+  days there and back, with 40 rounds or more. Someone who hears the Hum follows it straight
+  there; a running plant makes it harder. They may fail, or not all come back; each try makes the
+  next likelier.
+  - Silenced: nobody new hears it, those who did sleep again, the Hollows gather less (fewer
+    night attacks and hordes), and everyone's morale lifts. What they found goes in the Journal.
+- **Answer North Light:** hold the Radio Station, have North Light answer you (three nights of
+  fire from the Watchtower, or the station's transmitter), a way past the Guard's line, and 4
+  food each for the road. Then lead them north: most go, a few stay to keep the base (and you
+  with them), so the game goes on. What they find depends on whether the Hum is silent.
+- **Rule the city:** every group gone, or their home in your hands.
+- **The factions get there too:**
+  - the **Choir** may walk north with their chosen from day 35, ringing their bells, and the
+    Hollows follow them out of town (the streets and the hordes thin out);
+  - **Mercy Ward** may try for the mast themselves from day 50: they may silence it before you
+    (you get the quiet, not the ending), or lose the team;
+  - the **Grid's** running plant feeds the north line: the Hum is louder and the mast harder.
+- **Losing** is as before: nobody left. (The main building can be wrecked but not lost.)
+- **Checked:** a test (a party to the mast failing, then silencing it; going north, 17 going and
+  6 staying); the bot run: 1 of 16 games wiped (none of this happens before day 35).
 
 ### 14.19 Endless mode and phone comfort (step 27)
 

@@ -63,6 +63,7 @@ import { TREE_WOOD, burningWoods, woodsText } from './woods';
 import { nestText, nestsText } from './nests';
 import { stashAt } from './talk';
 import { leadAt, leadsText, rescueAt, rescueLine } from './leads';
+import { partyLine } from './endings';
 import { askChoices, askText, askTitle, fallenList, lettersHtml, seekLine, signalHtml, tiesHtml } from './kin';
 import { cutOff } from './territory';
 import { nameText } from './reputation';
@@ -377,6 +378,7 @@ export function menuHtml(sound = true, guideOff = false): string {
     </div>
     <div class="row">
       <button class="btn" data-action="journal">📓 Journal</button>
+      <button class="btn" data-action="town">🏘 The town</button>
       ${guideOff ? '<button class="btn" data-action="replay-tutorial">🧭 Show the guide again</button>' : ''}
       <button class="btn" data-action="sound">${sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
       <button class="btn danger" data-action="new-game">Start a new game</button>
@@ -536,12 +538,12 @@ function tripLine(t: Trip): string {
 
 /** The bottom bar at the base and on the map. */
 export function bottomBarHtml(s: GameState, onMap: boolean): string {
-  const trip = [tripText(s), rescueLine(s), seekLine(s)].filter(Boolean).join(' · ') || (s.quiet ? '🤫 Keeping quiet: fires out, no trips' : '');
+  const trip = [tripText(s), rescueLine(s), seekLine(s), partyLine(s)].filter(Boolean).join(' · ') || (s.quiet ? '🤫 Keeping quiet: fires out, no trips' : '');
   const status = trip ? `<div class="trip">${trip}</div>` : '';
   const met = FACTION_IDS.some((id) => s.factions[id].met);
   const quiet = s.quiet || anyHordeKnown(s) ? `<button class="btn big" data-action="quiet">${s.quiet ? '🔥 Light the fires' : '🤫 Go quiet'}</button>` : '';
   return onMap
-    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button><button class="btn zoom" data-action="zoom-out" title="Zoom out (−)">−</button><button class="btn zoom" data-action="zoom-in" title="Zoom in (+)">+</button>${quiet}${met ? '<button class="btn big" data-action="contacts">👥 Contacts</button>' : ''}<button class="btn big" data-action="journal">📓 Journal</button>`
+    ? `${status}<button class="btn primary big" data-action="open-base">🏠 Base</button><button class="btn zoom" data-action="zoom-out" title="Zoom out (−)">−</button><button class="btn zoom" data-action="zoom-in" title="Zoom in (+)">+</button>${quiet}${met ? '<button class="btn big" data-action="contacts">👥 Contacts</button>' : ''}<button class="btn big" data-action="journal">📓 Journal</button><button class="btn big" data-action="town">🏘 Town</button>`
     : `${status}<button class="btn primary big" data-action="open-build">🔨 Build</button><button class="btn big" data-action="open-map">🗺 Map</button>`;
 }
 

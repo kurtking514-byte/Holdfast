@@ -35,6 +35,7 @@ import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
 import type { Grave, Junk, Mark, Mend } from './history';
 import type { KinState } from './kin';
+import type { Ends } from './endings';
 import type { Heard, Stash } from './talk';
 import type { Lead, Rescue } from './leads';
 import type { Rep } from './reputation';
@@ -282,6 +283,7 @@ export interface GameState {
   rides?: { cart?: boolean; truck?: boolean }; // to carry things home in (travel.ts, step 24c)
   caches?: Record<string, Partial<Record<ResourceId, number>>>; // what a squad couldn't carry, hidden where they found it
   dam?: { low?: boolean; flood?: number; refill?: number }; // the dam, once you hold it (dam.ts, step 17c): water held low, the flood ends, the lake refilled
+  ends?: Ends; // the endings reached, and the roads to them (endings.ts, step 26)
   kin?: KinState; // people and life at the base: kids and elders, friends, requests, the fallen, pets, signals (kin.ts, step 25)
 }
 

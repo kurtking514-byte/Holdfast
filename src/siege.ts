@@ -28,6 +28,7 @@ import { choirBells } from './pasts';
 import { bury, fightMarks } from './history';
 import { charterGuards, hiredHome } from './charter';
 import { leaderDies } from './leaders';
+import { endsAfterAttack } from './endings';
 import { canFight, helpArrive, helpHome, risenAfter, risenFight } from './kin';
 
 type Log = (msg: string) => void;
@@ -182,6 +183,7 @@ export function duskRoll(s: GameState, log: Log): void {
   else if (s.weather.kind === 'rain') chance *= 0.7; // they hear less
   if (seasonOf(s) === 'winter') chance *= 0.8; // slow in the cold
   if (plantOn(s)) chance *= PLANT.RESTLESS; // the plant is running: the Hollows are restless
+  if (s.ends?.silenced !== undefined) chance *= 0.6; // the Hum is silent: they don't gather the way they did (endings.ts)
   chance += choirBells(s, log); // the Choir ringing bells outside the fence
   if (Math.random() >= chance) return;
   const size = gatherNear(s, SITE_POS[s.site], people, fires);
@@ -494,6 +496,7 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
   }
   // Holding the fence lifts everyone; the fallen weigh on them (fightersHome already did that)
   if (report.held && !report.fallen.length) moraleAll(s, W.HELD);
+  endsAfterAttack(s, report.held); // a horde broken on your walls (endings.ts)
   helpHome(s, report, log); // the faction that came goes home; the kids and elders come out of hiding (kin.ts)
   s.attack = null;
   return report;

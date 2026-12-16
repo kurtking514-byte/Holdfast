@@ -50,6 +50,7 @@ import { humDusk, humFactionsDay, humTick, humWork } from './hum';
 import { cutArrive, plantDay } from './plant';
 import { pastsDay } from './pasts';
 import { newcomer, radioMult, repDay } from './reputation';
+import { endsDay, endsTick } from './endings';
 import { ageWork, bondMult, cellarKeeps, dogDusk, family, kinDay, kinTick, rise, teachMult } from './kin';
 import { maybePlant, spiesDay } from './spies';
 import { AMMO_COST, AMMO_COST_BRASS, FARM_GROW_HOURS, FARM_START, KITCHEN_SAVE, SCRAP_TRICKLE } from './data';
@@ -325,6 +326,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     territoryDay(s, log); // factions that don't trust you, uneasy where your land touches theirs (territory.ts)
     pastsDay(s, Math.floor(s.time / 24));
     directorDay(s, log);
+    endsDay(s, log); // the roads to the endings, and the factions on them (endings.ts, step 26)
     kinDay(s, log); // kids, friends, requests, pets, rats, wear and storms (kin.ts, step 25)
     friendsShow(s, log); // factions that trust you show you their part of town
   }
@@ -334,6 +336,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   if (Math.floor(s.time) !== Math.floor(s.time - dt)) outpostsTick(s, log); // the lookout keeps watch
   if (Math.floor(s.time) !== Math.floor(s.time - dt)) roadsTick(s, log); // wanderers on the roads (roads.ts)
   if (Math.floor(s.time) !== Math.floor(s.time - dt)) fogTick(s); // the base looks out, the road is seen (fog.ts)
+  endsTick(s, dt, log); // a party gone north to the mast (endings.ts)
   kinTick(s, dt, log); // people out looking for their own, and friends lost (kin.ts)
   hordesTick(s, dt, log);
 

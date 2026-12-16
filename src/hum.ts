@@ -50,7 +50,7 @@ export function humLevel(day: number): number {
 }
 
 /** The chance someone starts hearing it tonight. */
-export const catchChance = (s: GameState, day: number) => HUM.CATCH * humLevel(day) * (moonless(day) ? HUM.DARK : 1) * (plantOn(s) ? PLANT.HUM : 1);
+export const catchChance = (s: GameState, day: number) => (s.ends?.silenced !== undefined ? 0 : 1) * HUM.CATCH * humLevel(day) * (moonless(day) ? HUM.DARK : 1) * (plantOn(s) ? PLANT.HUM : 1);
 
 /** How fast the clock runs tonight: twice as fast with no moon, faster again with the plant running. */
 const clockRate = (s: GameState, dark: boolean) => (dark ? 2 : 1) * (plantOn(s) ? PLANT.HUM_FAST : 1);
@@ -78,7 +78,7 @@ export const hearerHome = (s: GameState) => home(s).find(hears) ?? null;
 /** At dusk: the Hum may find someone new tonight, and someone far gone may go. */
 export function humDusk(s: GameState, log: Log): void {
   const day = dayOf(s.time);
-  if (humLevel(day) <= 0) return;
+  if (humLevel(day) <= 0 || s.ends?.silenced !== undefined) return; // silenced (endings.ts)
   if (moonless(day) && !moonless(day - 1)) {
     log(s.survivors.some(hears)
       ? '🌑 No moon tonight, or tomorrow. The darkest nights: the Hum is loudest, and those who hear it are worse.'
@@ -193,7 +193,7 @@ const HOW: Record<FactionId, string> = {
 /** Once a day, at midnight: last night's Hum in every faction's home. */
 export function humFactionsDay(s: GameState, day: number, log: Log): void {
   const level = humLevel(day);
-  if (level <= 0) return;
+  if (level <= 0 || s.ends?.silenced !== undefined) return;
   const chance = catchChance(s, day);
   const dark = moonless(day);
   for (const id of FACTION_IDS) {

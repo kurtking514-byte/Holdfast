@@ -773,6 +773,12 @@ export function loseOne(s: GameState, id: FactionId): void {
   }
 }
 
+/** A whole faction walks away (the Choir going north, endings.ts): gone, nobody scattered. */
+export function walkAway(s: GameState, id: FactionId, log: Log): void {
+  s.factions[id].people = 0;
+  scatter(s, id, log);
+}
+
 /** Someone gives up on a starving faction: to your gate, to a group with food, or into the city. */
 function leaves(s: GameState, id: FactionId, log: Log): void {
   const f = s.factions[id];
