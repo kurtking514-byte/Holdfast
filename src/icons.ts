@@ -15,6 +15,7 @@ const PAL: Record<string, string> = {
   v: '#84aa4e', V: '#4e7030',
   f: '#dcae8c', F: '#a87656', h: '#c8c08a', // skin, skin in shadow, sickly skin
   z: '#94a878', Z: '#5e7048', // the dead
+  m: '#c4848e', M: '#8e5660', // pink (a brain)
 };
 
 type Rows = string[];
@@ -42,6 +43,12 @@ const SUN = [E, '.....y......', '.y.......y..', '..y.kkk.y...', '...kyyyk....', 
 const BELL = ['.....kk.....', '....kYYk....', '...kyyYYk...', '..kyyyyYYk..', '..kyyyyYYk..', '..kyyyyYYk..', '.kyyyyyYYYk.', '.kyyyyyYYYk.', 'kyyyyyyYYYYk', 'kkkkkkkkkkkk', '.....kk.....', E];
 const SKULL = ['...kkkkkk...', '..kwwwwwwk..', '.kwwwwwwwwk.', '.kwwwwwwwgk.', '.kwkkwwkkgk.', '.kwkkwwkkgk.', '.kwwwkkwwgk.', '..kwwwwwgk..', '..kkwkwkkk..', '...kwkwkk...', '....kkkk....', E];
 const BOOK = ['..kkkkkkkk..', '.kBBBBBBBBk.', '.kBwwwwwwBk.', '.kBwwwwwwBk.', '.kBBBBBBBBk.', '.kBbbbbbbBk.', '.kBbbbbbbBk.', '.kBbbbbbbBk.', '.kBBBBBBBBk.', '.kwwwwwwwwk.', '..kkkkkkkk..', E];
+const FACE = ['...kkkkkk...', '..kffffffk..', '.kffffffffk.', '.kffffffffk.', '.kffffffffk.', '.kffffffffk.', '.kffffffffk.', '.kffffffffk.', '.kffffffffk.', '..kffffffk..', '...kkkkkk...', E];
+/** A face with its features laid over it ('.' leaves the face as it is). */
+const face = (features: Rows, skin = 'f'): Rows => compose([recolor(FACE, { f: skin }), 0, 0], [features, 0, 0]);
+const THUMB = [E, '.....kk.....', '....kffk....', '....kffk....', '...kfffk....', 'kkkkffffkkk.', 'kbbkfffffffk', 'kbbkfffffffk', 'kbbkfffffFk.', 'kbbkffffFFk.', 'kkkkkkkkkkk.', E];
+const TENT = [E, E, E, '.....kk.....', '....kvVk....', '...kvvVVk...', '..kvvkkVVk..', '..kvkddkVk..', '.kvvkddkVVk.', '.kvkddddkVk.', 'kvvkddddkVVk', 'kkkkkkkkkkkk'];
+const RING = ['....kkkk....', '..kkrrrrkk..', '.krrkkkkrrk.', '.krk....krk.', 'krk......krk', 'krk......krk', 'krk......krk', 'krk......krk', '.krk....krk.', '.krrkkkkrrk.', '..kkrrrrkk..', '....kkkk....'];
 const HOUSES = [E, E, '..kk........', '.kRRk..kk...', 'kRRRRkkRRk..', 'kkkkkkRRRRk.', 'kgggkkkkkkkk', 'kgkgkgggggGk', 'kgggkgkkggGk', 'kgkgkgknggGk', 'kgggkgknggGk', 'kkkkkkkkkkkk'];
 
 const ICONS: Record<string, Rows> = {
@@ -136,14 +143,75 @@ const ICONS: Record<string, Rows> = {
   '♾': [E, E, E, '..kk....kk..', '.kwwk..kwwk.', 'kw..wkkw..wk', 'kw...ww...wk', 'kw..wkkw..wk', '.kwwk..kwwk.', '..kk....kk..', E, E],
   '🔠': [E, E, '...ww.......', '..w..w......', '.w....w.....', '.w....w.ww..', '.wwwwww...w.', '.w....w.www.', '.w....ww..w.', '.w....w.ww.w', E, E],
   '🎨': [E, '...kkkkk....', '.kklllllkk..', 'kllrrlbbllk.', 'kllrrlbblllk', 'kllllllllkk.', 'kvvllllkk...', 'kvvlllk.....', 'klllyylk....', '.kllyyllk...', '..kkkkkkk...', E],
-  '👍': [E, '.....kk.....', '....kffk....', '....kffk....', '...kfffk....', 'kkkkffffkkk.', 'kbbkfffffffk', 'kbbkfffffffk', 'kbbkfffffFk.', 'kbbkffffFFk.', 'kkkkkkkkkkk.', E],
   '⏳': ['kkkkkkkkkkkk', '.kNNNNNNNNk.', '..kwwwwwwk..', '..kyyyyyyk..', '...kyyyyk...', '....kyyk....', '....kwyk....', '...kwwywk...', '..kwwyyywk..', '..kyyyyyyk..', '.kNNNNNNNNk.', 'kkkkkkkkkkkk'],
   '📷': [E, E, '....kkkk....', '.kkkGGGGkkk.', 'kGGGGGGGGGGk', 'kGgggkkgggGk', 'kGggkbbkggGk', 'kGggkbckggGk', 'kGgggkkgggGk', 'kGGGGGGGGGGk', 'kkkkkkkkkkkk', E],
+  // Second batch: gear
+  '🔪': ['..........kk', '.........kwk', '........kwgk', '.......kwgk.', '......kwgk..', '.....kwgk...', '....kkgk....', '...kNkk.....', '..kNk.......', '.kNk........', 'kNk.........', 'kk..........'],
+  '🪝': ['...kkkk.....', '..krrrrk....', '..krkkrk....', '..kk.krk....', '.....krk....', '.....krk....', '.....krk....', '.....krk....', '.....krk....', '.....krkk...', '.....krrrk..', '......kkkk..'],
+  '🏏': ['........kkk.', '.......klllk', '......klllnk', '.....klllnk.', '....klllnk..', '...kllnnk...', '...klnk.....', '..klnk......', '.klnk.......', '.kNk........', 'kNk.........', 'kk..........'],
+  '🔫': [E, E, E, '.kkkkkkkkkkk', '.kGGGGGGGGGk', '.kGgggggggGk', '.kGGGkkkkkkk', '.kNNkGk.....', '.kNNkkk.....', 'kNNk........', 'kNNk........', 'kkkk........'],
+  '⛏': [E, '..kkkkkkkk..', '.kggggggggk.', 'kgkkknkkkkgk', 'kk..knk...kk', '....knk.....', '....knk.....', '....knk.....', '....knk.....', '....kNk.....', '....kNk.....', '....kkk.....'],
+  '⛑': [E, E, E, '....kkkk....', '..kkwwwwkk..', '.kwwwrwwwwk.', '.kwwrrrwwwk.', 'kwwwwrwwwwwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk', E, E],
+  '🧣': [E, '...kkkkk....', '..kGGGGGk...', '.kGGGGGGGk..', '.kGGkkkGGk..', '.kGkfffkGk..', '.kGkfFfkGk..', '.kGGkkkGGk..', '.kGGGGGGGk..', 'kGGGGGGGGGk.', 'kGGGGGGGGGk.', 'kkkkkkkkkkk.'],
+  '🧥': [E, '...kkkkkk...', '..kBBkkBBk..', '.kBBBkkBBBk.', 'kBBBBBBBBBBk', 'kBBkBBBBkBBk', 'kBBkBBBBkBBk', 'kkkkBbbBkkkk', '...kBBBBk...', '...kBBBBk...', '...kkkkkk...', E],
+  '👖': [E, '..kkkkkkkk..', '..kBBBBBBk..', '..kBbBBbBk..', '..kBBBBBBk..', '..kBBkkBBk..', '..kBBkkBBk..', '..kBBkkBBk..', '..kBBkkBBk..', '..kBBkkBBk..', '..kBBkkBBk..', '..kkkkkkkk..'],
+  '🦺': [E, '..kk....kk..', '.kook..kook.', '.koookkoook.', 'kooooooooook', 'kwwwwkkwwwwk', 'kooookkooook', 'kooookkooook', 'kwwwwkkwwwwk', 'kooookkooook', 'kkkkkkkkkkkk', E],
+  '🛡': ['kkkkkkkkkkkk', 'kgggggGGGGGk', 'kgwgggGGGGGk', 'kgggggGGGGGk', 'kgggggGGGGGk', 'kgggggGGGGGk', '.kggggGGGGk.', '.kggggGGGGk.', '..kgggGGGk..', '...kggGGk...', '....kgGk....', '.....kk.....'],
+  '🥼': [E, '...kk..kk...', '..kcckkcck..', '.kccckkccck.', 'kcccckkcccck', 'kckcckkcckck', 'kckcckkcckck', 'kkkcckkcckkk', '..kcckkcck..', '..kcckkcck..', '..kkkkkkkk..', E],
+  '☣': ['....kkkk....', '..kkyyyykk..', '.kyyykkyyyk.', '.kyykyykyyk.', 'kyyyykkyyyyk', 'kyyyyyyyyyyk', 'kykkyyyykkyk', 'kykyykkyykyk', '.kkyykkyykk.', '.kyyyyyyyyk.', '..kkyyyykk..', '....kkkk....'],
+  '💉': [E, E, E, E, 'kk..kkkkkk..', 'kgkkwwrrrrk.', 'kgggwwrrrrgg', 'kgkkwwrrrrk.', 'kk..kkkkkk..', E, E, E],
+  '🔧': ['........k.k.', '.......kgkgk', '.......kgggk', '......kgggk.', '.....kggkk..', '....kggk....', '...kggk.....', '..kggk......', '.kggk.......', 'kggk........', 'kgk.........', 'kk..........'],
+  // Things and places
+  '🔒': ['....kkkk....', '...kggggk...', '..kgk..kgk..', '..kgk..kgk..', '..kgk..kgk..', '.kkkkkkkkkk.', '.kyyyyyyyYk.', '.kyyykkyyYk.', '.kyyykkyyYk.', '.kyyyyyyyYk.', '.kYYYYYYYYk.', '.kkkkkkkkkk.'],
+  '🚪': ['..kkkkkkkk..', '..knnnnnnk..', '..knNNNNnk..', '..knNnnNnk..', '..knNNNNnk..', '..knnnnnnk..', '..knnnnyNk..', '..knNNNNnk..', '..knNnnNnk..', '..knNNNNnk..', '..knnnnnnk..', '..kkkkkkkk..'],
+  '📰': ['.kkkkkkkkkk.', '.kwwwwwwwwk.', '.kwGGGGGGwk.', '.kwwwwwwwwk.', '.kwGGwgggwk.', '.kwGGwwwwwk.', '.kwGGwgggwk.', '.kwwwwwwwwk.', '.kwggggggwk.', '.kwwwwwwwwk.', '.kwggggwwwk.', '.kkkkkkkkkk.'],
+  '✉': [E, E, 'kkkkkkkkkkkk', 'kwkwwwwwwkwk', 'kwwkwwwwkwwk', 'kwwwkwwkwwwk', 'kwwwwkkwwwwk', 'kwwwwwwwwwwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk', E, E],
+  '📦': [E, 'kkkkkkkkkkkk', 'kllllnnllllk', 'kllllnnllllk', 'kkkkkkkkkkkk', 'klllllllllnk', 'klllllllllnk', 'kllwwwwlllnk', 'klllllllllnk', 'knnnnnnnnnnk', 'kkkkkkkkkkkk', E],
+  '🧱': [E, E, E, 'kkkkkkkkkkkk', 'krrRkrrrRkrk', 'kkkkkkkkkkkk', 'krkrrrRkrrRk', 'kkkkkkkkkkkk', 'krrRkrrrRkrk', 'kkkkkkkkkkkk', E, E],
+  '🛢': [E, '..kkkkkkkk..', '.kbbbbbbbBk.', '.kkkkkkkkkk.', '.kbcbbbbbBk.', '.kbcbbbbbBk.', '.kkkkkkkkkk.', '.kbcbbbbbBk.', '.kbcbbbbbBk.', '.kkkkkkkkkk.', '.kbbbbbbbBk.', '..kkkkkkkk..'],
+  '⛺': TENT,
+  '🕳': [E, E, E, E, E, '...kkkkkk...', '.kkNddddNkk.', 'kNddddddddNk', 'kNddddddddNk', '.kkNddddNkk.', '...kkkkkk...', E],
+  '🌲': ['.....kk.....', '....kvVk....', '...kvvVVk...', '..kvvvVVVk..', '...kvvVVk...', '..kvvvVVVk..', '.kvvvvVVVVk.', '..kvvvVVVk..', '.kvvvvVVVVk.', 'kvvvvvVVVVVk', 'kkkkknNkkkkk', '....knNk....'],
+  '🌊': [E, E, E, '.kkk...kkk..', 'kccbk.kccbk.', 'kbbbbkbbbbbk', 'kbbBbbbbBbbk', 'kBbbbBbbbbBk', 'kbbBbbbBbbbk', 'kBBBBBBBBBBk', 'kkkkkkkkkkkk', E],
+  '🕰': ['....kkkk....', '..kkYYYYkk..', '.kYwwwwwwYk.', 'kYwwwkwwwwYk', 'kYwwwkwwwwYk', 'kYwwwkwwwwYk', 'kYwwwkkkkwYk', 'kYwwwwwwwwYk', 'kYwwwwwwwwYk', '.kYwwwwwwYk.', '..kkYYYYkk..', '....kkkk....'],
+  '🎁': [E, '...kk..kk...', '..kyykkyyk..', 'kkkkkyykkkkk', 'krrrryyrrrrk', 'kkkkkyykkkkk', '.krrryyrrrk.', '.krrryyrrrk.', '.krrryyrrrk.', '.kRRRyyRRRk.', '.kkkkkkkkkk.', E],
+  '🎂': [E, '.....y......', '.....w......', '.....w......', '..kkkkkkkk..', '.kwwwwwwwwk.', '.kwrwwrwwrk.', '.klllllllnk.', '.krrrrrrrrk.', '.klllllllnk.', '.kkkkkkkkkk.', E],
+  '🍖': [E, '........kk..', '.......kwwk.', '..kkkkkkwk..', '.knnnnnNkk..', 'knnlnnnnNk..', 'knnnnnnnNk..', 'knnnnnnNNk..', '.kNnnNNNk...', '..kkkkkk....', E, E],
+  '🎲': [E, '.kkkkkkkkkk.', 'kwwwwwwwwwgk', 'kwkkwwwwwwgk', 'kwkkwwwwwwgk', 'kwwwwkkwwwgk', 'kwwwwkkwwwgk', 'kwwwwwwkkwgk', 'kwwwwwwkkwgk', 'kggggggggggk', '.kkkkkkkkkk.', E],
+  '🍀': [E, '...kk..kk...', '..kvvkkvvk..', '..kvvvvvvk..', '...kvvvvk...', '..kvvvvvvk..', '..kvvkkvvk..', '...kk.kvk...', '......kvk...', '.......kvk..', '........kk..', E],
+  '💬': [E, E, '.kkkkkkkkkk.', 'kwwwwwwwwwwk', 'kwwwwwwwwwwk', 'kwwGwwGwwGwk', 'kwwwwwwwwwwk', 'kwwwwwwwwwwk', '.kkwwkkkkkk.', '...kwk......', '...kk.......', E],
+  '❔': [E, '...kkkkk....', '..kwwwwwk...', '.kwwkkkwwk..', '..kk...kwwk.', '......kwwk..', '.....kwwk...', '.....kwwk...', '.....kkkk...', '.....kwwk...', '.....kkkk...', E],
+  '🚫': struck(RING),
+  '➕': [E, E, '....kkkk....', '....kcck....', '....kcck....', 'kkkkkcckkkkk', 'kcccccccccck', 'kcccccccccck', 'kkkkkcckkkkk', '....kcck....', '....kcck....', '....kkkk....'],
+  '⬜': ['kkkkkkkkkkkk', 'kGGGGGGGGGGk', 'kGddddddddGk', 'kGddddddddGk', 'kGddddddddGk', 'kGddddddddGk', 'kGddddddddGk', 'kGddddddddGk', 'kGddddddddGk', 'kGddddddddGk', 'kGGGGGGGGGGk', 'kkkkkkkkkkkk'],
+  '🧠': [E, E, '...kkkkkk...', '.kkmmMmmmkk.', 'kmmMmmmMmmmk', 'kmMmmkmmMmmk', 'kmmmMkmMmmMk', 'kMmmmkmmmMmk', 'kmmMmkMmmmmk', '.kmmmkmmMmk.', '..kkkkkkkk..', E],
+  // Animals
+  '🐈': [E, '.k...k......', '.kk.kk......', 'klllllk.....', 'klylylk.....', 'klllllk.....', '.klllk...k..', '.kllllk...k.', 'kllllllk..k.', 'klllllllk.k.', 'klllllllkk..', 'kkkkkkkkk...'],
+  '🦁': ['..kkkkkkkk..', '.kYYYYYYYYk.', 'kYYkkkkkkYYk', 'kYkllllllkYk', 'kYklkllklkYk', 'kYkllllllkYk', 'kYkllNNllkYk', 'kYYkllllkYYk', '.kYYkkkkYYk.', '..kYYYYYYk..', '...kkkkkk...', E],
+  '🦉': ['.kk......kk.', '.knk....knk.', '.knnkkkknnk.', '.knwwnnwwnk.', '.kwkwnnwkwk.', '.knwwyywwnk.', '.knnnyynnnk.', '.knllllllnk.', '.knlnllnlnk.', '.knllllllnk.', '..kknnnnkk..', '...kYkkYk...'],
+  '🕊': [E, '..kk........', '.kwwk.......', '.kwwwk......', '..kwwwk..kk.', '...kwwwkkwyk', '..kkwwwwwwk.', '.kwwwwwwwk..', 'kwwwwgwwk...', '.kkkwwgk....', '....kkk.....', E],
+  // People and moods
+  '🙂': face([E, E, E, '...k....k...', '...k....k...', E, '...k....k...', '....kkkk....']),
+  '😟': face([E, E, E, '....k..k....', '...k....k...', E, E, '....kkkk....', '...k....k...']),
+  '🥱': face([E, E, E, E, '..kk....kk..', E, '....kkkk....', '....kRRk....', '....kkkk....']),
+  '😠': face([E, E, '..kk....kk..', '....k..k....', '...k....k...', E, E, '....kkkk....'], 'o'),
+  '🫨': face([E, E, 'w..........w', E, '...k....k...', 'w..........w', E, '...k.kk.k...', '....k..k....']),
+  '🧒': face([E, '..knnnnnnk..', '.knnnnnnnnk.', '.knffffffnk.', E, '...k....k...', E, E, '....kkkk....']),
+  '🧓': face([E, '..kggggggk..', '.kgffffffgk.', '.kgffffffgk.', '..kk....kk..', '...k....k...', E, E, '....kkkk....']),
+  '🗣': [E, '..kkkkk.....', '.kGGGGGk...w', 'kGGGGGGGk.w.', 'kGGGGGGGGk..', 'kGGGGGGGGkww', '.kGGGGGGk...', '..kGGGGk..w.', '..kGGGGk...w', '..kGGGGk....', '.kkkkkkkk...', E],
+  '👪': [E, '.kkk....kkk.', 'kfffk..kfffk', '.kkk.kk.kkk.', 'kbbbkffkrrrk', 'kbbbkkkkrrrk', 'kbbkvvvvkrrk', 'kbbkvvvvkrrk', 'kbbkvvvvkrrk', 'kbbkkkkkkrrk', 'kkkk....kkkk', E],
+  '🫂': [E, '..kkk..kkk..', '.kfffkkfffk.', '.kfffkkfffk.', '..kkkkkkkk..', '.kbbffffrrk.', 'kbbbbkkrrrrk', 'kbbbbkkrrrrk', 'kbbbbkkrrrrk', 'kkkkkkkkkkkk', E, E],
+  '🙏': ['.....kk.....', '....kffk....', '....kffk....', '...kfFffk...', '...kfFffk...', '..kffFfffk..', '..kffFfffk..', '.kfffFffffk.', '.kbbbkkbbbk.', '.kbbbkkbbbk.', '.kkkk..kkkk.', E],
+  '🤲': [E, '....rr.rr...', '....rrrrr...', '.....rrr....', 'kk........kk', 'kfk......kfk', 'kffk....kffk', 'kfffk..kfffk', 'kffffkkffffk', '.kfffffffFk.', '..kkkkkkkk..', E],
+  '💪': [E, E, '...kkk......', '..kfffk.....', '..kfffk.kkk.', '..kfFk.kfffk', '..kfk.kffffk', '.kffkkfffFk.', '.kfffffffFk.', '.kfffffFFk..', '..kkkkkkk...', E],
+  '👟': [E, E, E, '...kkk......', '..kbbbk.....', '..kbwbbkk...', '..kbbbbbbkk.', '.kbbbbbbbbbk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk', E, E],
+  '👍': THUMB,
+  '👎': [...THUMB].reverse(),
   '✅': ['kkkkkkkkkkkk', 'kvvvvvvvvvvk', 'kvvvvvvvvwvk', 'kvvvvvvvwwvk', 'kvvvvvvwwvvk', 'kvwvvvwwvvvk', 'kvwwvwwvvvvk', 'kvvwwwvvvvvk', 'kvvvwvvvvvvk', 'kvvvvvvvvvvk', 'kVVVVVVVVVVk', 'kkkkkkkkkkkk'],
 };
 
 /** Emoji drawn the same as another. */
-const SAME: Record<string, string> = {};
+const SAME: Record<string, string> = { '📣': '📢', '🏕': '⛺' };
 
 const KEYS = Object.keys(ICONS);
 const INDEX = new Map(KEYS.map((k, i) => [k, i]));
@@ -160,6 +228,34 @@ export function iconProblems(): string[] {
   }
   return out;
 }
+
+/** Draws one icon on a canvas, centred on x, y, about size pixels across (whole pixels, so it stays sharp).
+ *  Gives false when there is no icon for it, so the caller can write it as text instead. */
+export function drawIcon(ctx: CanvasRenderingContext2D, emoji: string, x: number, y: number, size: number): boolean {
+  const bare = emoji.replace('\uFE0F', '');
+  const rows = ICONS[SAME[bare] ?? bare];
+  if (!rows) return false;
+  let pic = PICS.get(rows);
+  if (!pic) {
+    // Drawn once into its own little canvas, then reused every frame
+    pic = document.createElement('canvas');
+    pic.width = pic.height = 12;
+    const g = pic.getContext('2d')!;
+    rows.forEach((row, ry) => [...row].forEach((ch, rx) => {
+      if (ch === '.' || !PAL[ch]) return;
+      g.fillStyle = PAL[ch];
+      g.fillRect(rx, ry, 1, 1);
+    }));
+    PICS.set(rows, pic);
+  }
+  const px = Math.max(1, Math.round(size / 12));
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(pic, Math.round(x - 6 * px), Math.round(y - 6 * px), 12 * px, 12 * px);
+  ctx.imageSmoothingEnabled = smooth;
+  return true;
+}
+const PICS = new Map<Rows, HTMLCanvasElement>();
 
 let ready = false;
 /** Draws every icon once into one strip and adds the styles that cut it up. */

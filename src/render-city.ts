@@ -11,6 +11,7 @@ import { FACTIONS, FACTION_IDS, MOOD_COLOR, factionAt, moodOf, nameIn } from './
 import { SITES } from './data';
 import { GameState, trips } from './state';
 import { stashAt } from './talk';
+import { drawIcon } from './icons';
 import { leadAt } from './leads';
 import { hordeKnown, radioOn, targetPos } from './hordes';
 import { BLOWN, CROSSINGS, DAM, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, RIVER, TOWN_SOUTH, crossing, northBank, riverYAt } from './geo';
@@ -558,7 +559,8 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.textBaseline = 'middle';
     if (holder) ctx.fillStyle = color;
     const use = r.claimed && r.use ? USES[r.use].icon : null; // what you made it into (uses.ts)
-    ctx.fillText(holder ? (met ? holder.icon : '⚑') : use ?? (r.claimed ? '⚑' : v.undead === 0 ? '✓' : r.scouted ? '☠' : '?'), x, y + k * 0.5);
+    const mark = holder ? (met ? holder.icon : '⚑') : use ?? (r.claimed ? '⚑' : v.undead === 0 ? '✓' : r.scouted ? '☠' : '?');
+    if (!drawIcon(ctx, mark, x, y + k * 0.5, size * 0.7)) ctx.fillText(mark, x, y + k * 0.5);
     if ((z.small ? k >= 2.4 : names) || selected === z.id) placeLabel(z.name, x, ly, z.small ? fontSmall : fontBig, '#e8e4d4');
     const nest = v.nest && !holder && !r.claimed;
     const status = holder ? (met ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
@@ -654,7 +656,8 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = f.met && !gone ? d.color : '#9a988c';
-    ctx.fillText(gone ? '☠' : f.met ? d.icon : '?', x, y + k * 0.5);
+    const mark = gone ? '☠' : f.met ? d.icon : '?';
+    if (!drawIcon(ctx, mark, x, y + k * 0.5, size * 0.7)) ctx.fillText(mark, x, y + k * 0.5);
     if (names || selected === z.id) placeLabel(z.name, x, ly, fontBig, '#e8e4d4');
     const mood = moodOf(f.score);
     if (statuses || selected === z.id) placeLabel(gone ? 'Empty. Overrun' : f.met ? `${d.name} · ${mood}` : 'Not scouted', x, ly + 1 + fontBig, fontSmall, gone ? '#9a988c' : f.met ? MOOD_COLOR[mood] : '#9a988c');

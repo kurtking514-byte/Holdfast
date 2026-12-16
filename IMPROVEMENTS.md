@@ -28,12 +28,14 @@ From a look over the game on Dec 16, 2026. Tick each one off when it's done.
 ## Visuals
 1. [x] **The ground is flat and the same everywhere:** dark dirt with the same tufts spread
    evenly. Add big soft patches of grass and mud, worn paths, puddles and scattered junk.
-2. [ ] **Emoji instead of pixel icons.** Every icon was an emoji (the top bar too), and emoji
+2. [x] **Emoji instead of pixel icons.** Every icon was an emoji (the top bar too), and emoji
    look different on every phone (one showed as a box). Make one pixel icon set and use
    it everywhere (ART_PLAN.md section 7, step 5).
    - First batch done (src/icons.ts): 87 icons, swapped in for the emoji wherever text goes on
      screen, about 89% of the emoji in the game. Left: 60 rare ones (🌊 ☣ 🧠 🗣 🎲 and others,
      mostly used once or twice), and the emoji drawn on the town map itself (faction marks).
+   - Done: the other 60 are drawn too (147 icons in all), and the town map draws them on its
+     place and group marks. Only plain symbols stay as text (✚ ⚑ ✓ ? ⏸ and arrows).
 3. [ ] **The start looks empty:** zoomed out on a lone barn. Start closer, with a few lived-in
    touches (a campfire, a cart, a washing line).
 4. [ ] **Undead types are hard to tell apart** (mostly recoloured copies). Give each its own
