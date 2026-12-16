@@ -15,6 +15,7 @@ import {
 } from './state';
 import { gainXp, removeSurvivor, tick } from './sim';
 import { setTalkSpeed } from './talk';
+import { pixelize } from './icons';
 import { sparkRisk, trapRisk } from './fire';
 import { XP } from './traits';
 import { GEAR, GearId, GearSlot, equip, unequip } from './gear';
@@ -220,7 +221,7 @@ function toast(msg: string): void {
   if (snd) play(snd);
   const el = document.createElement('div');
   el.className = urgent ? 'toast urgent' : 'toast';
-  el.textContent = msg;
+  el.innerHTML = pixelize(msg.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
   el.dataset.action = 'toast';
   toastsEl.appendChild(el);
   // At most 3 of each kind on screen: the oldest goes first
@@ -1335,7 +1336,7 @@ function renderUI(): void {
   // An ending reached: its epilogue, once (endings.ts)
   else if (!fight && !starting() && mode.kind !== 'fallen' && mode.kind !== 'ending' && mode.kind !== 'attack-report' && endingDue(s)) mode = { kind: 'ending', id: endingDue(s)! };
   const status = fight ? fightTopHtml(fight.z) : topBarHtml(s);
-  if (status !== lastStatus) statusEl.innerHTML = lastStatus = status;
+  if (status !== lastStatus) statusEl.innerHTML = pixelize((lastStatus = status));
 
   let sheet = '';
   if (fight) {
@@ -1379,7 +1380,7 @@ function renderUI(): void {
   }
   else if (mode.kind === 'fallen') sheet = fallenHtml(s);
   if (sheet !== lastSheet) {
-    sheetEl.innerHTML = lastSheet = sheet;
+    sheetEl.innerHTML = pixelize((lastSheet = sheet));
     sheetEl.hidden = !sheet;
     sheetEl.classList.toggle('tall', mode.kind === 'site' || mode.kind === 'make');
   }
@@ -1389,7 +1390,7 @@ function renderUI(): void {
       ? fightBarHtml(fight.z, fight.barricade, fight.fire, !!fight.charge)
       : bottomBarHtml(s, onMap);
   if (bottom !== lastBottom) {
-    bottomEl.innerHTML = lastBottom = bottom;
+    bottomEl.innerHTML = pixelize((lastBottom = bottom));
     bottomEl.hidden = !bottom;
     bottomEl.classList.toggle('in-fight', !!fight);
     bottomEl.classList.toggle('has-trip', !fight && trips(s).length > 0);
@@ -1407,7 +1408,7 @@ function renderUI(): void {
   const next = !goal && !tip && !quiet && goalsShown(s) ? goals(s) : [];
   const guide = goal ? tutorialHtml(goal, s.tutorial) : tip ? tipHtml(tip) : next.length ? goalCardHtml(next[0], next.length - 1) : '';
   if (guide !== lastGuide) {
-    guideEl.innerHTML = lastGuide = guide;
+    guideEl.innerHTML = pixelize((lastGuide = guide));
     guideEl.hidden = !guide;
     guideEl.classList.toggle('goal', !goal && !tip && !!guide);
   }
