@@ -3,12 +3,16 @@
 
 export type P = { x: number; y: number };
 
-/** The whole map, in map cells. The old town keeps its place; the north and the outskirts are
- * added round it (step 17a). */
-export const MAP_X0 = -2;
-export const MAP_Y0 = -7;
-export const MAP_X1 = 14;
-export const MAP_Y1 = 13;
+/** The whole map, in map cells. The old town keeps its place; the north and the outskirts were
+ * added round it (step 17a), then the country round all of it (14.16b). */
+export const MAP_X0 = -10;
+export const MAP_Y0 = -11;
+export const MAP_X1 = 22;
+export const MAP_Y1 = 21;
+/** The map before the country was added: old saves' fog was this size. */
+export const OLD_BOUNDS = { x0: -2, y0: -7, x1: 14, y1: 13 };
+/** Where the town's streets give out to country lanes, to the south. */
+export const TOWN_SOUTH = 13;
 
 /** Where the river runs on its long east-west stretch through town. */
 export const riverYAt = (x: number) => 3.55 + (Math.sin((x * 16) / 23) * 5 + Math.sin((x * 16) / 9) * 1.5) / 16;
@@ -19,14 +23,15 @@ export const DAM: P = { x: -0.7, y: -4.6 };
 export const LAKE: P = { x: -1.0, y: -5.9 };
 export const RIVER: P[] = (() => {
   const pts: P[] = [
-    { x: -0.9, y: MAP_Y0 - 0.5 }, { x: -0.8, y: -5.6 }, DAM, { x: -0.3, y: -3.0 }, { x: 0.2, y: -1.4 },
+    { x: -3.4, y: MAP_Y0 - 0.5 }, { x: -2.9, y: -10.2 }, { x: -2.2, y: -9.0 }, { x: -1.4, y: -8.2 }, { x: -0.9, y: -7.5 }, // down out of the hills
+    { x: -0.8, y: -5.6 }, DAM, { x: -0.3, y: -3.0 }, { x: 0.2, y: -1.4 },
     { x: 0.1, y: 0.2 }, { x: 0.5, y: 1.6 }, { x: 1.0, y: 2.8 }, { x: 1.5, y: 3.5 },
   ];
   for (let x = 1.8; x <= MAP_X1 + 0.5; x += 0.25) pts.push({ x, y: riverYAt(x) });
   return pts;
 })();
 
-export type CrossingId = 'highway' | 'girders' | 'weir';
+export type CrossingId = 'highway' | 'girders' | 'weir' | 'harlan';
 
 export interface Crossing {
   id: CrossingId;
@@ -41,6 +46,7 @@ export const CROSSINGS: Crossing[] = [
   { id: 'highway', x: 11.0, y: riverYAt(11.0), name: 'the highway bridge', extra: 0, foot: false },
   { id: 'girders', x: 7.3, y: riverYAt(7.3), name: 'the girders of the old rail bridge', extra: 1.5, foot: true },
   { id: 'weir', x: 4.9, y: riverYAt(4.9), name: 'the weir', extra: 1, foot: true },
+  { id: 'harlan', x: 18.6, y: riverYAt(18.6), name: 'the Harlan road bridge', extra: 0, foot: false }, // Harlan's own (14.16b)
 ];
 export const crossing = (id: CrossingId | undefined) => CROSSINGS.find((c) => c.id === id);
 

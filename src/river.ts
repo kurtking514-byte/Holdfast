@@ -38,6 +38,7 @@ export function bridgeShut(s: GameState): boolean {
 export function crossingOpen(s: GameState, c: Crossing, who: 'us' | 'horde'): boolean {
   if (c.id === 'highway') return who === 'horde' || !bridgeShut(s);
   if (c.id === 'girders') return who === 'us';
+  if (c.id === 'harlan') return true; // a road bridge: open to all
   return !riverHigh(s);
 }
 

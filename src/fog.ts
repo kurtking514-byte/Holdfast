@@ -8,7 +8,7 @@
 import type { GameState, Trip } from './state';
 import { trips } from './state';
 import { CITY, CityZone, HOMES, RADIO_STATION, SITE_POS, cityZone, the, zonesFor } from './city';
-import { MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, P, crossing } from './geo';
+import { MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, OLD_BOUNDS, P, crossing } from './geo';
 import { BUILDINGS } from './data';
 import { outpostSees } from './outposts';
 import { FACTION_IDS, FACTIONS, FactionId, moodOf } from './factions';
@@ -28,6 +28,7 @@ export const ARRIVE_SEE = 1.4; // round the place they went to
 export const FRIEND_SEE = 1.8; // a faction that trusts you shows you its part of town
 export const SKETCH_SEE = 1.6; // a sketched map in a note
 export const TOLD_SEE = 1.3; // a stranger tells you the way they came
+export const LOOKOUT_SEE = 6; // from the top of the fire lookout (14.16b)
 
 /** What stands out on the skyline from anywhere in town: always on the map, fog or not. */
 export const SKYLINE: { id: string; name: string; x: number; y: number; what: string }[] = [
@@ -35,6 +36,7 @@ export const SKYLINE: { id: string; name: string; x: number; y: number; what: st
   { id: 'church', name: 'Old Church', x: 1.0, y: 5.5, what: 'the steeple' },
   { id: 'hospital', name: 'Hospital', x: 5.8, y: 5.9, what: 'the hospital block' },
   { id: 'radio', name: 'Radio station', x: RADIO_STATION.x, y: RADIO_STATION.y, what: 'the mast' },
+  { id: 'grain-elevator', name: 'Grain Elevator', x: -3.0, y: 12.4, what: 'the grain silos' },
 ];
 export const onSkyline = (id: string) => SKYLINE.some((k) => k.id === id);
 
@@ -70,6 +72,20 @@ export function fogForOldSave(s: GameState): void {
   seeFromBase(s);
   // Everything they'd already seen is as it was when the save was made
   for (const z of zonesFor(s.site)) if (known(s, z)) snap(s, z.id);
+}
+
+/** A save from before the country was added (14.16b): what they'd seen keeps its place on the
+ *  bigger map, and the country round it starts in the fog. */
+export function growFog(s: GameState): void {
+  const o = OLD_BOUNDS;
+  const ow = (o.x1 - o.x0) * FOG_RES;
+  const oh = (o.y1 - o.y0) * FOG_RES;
+  if (!s.fog || s.fog.length === FOG_W * FOG_H || s.fog.length !== ow * oh) return;
+  const a = '0'.repeat(FOG_W * FOG_H).split('');
+  const dx = (o.x0 - MAP_X0) * FOG_RES;
+  const dy = (o.y0 - MAP_Y0) * FOG_RES;
+  for (let gy = 0; gy < oh; gy++) for (let gx = 0; gx < ow; gx++) a[idx(gx + dx, gy + dy)] = s.fog[gy * ow + gx];
+  s.fog = a.join('');
 }
 
 /** Is this spot on the map known? (No fog yet: everything is.) */
@@ -204,7 +220,7 @@ function seeFromTrip(s: GameState, t: Trip): void {
   const arrived = t.kind === 'scout' ? t.hours <= t.leg : t.phase === 'back' || t.hours <= 0;
   if (arrived) {
     const z = cityZone(t.zone);
-    if (z) reveal(s, z, t.kind === 'scout' ? SCOUT_SEE + 0.3 : ARRIVE_SEE);
+    if (z) reveal(s, z, z.id === 'lookout' ? LOOKOUT_SEE : t.kind === 'scout' ? SCOUT_SEE + 0.3 : ARRIVE_SEE);
   }
 }
 

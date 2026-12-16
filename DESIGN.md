@@ -4585,6 +4585,77 @@ start site:
 - **Checked:** a test (a place by the base joined up, the Sawmill over the river cut off until the
   places between are claimed, Mercy Ward souring at the border); the bot run: 1 of 16 games wiped.
 
+### 14.16b The country round town (between steps 24 and 25)
+
+Kestrel Falls was the whole map, and seven factions were packed into a few streets. Real groups
+would spread out: a farm family stays on its farm, the prisoners stay behind their walls, the
+next town over holds its own main street. So the map grows into **the country round town**, about
+three times bigger, with the town in the middle and new groups living miles apart out there.
+
+**The land.** The map runs 32 by 32 map cells (it was 16 by 20); the old town keeps its place.
+A map cell is about an hour on foot, so the far corners are most of a day's walk: that's what
+outposts on the road are for (14.16).
+- **West: farm country.** The west road and the county road run on out between fields, hedges
+  and barns. The Grange's farms, a dairy, and the grain elevator by the county road, which you
+  can see from anywhere.
+- **North: the deep woods.** The river comes down out of the hills into the lake above the dam.
+  A summer camp in the woods on the west bank; the fire lookout on the high hill past the mast;
+  up the highway, the army depot the Guard came from.
+- **East: Harlan.** The main street runs on east as the state road to Harlan, the next town: a
+  few streets round a main street, a water tower you can see from Kestrel Falls, and its own
+  bridge over the river, up to an orchard on the far bank.
+- **South: the prison road.** The railway and the highway run on south. Redfield State Prison
+  at the end of its own road, a rail yard, a distribution warehouse by the highway, a new
+  housing estate half built when it all ended, and a crop-duster's airstrip in the fields.
+
+**New places worth a trip** (each a normal place: scout it, clear it, claim it):
+
+| Place | Kind | What's there |
+|---|---|---|
+| Cutler Dairy | farm | Milk cows long gone wild; a dairy, a silo, a well: food and water. |
+| Grain Elevator | warehouse | The tall concrete silos by the tracks: grain, if the rats left any. |
+| Camp Wapiti | cabins | A summer camp on a pond in the woods: bunks, a mess hall, canoes. |
+| Fire Lookout | tower | A cabin on stilts on the highest hill. From the top you see for miles: arriving there clears the fog for a long way round. |
+| Camp Halder | army | The reserve depot up the highway. Overrun in the first week; the armoury may not be empty. |
+| Pell's Orchard | farm | Rows of apple trees across the river from Harlan: food in the autumn. |
+| Rail Yard | warehouse | Box cars on the sidings south of town: whatever was in transit. |
+| Distribution Center | warehouse | A huge box by the highway with a lorry park: a bit of everything. |
+| Oak Hollow | houses | A new estate, half built: show homes, bare frames, stacks of timber. |
+| Airstrip | warehouse | A grass strip, a hangar and a fuel tank: materials, and fuel. |
+
+**New factions** (each with its own home out in the country, built after the land):
+- **The Grange** (west, the Grange hall and its farms): farm families who held together. They
+  grow more food than anyone and want to be left alone; they trade grain for tools, ammo and
+  medicine, and they don't forget a trespass.
+- **The Yard** (south, Redfield State Prison): inmates and the two guards who stayed, under one
+  set of rules now. Their walls are the safest in the county, and they're always short of food.
+  Hard people who keep their word, and who hire out their muscle.
+- **Harlan** (east, Harlan's main street): the next town over, behind barricades, with a mayor
+  and a watch. They hold their bridge, and they think Kestrel Falls folk brought this on
+  themselves.
+
+**What changes.**
+- Hordes walk in from the new edges of the map: down the highway from the north and up it from
+  the south, along the west road, the county road and the state road from the east. They take
+  longer to reach town, and they wander the country places on the way.
+- The fog covers it all: you find the country the same way you found the north.
+- Territory works the same out there: a far place you claim is cut off (and sends half) until
+  the land between joins up, so the country is held road by road, or with outposts.
+- Old saves keep what they'd seen; the new land starts in the fog.
+
+**Built: the land (first part).**
+- The map runs -10..22 by -11..21 map cells. The river comes down out of the hills into the lake and
+  runs on east off the map; Harlan has its own road bridge (open to anyone, for now).
+- Fields with hedges in the west, the south and round Harlan, woodlots, farms with tracks to the
+  road, deep woods and more hills in the north; Harlan's streets, shops, houses and water tower.
+- The ten new places, each drawn as itself on its own plot; the grain silos are on the skyline.
+  Reaching the Fire Lookout clears the fog 6 cells round.
+- Out in the country a place's district reaches 3.6 cells (2.2 in town), so the country places
+  chain together along the roads.
+- Hordes come in from the new edges, and a fifth way: the state road from the east.
+- Old saves: their fog is moved onto the bigger map.
+- Checked: the bot run, 1 of 16 games wiped (as before).
+
 ### 14.17 People and life at the base (step 25)
 
 - **Kids and elders:** they can't fight but do other things (elders teach skills faster, kids

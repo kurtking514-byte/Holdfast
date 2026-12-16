@@ -4,7 +4,8 @@
 // cooling towers. All of it is painted once into the map's picture and kept.
 
 import { CITY, type CityZone } from './city';
-import { H_STREETS, V_STREETS, districtAt } from './territory';
+import { HARLAN, H_STREETS, V_STREETS, districtAt } from './territory';
+import { MAP_X0, MAP_X1, MAP_Y1, TOWN_SOUTH } from './geo';
 
 /** What the map's painter can do: a box of colour in art pixels, map cells to art pixels, a seeded random,
  *  and a memory of what is already on the ground, so nothing gets built across a road. */
@@ -31,7 +32,7 @@ export const placed = new Map<string, { dx: number; dy: number }>();
 export const crowded: string[] = [];
 
 /** A colour lighter or darker by a factor. */
-function shade(hex: string, f: number): string {
+export function shade(hex: string, f: number): string {
   const n = parseInt(hex.slice(1), 16);
   const c = (v: number) => Math.max(0, Math.min(255, Math.round(v * f)));
   return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`;
@@ -150,6 +151,8 @@ export function curbs(p: Painter): void {
   const v = (x: number, w: number, y0 = TOWN.y0, y1 = TOWN.y1) => box(AX(x) - 1, AY(y0), w + 2, AY(y1) - AY(y0));
   h(7.5, 4);
   h(11.1, 3);
+  h(7.5, 4, HARLAN.x0, HARLAN.x1); // Harlan's stretch of the state road (14.16b)
+  h(11.1, 3, HARLAN.x0, HARLAN.x1);
   for (const [y, w, a, b] of H_STREETS) h(y, w, a, b);
   for (const x of [2.7, 6.1, 8.9]) v(x, 3);
   for (const [x, w, a, b] of V_STREETS) v(x, w, a, b);
@@ -190,6 +193,12 @@ export function wrecks(p: Painter): void {
     else k.car(AX(11.0) + Math.floor(rnd() * 3), y, true);
   }
   for (let i = 0; i < 10; i++) k.car(AX(11.0) + Math.floor(rnd() * 3), AY(-6 + rnd() * 18), true);
+  // Out in the country: a car run off the road here and there, the highway's long tail south
+  for (let i = 0; i < 12; i++) {
+    const west = rnd() < 0.5;
+    k.car(AX(west ? -9.5 + rnd() * 7 : 14.2 + rnd() * 7.5), AY(rnd() < 0.5 ? 7.5 : 11.1) + Math.floor(rnd() * 2));
+  }
+  for (let i = 0; i < 8; i++) k.car(AX(11.0) + Math.floor(rnd() * 3), AY(rnd() < 0.5 ? -10.5 + rnd() * 4 : 13.5 + rnd() * 7), true);
   px(AX(11.0) - 2, AY(5.4), 1, 6, '#2a2620'); // a scorch where one went up
 }
 
@@ -358,7 +367,7 @@ export function landmarks(p: Painter): void {
 
 /** A drive from a plot (its edges, in art pixels) out to the nearest road or pavement, if one is close:
  *  never across the river, the railway or anything built. */
-function drive(p: Painter, x0: number, y0: number, x1: number, y1: number): void {
+function drive(p: Painter, x0: number, y0: number, x1: number, y1: number, look = false): boolean {
   const mx = Math.round((x0 + x1) / 2);
   const my = Math.round((y0 + y1) / 2);
   let best: { x: number; y: number; ux: number; uy: number; n: number } | null = null;
@@ -372,7 +381,7 @@ function drive(p: Painter, x0: number, y0: number, x1: number, y1: number): void
       if (g !== GROUND.open && g !== GROUND.drive) break;
     }
   }
-  if (!best) return;
+  if (!best || look) return !!best;
   const { x, y, ux, uy, n } = best;
   const a = ux < 0 ? x - n + 1 : x;
   const b = uy < 0 ? y - n + 1 : y;
@@ -380,6 +389,7 @@ function drive(p: Painter, x0: number, y0: number, x1: number, y1: number): void
   const h = uy ? n : 2;
   p.px(a, b, w, h, '#44423c');
   p.mark(a, b, w, h, GROUND.drive);
+  return true;
 }
 
 type Landmark = (p: Painter, k: Kit, cx: number, cy: number, z: CityZone) => void;
@@ -605,4 +615,213 @@ const LANDMARKS: Record<string, Landmark> = {
     px(cx + 8, cy - 7, 1, 5, '#5a5a52');
     px(cx + 7, cy - 8, 3, 2, '#c8a050');
   },
+  // ---------- The country (14.16b) ----------
+  dairy: ({ px, rnd }, k, cx, cy) => {
+    k.pitched(cx - 10, cy - 6, 6, 4, '#4e4a44'); // the farmhouse
+    k.flat(cx - 2, cy - 7, 10, 4, '#6a6a62'); // the long milking shed
+    for (let i = 0; i < 4; i++) px(cx - 1 + i * 2, cy - 6, 1, 2, '#58584f');
+    k.round(cx + 11, cy - 6, 2, '#8a8a80'); // the silos
+    k.round(cx + 11, cy - 1, 2, '#7e7e76');
+    k.fence(cx - 10, cy - 1, 18, 8, '#4a4030'); // the paddock
+    px(cx - 9, cy, 16, 6, '#34401f');
+    for (let i = 0; i < 4; i++) {
+      const x = cx - 8 + Math.floor(rnd() * 13);
+      const y = cy + 1 + Math.floor(rnd() * 4);
+      px(x, y, 2, 1, '#d8d4c8'); // a cow nobody milks now
+      px(x + (rnd() < 0.5 ? 0 : 1), y, 1, 1, '#1e1c1a');
+    }
+    px(cx - 13, cy + 3, 3, 3, '#5a5a52'); // the well
+    px(cx - 12, cy + 4, 1, 1, '#1e2a30');
+  },
+  'grain-elevator': ({ px }, k, cx, cy) => {
+    px(cx - 11, cy + 3, 23, 4, '#3e3c36'); // the yard where the trucks queued
+    for (let i = 0; i < 4; i++) k.round(cx - 8 + i * 5, cy - 1, 2, '#b8b2a2'); // the silos, two rows
+    for (let i = 0; i < 3; i++) k.round(cx - 5 + i * 5, cy - 5, 2, '#aaa496');
+    for (let i = 0; i < 6; i++) px(cx + 12 + i, cy - 7 + i, 4, 9, 'rgba(8,10,6,0.35)'); // the headhouse's long shadow
+    k.flat(cx + 11, cy - 9, 4, 11, '#a09a8a'); // the headhouse, tallest thing for miles
+    px(cx + 4, cy - 9, 7, 1, '#6a6458'); // the spout over to the silos
+    k.car(cx - 9, cy + 4);
+    px(cx - 6, cy + 4, 5, 2, '#7a6a42'); // a grain trailer, still half full
+  },
+  'summer-camp': ({ px }, k, cx, cy) => {
+    for (let dy = -4; dy <= 4; dy++) {
+      const w = Math.round(Math.sqrt(16 - dy * dy) * 1.8);
+      px(cx - 14 - w, cy + dy, 2 * w, 1, '#28393f'); // the pond
+    }
+    px(cx - 12, cy - 1, 5, 1, '#6a5a42'); // the jetty
+    px(cx - 17, cy + 1, 3, 1, '#8a4a2a'); // canoes, one drifted off
+    px(cx - 15, cy - 3, 3, 1, '#3a6a5a');
+    k.pitched(cx - 4, cy - 8, 8, 4, '#4a3a2a'); // the mess hall
+    for (const [dx, dy] of [[-5, 0], [0, 1], [5, 0], [7, -6]]) k.pitchedNS(cx + dx, cy + dy, 3, 4, '#5a4632'); // bunk cabins
+    px(cx + 1, cy - 2, 2, 2, '#3a2a20'); // the fire circle
+    px(cx + 1, cy - 2, 1, 1, '#6a3a20');
+    for (const [dx, dy] of [[-8, -7], [9, 3], [-3, 5], [11, -8]]) k.tree(cx + dx, cy + dy, true);
+  },
+  lookout: ({ px }, k, cx, cy) => {
+    px(cx - 6, cy - 6, 13, 13, '#3a3a2c'); // bare rock on top of the hill
+    for (let i = 0; i < 9; i++) px(cx + 1 + i, cy + 1 + i, 3, 2, SHADOW); // the tower's long shadow
+    px(cx - 3, cy - 3, 7, 7, '#5a4a36'); // the walkway round the cabin
+    k.pitchedNS(cx - 2, cy - 2, 5, 5, '#6a3a2a'); // the cabin up on its stilts
+    px(cx - 4, cy + 4, 2, 1, '#6a5a42'); // the stairs
+    px(cx - 5, cy + 5, 2, 1, '#6a5a42');
+    px(cx + 2, cy - 6, 1, 3, '#8a8a80'); // its aerial
+  },
+  depot: ({ px, rnd }, k, cx, cy) => {
+    k.fence(cx - 14, cy - 10, 29, 20, '#5a5a50'); // two fences, wire between
+    k.fence(cx - 12, cy - 8, 25, 16, '#4a4a42');
+    for (let i = 0; i < 3; i++) k.flat(cx - 10, cy - 6 + i * 4, 9, 3, '#4e5440'); // barracks
+    px(cx + 1, cy - 6, 10, 7, '#3e3e38'); // the motor pool
+    for (let i = 0; i < 4; i++) {
+      const x = cx + 2 + i * 2;
+      if (rnd() < 0.25) k.burnt(x, cy - 5, 2, 3);
+      else {
+        px(x + 1, cy - 4, 2, 4, SHADOW);
+        px(x, cy - 5, 2, 4, '#4a5038'); // army trucks
+        px(x, cy - 5, 2, 1, '#5e6648');
+      }
+    }
+    k.flat(cx + 3, cy + 2, 6, 4, '#6a6a5e'); // the armoury, its door shut
+    px(cx + 5, cy + 5, 2, 1, '#1e1e1a');
+    px(cx - 15, cy - 11, 2, 2, '#6a5a42'); // a watchtower on the corner
+    k.burnt(cx - 2, cy + 3, 4, 3);
+  },
+  orchard: ({ px }, k, cx, cy) => {
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 6; c++) {
+        const x = cx - 14 + c * 4 + (r % 2) * 2;
+        const y = cy - 7 + r * 4;
+        px(x + 1, y + 1, 3, 3, SHADOW);
+        px(x, y, 3, 3, '#2e4426'); // apple trees, in rows
+        px(x, y, 2, 1, '#44602e');
+        px(x + 2, y + 2, 1, 1, '#a83a2a');
+      }
+    }
+    k.pitched(cx + 10, cy - 6, 6, 5, '#6a3a2a'); // the cider barn
+    k.pitched(cx + 10, cy + 1, 5, 3, '#4e4a44'); // the pickers' bunkhouse
+    for (let i = 0; i < 3; i++) px(cx + 9 + i * 2, cy + 6, 1, 1, '#7a6a42'); // crates
+  },
+  'rail-yard': ({ px, rnd }, k, cx, cy) => {
+    px(cx - 9, cy - 10, 18, 20, '#34322c'); // ballast
+    for (let t = 0; t < 4; t++) {
+      const x = cx - 8 + t * 4;
+      px(x, cy - 10, 1, 20, '#4e463a'); // the sidings
+      px(x + 2, cy - 10, 1, 20, '#4e463a');
+      for (let y = cy - 9; y < cy + 6; y += 5 + Math.floor(rnd() * 3)) {
+        if (rnd() < 0.3) continue;
+        const col = ['#6a3a2a', '#3e4a5a', '#5a5a52', '#7a6a3a'][Math.floor(rnd() * 4)];
+        px(x + 1, y + 1, 3, 4, SHADOW);
+        px(x, y, 3, 4, col); // box cars that never left
+        px(x, y, 3, 1, shade(col, 1.3));
+      }
+    }
+    k.flat(cx + 10, cy - 4, 5, 8, '#4e4a44'); // the switching shed
+  },
+  distribution: ({ px }, k, cx, cy) => {
+    k.flat(cx - 14, cy - 9, 28, 12, '#5a5a54'); // the big grey box
+    for (let i = cx - 13; i < cx + 14; i += 4) px(i, cy - 8, 1, 10, '#50504a');
+    for (let i = 0; i < 3; i++) px(cx - 10 + i * 8, cy - 6, 3, 2, '#6e6e66');
+    for (let i = 0; i < 7; i++) px(cx - 13 + i * 4, cy + 3, 2, 1, '#1e1e1a'); // loading docks
+    k.parking(cx - 14, cy + 4, 28, 6, 0.05);
+    for (let i = 0; i < 4; i++) {
+      px(cx - 10 + i * 6, cy + 5, 2, 6, SHADOW);
+      px(cx - 11 + i * 6, cy + 4, 2, 5, '#7a7a72'); // trailers at the docks
+    }
+  },
+  'oak-hollow': ({ px, rnd }, k, cx, cy) => {
+    px(cx - 2, cy - 2, 5, 5, '#44423c'); // the cul-de-sac
+    px(cx - 1, cy - 9, 3, 7, '#44423c');
+    for (const [dx, dy] of [[-10, -7], [5, -7], [-11, -1], [6, -1], [-8, 5], [4, 5]]) {
+      if (rnd() < 0.45) {
+        // a bare frame, never finished
+        px(cx + dx, cy + dy, 5, 4, '#3a3428');
+        for (let i = 0; i < 5; i += 2) px(cx + dx + i, cy + dy, 1, 4, '#8a7a5a');
+        px(cx + dx, cy + dy, 5, 1, '#8a7a5a');
+        px(cx + dx, cy + dy + 3, 5, 1, '#8a7a5a');
+      } else k.pitched(cx + dx, cy + dy, 5, 4, ROOFS[Math.floor(rnd() * ROOFS.length)]);
+    }
+    for (let i = 0; i < 3; i++) px(cx + 11, cy - 4 + i * 3, 3, 2, '#9a8458'); // stacks of timber
+    px(cx - 4, cy - 9, 2, 1, '#c8c0a0'); // the show home's sign
+  },
+  airstrip: ({ px }, k, cx, cy) => {
+    px(cx - 22, cy + 2, 44, 5, '#3a4426'); // the grass strip, mown one last time
+    for (let i = -20; i < 22; i += 6) px(cx + i, cy + 4, 2, 1, '#c8c0a0');
+    k.flat(cx - 6, cy - 7, 9, 7, '#6a6a62'); // the hangar
+    px(cx - 5, cy - 1, 7, 1, '#2a2a26');
+    k.round(cx + 7, cy - 4, 2, '#a8a8a0'); // the fuel tank
+    px(cx + 12, cy - 6, 1, 4, '#5a5a52'); // the windsock
+    px(cx + 13, cy - 6, 2, 1, '#e07a3a');
+    px(cx + 15, cy + 3, 5, 1, '#c8b040'); // a crop-duster, nosed over at the end of the strip
+    px(cx + 17, cy + 1, 1, 5, '#c8b040');
+  },
 };
+
+// ---------- The country (14.16b) ----------
+
+/** Harlan, the next town east: houses on its back streets, shops along its stretch of the state
+ *  road, and its water tower. */
+export function harlan(p: Painter): void {
+  const { px, AX, AY, rnd } = p;
+  const k = kit(p);
+  const free = (x: number, y: number, w: number, h: number) => p.free(x, y, w + 1, h + 1);
+  const xs = [HARLAN.x0, 16.8, 18.65, 20.5, HARLAN.x1];
+  const ys = [HARLAN.y0, 7.5, 9.4, HARLAN.y1];
+  const streetW = (y: number) => (y === 7.5 ? 4 : 3);
+  for (let i = 0; i < xs.length - 1; i++) {
+    for (let j = 0; j < ys.length - 1; j++) {
+      const left = AX(xs[i]) + 4;
+      const right = AX(xs[i + 1]) - 2;
+      const top = AY(ys[j]) + streetW(ys[j]) + 2;
+      const bottom = AY(ys[j + 1]) - 2;
+      const depth = Math.floor((bottom - top) / 2);
+      for (const row of [0, 1]) {
+        const ly = row ? top + depth : top;
+        const front = row ? 'south' : 'north';
+        const main = (j === 0 && row === 1) || (j === 1 && row === 0); // facing the state road
+        for (let lx = left; lx < right - 5; ) {
+          const lw = Math.min(right - lx, (main ? 8 : 7) + Math.floor(rnd() * 3));
+          if (lw >= 5 && depth >= 4 && free(lx, ly, lw, depth)) {
+            if (main) shop(p, k, lx, ly, lw, depth, front);
+            else house(p, k, lx, ly, lw, depth, front);
+            p.mark(lx, ly, lw, depth, GROUND.built);
+          }
+          lx += lw;
+        }
+      }
+    }
+  }
+  // The water tower, on its legs: you can see it from Kestrel Falls
+  const tx = Math.round(AX(19.7));
+  const ty = Math.round(AY(10.4));
+  if (free(tx - 4, ty - 4, 8, 8)) {
+    for (let i = 0; i < 7; i++) px(tx + 2 + i, ty + 2 + i, 4, 3, SHADOW);
+    k.round(tx, ty, 3, '#8a9a9a', '#9aaaaa');
+    px(tx - 2, ty, 4, 1, '#5a6a6a'); // HARLAN, painted round it
+    p.mark(tx - 4, ty - 4, 8, 8, GROUND.built);
+  }
+}
+
+/** Farms out in the country, each a house, a barn and maybe a silo, with a track out to the
+ *  nearest road. Only on open ground, and only within reach of a road. */
+export function farms(p: Painter): void {
+  const { px, AX, AY, rnd } = p;
+  const k = kit(p);
+  for (let i = 0, n = 0; i < 400 && n < 16; i++) {
+    const cx = MAP_X0 + 0.5 + rnd() * (MAP_X1 - MAP_X0 - 1);
+    const cy = 4.2 + rnd() * (MAP_Y1 - 4.8);
+    const inHarlan = cx > HARLAN.x0 - 0.6 && cx < HARLAN.x1 + 0.6 && cy < HARLAN.y1 + 0.6;
+    if (!(cx < -2.4 || cy > TOWN_SOUTH + 0.5 || (cx > 14.4 && !inHarlan))) continue;
+    const x = Math.round(AX(cx));
+    const y = Math.round(AY(cy));
+    if (!p.free(x - 1, y - 1, 18, 12) || !drive(p, x - 1, y - 1, x + 17, y + 11, true)) continue;
+    px(x, y, 16, 10, '#2e3229'); // the farmyard
+    k.pitched(x + 1, y + 1, 5, 4, ROOFS[Math.floor(rnd() * ROOFS.length)]); // the farmhouse
+    if (rnd() < 0.15) k.burnt(x + 8, y + 1, 7, 5);
+    else k.pitched(x + 8, y + 1, 7, 5, rnd() < 0.6 ? '#6a2e26' : '#5a5a52'); // the barn
+    if (rnd() < 0.6) k.round(x + 4, y + 8, 1, '#8a8a80'); // a silo
+    if (rnd() < 0.4) k.tree(x + 12, y + 7);
+    p.mark(x, y, 16, 10, GROUND.built);
+    drive(p, x - 1, y - 1, x + 17, y + 11);
+    n++;
+  }
+}
+

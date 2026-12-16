@@ -39,7 +39,7 @@ import type { Lead, Rescue } from './leads';
 import type { Rep } from './reputation';
 import type { FactionSpy, MySpy, SpyCase } from './spies';
 import { Draft, Group, defaultGroup, leaderFrom, setLeader } from './group';
-import { fogForOldSave, newFog } from './fog';
+import { fogForOldSave, growFog, newFog } from './fog';
 import { quarryCrew } from './quarry';
 import type { PitRecord } from './pit';
 import type { Games } from './games';
@@ -650,6 +650,7 @@ export function loadGame(): GameState | null {
       fillCity(game);
       quarryCrew(game);
   if (!game.fog) fogForOldSave(game); // saves from before the fog (step 17b)
+      growFog(game); // and from before the country round town (14.16b)
     }
     if (game) applyNames(game); // groups that fell and started over keep their new names
     return game;

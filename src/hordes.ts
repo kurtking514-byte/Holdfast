@@ -13,7 +13,7 @@ import { listening } from './spies';
 import { BUILDINGS } from './data';
 import type { GameState } from './state';
 import { CITY, SITE_POS, cityZone, the } from './city';
-import { MAP_X0, MAP_Y0, MAP_Y1 } from './geo';
+import { MAP_X0, MAP_X1, MAP_Y0, MAP_Y1 } from './geo';
 import { hordeStep, routeVia } from './river';
 import { FACTIONS, FACTION_IDS, FactionId, factionAt, nameIn, newsOf } from './factions';
 import { fromStreets, isCalm, siege, theDeadRise } from './hollows';
@@ -73,6 +73,7 @@ const ENTRIES = [
   { x: 11.1, y: MAP_Y1, from: 'up the highway from the south' },
   { x: MAP_X0, y: 7.5, from: 'along the west road' },
   { x: MAP_X0, y: 11.1, from: 'along the county road from the southwest' },
+  { x: MAP_X1, y: 7.5, from: 'along the state road from the east' },
 ];
 
 /** A staffed Radio Tower: you hear where every horde is and where it's going. */

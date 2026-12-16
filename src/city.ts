@@ -165,6 +165,57 @@ export const CITY: CityZone[] = [
     loot: 'mixed', income: { materials: 8 },
     perk: 'The mast: your Radio Tower reaches much further, and people find you faster.',
   },
+  // The country round town (14.16b): far out, most of a day on foot, and nobody's land
+  {
+    id: 'dairy', name: 'Cutler Dairy', kind: 'farmstead', x: -6.6, y: 4.6, danger: 1,
+    desc: 'A dairy farm out on the west road: a milking shed, two silos and a well. The cows went wild.', guess: 'A farm: food, and a well.',
+    loot: 'food', income: { food: 14, water: 8 },
+  },
+  {
+    id: 'grain-elevator', name: 'Grain Elevator', kind: 'warehouse', x: -3.0, y: 12.4, danger: 1,
+    desc: "The grain co-op's concrete silos by the county road, the tallest thing for miles.", guess: 'Grain silos: food, if the rats left any.',
+    loot: 'food', income: { food: 18 },
+  },
+  {
+    id: 'summer-camp', name: 'Camp Wapiti', kind: 'motel', x: -5.6, y: -3.0, danger: 1,
+    desc: 'A summer camp on a pond deep in the west woods: bunk cabins, a mess hall, canoes on the jetty.', guess: 'Cabins and a mess hall: a bit of everything.',
+    loot: 'mixed', income: { food: 4, wood: 10, water: 4 }, woods: true,
+  },
+  {
+    id: 'lookout', name: 'Fire Lookout', kind: 'mast', x: 2.8, y: -9.4, danger: 1,
+    desc: 'A cabin on stilts on the highest hill in the county, built to watch for forest fires. From the top you can see for miles: getting there clears the fog for a long way round.', guess: 'A lookout tower: not much to take, but quite a view.',
+    loot: 'mixed', income: { materials: 3 },
+  },
+  {
+    id: 'depot', name: 'Camp Halder', kind: 'checkpoint', x: 15.6, y: -8.6, danger: 3,
+    desc: 'The army reserve depot up the highway: barracks, a motor pool and an armoury behind two fences. The Guard came from here. It fell in the first week.', guess: 'An army depot: ammo, if anyone left any.',
+    loot: 'ammo', income: { ammo: 10, materials: 6 },
+  },
+  {
+    id: 'orchard', name: "Pell's Orchard", kind: 'farmstead', x: 19.4, y: -0.8, danger: 1,
+    desc: "Rows of apple trees across the river from Harlan, a cider barn and the pickers' bunkhouse.", guess: 'An orchard: food.',
+    loot: 'food', income: { food: 14 },
+  },
+  {
+    id: 'rail-yard', name: 'Rail Yard', kind: 'warehouse', x: 8.9, y: 15.0, danger: 2,
+    desc: 'Sidings south of town, full of box cars that never left.', guess: 'Box cars: whatever was on its way somewhere.',
+    loot: 'materials', income: { materials: 16, food: 4 },
+  },
+  {
+    id: 'distribution', name: 'Distribution Center', kind: 'warehouse', x: 14.6, y: 15.8, danger: 3,
+    desc: 'A huge grey box by the highway with a lorry park round it: the warehouse that stocked every shop in the county.', guess: 'A big warehouse: a bit of everything, and plenty of it.',
+    loot: 'mixed', income: { food: 12, materials: 12 },
+  },
+  {
+    id: 'oak-hollow', name: 'Oak Hollow', kind: 'houses', x: 0.8, y: 15.2, danger: 1,
+    desc: 'A new estate south of town, half built when it all ended: show homes, bare frames and stacks of timber.', guess: 'New houses: timber and building supplies.',
+    loot: 'materials', income: { materials: 10, wood: 8 },
+  },
+  {
+    id: 'airstrip', name: 'Airstrip', kind: 'warehouse', x: -5.6, y: 17.2, danger: 1,
+    desc: "A crop-duster's grass strip out in the fields: a hangar, a fuel tank and a windsock.", guess: 'A hangar: tools and spare parts.',
+    loot: 'materials', income: { materials: 10 },
+  },
   // The factions' homes. They look like any unscouted place until you meet who lives there.
   {
     id: 'bridge', name: 'Highway Bridge', kind: 'home', home: true, x: 11.1, y: 3.9, danger: 3,

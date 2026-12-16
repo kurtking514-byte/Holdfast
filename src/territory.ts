@@ -13,13 +13,14 @@
 
 import type { GameState } from './state';
 import { CITY, type CityZone } from './city';
-import { CROSSINGS, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, type P, RIVER, riverYAt } from './geo';
+import { CROSSINGS, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, OLD_BOUNDS, type P, RIVER, TOWN_SOUTH, riverYAt } from './geo';
 import { FACTIONS, FACTION_IDS, type FactionId, type Log, moodChange, moodOf } from './factions';
 
 export const TERRITORY = {
   CUT_OFF_SHARE: 0.5, // what a place that's cut off from your land still gets home
   BORDER_RUB: 0.5, // a day's unease, for a faction that doesn't trust you, while your borders touch
   REACH: 2.2, // how far a place's district runs out into open country, in map cells
+  FAR_REACH: 3.6, // out in the country round town (14.16b), where farms and fields are bigger
   NEIGHBOUR: 6, // districts this close (in territory cells, 2 art pixels each) touch, across a street
 };
 
@@ -36,13 +37,28 @@ export const TH = MH / G;
 const AX = (cx: number) => (cx - MAP_X0) * PX;
 const AY = (cy: number) => (cy - MAP_Y0) * PX;
 
-/** The town's back streets, in map cells: [where, width in art pixels, from, to]. */
-export const H_STREETS: [number, number, number, number][] = [[5.3, 3, 2.7, 9.0], [9.2, 3, 2.7, 9.0]];
-export const V_STREETS: [number, number, number, number][] = [[4.5, 3, 4.2, 11.2]];
+/** Harlan, the next town east (14.16b): a few streets round its stretch of the state road. */
+export const HARLAN = { x0: 16.6, x1: 20.9, y0: 5.8, y1: 11.1 };
+/** The back streets, in map cells: [where, width in art pixels, from, to]. Kestrel Falls's, then Harlan's. */
+export const H_STREETS: [number, number, number, number][] = [[5.3, 3, 2.7, 9.0], [9.2, 3, 2.7, 9.0], [5.8, 3, 16.6, 20.9], [9.4, 3, 16.6, 20.9]];
+export const V_STREETS: [number, number, number, number][] = [[4.5, 3, 4.2, 11.2], [16.8, 3, 5.8, 11.1], [20.5, 3, 5.8, 11.1]];
 /** The side streets, south from the river. */
 export const SIDE_STREETS = [2.7, 6.1, 8.9];
 /** The back road north, up past the sawmill to the mast. */
 export const BACK_ROAD: P[] = [{ x: 2.75, y: riverYAt(2.7) - 0.45 }, { x: 2.75, y: 1.5 }, { x: 3.4, y: -0.5 }, { x: 4.6, y: -2.4 }, { x: 5.6, y: -4.2 }, { x: 6.8, y: -5.5 }];
+/** The lanes and tracks out in the country (14.16b), with their width in art pixels. */
+export const COUNTRY_ROADS: { pts: P[]; w: number }[] = [
+  { pts: [{ x: 6.15, y: TOWN_SOUTH }, { x: 6.15, y: 16.7 }], w: 3 }, // the prison road
+  { pts: [{ x: 1.2, y: 11.3 }, { x: 1.2, y: 13.4 }, { x: 0.8, y: 14.3 }], w: 2 }, // into Oak Hollow
+  { pts: [{ x: -4.6, y: 11.3 }, { x: -4.6, y: 15.4 }, { x: -5.2, y: 16.4 }], w: 2 }, // to the airstrip
+  { pts: [{ x: 11.3, y: 15.8 }, { x: 13.3, y: 15.8 }], w: 3 }, // the distribution center's drive
+  { pts: [{ x: 11.0, y: 14.6 }, { x: 10.0, y: 14.6 }], w: 2 }, // into the rail yard
+  { pts: [{ x: -6.4, y: 7.4 }, { x: -6.4, y: 5.5 }], w: 2 }, // up to the dairy
+  { pts: [{ x: -6.4, y: 6.6 }, { x: -8.0, y: 6.2 }, { x: -8.0, y: 1.2 }, { x: -6.6, y: -1.2 }, { x: -5.8, y: -2.3 }], w: 2 }, // the camp track, into the woods
+  { pts: [{ x: 6.8, y: -5.5 }, { x: 5.2, y: -7.4 }, { x: 3.5, y: -8.8 }], w: 2 }, // up the hill to the lookout
+  { pts: [{ x: 11.3, y: -8.6 }, { x: 14.4, y: -8.6 }], w: 3 }, // the depot road
+  { pts: [{ x: 18.65, y: 7.5 }, { x: 18.65, y: 0.3 }], w: 3 }, // Harlan's road north, over its bridge to the orchard
+];
 /** The road off the highway to the clinic. */
 export const CLINIC_ROAD: P[] = [{ x: 11.05, y: -5.1 }, { x: 12.2, y: -5.1 }];
 /** The railway: up from the south, over the river, and round to the quarry it was built for. */
@@ -73,12 +89,13 @@ function barriers(): Uint8Array {
   };
   rect(0, AY(7.5) - 1, MW, 6); // main street and its pavements
   rect(0, AY(11.1) - 1, MW, 5); // the county road
-  for (const x of SIDE_STREETS) rect(AX(x) - 1, AY(riverYAt(x) + 0.45), 5, MH);
+  for (const x of SIDE_STREETS) rect(AX(x) - 1, AY(riverYAt(x) + 0.45), 5, AY(TOWN_SOUTH) - AY(riverYAt(x) + 0.45));
   for (const [y, w, a, c] of H_STREETS) rect(AX(a), AY(y) - 1, AX(c) - AX(a), w + 2);
   for (const [x, w, a, c] of V_STREETS) rect(AX(x) - 1, AY(a), w + 2, AY(c) - AY(a));
   rect(AX(11.0), 0, 5, MH); // the highway
   line(BACK_ROAD, () => 3);
   line(CLINIC_ROAD, () => 2);
+  for (const r of COUNTRY_ROADS) line(r.pts, () => r.w);
   line(RAIL, () => 4);
   line(RIVER, (_ax, ay) => (ay / PX + MAP_Y0 < 3 ? 7 : 10) + 3); // the water and its muddy banks
   for (const [dx, dy, r] of LAKE_PARTS) {
@@ -150,7 +167,8 @@ export function districts(): Districts {
     return best >= 0 ? region[best] : -1;
   });
   const of = new Int16Array(TW * TH).fill(-1);
-  const reach = TERRITORY.REACH * PX;
+  const o = OLD_BOUNDS;
+  const reach = CITY.map((z) => (z.x < o.x0 || z.x > o.x1 || z.y < o.y0 || z.y > o.y1 ? TERRITORY.FAR_REACH : TERRITORY.REACH) * PX);
   // Every piece of land goes to the nearest place on it, out as far as a place's reach
   const zonesOn = new Map<number, number[]>();
   home.forEach((r, i) => {
@@ -163,10 +181,10 @@ export function districts(): Districts {
     const x = (c % TW) * G + G / 2;
     const y = Math.floor(c / TW) * G + G / 2;
     let best = -1;
-    let bd = reach;
+    let bd = Infinity;
     for (const i of here) {
       const d = Math.hypot(x - AX(CITY[i].x), y - AY(CITY[i].y));
-      if (d <= bd) {
+      if (d <= reach[i] && d < bd) {
         bd = d;
         best = i;
       }

@@ -12,12 +12,12 @@ import { GameState, trips } from './state';
 import { stashAt } from './talk';
 import { leadAt } from './leads';
 import { hordeKnown, radioOn, targetPos } from './hordes';
-import { BLOWN, CROSSINGS, DAM, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, RIVER, crossing, northBank, riverYAt } from './geo';
+import { BLOWN, CROSSINGS, DAM, LAKE, MAP_X0, MAP_X1, MAP_Y0, MAP_Y1, RIVER, TOWN_SOUTH, crossing, northBank, riverYAt } from './geo';
 import { bridgeShut, crossingOpen, hordeStep, riverHigh } from './river';
 import type { Camera } from './view';
 import { drawMapLife, drawSeasonAndNight } from './render-maplife';
-import { GROUND, type Painter, curbs, landmarks, placed, streets, town, wrecks } from './render-landmarks';
-import { BACK_ROAD, CLINIC_ROAD, LAKE_PARTS, RAIL, SIDE_STREETS, TH, TW, cutOff, districts, landOf } from './territory';
+import { GROUND, type Painter, curbs, farms, harlan, landmarks, placed, shade, streets, town, wrecks } from './render-landmarks';
+import { BACK_ROAD, CLINIC_ROAD, COUNTRY_ROADS, HARLAN, LAKE_PARTS, RAIL, SIDE_STREETS, TH, TW, cutOff, districts, landOf } from './territory';
 import { FOG_H, FOG_W, known, placeKnown, seenAgo, shown } from './fog';
 
 const CELL = 16; // art pixels per map cell
@@ -135,10 +135,34 @@ function baseMap(s: GameState): HTMLCanvasElement {
 
   // Ground
   px(0, 0, MW, MH, '#2b2f27');
-  for (let i = 0; i < 2400; i++) px(rnd() * MW, rnd() * MH, 1, 1, rnd() < 0.5 ? '#262a22' : '#30352b');
-  for (let i = 0; i < 500; i++) px(rnd() * MW, rnd() * MH, 2, 1, rnd() < 0.5 ? '#2f3a28' : '#363426'); // scrub and bare earth
+  const area = (MW * MH) / (256 * 320); // the country made the map this many times the old town's size
+  for (let i = 0; i < 2400 * area; i++) px(rnd() * MW, rnd() * MH, 1, 1, rnd() < 0.5 ? '#262a22' : '#30352b');
+  for (let i = 0; i < 500 * area; i++) px(rnd() * MW, rnd() * MH, 2, 1, rnd() < 0.5 ? '#2f3a28' : '#363426'); // scrub and bare earth
+  // The country (14.16b): fields in the west, the south and round Harlan, each its own crop gone
+  // wild, ploughed one way or the other, with hedges round them
+  const CROPS = ['#3a3822', '#33361f', '#3e3a24', '#2f3620', '#41391f', '#363a24', '#3a3420'];
+  const farmland = (cx: number, cy: number) =>
+    (cx < 0.6 && cy > 3.9) || (cy > TOWN_SOUTH + 0.2 && cx < 21.8) || (cx > 13.8 && cy > 4.2 && !(cx > HARLAN.x0 - 0.3 && cx < HARLAN.x1 + 0.3 && cy < HARLAN.y1 + 0.3));
+  for (let gy = 3.9; gy < MAP_Y1; gy += 1.6) {
+    for (let gx = MAP_X0; gx < MAP_X1; gx += 2.2) {
+      const fx = gx + rnd() * 0.3;
+      const fy = gy + rnd() * 0.2;
+      const fw = 1.6 + rnd() * 0.5;
+      const fh = 1.15 + rnd() * 0.35;
+      if (!farmland(fx + fw / 2, fy + fh / 2) || rnd() < 0.12) continue; // a few left as rough grass
+      const col = CROPS[Math.floor(rnd() * CROPS.length)];
+      const alt = shade(col, 0.88);
+      const a = AX(fx), b = AY(fy), w = fw * CELL, h = fh * CELL;
+      if (rnd() < 0.5) for (let y = 0; y < h; y += 3) px(a, b + y, w, 2, y % 6 ? col : alt);
+      else for (let x = 0; x < w; x += 3) px(a + x, b, 2, h, x % 6 ? col : alt);
+      // The hedge round it
+      px(a - 1, b - 1, w + 2, 1, '#1e2a1a');
+      px(a - 1, b - 1, 1, h + 2, '#1e2a1a');
+      for (let i = 0; i < w; i += 6 + Math.floor(rnd() * 4)) px(a + i, b - 2, 2, 2, '#243020');
+    }
+  }
   // Fields: west of town, and the north fields round Hollins Farm
-  for (let y = AY(4.5); y < MH; y += 4) px(0, y, AX(2.6), 2, (y / 4) % 2 ? '#3a3822' : '#33361f');
+  for (let y = AY(4.5); y < AY(TOWN_SOUTH); y += 4) px(AX(-2), y, AX(2.6) - AX(-2), 2, (y / 4) % 2 ? '#3a3822' : '#33361f');
   for (let y = AY(-2.7); y < AY(0.1); y += 4) px(AX(6.8), y, 3.6 * CELL, 2, (y / 4) % 2 ? '#3a3822' : '#33361f');
   // Patches of different crops, gone wild, with hedgerows between them
   for (const [x0, y0, w, h, col] of [[0, 5.6, 1.2, 1.8, '#3e3a24'], [0.9, 9.6, 1.6, 1.5, '#2f3620'], [7.6, -2.7, 1.4, 1.3, '#41391f']] as const) px(AX(x0), AY(y0), w * CELL, h * CELL, col);
@@ -149,9 +173,13 @@ function baseMap(s: GameState): HTMLCanvasElement {
   hedge([{ x: 8.6, y: -2.7 }, { x: 8.6, y: 0.1 }]);
   hedge([{ x: 6.8, y: -1.4 }, { x: 10.4, y: -1.4 }]);
   // Industrial concrete in the east, out past the highway
-  px(AX(9.3), AY(8.6), MW - AX(9.3), MH - AY(8.6), '#34352f');
-  // Hills in the north: soft rings, the highest round the radio mast
-  for (const h of [{ x: 6.9, y: -5.9, r: 2.6 }, { x: 10.2, y: -6.2, r: 1.7 }, { x: 4.0, y: -5.9, r: 1.6 }, { x: 13.0, y: -1.0, r: 1.4 }]) {
+  px(AX(9.3), AY(8.6), AX(14) - AX(9.3), AY(TOWN_SOUTH) - AY(8.6), '#34352f');
+  // Hills in the north: soft rings, the highest round the radio mast, and the lookout's hill
+  const HILLS = [
+    { x: 6.9, y: -5.9, r: 2.6 }, { x: 10.2, y: -6.2, r: 1.7 }, { x: 4.0, y: -5.9, r: 1.6 }, { x: 13.0, y: -1.0, r: 1.4 },
+    { x: 2.8, y: -9.4, r: 2.8 }, { x: -6.0, y: -8.6, r: 2.2 }, { x: 15.4, y: -5.2, r: 1.8 }, { x: 19.8, y: -8.2, r: 2.4 }, { x: -8.4, y: -4.0, r: 1.5 },
+  ];
+  for (const h of HILLS) {
     const rings = ['#2e3328', '#333a2b', '#383f2e', '#3d4431'];
     rings.forEach((col, i) => disc(h.x, h.y, h.r * (1 - i * 0.22), h.r * 0.75 * (1 - i * 0.22), col));
   }
@@ -164,17 +192,29 @@ function baseMap(s: GameState): HTMLCanvasElement {
   }
   // Woods: the north bank, and up the far side of the river past the bend
   const woods: { x: number; y: number; big: boolean }[] = [];
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 900 * 2.9; i++) {
     const cx = MAP_X0 + rnd() * (MAP_X1 - MAP_X0);
     const cy = MAP_Y0 + rnd() * (3.6 - MAP_Y0);
     if (!northBank({ x: cx, y: cy }) && !(cx < 0.4 && cy < 2.8)) continue;
     if (cy > riverYAt(cx) - 0.35 && cx > 1.5) continue;
     if (near(cx, cy, QUARRY, 1.4) || near(cx, cy, RADIO_STATION, 0.9) || near(cx, cy, LAKE, 1.6)) continue;
     if (cx > 6.7 && cx < 10.5 && cy > -2.8 && cy < 0.2) continue; // the north fields
+    if (cx > 17.4 && cx < 21.4 && cy > -2.4 && cy < 0.9) continue; // the orchard's rows
     if (Math.abs(cx - 11.05) < 0.3) continue; // the highway
     woods.push({ x: AX(cx), y: AY(cy), big: rnd() < 0.25 });
   }
-  for (let i = 0; i < 60; i++) woods.push({ x: rnd() * MW, y: AY(11.7) + rnd() * (MH - AY(11.7)), big: rnd() < 0.3 }); // trees on the south edge
+  // Woodlots out in the farm country, and trees along the streams between the fields
+  for (let i = 0; i < 26; i++) {
+    const c = { x: MAP_X0 + rnd() * (MAP_X1 - MAP_X0), y: 4 + rnd() * (MAP_Y1 - 4) };
+    if (c.x > -2.5 && c.x < 14.3 && c.y < TOWN_SOUTH + 0.4) continue; // not in town
+    if (c.x > HARLAN.x0 - 0.5 && c.x < HARLAN.x1 + 0.5 && c.y < HARLAN.y1 + 0.5) continue;
+    const r = 0.5 + rnd() * 0.9;
+    for (let j = 0; j < r * r * 40; j++) {
+      const a = rnd() * Math.PI * 2;
+      const d = Math.sqrt(rnd()) * r;
+      woods.push({ x: AX(c.x + Math.cos(a) * d * 1.3), y: AY(c.y + Math.sin(a) * d * 0.8), big: rnd() < 0.3 });
+    }
+  }
   // Shadows first, so no tree's shadow falls on another's crown
   for (const t of woods) px(t.x + 1, t.y + 1, t.big ? 4 : 3, t.big ? 4 : 3, 'rgba(8,10,6,0.5)');
   for (const t of woods) {
@@ -195,7 +235,7 @@ function baseMap(s: GameState): HTMLCanvasElement {
   roadBox(0, AY(7.5), MW, 4);
   for (let a = 0; a < MW; a += 8) px(a, AY(7.5) + 2, 4, 1, roadLine);
   roadBox(0, AY(11.1), MW, 3);
-  for (const rx of SIDE_STREETS) roadBox(AX(rx), AY(riverYAt(rx) + 0.45), 3, MH - AY(riverYAt(rx) + 0.45));
+  for (const rx of SIDE_STREETS) roadBox(AX(rx), AY(riverYAt(rx) + 0.45), 3, AY(TOWN_SOUTH) - AY(riverYAt(rx) + 0.45));
   streets(paint);
   roadBox(AX(11.0), 0, 5, MH, '#504e46'); // the highway
   for (let b = 0; b < MH; b += 8) px(AX(11.0) + 2, b, 1, 4, '#8a7a50');
@@ -205,6 +245,7 @@ function baseMap(s: GameState): HTMLCanvasElement {
   line([{ x: 1.8, y: -3.2 }, { x: 1.5, y: -4.6 }], 2, '#46443c', null, GROUND.road);
   line([{ x: 11.0, y: -1.2 }, { x: 9.3, y: -1.2 }], 2, '#46443c', null, GROUND.road);
   line(CLINIC_ROAD, 2, '#46443c', null, GROUND.road); // to the clinic
+  for (const r of COUNTRY_ROADS) line(r.pts, r.w, r.w > 2 ? road : '#46443c', null, GROUND.road); // the country lanes (14.16b)
   // The railway: up from the south, over the river, and round to the quarry it was built for
   line(RAIL, 2, '#36322c', (ax, ay, i) => {
     mark(ax - 2, ay - 2, 4, 4, GROUND.water); // nothing is built on the line
@@ -245,6 +286,15 @@ function baseMap(s: GameState): HTMLCanvasElement {
     px(bx - 1, ry + 5, 7, 3, '#5a564c');
     for (let i = 0; i < 5; i++) px(bx + rnd() * 5, ry - 3 + rnd() * 6, 2, 1, '#4a463e');
   }
+  // Harlan's bridge: a plain road bridge, still standing, with their barricade on the south end
+  {
+    const bx = AX(18.65) - 3;
+    const ry = AY(riverYAt(18.65));
+    px(bx - 1, ry - 7, 7, 14, '#5a564c');
+    px(bx, ry - 7, 5, 14, '#6a665a');
+    mark(bx - 1, ry - 7, 7, 14, GROUND.road);
+    px(bx - 1, ry + 6, 7, 2, '#5a4632'); // the barricade: pallets and a car door
+  }
   // The rail bridge: twisted girders, one way left over them on foot
   {
     const bx = AX(7.3);
@@ -268,6 +318,8 @@ function baseMap(s: GameState): HTMLCanvasElement {
   // The places drawn as themselves, each on a clear plot by its spot; then the town round them
   landmarks(paint);
   town(paint);
+  harlan(paint);
+  farms(paint);
   // Warehouses in the east, barns in the west: only on open ground
   for (let i = 0, n = 0; i < 60 && n < 9; i++) {
     const wx = AX(9.5) + rnd() * 1.4 * CELL;
