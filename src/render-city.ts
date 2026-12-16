@@ -4,7 +4,7 @@
 
 import { canvasOf, seeded } from './art';
 import { plantOn } from './plant';
-import { HOMES, QUARRY, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
+import { CITY, HOMES, QUARRY, RADIO_STATION, SITE_POS, cityZone, zonesFor } from './city';
 import { FACTIONS, FACTION_IDS, MOOD_COLOR, factionAt, moodOf, nameIn } from './factions';
 import { SITES } from './data';
 import { GameState, trips } from './state';
@@ -16,6 +16,7 @@ import { bridgeShut, crossingOpen, hordeStep, riverHigh } from './river';
 import type { Camera } from './view';
 import { drawMapLife, drawSeasonAndNight } from './render-maplife';
 import { GROUND, type Painter, curbs, landmarks, placed, streets, town, wrecks } from './render-landmarks';
+import { BACK_ROAD, CLINIC_ROAD, LAKE_PARTS, RAIL, SIDE_STREETS, TH, TW, cutOff, districts, landOf } from './territory';
 import { FOG_H, FOG_W, known, placeKnown, seenAgo, shown } from './fog';
 
 const CELL = 16; // art pixels per map cell
@@ -193,19 +194,18 @@ function baseMap(s: GameState): HTMLCanvasElement {
   roadBox(0, AY(7.5), MW, 4);
   for (let a = 0; a < MW; a += 8) px(a, AY(7.5) + 2, 4, 1, roadLine);
   roadBox(0, AY(11.1), MW, 3);
-  for (const rx of [2.7, 6.1, 8.9]) roadBox(AX(rx), AY(riverYAt(rx) + 0.45), 3, MH - AY(riverYAt(rx) + 0.45));
+  for (const rx of SIDE_STREETS) roadBox(AX(rx), AY(riverYAt(rx) + 0.45), 3, MH - AY(riverYAt(rx) + 0.45));
   streets(paint);
   roadBox(AX(11.0), 0, 5, MH, '#504e46'); // the highway
   for (let b = 0; b < MH; b += 8) px(AX(11.0) + 2, b, 1, 4, '#8a7a50');
   // The back road north, up past the sawmill to the mast; tracks to the quarry, the cabins and the farm
-  line([{ x: 2.75, y: riverYAt(2.7) - 0.45 }, { x: 2.75, y: 1.5 }, { x: 3.4, y: -0.5 }, { x: 4.6, y: -2.4 }, { x: 5.6, y: -4.2 }, { x: 6.8, y: -5.5 }], 3, road, null, GROUND.road);
+  line(BACK_ROAD, 3, road, null, GROUND.road);
   line([{ x: 2.9, y: 0.6 }, { x: 2.0, y: -1.3 }], 2, '#46443c', null, GROUND.road);
   line([{ x: 1.8, y: -3.2 }, { x: 1.5, y: -4.6 }], 2, '#46443c', null, GROUND.road);
   line([{ x: 11.0, y: -1.2 }, { x: 9.3, y: -1.2 }], 2, '#46443c', null, GROUND.road);
-  line([{ x: 11.05, y: -5.1 }, { x: 12.2, y: -5.1 }], 2, '#46443c', null, GROUND.road); // to the clinic
+  line(CLINIC_ROAD, 2, '#46443c', null, GROUND.road); // to the clinic
   // The railway: up from the south, over the river, and round to the quarry it was built for
-  const rail = [{ x: 7.3, y: MAP_Y1 }, { x: 7.3, y: 2.7 }, { x: 6.2, y: 0.6 }, { x: 4.4, y: -1.0 }, { x: 2.9, y: -1.9 }];
-  line(rail, 2, '#36322c', (ax, ay, i) => {
+  line(RAIL, 2, '#36322c', (ax, ay, i) => {
     mark(ax - 2, ay - 2, 4, 4, GROUND.water); // nothing is built on the line
     if (i % 8 === 0) px(ax - 2, ay - 0.5, 4, 1, '#4e463a');
   });
@@ -222,7 +222,7 @@ function baseMap(s: GameState): HTMLCanvasElement {
     px(ax - w / 2, ay - w / 2, w, w, '#28393f');
     if (i % 13 === 0) px(ax + ((i * 3) % 5) - 2, ay + ((i * 7) % 5) - 2, 1, 1, '#3e555c');
   });
-  for (const [dx, dy, r] of [[0, 0, 1.1], [-0.5, -0.7, 1.0], [0.4, -0.9, 0.9], [-0.8, 0.3, 0.7]]) disc(LAKE.x + dx, LAKE.y + dy, r, r * 0.8, '#28393f', GROUND.water);
+  for (const [dx, dy, r] of LAKE_PARTS) disc(LAKE.x + dx, LAKE.y + dy, r, r * 0.8, '#28393f', GROUND.water);
   for (let i = 0; i < 24; i++) px(AX(LAKE.x - 1 + rnd() * 2), AY(LAKE.y - 1.2 + rnd() * 1.6), 2, 1, '#3e555c');
   px(AX(DAM.x - 0.75), AY(DAM.y) - 2, 1.5 * CELL, 4, '#8a8678'); // the dam wall
   mark(AX(DAM.x - 0.75) - 2, AY(DAM.y) - 4, 1.5 * CELL + 4, 14, GROUND.water);
@@ -319,6 +319,52 @@ function fogMap(fog: string): HTMLCanvasElement {
 
 const DANGER_COL = ['#888', '#d8c060', '#e0903a', '#e0503a'];
 
+let landPic: { key: string; c: HTMLCanvasElement } | null = null;
+
+/** The land: each district tinted in the colour of whoever holds it, with a line round each patch of
+ *  land one holder has. Yours always shows (a patch cut off from your base is hatched); a faction's
+ *  shows only where you know the place, as you last saw it. */
+function territoryMap(s: GameState): HTMLCanvasElement {
+  const { held, linked } = landOf(s);
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const look = CITY.map((z, i): { key: string; rgb: number[]; cut: boolean } | null => {
+    const h = held[i];
+    if (h === 'you') return { key: linked.has(i) ? 'you' : 'cut', rgb: [122, 194, 90], cut: !linked.has(i) };
+    if (!placeKnown(s, z)) return null;
+    const f = h && FACTIONS[h].home === z.id ? h : (shown(s, z).holder as keyof typeof FACTIONS | null);
+    if (!f) return null;
+    const met = s.factions[f]?.met;
+    return { key: met ? f : 'unknown', rgb: met ? rgb(FACTIONS[f].color) : [200, 196, 180], cut: false };
+  });
+  const key = look.map((l) => l?.key ?? '').join(',');
+  if (landPic?.key === key) return landPic.c;
+  const [c, x] = landPic ? [landPic.c, landPic.c.getContext('2d')!] as const : canvasOf(TW, TH);
+  const img = x.createImageData(TW, TH);
+  const { of } = districts();
+  const keyAt = (i: number, j: number) => {
+    if (i < 0 || j < 0 || i >= TW || j >= TH) return '';
+    const d = of[j * TW + i];
+    return d >= 0 ? look[d]?.key ?? '' : '';
+  };
+  for (let j = 0; j < TH; j++) {
+    for (let i = 0; i < TW; i++) {
+      const d = of[j * TW + i];
+      const l = d >= 0 ? look[d] : null;
+      if (!l) continue;
+      const edge = keyAt(i - 1, j) !== l.key || keyAt(i + 1, j) !== l.key || keyAt(i, j - 1) !== l.key || keyAt(i, j + 1) !== l.key;
+      const a = edge ? (l.cut ? 0.55 : 0.85) : l.cut ? ((i + j) % 5 === 0 ? 0.32 : 0.06) : 0.2;
+      const o = (j * TW + i) * 4;
+      img.data[o] = l.rgb[0];
+      img.data[o + 1] = l.rgb[1];
+      img.data[o + 2] = l.rgb[2];
+      img.data[o + 3] = Math.round(a * 255);
+    }
+  }
+  x.putImageData(img, 0, 0);
+  landPic = { key, c };
+  return c;
+}
+
 /** How far above a place its marker stands, in art pixels. */
 const PIN = 11;
 
@@ -350,6 +396,9 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     ctx.drawImage(fogMap(s.fog), fit.x, fit.y, MW * fit.k, MH * fit.k);
     ctx.imageSmoothingEnabled = false;
   }
+  // The land: whose district is whose, over the fog, since you know what you hold (territory.ts)
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(territoryMap(s), fit.x, fit.y, MW * fit.k, MH * fit.k);
   const sx = (cx: number) => fit.x + AX(cx) * fit.k;
   const sy = (cy: number) => fit.y + AY(cy) * fit.k;
   /** Where a place is drawn on the screen: its spot, shifted onto its plot. */
@@ -457,7 +506,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, W: number, H: number, s:
     if (names || selected === z.id) placeLabel(z.name, x, ly, fontBig, '#e8e4d4');
     const nest = v.nest && !holder && !r.claimed;
     const status = holder ? (met ? `Held by ${nameIn(holder.id)}` : 'Someone is here')
-      : r.claimed ? 'Claimed' : nest ? `Nest · ${v.undead} undead` : v.undead === 0 ? 'Cleared' : r.scouted ? `${v.undead} undead` : 'Not scouted';
+      : r.claimed ? (cutOff(s, z.id) ? 'Claimed · cut off' : 'Claimed') : nest ? `Nest · ${v.undead} undead` : v.undead === 0 ? 'Cleared' : r.scouted ? `${v.undead} undead` : 'Not scouted';
     if (statuses || selected === z.id) placeLabel(status, x, ly + 1 + fontBig, fontSmall, nest ? '#ff9a5a' : color);
     const ago = statuses || selected === z.id ? seenAgo(s, z) : '';
     if (ago) placeLabel(ago, x, ly + 2 + fontBig + fontSmall, fontSmall - 1, '#8a887c');

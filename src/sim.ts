@@ -22,6 +22,7 @@ import { spreadDay } from './spread';
 import { infamyDay } from './infamy';
 import { freezerKeeps, powerDay, powerTick, radioPower, workshopPower } from './power';
 import { leadFrom, leadsDay, leadsHome, rescueTick } from './leads';
+import { supplyShare, territoryDay } from './territory';
 import { MAST_RADIO } from './dam';
 import { fogTick, friendsShow, sketchFrom, toldTheWay } from './fog';
 import {
@@ -239,7 +240,8 @@ export function netRates(s: GameState): Record<ResourceId, number> {
   }
   for (const z of zonesFor(s.site)) {
     if (!s.city[z.id]?.claimed || burningWoods(s, z.id)) continue;
-    for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += (k === 'wood' && z.woods && s.woods <= 0 ? 0 : v ?? 0) / 24;
+    const share = supplyShare(s, z.id); // cut off from your land: half is lost on the way (territory.ts)
+    for (const [k, v] of Object.entries(z.income)) net[k as ResourceId] += ((k === 'wood' && z.woods && s.woods <= 0 ? 0 : v ?? 0) * share) / 24;
   }
   net.food -= s.survivors.length * FOOD_PER_SURVIVOR_HOUR * eatShare(s) * lean(s).eat * sharing(s);
   net.water += (s.res.water < waterCap(s) ? waterIn(s) : 0) - thirst(s);
@@ -315,6 +317,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     plantDay(s, log);
     powerDay(s, log); // the hand pumps on the fuel tanks (power.ts)
     leadsDay(s, log); // calls for help on the radio, and stashes found by others (leads.ts)
+    territoryDay(s, log); // factions that don't trust you, uneasy where your land touches theirs (territory.ts)
     pastsDay(s, Math.floor(s.time / 24));
     directorDay(s, log);
     friendsShow(s, log); // factions that trust you show you their part of town
@@ -330,8 +333,9 @@ export function tick(s: GameState, dt: number, log: Log): void {
   // Claimed zones send their share home, a little every hour
   for (const z of zonesFor(s.site)) {
     if (!s.city[z.id]?.claimed || burningWoods(s, z.id)) continue; // a wildfire round the Sawmill: nothing comes
+    const share = supplyShare(s, z.id); // cut off from your land: half is lost on the way (territory.ts)
     for (const [k, v] of Object.entries(z.income)) {
-      const n = ((v ?? 0) / 24) * dt;
+      const n = ((v ?? 0) / 24) * dt * share;
       s.res[k as ResourceId] += k === 'wood' && z.woods ? cutWoods(s, n) : n; // the Sawmill cuts from the woods everyone shares
     }
   }

@@ -62,6 +62,7 @@ import { TREE_WOOD, burningWoods, woodsText } from './woods';
 import { nestText, nestsText } from './nests';
 import { stashAt } from './talk';
 import { leadAt, leadsText, rescueAt, rescueLine } from './leads';
+import { cutOff } from './territory';
 import { nameText } from './reputation';
 import { SPY, caughtChance, mySpyAt, radioBuilt, spyCaseChoices, spyCaseText, spyCaseTitle, spyTargets } from './spies';
 import { seenAgo, shown } from './fog';
@@ -557,7 +558,7 @@ export function zoneHtml(s: GameState, z: CityZone): string {
   if (holder) state = knownHolder
     ? `<p>${FACTIONS[holder].icon} <b>Held by ${nameIn(holder)}</b> (${moodBadge(s.factions[holder].score)}). They cleared out the Hollows and moved in${r.guards ? `: ${r.guards < 3 ? 'only a couple of them' : r.guards < 5 ? 'three or four of them' : 'five or more of them'} keep watch` : ''}. You can't claim it while they hold it.</p>`
     : '<p>⚑ <b>Someone is here.</b> The Hollows are gone, and somebody has barricaded the doors. Scout it to see who.</p>';
-  else if (r.claimed) state = `<p class="good">⚑ Claimed. Sends home ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''}</p>`;
+  else if (r.claimed) state = `<p class="good">⚑ Claimed. Sends home ${incomeText(z.income)}.${z.perk ? ` ${z.perk}` : ''}</p>${cutOff(s, z.id) ? '<p class="warn">Cut off from the rest of your land: half of what it sends is lost on the way. Claim the places between to join it up.</p>' : ''}`;
   else if (v.undead === 0) state = `<p class="good">✓ Cleared. No undead left, for now.</p>`;
   else if (r.scouted) state = `<p>⚠ Danger ${skulls(z.danger)} · <b>${v.undead}</b> undead inside<br>🎒 ${LOOT_TEXT[z.loot]}</p>`;
   else state = `<p>⚠ Danger: ? <small class="hint">(not scouted)</small><br>🎒 Might hold: ${z.guess}</p>`;

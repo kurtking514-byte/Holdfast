@@ -4,6 +4,7 @@
 // cooling towers. All of it is painted once into the map's picture and kept.
 
 import { CITY, type CityZone } from './city';
+import { H_STREETS, V_STREETS, districtAt } from './territory';
 
 /** What the map's painter can do: a box of colour in art pixels, map cells to art pixels, a seeded random,
  *  and a memory of what is already on the ground, so nothing gets built across a road. */
@@ -135,9 +136,6 @@ function kit(p: Painter) {
 
 // ---------- Streets ----------
 
-/** The town's streets, in map cells: [where, width in art pixels, from, to]. */
-const H_STREETS: [number, number, number, number][] = [[5.3, 3, 2.7, 9.0], [9.2, 3, 2.7, 9.0]];
-const V_STREETS: [number, number, number, number][] = [[4.5, 3, 4.2, 11.2]];
 const TOWN = { x0: 2.4, x1: 9.7, y0: 4.2, y1: 11.4 };
 
 /** Pavements along the town's streets: drawn first, so the roads lie over them where they cross. */
@@ -336,8 +334,10 @@ export function landmarks(p: Painter): void {
     const cx = Math.round(AX(z.x));
     const cy = Math.round(AY(z.y));
     let at: [number, number] | null = FIXED.has(z.id) ? [0, 0] : null;
-    // A clear plot, with a pixel of open ground all round it
-    if (!at) at = offsets.find(([dx, dy]) => p.free(cx + dx + box.x0 - 1, cy + dy + box.y0 - 1, box.x1 - box.x0 + 2, box.y1 - box.y0 + 2)) ?? null;
+    // A clear plot in its own district, with a pixel of open ground all round it
+    const fits = ([dx, dy]: [number, number]) => p.free(cx + dx + box.x0 - 1, cy + dy + box.y0 - 1, box.x1 - box.x0 + 2, box.y1 - box.y0 + 2);
+    const home = ([dx, dy]: [number, number]) => districtAt(cx + dx + (box.x0 + box.x1) / 2, cy + dy + (box.y0 + box.y1) / 2) === z.id;
+    if (!at) at = offsets.find((o) => fits(o) && home(o)) ?? offsets.find(fits) ?? null;
     if (!at) {
       crowded.push(z.id);
       at = [0, 0];

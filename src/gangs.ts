@@ -6,6 +6,7 @@
 import type { GameState, Survivor, Trip } from './state';
 import { makeSurvivor } from './state';
 import { FACTIONS, type FactionId, type Log, factionAt, moodChange, moodOf, newsOf } from './factions';
+import { safeTrip } from './territory';
 import { CITY, cityZone, the } from './city';
 import { dayOf, seasonOf } from './weather';
 import { deed } from './reputation';
@@ -265,6 +266,7 @@ export function gangTrip(s: GameState, t: Trip, people: Survivor[], log: Log): v
       log(`👁 On the way back, ${people[0]?.name ?? 'your people'} saw ${GANGS[id].name} holed up at ${the(cityZone(g.at)!.name)}. ${GANGS[id].what}`);
     }
     if (g.paidUntil && dayOf(s) < g.paidUntil) continue;
+    if (safeTrip(s, t.zone)) continue; // your own land, joined up: no side street they could wait in (territory.ts)
     if (id === 'dogs' && t.kind === 'squad' && Math.random() < GANG.DOGS_AMBUSH && g.people >= people.length) {
       const res = (['food', 'ammo', 'materials'] as const).find((k) => t.carry[k] > 4);
       const took = res ? Math.floor(t.carry[res] * 0.5) : 0;

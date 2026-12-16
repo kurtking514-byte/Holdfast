@@ -4568,6 +4568,23 @@ start site:
 - **Checked:** a test of a note's lead, an emptied stash, 200 calls (about half with a faction
   going), and a rescue; the bot run: 0 of 16 games wiped.
 
+**Built (between steps 24 and 25): territory (territory.ts).**
+- **Districts:** the map is cut along its roads, the railway and the river. Each town block, and
+  the country within about 2 cells of a place, belongs to the place on it; a block with no place
+  of its own goes with the nearest one. Each place's drawing sits inside its own district.
+- **On the map:** each district is tinted in the colour of whoever holds its place, with a line
+  round each patch of one holder's land: green for you, each faction's own colour (grey for one
+  you haven't met). Yours always shows; a faction's only where you know the place.
+- **It has to join up:** your districts count as your land only if they link back to your base,
+  across a street or over one of the ways across the river.
+  - A claimed place that's cut off is hatched on the map, says "cut off", and sends half its
+    supplies (the rest is lost on the way through streets that aren't yours).
+  - Trips to places inside your joined-up land are never ambushed by gangs.
+- **Borders:** when land you've taken (not your base alone) touches a faction's, they say so once,
+  and each day it does, a faction that isn't Friendly or Allied trusts you a little less (0.5).
+- **Checked:** a test (a place by the base joined up, the Sawmill over the river cut off until the
+  places between are claimed, Mercy Ward souring at the border); the bot run: 1 of 16 games wiped.
+
 ### 14.17 People and life at the base (step 25)
 
 - **Kids and elders:** they can't fight but do other things (elders teach skills faster, kids

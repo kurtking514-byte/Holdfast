@@ -210,6 +210,7 @@ export interface GameState {
   stash?: Stash | null; // somewhere a survivor said something good was hidden
   leads?: Lead[]; // notes that say where something was hidden (leads.ts, step 24e)
   rescue?: Rescue | null; // someone trapped, calling on the radio (leads.ts)
+  borders?: string[]; // the factions whose land touched yours yesterday (territory.ts)
   spies?: MySpy[]; // yours, living with factions (spies.ts, step 14c)
   fspies?: FactionSpy[]; // the factions' spies inside each other
   spyCase?: SpyCase | null; // a caught spy, waiting for your answer

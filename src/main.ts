@@ -46,6 +46,7 @@ import { CLAIM_COST, cityZone, the, zoneDef } from './city';
 import { travelHours, tripVia } from './river';
 import { NOTES } from './story';
 import { rescueFound } from './leads';
+import { cutOff } from './territory';
 import { snap } from './fog';
 import { buyCharge } from './quarry';
 import { borrow, repay } from './loans';
@@ -690,7 +691,9 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     }
     s.res.materials -= CLAIM_COST;
     r.claimed = true;
-    toast(`${the(z.name, true)} is yours. Supplies from it will arrive every day.`);
+    toast(cutOff(s, z.id)
+      ? `${the(z.name, true)} is yours, but it's cut off from the rest of your land: half of what it sends will be lost on the way. Claim the places between to join it up.`
+      : `${the(z.name, true)} is yours. Supplies from it will arrive every day.`);
     saveNow();
   },
   'squad-toggle': (el) => {
