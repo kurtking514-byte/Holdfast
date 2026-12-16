@@ -11,6 +11,7 @@ import {
   GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, mostlyConcrete, newGame,
   newId, pay, rectOf, refund, saveGame, lastSave, playingEndless, useSave,
   errandSlot, trips,
+  MESSAGES_KEPT,
 } from './state';
 import { gainXp, removeSurvivor, tick } from './sim';
 import { sparkRisk, trapRisk } from './fire';
@@ -25,7 +26,7 @@ import { Sfx, play, setAmbience, setSound, soundOn, unlockSound } from './sound'
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { Pan, setupInput, snappedPan } from './input';
 import {
-  attackHtml, attackReportHtml, attackResultHtml, bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, menuHtml, placeHtml, survivorHtml, gearPickHtml,
+  attackHtml, attackReportHtml, attackResultHtml, bottomBarHtml, buildMenuHtml, buildingHtml, debrisHtml, fightBarHtml, fightTopHtml, journalHtml, messagesHtml, menuHtml, placeHtml, survivorHtml, gearPickHtml,
   fallenHtml, resultHtml, siteHtml, squadHtml, topBarHtml, zoneHtml, homeHtml, factionHtml, contactsHtml, eventHtml, startHtml,
   tripText,
 } from './ui';
@@ -91,6 +92,7 @@ type Mode =
   | { kind: 'zone'; id: string } // a zone's panel on the city map
   | { kind: 'squad'; zone: string; picked: number[]; hire?: number; ride?: Ride } // choosing who goes out, and Ledger guards to hire
   | { kind: 'journal' }
+  | { kind: 'messages' } // every message lately, newest first (ui.ts)
   | { kind: 'survivor'; id: number; back: Mode } // one person's card; closing goes back to where you were
   | { kind: 'gear'; id: number; slot: GearSlot; back: Mode } // choosing gear for one slot
   | { kind: 'fallen' } // nobody is left: the game is lost
@@ -200,16 +202,26 @@ function toastSound(msg: string): Sfx | null {
   return null;
 }
 
+/** Messages that need you: they stay on screen until tapped, with a red edge. */
+const URGENT = /^🦠|bitten|\bturned\b(?! away| back| down| up| out| off| in through)|\b(is|are) starving|has run out|out of ammo|gave way|broke a door|coming (this|your) way|alight|fire took/i;
+
 function toast(msg: string): void {
   (s.recent ??= []).push(msg); // for 'Welcome back' (step 27)
   if (s.recent.length > 8) s.recent.shift();
+  const urgent = URGENT.test(msg);
+  (s.messages ??= []).push({ t: s.time, text: msg, ...(urgent ? { urgent } : {}) }); // the message history
+  if (s.messages.length > MESSAGES_KEPT) s.messages.splice(0, s.messages.length - MESSAGES_KEPT);
   const snd = toastSound(msg);
   if (snd) play(snd);
   const el = document.createElement('div');
-  el.className = 'toast';
+  el.className = urgent ? 'toast urgent' : 'toast';
   el.textContent = msg;
+  el.dataset.action = 'toast';
   toastsEl.appendChild(el);
-  while (toastsEl.children.length > 3) toastsEl.firstElementChild!.remove();
+  // At most 3 of each kind on screen: the oldest goes first
+  const kind = [...toastsEl.children].filter((c) => c.classList.contains('urgent') === urgent);
+  for (const c of kind.slice(0, Math.max(0, kind.length - 3))) c.remove();
+  if (urgent && !fight) return; // stays until tapped (in a fight you see it happen, so it fades)
   setTimeout(() => el.classList.add('fade'), 3800);
   setTimeout(() => el.remove(), 4300);
 }
@@ -275,6 +287,12 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   'zoom-in': () => zoomStep(true),
   'zoom-out': () => zoomStep(false),
   journal: () => { mode = { kind: 'journal' }; },
+  messages: () => { mode = { kind: 'messages' }; },
+  // Tapping a message clears it and opens the history (in a fight it only clears it)
+  toast: (el) => {
+    el.remove();
+    if (!fight) mode = { kind: 'messages' };
+  },
   town: () => { mode = { kind: 'town', ask: null }; },
   'silence-go': () => {
     silenceGo(s, toast);
@@ -1335,6 +1353,7 @@ function renderUI(): void {
   else if (mode.kind === 'attack-report') sheet = attackReportHtml(mode.report);
   else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked, mode.hire ?? 0, mode.ride ?? 'foot');
   else if (mode.kind === 'journal') sheet = journalHtml(s);
+  else if (mode.kind === 'messages') sheet = messagesHtml(s);
   else if (mode.kind === 'town') sheet = townHtml(s, mode.ask);
   else if (mode.kind === 'ending') sheet = endingHtml(s, mode.id);
   else if (mode.kind === 'endless') sheet = endlessHtml(s);

@@ -15,7 +15,7 @@ From a look over the game on Dec 16, 2026. Tick each one off when it's done.
    - a goals card that keeps going: 2 or 3 soft goals drawn from the endings and current
      trouble;
    - a short explanation the first time each system shows up.
-2. [ ] **Important messages get lost.** Messages show 3 at a time for 4 seconds and all count
+2. [x] **Important messages get lost.** Messages show 3 at a time for 4 seconds and all count
    the same. Urgent ones (someone at the gate, a horde coming, an attack) should stay until
    tapped, and there should be a message history (only the last 8 are kept now).
 3. [ ] **Maybe too easy.** The bot's sensible player was never wiped in 16 story games of 32

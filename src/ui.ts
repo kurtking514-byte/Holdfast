@@ -380,6 +380,7 @@ export function menuHtml(sound = true, guideOff = false, more = '', after = ''):
     </div>
     <div class="row">
       <button class="btn" data-action="journal">📓 Journal</button>
+      <button class="btn" data-action="messages">📜 Messages</button>
       <button class="btn" data-action="town">🏘 The town</button>
       ${guideOff ? '<button class="btn" data-action="replay-tutorial">🧭 Show the guide again</button>' : ''}
       <button class="btn" data-action="sound">${sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
@@ -716,9 +717,26 @@ export function journalHtml(s: GameState): string {
   const empty = !notes && !radio && !signs && !hollows && !said && !told
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${riverText(s) ? `<p class="hint">🌊 ${riverText(s)}</p>` : ''}${stashText}${empty}${told}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}${said ? `<p class="journal-head">Overheard at the base</p>${said}` : ''}${lettersHtml(s) ? `<p class="journal-head">Left behind</p>${lettersHtml(s)}` : ''}${fallenList(s) ? `<p class="journal-head">The fallen</p>${fallenList(s)}` : ''}
+  return `${head('Journal')}<div class="row"><button class="btn" data-action="messages">📜 Messages</button></div><p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${riverText(s) ? `<p class="hint">🌊 ${riverText(s)}</p>` : ''}${stashText}${empty}${told}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}${said ? `<p class="journal-head">Overheard at the base</p>${said}` : ''}${lettersHtml(s) ? `<p class="journal-head">Left behind</p>${lettersHtml(s)}` : ''}${fallenList(s) ? `<p class="journal-head">The fallen</p>${fallenList(s)}` : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
+
+/** Every message lately, newest first, under the day it came. */
+export function messagesHtml(s: GameState): string {
+  const list = (s.messages ?? []).slice().reverse();
+  let day = 0;
+  const rows = list.map((m) => {
+    const d = Math.floor(m.t / 24) + 1;
+    const top = d !== day ? `<p class="journal-head">Day ${d}</p>` : '';
+    day = d;
+    const hh = String(Math.floor(m.t % 24)).padStart(2, '0');
+    return `${top}<p class="hint msg${m.urgent ? ' urgent' : ''}"><span class="when">${hh}:00</span> ${escapeHtml(m.text)}</p>`;
+  }).join('');
+  return `${head('Messages')}${rows || '<p class="hint">No messages yet.</p>'}
+    <div class="row"><button class="btn" data-action="journal">📓 Journal</button><button class="btn" data-action="close">Close</button></div>`;
+}
+
+const escapeHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const ICON: Record<ResourceId, string> = { food: '🥫', materials: '🔩', wood: '🪵', ammo: '🎯', water: '💧' };
 const lootText = (r: Record<ResourceId, number>) =>

@@ -130,6 +130,10 @@ body.fighting #guide { top: calc(env(safe-area-inset-top) + 118px); }
   transition: opacity 0.4s;
 }
 .toast.fade { opacity: 0; }
+.toast { pointer-events: auto; cursor: pointer; }
+.toast.urgent { border: 2px solid #c0392b; background: rgba(48,16,14,0.95); }
+.msg .when { color: #8a8a7a; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.msg.urgent { color: #f0a08a; }
 
 /* Bottom bar and sheet */
 #bottombar {
@@ -480,3 +484,4 @@ body.photo #photoExit {
   display: block; position: fixed; z-index: 7; right: calc(env(safe-area-inset-right) + 10px); bottom: calc(env(safe-area-inset-bottom) + 10px);
   min-width: 44px; height: 44px; border-radius: 10px; border: 1px solid #555; background: rgba(20,20,18,0.5); color: #ece7da; font-size: 17px; opacity: 0.6;
 }
+body.cb .toast.urgent { border-color: #ffa63a; } body.cb .msg.urgent { color: #ffa63a; }

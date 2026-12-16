@@ -287,6 +287,7 @@ export interface GameState {
   endless?: Endless; // an endless game: its waves, score and challenges (endless.ts, step 27)
   savedAt?: number; // real time of the last save, for 'Welcome back' (comfort.ts)
   recent?: string[]; // the last few messages, for 'Welcome back'
+  messages?: { t: number; text: string; urgent?: boolean }[]; // the message history, newest last (ui.ts)
   ends?: Ends; // the endings reached, and the roads to them (endings.ts, step 26)
   kin?: KinState; // people and life at the base: kids and elders, friends, requests, the fallen, pets, signals (kin.ts, step 25)
 }
@@ -294,6 +295,8 @@ export interface GameState {
 export interface Rect { x: number; y: number; w: number; h: number }
 
 const SAVE_KEY = 'holdfast-save-v1';
+/** How many messages the history keeps. */
+export const MESSAGES_KEPT = 60;
 const ENDLESS_KEY = 'holdfast-endless-v1'; // endless mode keeps its own save (step 27)
 const LAST_KEY = 'holdfast-last'; // which of the two you played last
 let saveKey = SAVE_KEY;
