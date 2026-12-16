@@ -23,7 +23,8 @@ From a look over the game on Dec 16, 2026. Tick each one off when it's done.
    Consider a difficulty choice.
 4. [ ] **How long is one full game?** Still open in DESIGN.md section 13; it shapes pacing,
    story timing and balance.
-5. [ ] **Tileset licence** must be checked before any public release (ART_PLAN.md section 6).
+5. [x] **Tileset licence** must be checked before any public release (ART_PLAN.md section 6).
+   - Checked: we're allowed to use it. It's a free download, and its creator says to use it.
 
 ## Visuals
 1. [x] **The ground is flat and the same everywhere:** dark dirt with the same tufts spread

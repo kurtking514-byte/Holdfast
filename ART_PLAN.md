@@ -131,9 +131,10 @@ portraits, a title screen.
 
 ## 6. Licenses, the repository, and setting up the art
 
-The Zombie Apocalypse Tileset came without a license file. Until we've checked its store
-page, its files must **not** go into the GitHub repository. They live in
-`public/art-local/`, which git ignores.
+The Zombie Apocalypse Tileset came without a license file. **Checked (Dec 16, 2026): we are
+allowed to use it.** It is a free download, and its creator says to use it. Its files still stay
+out of the GitHub repository (using the art in the game is not the same as handing out the
+raw pack). They live in `public/art-local/`, which git ignores.
 
 **This means a fresh copy of the repository has no art.** The game then falls back to its
 simple graphics (boxes and dots) and still works. To set up the art on a computer:
@@ -150,7 +151,7 @@ and houses from the reference sheet, and writes a `manifest.json` list.
 
 | Pack | Released game? | In the repository? |
 |---|---|---|
-| Zombie Apocalypse Tileset | Check the store page first | **No** |
+| Zombie Apocalypse Tileset | Yes: a free download, and its creator says to use it | **No** |
 | Raven icons, gun packs | Usually yes, check each store page. One gun folder is named "Commission": make sure you have the right to use it | **No** |
 | Our own code that draws effects, rubble, scaffolding | Yes | Yes |
 
@@ -165,5 +166,5 @@ We'll keep a `CREDITS.md` listing every pack and artist.
    survivors, rubble, ground, fence, lighting, weather).
 3. With combat: the undead types, hit reactions, blood, explosions.
 4. With the survivor screen: the portrait generator.
-5. Icons for resources and the menus, replacing the emoji.
-6. Check the tileset's license before any public release.
+5. **Done:** icons for resources and the menus, replacing the emoji (src/icons.ts).
+6. **Done:** the tileset's license. We may use it: it is a free download, and its creator says to use it.
