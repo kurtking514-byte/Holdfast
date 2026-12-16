@@ -88,7 +88,7 @@ export function awayHtml(s: GameState, lines: string[], hours: number, cold: boo
   const last = s.savedAt ? ago(Date.now() - s.savedAt) : '';
   const head = cold ? 'Welcome back' : 'While you were away';
   const intro = cold
-    ? `<p class="hint">Last here ${last}. Time only runs while the game is open (and for half a day after you leave it running), so the base waited for you.</p>`
+    ? `<p class="hint">${last ? `Last here ${last}. ` : ''}Time only runs while the game is open (and for half a day after you leave it running), so the base waited for you.</p>`
     : `<p class="hint">${Math.round(hours)} hour${Math.round(hours) === 1 ? '' : 's'} went by at the base.</p>`;
   const what = lines.length ? `<p class="journal-head">${cold ? 'Last time' : 'What happened'}</p>${lines.slice(-8).map((l) => `<p class="hint">${l}</p>`).join('')}` : '';
   return `<div class="sheet-head"><b>${head}</b><button class="btn" data-action="close">✕</button></div>${intro}${what}

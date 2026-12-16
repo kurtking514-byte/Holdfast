@@ -6,7 +6,7 @@ import { helpPlant, plantOn } from './plant';
 import { answerPast } from './pasts';
 import { answerSpyCase, callHome, sendSpy } from './spies';
 import './style.css';
-import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId, SkillId, type ResourceId } from './data';
+import { BUILDINGS, BuildingId, HOUR_SECONDS, SITES, SiteId, SkillId, START_HOUR, type ResourceId } from './data';
 import {
   GameState, buildingAt, canAfford, canPlace, clearSave, costText, debrisAt, hq, loadGame, mostlyConcrete, newGame,
   newId, pay, rectOf, refund, saveGame, lastSave, playingEndless, useSave,
@@ -124,7 +124,9 @@ lastSave(); // the story or endless mode, whichever you played last (step 27)
 const saved = loadGame();
 // With no saved game, a farmstead sits behind the site picker until the player chooses.
 let s: GameState = saved ?? newGame();
-let mode: Mode = saved ? { kind: 'away', lines: saved.recent ?? [], hours: 0, cold: true } : { kind: 'make', first: true }; // welcome back (step 27)
+// Welcome back (step 27), but not for a game that has barely started: nothing to tell yet.
+const welcome = !!saved && (saved.time > START_HOUR + 2 || !!saved.recent?.length);
+let mode: Mode = !saved ? { kind: 'make', first: true } : welcome ? { kind: 'away', lines: saved.recent ?? [], hours: 0, cold: true } : { kind: 'none' };
 let draft: Draft = newDraft(); // the leader and group being made on the start screen
 /** On the start screen: making your people, or choosing where they hold out. */
 const starting = () => mode.kind === 'site' || mode.kind === 'make';

@@ -3,7 +3,7 @@
 From a look over the game on Dec 16, 2026. Tick each one off when it's done.
 
 ## Bug
-- [ ] **"Welcome back" on a game that has barely started.** A day-1 game opened with "Welcome
+- [x] **"Welcome back" on a game that has barely started.** A day-1 game opened with "Welcome
   back" and "Last here ." with no time (a save with no saved time, e.g. from before step 27).
   Hide the time when it's unknown, and skip the page when nothing has happened yet.
   (`src/comfort.ts`, `src/main.ts`)
