@@ -57,6 +57,21 @@ export const LEADERS: Record<FactionId, LeaderDef> = {
     story: 'She knows why the north was closed. Her sergeant, Royce, deserted with half the unit and the dogs, and she has not slept well since.',
     heirStory: 'Corporal Ansel Pike, if he\'s alive, or the next in rank.',
   },
+  grange: {
+    name: 'Ruth Ambler', heir: 'Caleb Ambler', temper: 0.8,
+    story: 'She buried her husband in the first month and was back in the fields the next morning. Twenty years ago she saved her own farm by selling the bank her neighbours\' debts. Nobody at the Grange knows.',
+    heirStory: 'Caleb Ambler, her son: a good farmer and a hothead.',
+  },
+  yard: {
+    name: 'Marcus "Deacon" Bell', heir: 'Officer Ray Grady', temper: 1.2,
+    story: 'Nineteen years into a life sentence for a killing he says he didn\'t do. When the guards left he took the keys and stopped the killing inside. He was in the prison chapel the night the north road closed, and heard soldiers turn the buses back.',
+    heirStory: 'Ray Grady, one of the two guards who stayed. Half the Yard would follow him; the other half would kill him.',
+  },
+  harlan: {
+    name: 'Mayor Ellen Dunn', heir: 'Pastor Joel Whitlock', temper: 0.9,
+    story: 'Mayor for eleven years, never once opposed. In the first week she shut the road from Kestrel Falls and turned back a bus of children at the bridge. She tells herself it was the only way.',
+    heirStory: 'Pastor Joel Whitlock, who rings the bell every hour and thinks Harlan should open its gates.',
+  },
 };
 
 export const KP = {
@@ -73,7 +88,7 @@ export const KP = {
 
 const FIRST = ['Sam', 'Rosa', 'Owen', 'Greta', 'Milo', 'Hana', 'Cyrus', 'Lena', 'Abe', 'Wren', 'Tobias', 'Nell'];
 const LAST = ['Baird', 'Quill', 'Moss', 'Ferro', 'Lund', 'Achebe', 'Price', 'Sorensen', 'Holt', 'Ibarra'];
-const RANK: Partial<Record<FactionId, string>> = { guard: 'Sergeant ', choir: 'Sister ', grid: 'Foreman ', mercy: 'Dr. ' };
+const RANK: Partial<Record<FactionId, string>> = { guard: 'Sergeant ', choir: 'Sister ', grid: 'Foreman ', mercy: 'Dr. ', harlan: 'Councillor ' };
 const pickOne = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 /** Whoever is next in line after the named heirs: by rank or by choice. */
 function nextInLine(id: FactionId): string {

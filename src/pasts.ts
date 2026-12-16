@@ -32,7 +32,7 @@ export const PAST = {
 };
 
 /** Who they are, what they say at the gate, and what they know. */
-const WHO: Record<FactionId, { title: string; text: string; keep: string; give: string }> = {
+const WHO: Partial<Record<FactionId, { title: string; text: string; keep: string; give: string }>> = { // none yet from the country groups (14.16b)
   tollmen: {
     title: 'A Tollmen deserter',
     text: '{name}, a Tollman, comes to your gate with a rifle held over their head. "I\'m done. You know how they keep the bridge? Car alarms. Set one off on a timer and walk away, and every Hollow for blocks goes to it. They drive the hordes onto whoever they don\'t like. I can show you how."',
@@ -89,6 +89,7 @@ function driven(s: GameState, id: FactionId): boolean {
     case 'ledger': return f.hungry > 0 || f.stock.food < f.people * 10;
     case 'guard': return f.hungry > 0 || (f.hum?.length ?? 0) > 0; // hungry, or the Hum getting into the ranks
     case 'kindled': return (f.hum?.length ?? 0) > 0 || (f.beaten !== undefined && s.time - f.beaten < 72); // one of their own hears it, or they lost a fight // the scrip crashes when the storehouse runs low
+    default: return false; // the country groups have no one with a past to bring yet
   }
 }
 
@@ -112,8 +113,8 @@ export function pastsDay(s: GameState, day: number): void {
   s.stranger = { v, how: '', past: id };
 }
 
-export const pastTitle = (st: Stranger) => WHO[st.past!].title;
-export const pastText = (st: Stranger) => WHO[st.past!].text.replace('{name}', st.v.name);
+export const pastTitle = (st: Stranger) => WHO[st.past!]!.title;
+export const pastText = (st: Stranger) => WHO[st.past!]!.text.replace('{name}', st.v.name);
 
 /** Can you hand them back? Only to a faction you know how to find, that will talk to you. */
 export function canHandBack(s: GameState, id: FactionId): boolean {
@@ -132,7 +133,7 @@ const price = (o: FactionId) => Object.fromEntries(Object.entries(FACTIONS[o].fr
 
 /** The choices, with what each does. */
 export function pastChoices(s: GameState, st: Stranger): { label: string; hint: string; ok: boolean }[] {
-  const w = WHO[st.past!];
+  const w = WHO[st.past!]!;
   const name = nameIn(st.past!);
   const back = canHandBack(s, st.past!);
   const b = buyer(s, st.past!);

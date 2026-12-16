@@ -41,7 +41,7 @@ export const ACTS: Record<Act, { path: Path; level: number; karma: number; fear:
 };
 
 /** What each faction believes, and what they make of each act. */
-export const FACTION_CREED: Record<FactionId, Path> = { kindled: 'faith', tollmen: 'iron', ledger: 'coin', choir: 'mercy', mercy: 'mercy', grid: 'iron', guard: 'iron' };
+export const FACTION_CREED: Record<FactionId, Path> = { kindled: 'faith', tollmen: 'iron', ledger: 'coin', choir: 'mercy', mercy: 'mercy', grid: 'iron', guard: 'iron', grange: 'faith', yard: 'iron', harlan: 'coin' };
 
 export const DARK = {
   BODY_FOOD: 12, // food from one body

@@ -185,6 +185,9 @@ const HOW: Record<FactionId, string> = {
   ledger: 'The Ledger sell them to Mercy Ward for medicine. Business is business.',
   kindled: 'The Kindled burn them. They call it mercy.',
   guard: 'The Guard lock them in a truck and drive them north, by the old orders. Nobody drives back.',
+  grange: 'The Grange keep them on the farm, and lock their doors from the outside at night.',
+  yard: 'The Yard put them in the old solitary cells and slide their food under the door.',
+  harlan: 'Harlan vote on it at a town meeting. Mostly they vote them out of town.',
 };
 
 /** Once a day, at midnight: last night's Hum in every faction's home. */

@@ -616,6 +616,48 @@ const LANDMARKS: Record<string, Landmark> = {
     px(cx + 7, cy - 8, 3, 2, '#c8a050');
   },
   // ---------- The country (14.16b) ----------
+  grange: ({ px, rnd }, k, cx, cy) => {
+    px(cx - 15, cy - 11, 31, 1, '#1a2016'); // the ditch they dug round it all
+    px(cx - 15, cy + 10, 31, 1, '#1a2016');
+    px(cx - 15, cy - 11, 1, 22, '#1a2016');
+    px(cx + 15, cy - 11, 1, 22, '#1a2016');
+    for (let i = 0; i < 7; i++) px(cx - 13, cy + 3 + i, 12, 1, i % 2 ? '#3e4a24' : '#4a5a2a'); // planted, in rows: kept, not gone wild
+    k.pitched(cx - 6, cy - 9, 12, 6, '#6a5040'); // the Grange hall
+    px(cx - 2, cy - 3, 4, 1, '#c8c0a0'); // its sign
+    k.pitched(cx + 7, cy - 9, 7, 5, '#6a2e26'); // a barn
+    k.pitched(cx + 7, cy - 2, 7, 5, '#5e2a22');
+    for (let i = 0; i < 3; i++) k.round(cx - 11 + i * 4, cy - 6, 1, '#9a968a'); // grain bins
+    px(cx - 9, cy - 8, 1, 1, '#d8b070'); // someone up on a bin with a rifle
+    px(cx + 2, cy + 4, 3, 2, '#7a3a2a'); // a tractor
+    px(cx + 2, cy + 6, 1, 1, '#1e1c1a');
+    px(cx + 4, cy + 6, 1, 1, '#1e1c1a');
+    for (let i = 0; i < 6; i++) px(cx + 1 + rnd() * 12, cy + 8 + rnd() * 1, 1, 1, '#d8d4c8'); // hens
+  },
+  prison: ({ px }, k, cx, cy) => {
+    px(cx - 15, cy - 13, 31, 27, '#3a3a34'); // the ground between the walls, kept bare
+    k.fence(cx - 15, cy - 13, 31, 27, '#8a8678'); // the outer wall
+    k.fence(cx - 12, cy - 10, 25, 21, '#9a968a'); // the inner wall
+    for (const [dx, dy] of [[-16, -14], [14, -14], [-16, 12], [14, 12]]) {
+      px(cx + dx + 1, cy + dy + 1, 3, 3, SHADOW);
+      px(cx + dx, cy + dy, 3, 3, '#6a665c'); // the towers
+    }
+    k.flat(cx - 9, cy - 8, 18, 4, '#6e6a60'); // cell blocks, in an H
+    k.flat(cx - 9, cy + 4, 18, 4, '#6e6a60');
+    k.flat(cx - 2, cy - 4, 4, 8, '#66625a');
+    px(cx + 4, cy - 3, 5, 6, '#4a4a40'); // the yard, a ball court painted on it
+    px(cx + 6, cy - 3, 1, 6, '#8a8678');
+    px(cx - 1, cy + 12, 3, 2, '#2a2a26'); // the gate
+    for (let i = 0; i < 5; i++) px(cx - 14 + i * 3, cy + 15, 2, 3, i % 2 ? '#3e4a24' : '#4a5a2a'); // their field outside the wall
+  },
+  'harlan-main': ({ px }, k, cx, cy) => {
+    px(cx - 9, cy - 4, 18, 9, '#4e4c44'); // the little square
+    k.flat(cx - 6, cy - 3, 12, 6, '#6a4a3a'); // the town hall, brick
+    k.flat(cx - 1, cy - 4, 3, 3, '#c8c0a0'); // its bell tower
+    px(cx, cy - 7, 1, 4, '#5a5a52'); // the flag, still up
+    px(cx + 1, cy - 7, 3, 2, '#a83a3a');
+    for (const dx of [-8, 7]) k.tree(cx + dx, cy + 1);
+    px(cx - 8, cy + 4, 16, 1, '#6a5a42'); // sandbags along the front
+  },
   dairy: ({ px, rnd }, k, cx, cy) => {
     k.pitched(cx - 10, cy - 6, 6, 4, '#4e4a44'); // the farmhouse
     k.flat(cx - 2, cy - 7, 10, 4, '#6a6a62'); // the long milking shed
@@ -789,6 +831,15 @@ export function harlan(p: Painter): void {
       }
     }
   }
+  // The barricade: school buses across the state road at both ends of town, and across the road north
+  const bus = (x: number, y: number, w: number, h: number) => {
+    px(x + 1, y + 1, w, h, SHADOW);
+    px(x, y, w, h, '#c8a030');
+    px(x, y, w, 1, '#e0c050');
+  };
+  bus(Math.round(AX(HARLAN.x0)) + 1, Math.round(AY(7.5)) - 3, 3, 9);
+  bus(Math.round(AX(HARLAN.x1)) - 4, Math.round(AY(7.5)) - 3, 3, 9);
+  bus(Math.round(AX(18.65)) - 3, Math.round(AY(5.4)), 9, 3);
   // The water tower, on its legs: you can see it from Kestrel Falls
   const tx = Math.round(AX(19.7));
   const ty = Math.round(AY(10.4));

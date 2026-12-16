@@ -27,7 +27,7 @@ export interface Look {
 }
 
 /** Faction uniforms: Tollmen scrap armour, Choir robes, Mercy Ward scrubs, Grid hi-vis and hard hats. */
-export type Outfit = 'scrap' | 'robe' | 'scrubs' | 'hivis' | 'suit' | 'ash' | 'army';
+export type Outfit = 'scrap' | 'robe' | 'scrubs' | 'hivis' | 'suit' | 'ash' | 'army' | 'farm' | 'prison' | 'watch';
 
 /** A member of a faction: their own face and build, in the faction's uniform. */
 export function factionLook(outfit: Outfit, rnd: () => number = Math.random): Look {
@@ -50,6 +50,18 @@ export function factionLook(outfit: Outfit, rnd: () => number = Math.random): Lo
     l.hair = 6; // a helmet, drawn like a cap
     l.face = pick([0, 4, 5]);
     l.weapon = 'knife';
+  } else if (outfit === 'farm') {
+    l.hair = 6; // a feed-store cap
+    l.face = pick([0, 2, 7]);
+    l.weapon = pick<Melee>(['machete', 'pipe']);
+  } else if (outfit === 'prison') {
+    l.hair = pick([0, 4, 0, 8]); // buzz, bald, a bandana
+    l.face = pick([2, 4, 7, 0]);
+    l.weapon = pick<Melee>(['bat', 'pipe', 'knife']);
+  } else if (outfit === 'watch') {
+    l.hair = pick([1, 3, 6, 7]);
+    l.face = pick([0, 1, 3]);
+    l.weapon = pick<Melee>(['bat', 'knife']);
   } else if (outfit === 'suit') {
     l.hair = pick([0, 1, 3, 4]); // shop clothes and suits
     l.face = pick([0, 1, 3, 7]);
@@ -289,6 +301,9 @@ function paletteOf(l: Look, skill: SkillId, band?: string): Palette {
   if (l.outfit === 'robe') Object.assign(p, { top: 'hoodie', torso: '#77766c', topCol: '#77766c', sleeve: '#77766c', pants: '#6a695f', under: '#77766c' });
   if (l.outfit === 'scrubs') Object.assign(p, { top: 'jacket', torso: '#3f8a82', topCol: '#3f8a82', sleeve: '#3f8a82', pants: '#3a7a72', under: '#3f8a82' });
   if (l.outfit === 'suit') Object.assign(p, { top: 'jacket', torso: '#3c3e44', topCol: '#3c3e44', sleeve: '#3c3e44', pants: '#2a2b30', under: '#d0ccc0' });
+  if (l.outfit === 'farm') Object.assign(p, { top: 'overalls', torso: '#3f4d68', topCol: '#4a5a7a', sleeve: '#8a4a3a', pants: '#3f4d68', under: '#8a4a3a', hat: '#a88a50', hairStyle: 'cap' }); // overalls over flannel
+  if (l.outfit === 'prison') Object.assign(p, { top: 'jacket', torso: '#c86a2a', topCol: '#c86a2a', sleeve: '#c86a2a', pants: '#b05c22', under: '#c86a2a' }); // prison orange
+  if (l.outfit === 'watch') Object.assign(p, { top: 'jacket', torso: '#5a4a3a', topCol: '#5a4a3a', sleeve: '#5a4a3a', pants: '#34486a', under: '#a8a090' }); // town clothes, a work jacket
   if (l.outfit === 'army') Object.assign(p, { top: 'jacket', torso: '#5a6240', topCol: '#5a6240', sleeve: '#5a6240', pants: '#4a5034', under: '#4a5034', hat: '#4e5636', hairStyle: 'cap' });
   if (l.outfit === 'hivis') Object.assign(p, { top: 'tshirt', torso: '#d8742a', topCol: '#d8742a', sleeve: '#4a4a46', pants: '#3a3e4a', hat: '#e0c040', hairStyle: 'cap' });
   return p;

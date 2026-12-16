@@ -75,7 +75,7 @@ export const SPY = {
 };
 
 /** How eager each faction is to put someone inside your fence. */
-const NOSY: Record<FactionId, number> = { tollmen: 3, grid: 2, choir: 1, mercy: 0.5, ledger: 3.5, kindled: 1.5, guard: 1 }; // the Ledger buy information about anyone
+const NOSY: Record<FactionId, number> = { tollmen: 3, grid: 2, choir: 1, mercy: 0.5, ledger: 3.5, kindled: 1.5, guard: 1, grange: 0.5, yard: 2.5, harlan: 2 }; // the Ledger buy information about anyone
 
 const rank = (m: string) => ['Hostile', 'Wary', 'Neutral', 'Friendly', 'Allied'].indexOf(m);
 const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
@@ -186,7 +186,7 @@ function rescuers(s: GameState): Survivor[] {
     .slice(0, SPY.RESCUE_MAX);
 }
 
-const GUARDED: Record<FactionId, number> = { tollmen: 0.8, grid: 0.9, choir: 1.1, mercy: 1.2, ledger: 0.9, kindled: 1, guard: 1.3 };
+const GUARDED: Record<FactionId, number> = { tollmen: 0.8, grid: 0.9, choir: 1.1, mercy: 1.2, ledger: 0.9, kindled: 1, guard: 1.3, grange: 1.1, yard: 1.3, harlan: 1 };
 
 /** The chance a rescue gets them out. */
 export function rescueChance(s: GameState, id: FactionId): number {

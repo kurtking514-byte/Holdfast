@@ -55,6 +55,9 @@ const NAMES: Record<FactionId, string[]> = {
   ledger: ['Guard Pruitt', 'Mr. Haskell\'s man', 'Doorman Oakes', 'Collector Brandt'],
   kindled: ['Brother Ash', 'Sister Cinder', 'The Torchbearer', 'Deacon Vane'],
   guard: ['Corporal Duke', 'Private Lam', 'Sergeant Okafor', 'Specialist Haas'],
+  grange: ['Big Earl Ambler', 'Hank the hired man', 'Della Ambler', 'Young Pete'],
+  yard: ['Tank', 'Little Moe', 'Officer Grady', 'Ortiz from D Block'],
+  harlan: ['Deputy Fitch', 'Coach Barlow', 'The Kessler boy', 'Big Sue Odell'],
 };
 
 /** Each faction sends its toughest: a Grid mechanic with a wrench, a Choir zealot who won't stay down, Mercy's biggest orderly. */

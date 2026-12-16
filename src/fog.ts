@@ -37,6 +37,7 @@ export const SKYLINE: { id: string; name: string; x: number; y: number; what: st
   { id: 'hospital', name: 'Hospital', x: 5.8, y: 5.9, what: 'the hospital block' },
   { id: 'radio', name: 'Radio station', x: RADIO_STATION.x, y: RADIO_STATION.y, what: 'the mast' },
   { id: 'grain-elevator', name: 'Grain Elevator', x: -3.0, y: 12.4, what: 'the grain silos' },
+  { id: 'harlan-main', name: 'Harlan', x: 19.7, y: 10.4, what: "Harlan's water tower" },
 ];
 export const onSkyline = (id: string) => SKYLINE.some((k) => k.id === id);
 

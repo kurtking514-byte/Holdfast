@@ -22,8 +22,8 @@ import { deed, raidGoes, tollWait } from './reputation';
 import { SPY, hasSpyIn, listening, mySpyAt, spiesFall } from './spies';
 import { G as GROUP, groupName, leaderHere, leaderOf, tollTest } from './group';
 
-export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid' | 'ledger' | 'kindled' | 'guard';
-export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid', 'ledger', 'kindled', 'guard'];
+export type FactionId = 'tollmen' | 'choir' | 'mercy' | 'grid' | 'ledger' | 'kindled' | 'guard' | 'grange' | 'yard' | 'harlan';
+export const FACTION_IDS: FactionId[] = ['tollmen', 'choir', 'mercy', 'grid', 'ledger', 'kindled', 'guard', 'grange', 'yard', 'harlan'];
 
 type Res = Partial<Record<ResourceId, number>>;
 
@@ -173,6 +173,64 @@ export const FACTIONS: Record<FactionId, FactionDef> = {
     meet: 'Soldiers in a line across the road {where}, rifles up but not aimed. A tired woman with a lieutenant\'s bar steps forward. "Lieutenant Kell. This road is closed by order. I won\'t shoot you. I won\'t let you through either. Have you got food?"',
     meetChoices: ['Give them 15 food', 'Send them off'],
   },
+  // ---------- Out in the country (14.16b) ----------
+  grange: {
+    id: 'grange', name: 'The Grange', icon: '🌾', color: '#d8b070', home: 'grange',
+    who: 'Farm families from out on the west road, who met at the Grange hall every month before it all began and never stopped. They dug ditches round their fields, put the old men up on the silos with deer rifles, and kept farming. They grow more food than anyone, and they want to be left alone to do it.',
+    likes: 'Hard work, a fair trade, tools and medicine, and people who keep off their fields.',
+    hates: 'Trespassers, thieves, raiders on the roads, and town folk who think food grows in shops.',
+    friendGift: { food: 5 },
+    trades: [
+      { give: { materials: 12 }, get: { food: 18 } },
+      { give: { ammo: 6 }, get: { food: 16 } },
+      { give: { materials: 10 }, get: { wood: 12 }, note: 'Grain, eggs, smoked pork: they have food to spare, and they know exactly what it\'s worth.' },
+    ],
+    clues: [
+      'Fresh ditches along the west road, and a sign on a farm gate: "FIELDS ARE PLANTED. KEEP OUT. WE MEAN IT."',
+      'A man on a tractor far out in the fields to the west, a rifle across his knees. He watches your people until they\'re out of sight.',
+      'Smoke from a smokehouse on the west wind, and somewhere out there, a rooster.',
+    ],
+    meet: 'A farm truck pulls across the road {where}, two men with deer rifles in the back. An old woman in a quilted vest climbs down. "Ruth Ambler, for the Grange. We farm out west. We\'ve got food. You\'ve got hands, maybe. Keep off our fields and don\'t take what you don\'t pay for." She sets a sack of potatoes in the road. "That\'s neighbourly. Don\'t make it the last time."',
+    meetChoices: ['Take the potatoes, and thank her', 'Send them off'],
+  },
+  yard: {
+    id: 'yard', name: 'The Yard', icon: '🔒', color: '#5a78e0', home: 'prison',
+    who: 'Redfield State Prison held four hundred men. When the guards stopped coming, the ones still alive inside took the keys, and two guards who stayed take turns with them on the walls. They run it by the rules they had inside: keep your word, pay what you owe, and never snitch. Their walls are the safest in the county. Their kitchen is always empty.',
+    likes: 'A kept word, respect, food, and people who don\'t ask what they were in for.',
+    hates: 'Snitches, people who look down on them, anyone who breaks a deal, and soldiers: the Guard shot at them when they first came out.',
+    friendGift: { materials: 3, ammo: 1 },
+    trades: [
+      { give: { food: 15 }, get: { materials: 16 } },
+      { give: { food: 12 }, get: { ammo: 6 } },
+      { give: { water: 12 }, get: { materials: 10 }, note: 'The prison workshops still have tools and steel. What they need is food, always food.' },
+    ],
+    clues: [
+      'A wall by the prison road, sprayed in letters a foot high: "WE DID OUR TIME. KEEP OUT."',
+      'Men in orange working a field by the prison road, a man with a shotgun watching them. Nobody is watching him.',
+      'A body hanging from the prison gate, with a sign round its neck: "SNITCH".',
+    ],
+    meet: 'Five men in prison orange with work boots and baseball bats stop {where}. The one in front wears a guard\'s jacket over his jumpsuit. "Easy. We\'re from Redfield. The Yard, we call it now." He looks at your packs. "We\'ve got walls and we\'ve got hands. What we haven\'t got is food. You want to deal, we deal straight. You want trouble, we\'ve all done harder time than this."',
+    meetChoices: ['Give them 10 food', 'Send them off'],
+  },
+  harlan: {
+    id: 'harlan', name: 'Harlan', icon: '🏘', color: '#d07890', home: 'harlan-main',
+    who: 'The next town over, eight miles east on the state road. They barricaded their main street in the first week, kept their mayor, and put every grown-up on a watch rota. They hold their own bridge over the river. They don\'t much like Kestrel Falls folk: the trouble started there, they say, and came down the road to them.',
+    likes: 'Neighbours who keep the road safe, trade, and the old ways: town meetings, church on Sunday, a handshake.',
+    hates: 'Raiders, people who bring trouble down the road, and anyone who says Harlan is finished.',
+    friendGift: { food: 2, water: 3 },
+    trades: [
+      { give: { ammo: 8 }, get: { food: 14 } },
+      { give: { food: 12 }, get: { materials: 12 } },
+      { give: { materials: 10 }, get: { water: 16 }, note: 'Harlan\'s water tower still holds. They sell it by the barrel, at the bridge.' },
+    ],
+    clues: [
+      'A road sign on the state road, shot full of holes: "HARLAN 8". Under it someone has painted "WE ARE STILL HERE".',
+      'A church bell to the east, ringing the hours, every hour, all day long.',
+      'Two people on bicycles on the state road, rifles slung, armbands that say "HARLAN WATCH". They turn round when they see you.',
+    ],
+    meet: 'Two people on bicycles stop {where}, rifles slung, armbands that say "HARLAN WATCH". "Afternoon. You\'re from Kestrel Falls." It isn\'t a question. "Mayor Dunn says we\'re to be neighbourly. So: Harlan trades at the bridge. You bring trouble down our road, you don\'t come back." One of them holds out a jar of honey.',
+    meetChoices: ['Take the honey', 'Send them off'],
+  },
 };
 
 /** A faction's name in the middle of a sentence: "the Tollmen", "Mercy Ward". */
@@ -201,6 +259,21 @@ const RELATION: Record<string, number> = {
   'guard:grid': 1,
   'guard:ledger': 1, // the old council kept order
   'guard:kindled': -1, // burning people is not in any order they had
+  // Out in the country (14.16b)
+  'grange:choir': 1, // farm people too: the Choir trade them seed
+  'grange:tollmen': -1, // the Tollmen toll their trucks on the highway
+  'grange:ledger': -1, // the bank took farms for debt, before; nobody out west forgot
+  'grange:yard': -2, // the prisoners raided their fields the first winter
+  'grange:harlan': 1, // they sold their crops in Harlan for forty years
+  'yard:guard': -2, // the soldiers shot at them when they came out
+  'yard:tollmen': 1, // hard men who respect each other; the Tollmen hire their muscle
+  'yard:ledger': -1, // the Ledger won't lend to convicts
+  'yard:mercy': 1, // Mercy Ward treat anyone, and the prison doctor went to them
+  'yard:harlan': -1, // Harlan won't let them on the state road
+  'harlan:tollmen': -1, // the Tollmen toll the state road traffic too
+  'harlan:ledger': 1, // trade partners, the two old councils
+  'harlan:guard': 1, // they fed the soldiers in the first weeks
+  'harlan:kindled': -1, // a fire in Harlan is everyone's fire
 };
 export function relation(a: FactionId, b: FactionId): number {
   return RELATION[`${a}:${b}`] ?? RELATION[`${b}:${a}`] ?? 0;
@@ -389,6 +462,24 @@ export const LIFE: Record<FactionId, LifeDef> = {
     work: { food: 0.3, materials: 0.1, ammo: 0.1, water: 0.2, wood: 0.3 }, home: { food: 3, wood: 2 },
     homeText: 'what they take, and the wood they gather',
     water: { daily: 50, text: 'rain barrels' },
+  },
+  grange: {
+    people: 18, beds: 26, stock: { food: 700, materials: 40, ammo: 30, water: 150, wood: 80 },
+    work: { food: 0.75, materials: 0.15, ammo: 0.05, water: 0, wood: 0.05 }, home: { food: 24 },
+    homeText: 'their fields and smokehouses',
+    water: { daily: 160, well: true, text: 'the farm wells' },
+  },
+  yard: {
+    people: 17, beds: 40, stock: { food: 120, materials: 90, ammo: 30, water: 120, wood: 30 },
+    work: { food: 0.45, materials: 0.35, ammo: 0.2, water: 0, wood: 0 }, home: { materials: 8 }, // the prison workshops; they farm the field outside the walls
+    homeText: 'the prison workshops',
+    water: { daily: 140, text: 'the prison\'s own water tank' },
+  },
+  harlan: {
+    people: 20, beds: 30, stock: { food: 420, materials: 60, ammo: 50, water: 220, wood: 50 },
+    work: { food: 0.5, materials: 0.3, ammo: 0.2, water: 0, wood: 0 }, home: { food: 10, materials: 4 },
+    homeText: 'gardens behind the barricades, and the market at the bridge',
+    water: { daily: 170, text: 'Harlan\'s water tower' },
   },
   guard: {
     people: 9, beds: 14, stock: { food: 40, materials: 30, ammo: 200, water: 60, wood: 20 },
@@ -780,6 +871,9 @@ const NEW_NAMES: Record<FactionId, string[]> = {
   ledger: ['the New Exchange', 'the Square Traders', 'the Strongbox'],
   kindled: ['the Embers', 'the Ash Walkers', 'the Last Fire'],
   guard: ['the Holdouts', 'the Last Post', 'Kilo Company'],
+  grange: ['the Furrow', 'the Last Harvest', 'the Seed Folk'],
+  yard: ['the Outside Men', 'the Lifers', 'Cell Block D'],
+  harlan: ['New Harlan', 'the Bridge Folk', 'the Harlan Watch'],
 };
 
 /** Where the survivors go: an empty place on the map, as far as they can get from whoever beat them. */
@@ -879,6 +973,9 @@ export const TRUTH_NOTES: Record<FactionId, string[]> = {
   ledger: ['ledger-truth'],
   kindled: [],
   guard: ['guard-truth'],
+  grange: [],
+  yard: [],
+  harlan: [],
 };
 
 const clamp = (n: number) => Math.max(-100, Math.min(100, n));
@@ -1055,6 +1152,18 @@ export const DEFECTOR: Record<FactionId, { skill: SkillId; gear: Partial<Look>; 
     skill: 'shooter', gear: { body: 'policevest' }, // army body armour
     text: '{name}, a private with the unit patch cut off their sleeve, stands at your gate with their rifle slung. "Nobody\'s coming for us. The lieutenant won\'t say it. I will."',
   },
+  grange: {
+    skill: 'farmer', gear: { body: 'overalls' },
+    text: '{name}, a farmhand from the Grange in muddy overalls, waits at your gate with a sack of seed. "They\'d shoot a hungry kid for stealing a turnip. I watched them do it. I know how to make things grow, if you\'ll have me."',
+  },
+  yard: {
+    skill: 'builder', gear: { body: 'hoodie' },
+    text: '{name} is at your gate in a prison-orange shirt under a hoodie, hands open. "Did my time before any of this. Did more of it at the Yard. I\'m done with walls. I can weld, I can build. Let me in."',
+  },
+  harlan: {
+    skill: 'scout', gear: { body: 'hoodie' },
+    text: '{name}, from the Harlan Watch, has torn the armband off and waits at your gate. "They voted to turn a family away at the bridge. Kids. I was the one who had to tell them. I know the roads out east better than anyone."',
+  },
 };
 
 /**
@@ -1117,9 +1226,9 @@ const HIT_COVER = 0.1; // defenders shoot from cover
 const HELP_PEOPLE = 3; // the extra people a faction you sent ammo to can send to the fight
 const ROUNDS = 8; // a night's fighting; attackers who haven't won by then go home
 /** Of those who go down in a fight, the share who die: the rest are wounded and carried home. Mercy Ward saves most of theirs. */
-const DIES: Record<FactionId, number> = { tollmen: 0.6, choir: 0.6, grid: 0.6, mercy: 0.3, ledger: 0.6, kindled: 0.6, guard: 0.5 };
+const DIES: Record<FactionId, number> = { tollmen: 0.6, choir: 0.6, grid: 0.6, mercy: 0.3, ledger: 0.6, kindled: 0.6, guard: 0.5, grange: 0.6, yard: 0.6, harlan: 0.55 };
 /** How keen each faction is to attack: the Tollmen live for it, Mercy Ward only in need. */
-export const AGGRESSION: Record<FactionId, number> = { tollmen: 1, grid: 0.6, choir: 0.35, mercy: 0.15, ledger: 0.4, kindled: 0.9, guard: 0.3 }; // the Ledger hire their fighting done; the Kindled want a fight
+export const AGGRESSION: Record<FactionId, number> = { tollmen: 1, grid: 0.6, choir: 0.35, mercy: 0.15, ledger: 0.4, kindled: 0.9, guard: 0.3, grange: 0.25, yard: 0.8, harlan: 0.3 }; // the Ledger hire their fighting done; the Kindled want a fight; the Grange only defend
 
 /** The zones a faction holds. */
 export const heldBy = (s: GameState, id: FactionId) => Object.keys(s.city).filter((z) => s.city[z].holder === id);
@@ -1435,6 +1544,7 @@ const MEET_COST: Partial<Record<FactionId, { res: ResourceId; amount: number }>>
   tollmen: { res: 'food', amount: 15 },
   mercy: { res: 'food', amount: 10 },
   grid: { res: 'materials', amount: 10 },
+  yard: { res: 'food', amount: 10 },
 };
 
 /** The player answered an event: 0 is the kind answer, 1 the hard one. */
@@ -1575,6 +1685,10 @@ function answerEventOf(s: GameState, choice: 0 | 1, log: Log): void {
       s.res.food += got;
       log(`${d.icon} The notes buy ${Math.floor(got)} food at the Ledger's storehouse. Your name is in their books now.`);
     }
+    if (e.faction === 'grange' || e.faction === 'harlan') {
+      const got = takeFrom(f, 'food', e.faction === 'grange' ? 10 : 4); // the potatoes; the honey
+      s.res.food += got;
+    }
   } else {
     moodChange(s, e.faction, e.faction === 'choir' ? -22 : e.faction === 'grid' ? -3 : -12, null);
   }
@@ -1618,6 +1732,12 @@ function newRequest(s: GameState, id: FactionId): Request {
       return bring('food', 20, { ammo: 14 });
     case 'ledger':
       return (roll && clear(open.filter((z) => MARKET_ROADS.includes(z)), { food: 25, ammo: 5 })) || bring('materials', 20, { food: 25 });
+    case 'grange':
+      return roll ? bring('ammo', 10, { food: 30 }) : bring('materials', 15, { food: 25 });
+    case 'yard':
+      return bring('food', 25, roll ? { materials: 25 } : { ammo: 10 });
+    case 'harlan':
+      return (roll && clear(open.filter((z) => z === 'orchard' || z === 'scrapyard' || z === 'feed-store' || z === 'distribution'), { food: 15, water: 15 })) || bring('ammo', 10, { food: 20, water: 10 });
   }
 }
 
@@ -1779,8 +1899,8 @@ export function factionsAfterFight(s: GameState, zone: string, shots: number, ki
 
 // ---------- Fighting them in a zone they hold ----------
 
-const OUTFIT: Record<FactionId, Outfit> = { tollmen: 'scrap', choir: 'robe', mercy: 'scrubs', grid: 'hivis', ledger: 'suit', kindled: 'ash', guard: 'army' };
-export const GUARD_AMMO: Record<FactionId, number> = { tollmen: 10, grid: 6, mercy: 4, choir: 2, ledger: 8, kindled: 5, guard: 14 };
+const OUTFIT: Record<FactionId, Outfit> = { tollmen: 'scrap', choir: 'robe', mercy: 'scrubs', grid: 'hivis', ledger: 'suit', kindled: 'ash', guard: 'army', grange: 'farm', yard: 'prison', harlan: 'watch' };
+export const GUARD_AMMO: Record<FactionId, number> = { tollmen: 10, grid: 6, mercy: 4, choir: 2, ledger: 8, kindled: 5, guard: 14, grange: 6, yard: 3, harlan: 7 };
 
 /** Who stands guard in a zone a faction holds: the people really posted there, with what ammo they can share. */
 export function guardsFor(s: GameState, id: FactionId, zone: string): { faction: string; name: string; looks: Look[]; ammo: number } {

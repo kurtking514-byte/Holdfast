@@ -4656,6 +4656,20 @@ outposts on the road are for (14.16).
 - Old saves: their fog is moved onto the bigger map.
 - Checked: the bot run, 1 of 16 games wiped (as before).
 
+**Built: the three new groups (second part).**
+- The Grange (farm families at the Grange hall, west), the Yard (prisoners and two guards at Redfield
+  Prison, south) and Harlan (the next town, east) are in every faction table: people and supplies,
+  trades, clues and a meeting, leaders and heirs, fighters for the pit, uniforms (overalls and a cap,
+  prison orange, the Harlan Watch's work jackets), how they treat people who hear the Hum, their creed,
+  spies, what they ask of you, and grudges and friendships with the old factions.
+- Their homes are drawn: the Grange inside its ditch with the hall, barns, grain bins and a tractor;
+  Redfield behind two walls with towers and its own field; Harlan's town hall with the bell tower, and
+  school buses across the state road at both ends of town and across the road north.
+- Harlan's water tower is on the skyline, so you can see where Harlan is from the start.
+- Harlan shut their bridge to you if they turn Hostile (hordes still cross it).
+- None of the three has a defector with a past yet (14.x): that can come later.
+- Checked: the bot run, 0 of 16 games wiped before day 32.
+
 ### 14.17 People and life at the base (step 25)
 
 - **Kids and elders:** they can't fight but do other things (elders teach skills faster, kids

@@ -242,6 +242,22 @@ export const CITY: CityZone[] = [
     desc: 'The Town Hall, the Kestrel Savings & Loan and the shops round the square, walled in with buses and shop shutters.', guess: 'The square. The gaps between the buildings have been walled up.',
     loot: 'mixed', income: {},
   },
+  // Out in the country (14.16b)
+  {
+    id: 'grange', name: 'The Grange', kind: 'home', home: true, x: -6.5, y: 9.3, danger: 2,
+    desc: 'The Grange hall out on the west road, with its barns and silos, and fields all round behind fresh-dug ditches.', guess: 'A farm hall. The fields round it are planted, in rows.',
+    loot: 'mixed', income: {},
+  },
+  {
+    id: 'prison', name: 'Redfield Prison', kind: 'home', home: true, x: 5.6, y: 18.0, danger: 3,
+    desc: 'Redfield State Prison, at the end of its own road: cell blocks, a yard, two walls and the towers.', guess: 'The prison. Someone walks the wall at night with a torch.',
+    loot: 'mixed', income: {},
+  },
+  {
+    id: 'harlan-main', name: 'Harlan', kind: 'home', home: true, x: 18.6, y: 8.4, danger: 3,
+    desc: 'Harlan, the next town east: its main street walled off with buses at both ends, the town hall in the middle.', guess: 'A small town. Its main street is barricaded, and a bell rings every hour.',
+    loot: 'mixed', income: {},
+  },
   {
     id: 'farmstead', name: 'Farmstead', kind: 'farmstead', site: 'farmstead', ...SITE_POS.farmstead, danger: 1,
     desc: 'An old farm past the edge of town, with a barn and fields.', guess: 'A barn and a farmhouse: food.',

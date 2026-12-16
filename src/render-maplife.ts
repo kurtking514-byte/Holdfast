@@ -105,7 +105,7 @@ export function drawSeasonAndNight(ctx: CanvasRenderingContext2D, s: GameState, 
 /** A plume of smoke rising and drifting with the wind. */
 function smoke(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, time: number, seed: number, strength: number): void {
   for (let n = 0; n < 4; n++) {
-    const p = (time * 0.12 + n / 4 + seed * 0.37) % 1;
+    const p = (((time * 0.12 + n / 4 + seed * 0.37) % 1) + 1) % 1; // homes west of the old map have a negative seed
     ctx.fillStyle = `rgba(120,114,104,${(0.32 * strength * (1 - p)).toFixed(2)})`;
     ctx.beginPath();
     ctx.arc(x + p * 14 * k + Math.sin(time + n) * k, y - 4 * k - p * 20 * k, (2 + p * 6) * k, 0, Math.PI * 2);

@@ -33,12 +33,18 @@ export function bridgeShut(s: GameState): boolean {
   return !t.gone && moodOf(t.score) === 'Hostile';
 }
 
+/** Harlan let you over their bridge unless they want nothing to do with you (14.16b). */
+export function harlanOpen(s: GameState): boolean {
+  const h = s.factions.harlan;
+  return !h || h.gone || moodOf(h.score) !== 'Hostile';
+}
+
 /** Can they go this way today? The Hollows can't climb girders, but they wade a low weir and
  * shuffle over the bridge like anything else. */
 export function crossingOpen(s: GameState, c: Crossing, who: 'us' | 'horde'): boolean {
   if (c.id === 'highway') return who === 'horde' || !bridgeShut(s);
   if (c.id === 'girders') return who === 'us';
-  if (c.id === 'harlan') return true; // a road bridge: open to all
+  if (c.id === 'harlan') return who === 'horde' || harlanOpen(s); // Harlan's: they shut it to people they're at war with
   return !riverHigh(s);
 }
 
