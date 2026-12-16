@@ -165,7 +165,7 @@ export function blameLands(s: GameState, g: Games, log: Log): void {
 function loseOne(s: GameState, id: number): void {
   const v = s.survivors.find((x) => x.id === id);
   if (!v) return;
-  bury(s, v.name);
+  bury(s, v.name, 'killed on a raid');
   s.survivors = s.survivors.filter((x) => x.id !== id);
   for (const b of s.buildings) b.workers = b.workers.filter((w) => w !== id);
   moraleAll(s, -8);

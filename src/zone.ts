@@ -91,6 +91,7 @@ export interface Shambler extends Unit {
   noiseT: number;
   stuck: number; // seconds left caught in a spike pit
   burn: number; // seconds left on fire
+  known?: { name: string; look: Look; skill: SkillId }; // one of yours who died out here and got up again (kin.ts, step 25)
 }
 
 /** A faction member defending a zone they hold: they take cover, shoot back and run when losing. */
@@ -157,6 +158,7 @@ export interface ZoneState {
   selected: Set<number>;
   alarm: { x: number; y: number; t: number; pulse: number } | null;
   bell?: boolean; // the squad has the Choir's hand bell (pasts.ts)
+  dog?: string; // your dog, at the base: it smells crawlers coming before anyone sees them (kin.ts)
   chief?: number; // your group's leader (survivor id), if they're in this fight: steadies the others (group.ts)
   nerve?: number; // the leader's lean on panicking: a Shooter's group is braver
   ambush?: number; // the leader's lean on ambushes: a Scout's group is safer on trips
@@ -1074,6 +1076,15 @@ function bashPass(z: ZoneState, dt: number): void {
 function spotPass(z: ZoneState): void {
   for (const zb of z.zombies) {
     if (!zb.hidden) continue;
+    if (z.dog && z.squad.some((f) => dist(f.x, f.y, zb.x, zb.y) <= 9)) {
+      zb.hidden = false;
+      if (!z.told.has('crawler-dog')) {
+        z.told.add('crawler-dog');
+        z.told.add('crawler');
+        z.log.push(`${z.dog} goes rigid and barks at a patch of dark: a crawler, low on the ground, right where it's pointing.`);
+      }
+      continue;
+    }
     for (const f of z.squad) {
       const r = Z.CRAWLER_SPOT + (f.skill === 'scout' ? 1.5 : 0);
       // Someone who hears the Hum hears what the Hollows hear: a crawler further off, through walls

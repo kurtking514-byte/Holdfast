@@ -361,8 +361,18 @@ function drawSurvivor(v: Survivor): void {
   ctx.ellipse(sx(w.x), sy(w.y) - S, im.width * 0.42 * S, 1.6 * S, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
+  const kid = v.age === 'kid'; // a kid stands about three quarters as tall (kin.ts)
+  if (kid) {
+    const fx = sx(w.x);
+    const fy = sy(w.y);
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.scale(0.72, 0.72);
+    ctx.translate(-fx, -fy);
+  }
   sprite(im, w.x - im.width / 2 + ox, w.y - im.height + oy, w.dir === 'side' && w.flip, w.alpha);
-  if (still && life && w.alpha > 0.5) habitProps(v, w, life.doing);
+  if (kid) ctx.restore();
+  if (still && life && w.alpha > 0.5 && !kid) habitProps(v, w, life.doing);
 }
 
 /** What's in their hands, or by them: a cigarette, a book, a gun in pieces, a broom, cards, a bowl. */

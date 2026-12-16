@@ -50,6 +50,7 @@ import { humDusk, humFactionsDay, humTick, humWork } from './hum';
 import { cutArrive, plantDay } from './plant';
 import { pastsDay } from './pasts';
 import { newcomer, radioMult, repDay } from './reputation';
+import { ageWork, bondMult, cellarKeeps, dogDusk, family, kinDay, kinTick, rise, teachMult } from './kin';
 import { maybePlant, spiesDay } from './spies';
 import { AMMO_COST, AMMO_COST_BRASS, FARM_GROW_HOURS, FARM_START, KITCHEN_SAVE, SCRAP_TRICKLE } from './data';
 import { FIRE_BURN, burnDown, burning, cookMult, darkMult, fireTick } from './fire';
@@ -97,7 +98,7 @@ export function radioHours(s: GameState): number {
 /** Food beyond this goes bad slowly. */
 export function foodKeeps(s: GameState): number {
   // Food keeps half again as long in the cold
-  return s.survivors.length * FOOD_PER_SURVIVOR_HOUR * 24 * FOOD_KEEP_DAYS * (seasonOf(s) === 'winter' ? 1.5 : 1) + freezerKeeps(s); // the Freezers (power.ts)
+  return s.survivors.length * FOOD_PER_SURVIVOR_HOUR * 24 * FOOD_KEEP_DAYS * (seasonOf(s) === 'winter' ? 1.5 : 1) + freezerKeeps(s) + cellarKeeps(s); // the Freezers (power.ts), a root cellar (kin.ts)
 }
 
 export function isHungry(s: GameState): boolean {
@@ -141,7 +142,7 @@ export function waterIn(s: GameState): number {
 }
 
 export function workerPower(v: Survivor, d: BuildingDef, night = false): number {
-  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night) * moraleWork(v.morale) * hurtWork(v) * sickWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v);
+  return (1 + (d.skill === v.skill ? SKILL_BONUS : 0)) * workMult(v, night) * moraleWork(v.morale) * hurtWork(v) * sickWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v) * ageWork(v); // kids and elders (kin.ts)
 }
 
 /** Experience: log it when someone moves up a rank. */
@@ -189,7 +190,8 @@ export function buildingRates(s: GameState, b: Building): Rates {
   const mult = (bonus ? d.bonus!.mult : 1) * needMult(s) * darkMult(s, rectOf(b)) * cookMult(s, b) * damageMult(b.damage) * groundMult(s, b)
     * (b.type === 'farm' ? farmMult(s) * farmGrowth(b) : 1)
     * (b.type === 'workshop' && s.scrap <= 0 ? SCRAP_TRICKLE : 1)
-    * (b.type === 'workshop' ? workshopPower(s) : 1); // power tools, with the Generator running
+    * (b.type === 'workshop' ? workshopPower(s) : 1) // power tools, with the Generator running
+    * bondMult(s, b); // friends work better together, rivals worse (kin.ts)
   const out = power * d.produces.perWorker * mult;
   return {
     out,
@@ -277,6 +279,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   if (Math.floor((s.time - DUSK_HOUR) / 24) !== duskBefore) {
     humDusk(s, log); // the Hum: someone new may hear it tonight, someone far gone may go
     duskRoll(s, log); // do the Hollows come for you tonight? (someone who hears the Hum may warn you)
+    dogDusk(s, log); // the dog knows first (kin.ts)
     homesAtNight(s, log); // and for the factions' homes: the same rules
     aimHordes(s, log); // the hordes in town pick where to go tonight
   }
@@ -322,6 +325,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     territoryDay(s, log); // factions that don't trust you, uneasy where your land touches theirs (territory.ts)
     pastsDay(s, Math.floor(s.time / 24));
     directorDay(s, log);
+    kinDay(s, log); // kids, friends, requests, pets, rats, wear and storms (kin.ts, step 25)
     friendsShow(s, log); // factions that trust you show you their part of town
   }
   travel(s, 'trip', dt, log);
@@ -330,6 +334,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
   if (Math.floor(s.time) !== Math.floor(s.time - dt)) outpostsTick(s, log); // the lookout keeps watch
   if (Math.floor(s.time) !== Math.floor(s.time - dt)) roadsTick(s, log); // wanderers on the roads (roads.ts)
   if (Math.floor(s.time) !== Math.floor(s.time - dt)) fogTick(s); // the base looks out, the road is seen (fog.ts)
+  kinTick(s, dt, log); // people out looking for their own, and friends lost (kin.ts)
   hordesTick(s, dt, log);
 
   // Claimed zones send their share home, a little every hour
@@ -376,7 +381,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
     const d = BUILDINGS[b.type];
     for (const id of b.workers) {
       const v = s.survivors.find((x) => x.id === id);
-      if (v) gainXp(v, dt * (d.trains ? XP.TRAIN : d.skill === v.skill ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
+      if (v) gainXp(v, dt * (d.trains ? XP.TRAIN : d.skill === v.skill ? XP.JOB_MATCHED : XP.JOB_OTHER) * teachMult(s, b, v), log); // faster beside an elder (kin.ts)
     }
   }
 
@@ -566,7 +571,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
       const v = idle[next++];
       v.site = site.key;
       anchors.set(v.id, site.rect);
-      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v) * sickWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v);
+      power += (v.skill === 'builder' ? 2 : 1) * workMult(v, isNight(s.time)) * moraleWork(v.morale) * hurtWork(v) * sickWork(v) * (v.tired ? TIRED_WORK : 1) * humWork(v) * ageWork(v);
       gainXp(v, dt * (v.skill === 'builder' ? XP.JOB_MATCHED : XP.JOB_OTHER), log);
     }
     if (power > 0) site.work(power * hungerMult * darkMult(s, site.rect) * (site.mend ? lead.repair : lead.build) * dt);
@@ -592,6 +597,7 @@ export function tick(s: GameState, dt: number, log: Log): void {
         s.survivors.push(v);
         log(`${v.name} (${SKILLS[v.skill].name}, ${TRAITS[v.trait].name.toLowerCase()}) heard your radio and joined!${why}`);
         toldTheWay(s, v.name, log);
+        if (totalBeds(s) > s.survivors.length) family(s, v, log); // now and then they bring a kid or an elder (kin.ts)
       }
     } else if (!s.bedWarned) {
       s.bedWarned = true;
@@ -704,7 +710,8 @@ function travel(s: GameState, slot: 'trip' | 'errand', dt: number, log: Log): vo
     const caught = lureArrive(s, t.zone, t.ids, log);
     for (const v of people.filter((p) => caught.includes(p.id))) {
       removeSurvivor(s, v);
-      bury(s, v.name);
+      bury(s, v.name, `caught by a horde at ${the(name)}, making noise to draw it off`);
+      rise(s, v, t.zone); // nobody could bring them home (kin.ts)
       moraleAll(s, W.FRIEND_FELL);
       log(`💀 The horde was right there at ${the(name)}. ${v.name} didn't get away.`);
     }

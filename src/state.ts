@@ -34,6 +34,7 @@ import { TraitId, randomTrait } from './traits';
 import { W, healthDefaults } from './wellbeing';
 import type { GearId } from './gear';
 import type { Grave, Junk, Mark, Mend } from './history';
+import type { KinState } from './kin';
 import type { Heard, Stash } from './talk';
 import type { Lead, Rescue } from './leads';
 import type { Rep } from './reputation';
@@ -98,6 +99,10 @@ export interface Survivor {
   from?: FactionId; // the faction they left to join you (step 20b)
   spy?: FactionId; // secretly works for this faction: never shown (spies.ts)
   turned?: boolean; // a caught spy fed false word: they send it tonight (spies.ts)
+  age?: 'kid' | 'elder'; // can't fight (kin.ts, step 25)
+  years?: number; // a kid's age
+  grow?: number; // the day a kid is old enough to fight
+  lent?: FactionId; // one of a faction's people, come to the fence after your fire signal (kin.ts)
 }
 
 export interface Debris {
@@ -277,13 +282,14 @@ export interface GameState {
   rides?: { cart?: boolean; truck?: boolean }; // to carry things home in (travel.ts, step 24c)
   caches?: Record<string, Partial<Record<ResourceId, number>>>; // what a squad couldn't carry, hidden where they found it
   dam?: { low?: boolean; flood?: number; refill?: number }; // the dam, once you hold it (dam.ts, step 17c): water held low, the flood ends, the lake refilled
+  kin?: KinState; // people and life at the base: kids and elders, friends, requests, the fallen, pets, signals (kin.ts, step 25)
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
 const SAVE_KEY = 'holdfast-save-v1';
 
-const NAMES = [
+export const NAMES = [
   'Ava', 'Ben', 'Cora', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivo', 'June', 'Kai', 'Lena',
   'Milo', 'Nia', 'Oren', 'Pia', 'Quinn', 'Rosa', 'Sami', 'Tess', 'Uma', 'Vic', 'Wren',
   'Xan', 'Yara', 'Zed', 'Abel', 'Bea', 'Cal', 'Dina', 'Ezra', 'Gwen', 'Hugo', 'Iris',

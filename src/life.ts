@@ -12,6 +12,7 @@ import { burning } from './fire';
 import { SITE_POS, cityZone } from './city';
 import { GRAVE_H, GRAVE_W, gatePoint, gravePos } from './history';
 import { TILE } from './view';
+import { fellOut } from './kin';
 
 type Log = (msg: string) => void;
 
@@ -263,6 +264,7 @@ function startBrawl(s: GameState, a: Survivor, b: Survivor, log: Log): void {
   lastBrawlDay = dayOf(s.time);
   const over = BRAWL_OVER[Math.floor(Math.random() * BRAWL_OVER.length)];
   log(`👊 ${a.name} and ${b.name} came to blows over ${over}. The others pulled them apart.`);
+  fellOut(s, a, b); // rivals now (kin.ts)
 }
 
 /** The squad (or a scout) is home: they come in through the gate, and people walk over to meet them. */

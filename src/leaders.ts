@@ -222,7 +222,7 @@ export function strike(s: GameState, id: FactionId, what: 'kill' | 'kidnap', log
     if (Math.random() < 0.6) {
       s.survivors = s.survivors.filter((x) => x !== v);
       for (const b of s.buildings) b.workers = b.workers.filter((w) => w !== v.id);
-      bury(s, v.name);
+      bury(s, v.name, 'killed by a faction whose leader they had crossed');
       moraleAll(s, W.FRIEND_FELL);
       log(`🗡 ${v.name} went for ${kp.name} and never came back. ${FACTIONS[id].name} know who sent them.`);
     } else {

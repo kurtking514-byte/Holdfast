@@ -28,6 +28,7 @@ import { choirBells } from './pasts';
 import { bury, fightMarks } from './history';
 import { charterGuards, hiredHome } from './charter';
 import { leaderDies } from './leaders';
+import { canFight, helpArrive, helpHome, risenAfter, risenFight } from './kin';
 
 type Log = (msg: string) => void;
 
@@ -64,6 +65,7 @@ export interface Attack {
   sides: Side[];
   warned: boolean; // a lookout saw them gathering
   horde?: boolean; // a horde from the city map (hordes.ts), not just the streets
+  dog?: boolean; // the dog warned you (kin.ts)
 }
 
 /** Where the fence is broken: tiles on the outer ring of the base. */
@@ -343,7 +345,7 @@ export const repairCost = (type: keyof typeof BUILDINGS, damage: number): number
 
 /** Everyone at home, where they stand, with a share of the base's ammo. */
 export function defenders(s: GameState): Member[] {
-  const home = s.survivors.filter((v) => !v.away);
+  const home = s.survivors.filter((v) => !v.away && canFight(v)); // kids and elders hide indoors (kin.ts)
   const each = home.length ? Math.min(AMMO_EACH, Math.floor(s.res.ammo / home.length)) : 0;
   return home.map((v) => {
     // Whoever was in bed comes out of the door of their quarters
@@ -366,6 +368,7 @@ export const AMMO_EACH = 16;
 export function startAttack(s: GameState, log?: Log): ZoneState {
   const def = baseZoneDef(s);
   charterGuards(s, log ?? (() => {})); // under the Charter, the Ledger's guards come to the fence
+  helpArrive(s, log ?? (() => {})); // a faction that saw your fire signal (kin.ts)
   const team = defenders(s);
   // Nobody stands inside a wall: anyone working indoors steps out to the nearest open ground
   for (const m of team) m.at = openNear(def, m.at!);
@@ -375,6 +378,8 @@ export function startAttack(s: GameState, log?: Log): ZoneState {
   const wood = Math.min(Z.WOOD_BASE, Math.floor(s.res.wood));
   const z = makeZone(def, team, materials, { ...attackMemory(s, def, fightWeather(s)), wood });
   z.bell = !!s.bell;
+  z.dog = s.kin?.dog;
+  risenFight(s, z, null, log ?? (() => {})); // one of yours who turned out there, drifted home (kin.ts)
   z.charges = s.charges ?? 0; // quarry charges (step 18a)
   if (s.firebombs) z.fireCost = 2;
   s.charges = 0;
@@ -452,6 +457,7 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
   s.brass += Math.round(report.ammoUsed * BRASS_BACK);
   fightersHome(s, z, log);
   hiredHome(s, log, 'base'); // and the Charter's guards go back to the square
+  risenAfter(s, z, log);
   // What's left of the boards over the gaps
   for (const g of s.gaps) {
     if (!g.patch) continue;
@@ -488,6 +494,7 @@ export function endAttack(s: GameState, z: ZoneState, log: Log): AttackReport {
   }
   // Holding the fence lifts everyone; the fallen weigh on them (fightersHome already did that)
   if (report.held && !report.fallen.length) moraleAll(s, W.HELD);
+  helpHome(s, report, log); // the faction that came goes home; the kids and elders come out of hiding (kin.ts)
   s.attack = null;
   return report;
 }
@@ -548,9 +555,10 @@ export function fightersHome(s: GameState, z: ZoneState, log: Log): void {
     }
   }
   const lost = new Set(z.fallen.map((f) => f.sid));
-  for (const f of z.fallen) if (!s.survivors.find((v) => v.id === f.sid)?.hired) bury(s, f.name); // the Ledger bury their own
-  if (lost.size) {
-    moraleAll(s, W.FRIEND_FELL * lost.size);
+  const own = z.fallen.filter((f) => { const v = s.survivors.find((o) => o.id === f.sid); return !v?.hired && !v?.lent; }); // the Ledger, and a faction that came to help, bury their own
+  for (const f of own) bury(s, f.name, z.def.base ? 'fell holding the fence' : `fell fighting at ${the(z.def.name)}`);
+  if (own.length) {
+    moraleAll(s, W.FRIEND_FELL * own.length);
     for (const f of z.squad) {
       const v = s.survivors.find((x) => x.id === f.sid);
       if (v) v.morale = Math.max(0, v.morale + W.WAS_THERE);

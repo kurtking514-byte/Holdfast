@@ -15,6 +15,7 @@ import { buildOutpost, canBuildOutpost } from '../outposts';
 import { heirs, pickLeader } from '../group';
 import { answerPast } from '../pasts';
 import { answerSpyCase } from '../spies';
+import { answerAsk } from '../kin';
 import type { SiteId } from '../data';
 
 type Survivor = GameState['survivors'][number];
@@ -213,6 +214,7 @@ export function runBase(site: SiteId, days = 30, opts: { careless?: boolean } = 
       if (!p.asked) prisonerAction(s, i, 'ask', log);
       else prisonerAction(s, i, 'trade', log);
     }
+    if (s.kin?.ask) answerAsk(s, s.kin.ask.kind === 'dog' ? (s.res.food > s.survivors.length * 15 ? 0 : 1) : 0, log); // take the dog in if there's food; let people go and look for their own
     if (s.stranger?.wolf) answerWolf(s, s.res.food > s.survivors.length * 20 ? 0 : wolfChoices(s, s.stranger.wolf).length - 1, log);
     if (s.stranger?.past) { pasts.push(`d${Math.floor(s.time / 24) + 1} ${s.stranger.past}`); answerPast(s, 0, log); }
     if (s.stranger) answerStranger(s, s.res.food > s.survivors.length * 20 && s.survivors.length - totalBeds(s) < 3, log);

@@ -221,7 +221,7 @@ export function dealWithWatcher(s: GameState, how: 'talk' | 'shoot', log: Log): 
     if (how === 'shoot' && Math.random() < 0.35) {
       s.survivors = s.survivors.filter((x) => x !== v);
       for (const b of s.buildings) b.workers = b.workers.filter((x) => x !== v.id);
-      bury(s, v.name);
+      bury(s, v.name, 'killed by a lone wolf');
       moraleAll(s, W.FRIEND_FELL);
       log(`🎯 ${v.name} went up the road with a rifle and the Watcher shot first. They're dead.`);
     } else {

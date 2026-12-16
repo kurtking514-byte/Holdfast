@@ -547,3 +547,144 @@ export function makeWell(): HTMLCanvasElement {
   return k.c;
 }
 
+
+// ---------- Life at the base (step 25) ----------
+
+/** A board nailed between two posts, names scratched and painted on it, stubs of candles and a jar of wildflowers at its foot. */
+export function makeMemorial(): HTMLCanvasElement {
+  const k = kit(22, 26, 'memorial');
+  const { px, rust } = k;
+  px('rgba(0,0,0,0.35)', 1, 24, 20, 2); // shadow
+  px('#1c1612', 2, 6, 3, 19); // posts
+  px('#1c1612', 17, 6, 3, 19);
+  px('#5a4632', 3, 7, 1, 17);
+  px('#5a4632', 18, 7, 1, 17);
+  px('#1c1612', 0, 4, 22, 13); // the board
+  for (let i = 0; i < 4; i++) px(k.pick(GREYWOOD), 1, 5 + i * 3, 20, 3);
+  px('#3e3830', 1, 8, 20, 1);
+  px('#3e3830', 1, 11, 20, 1);
+  for (let row = 0; row < 4; row++) for (let n = 0; n < 3; n++) px(row % 2 ? '#d8d0bc' : '#c8c0aa', 3 + n * 6 + (row % 2) * 2, 6 + row * 3, k.ri(3, 4), 1); // names
+  px('#2a2018', 8, 1, 6, 4); // a little roof of board
+  px('#4e3e2e', 9, 2, 4, 2);
+  rust(4, 6, 2);
+  rust(17, 13, 3);
+  for (const cx of [4, 8, 14]) { px('#d0c8a8', cx, 21, 1, 3); px('#e8a040', cx, 20, 1, 1); } // candle stubs
+  px('#4a5a5a', 10, 20, 3, 4); // a jar of flowers
+  px('#8a2a2a', 10, 18, 1, 2);
+  px('#c8a830', 12, 18, 1, 2);
+  px('#d8d8c8', 11, 17, 1, 2);
+  px('rgba(28,22,14,0.5)', 0, 23, 22, 2);
+  return k.c;
+}
+
+/** Flowers in an old tyre, a few in a cracked pot beside it: somebody waters them. */
+export function makeFlowers(): HTMLCanvasElement {
+  const k = kit(22, 18, 'flowers');
+  const { px } = k;
+  px('rgba(0,0,0,0.35)', 1, 16, 20, 2);
+  px('#141210', 1, 9, 15, 8); // the tyre
+  px('#2a2826', 2, 10, 13, 6);
+  px('#3a3634', 2, 10, 13, 1);
+  px('#4e3c28', 4, 11, 9, 3); // soil
+  for (let i = 0; i < 9; i++) {
+    const x = 3 + k.ri(0, 10);
+    const y = 3 + k.ri(0, 6);
+    px('#3e5a2a', x, y + 1, 1, 12 - y); // stem
+    px(k.pick(['#a83a3a', '#c8a830', '#d8d0c0', '#8a4a8a', '#c86a2a']), x - 1, y, 3, 2);
+    px('#e8d870', x, y, 1, 1);
+  }
+  px('#141210', 16, 11, 6, 6); // a cracked pot
+  px('#8a4a2e', 17, 12, 4, 4);
+  px('#3a2014', 19, 12, 1, 3);
+  px('#3e5a2a', 18, 7, 1, 5);
+  px('#c8c8d8', 17, 6, 3, 2);
+  return k.c;
+}
+
+/** A bench knocked together from a pallet and two cinder blocks, a cushion gone flat on it. */
+export function makeBench(): HTMLCanvasElement {
+  const k = kit(26, 16, 'bench');
+  const { px, rust } = k;
+  px('rgba(0,0,0,0.35)', 1, 14, 24, 2);
+  for (const bx of [2, 18]) { px('#14120f', bx, 8, 6, 7); px('#6a6862', bx + 1, 9, 4, 5); px('#2a2826', bx + 2, 10, 2, 2); } // blocks
+  px('#1c1612', 0, 5, 26, 4); // seat
+  for (let i = 0; i < 3; i++) px(k.pick(WOOD), 1 + i * 8, 6, 8, 2);
+  px('#1c1612', 1, 0, 24, 5); // back
+  px(k.pick(WOOD), 2, 1, 22, 1);
+  px(k.pick(WOOD), 2, 3, 22, 1);
+  px('#5a4a6a', 13, 4, 8, 2); // a cushion
+  px('#6a5a7a', 14, 4, 5, 1);
+  rust(6, 6, 2);
+  rust(20, 1, 2);
+  return k.c;
+}
+
+/** A sheet of plywood on a frame, painted with a sun over hills, children's hands round the edge. */
+export function makeMural(): HTMLCanvasElement {
+  const k = kit(24, 26, 'mural');
+  const { px } = k;
+  px('rgba(0,0,0,0.35)', 1, 24, 22, 2);
+  px('#1c1612', 2, 14, 2, 11); // legs
+  px('#1c1612', 20, 14, 2, 11);
+  px('#1c1612', 0, 1, 24, 17); // the board
+  px('#4a6a7a', 1, 2, 22, 9); // sky
+  px('#5a7a86', 1, 2, 22, 3);
+  px('#d8a838', 14, 4, 5, 4); // sun
+  px('#e8c860', 15, 5, 3, 2);
+  px('#4a6a3a', 1, 10, 22, 7); // hills
+  px('#5a7a44', 1, 9, 9, 2);
+  px('#5a7a44', 11, 10, 12, 1);
+  px('#7a5a3a', 6, 11, 4, 3); // a little house
+  px('#8a2a20', 5, 10, 6, 1);
+  for (const [hx, hy, c] of [[2, 3, '#c8a830'], [3, 14, '#a83a3a'], [19, 13, '#d8d0c0'], [9, 15, '#8a4a8a']] as [number, number, string][]) px(c, hx, hy, 2, 2); // hand prints
+  px('rgba(28,22,14,0.35)', 1, 13, 22, 4); // weathered at the bottom
+  px('rgba(110,58,28,0.6)', 21, 6, 1, 4);
+  return k.c;
+}
+
+/** Ammo crates and drums with their lids nailed down, tarred at the seams: the rats can't get in. */
+export function makeCrates(): HTMLCanvasElement {
+  const k = kit(22, 22, 'crates');
+  const { px, box, rust } = k;
+  px('rgba(0,0,0,0.35)', 1, 20, 20, 2);
+  box(1, 10, 11, 11, '#4e5a3a'); // a green army crate
+  px('#5a6844', 2, 11, 9, 2);
+  px('#2a2018', 2, 14, 9, 1);
+  px('#c8c0aa', 4, 16, 5, 1);
+  box(11, 12, 10, 9, WOOD[1]);
+  px(WOOD[2], 12, 13, 8, 2);
+  px('#1a1612', 12, 16, 8, 1); // tar line
+  box(4, 2, 11, 9, WOOD[0]); // one on top
+  px(WOOD[2], 5, 3, 9, 2);
+  px('#1a1612', 5, 6, 9, 1);
+  rust(6, 3, 2);
+  rust(13, 13, 2);
+  rust(3, 11, 2);
+  box(15, 4, 6, 8, METAL.base); // a drum with a lid clamped on
+  px(METAL.light, 16, 5, 2, 6);
+  px('#2a2826', 15, 5, 6, 1);
+  return k.c;
+}
+
+/** A door into a bank of earth, turf on top, a pipe for air: cool in summer, never freezes. */
+export function makeCellar(): HTMLCanvasElement {
+  const k = kit(26, 20, 'cellar');
+  const { px, rust } = k;
+  px('rgba(0,0,0,0.35)', 0, 18, 26, 2);
+  px('#14120f', 0, 5, 26, 14); // the mound
+  px('#4e3c28', 1, 6, 24, 12);
+  px('#3e5a2a', 1, 4, 24, 4); // turf
+  px('#4a6a34', 3, 3, 18, 2);
+  for (let i = 0; i < 8; i++) px('#2e4a22', k.ri(1, 24), k.ri(3, 7), 1, 2);
+  px('#14120f', 8, 9, 10, 10); // the doorway
+  px(WOOD[1], 9, 10, 8, 9);
+  for (let i = 0; i < 4; i++) px('#3a2c1e', 9 + i * 2, 10, 1, 9);
+  px('#14120f', 9, 13, 8, 1); // a bar across it
+  px('#8a8a7a', 15, 14, 1, 1);
+  rust(15, 15, 2);
+  for (const sx0 of [6, 18]) { px('#64605a', sx0, 10, 2, 9); px('#46423c', sx0, 12, 2, 1); px('#46423c', sx0, 16, 2, 1); } // stones round the door
+  px('#14120f', 20, 0, 3, 6); // air pipe
+  px(METAL.base, 21, 1, 1, 5);
+  rust(21, 2, 3);
+  return k.c;
+}

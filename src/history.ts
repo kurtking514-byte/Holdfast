@@ -6,13 +6,14 @@
 import { MAP_SIZE } from './data';
 import { type GameState, type Survivor, rectOf } from './state';
 import { TILE } from './view';
+import { lastWords } from './kin';
 
 /** A mark on the ground that fades: old blood, a body dragged off, a scorch. */
 export interface Mark { x: number; y: number; k: 'blood' | 'drag' | 'scorch'; day: number; a?: number } // a: drag direction, radians
 /** A piece of litter: k picks what it is (a can, paper, a bottle...). */
 export interface Junk { x: number; y: number; k: number }
 /** A grave outside the fence. */
-export interface Grave { name: string; day: number; at?: number } // at: the game time they died (missing: before step 15e)
+export interface Grave { name: string; day: number; at?: number; how?: string; rest?: boolean } // at: the game time they died (missing: before step 15e); how: how they died (step 25); rest: met again as a Hollow and put down
 /** A stretch of fence the Hollows pushed down, stood back up with whatever was to hand (k: what). */
 export interface Mend { x: number; y: number; k: number }
 
@@ -64,8 +65,9 @@ export function tidy(s: GameState, idle: number, dt: number): void {
 }
 
 /** Someone died: they get a grave outside the fence. */
-export function bury(s: GameState, name: string): void {
-  (s.graves ??= []).push({ name, day: dayOf(s) + 1, at: s.time });
+export function bury(s: GameState, name: string, how?: string): void {
+  (s.graves ??= []).push({ name, day: dayOf(s) + 1, at: s.time, ...(how ? { how } : {}) });
+  lastWords(s, name);
 }
 
 /** The gate's tile: in the south fence, below the middle of the main building. */

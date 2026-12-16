@@ -229,7 +229,7 @@ export function fightPit(s: GameState, vid: number, stakes: PitStakes, log: Log,
     }
     if (r.aDied) {
       after = `${v.name} died in the Pit. The crew carry them home to you themselves, as their code says: nobody is left in the dark. ${after}`;
-      bury(s, v.name);
+      bury(s, v.name, 'died in the Pit at the quarry');
       s.survivors = s.survivors.filter((x) => x.id !== v.id);
       for (const b of s.buildings) b.workers = b.workers.filter((w) => w !== v.id);
       moraleAll(s, -8);

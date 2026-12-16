@@ -1900,7 +1900,7 @@ export function factionsAfterFight(s: GameState, zone: string, shots: number, ki
 
 // ---------- Fighting them in a zone they hold ----------
 
-const OUTFIT: Record<FactionId, Outfit> = { tollmen: 'scrap', choir: 'robe', mercy: 'scrubs', grid: 'hivis', ledger: 'suit', kindled: 'ash', guard: 'army', grange: 'farm', yard: 'prison', harlan: 'watch' };
+export const OUTFIT: Record<FactionId, Outfit> = { tollmen: 'scrap', choir: 'robe', mercy: 'scrubs', grid: 'hivis', ledger: 'suit', kindled: 'ash', guard: 'army', grange: 'farm', yard: 'prison', harlan: 'watch' };
 export const GUARD_AMMO: Record<FactionId, number> = { tollmen: 10, grid: 6, mercy: 4, choir: 2, ledger: 8, kindled: 5, guard: 14, grange: 6, yard: 3, harlan: 7 };
 
 /** Who stands guard in a zone a faction holds: the people really posted there, with what ammo they can share. */

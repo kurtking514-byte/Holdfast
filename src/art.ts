@@ -5,7 +5,7 @@
 import { BuildingId, SKILLS, SiteId, SkillId } from './data';
 import { HOUSE_SPOTS, makeHouse } from './art-houses';
 import { FenceArt, makeFence, makeGrave, makeSign } from './art-fence';
-import { makeBarn, makeBarrel, makeBells, makeFireBarrel, makeFireTrap, makePit, makeStation, makeWarehouse, makeWell } from './art-main';
+import { makeBarn, makeBarrel, makeBells, makeBench, makeCellar, makeCrates, makeFireBarrel, makeFireTrap, makeFlowers, makeMemorial, makeMural, makePit, makeStation, makeWarehouse, makeWell } from './art-main';
 
 export { HOUSE_SPOTS } from './art-houses';
 export type { HouseSpots } from './art-houses';
@@ -13,7 +13,7 @@ export type { HouseSpots } from './art-houses';
 const ART = '/art-local/zat/';
 
 export type Img = HTMLImageElement | HTMLCanvasElement;
-export type SmallId = 'barrel' | 'well' | 'firebarrel' | 'pit' | 'bells' | 'firetrap'; // small things on the ground, not houses
+export type SmallId = 'barrel' | 'well' | 'firebarrel' | 'pit' | 'bells' | 'firetrap' | 'memorial' | 'flowers' | 'bench' | 'mural' | 'crates' | 'cellar'; // small things on the ground, not houses
 export type HouseId = Exclude<BuildingId, 'hq' | 'farm' | SmallId>;
 
 /** Where each site's main building glows at night and smokes, in its own pixels. */
@@ -179,7 +179,7 @@ export async function loadArt(): Promise<Art | null> {
       signs,
       fences,
       graves: [false, true].flatMap((fresh) => [0, 1, 2, 3].map((n) => recolor(makeGrave(n, fresh), grade))),
-      smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade), firebarrel: recolor(makeFireBarrel(), grade), pit: recolor(makePit(), grade), bells: recolor(makeBells(), grade), firetrap: recolor(makeFireTrap(), grade) },
+      smalls: { barrel: recolor(makeBarrel(), grade), well: recolor(makeWell(), grade), firebarrel: recolor(makeFireBarrel(), grade), pit: recolor(makePit(), grade), bells: recolor(makeBells(), grade), firetrap: recolor(makeFireTrap(), grade), memorial: recolor(makeMemorial(), grade), flowers: recolor(makeFlowers(), grade), bench: recolor(makeBench(), grade), mural: recolor(makeMural(), grade), crates: recolor(makeCrates(), grade), cellar: recolor(makeCellar(), grade) },
       trees: [0, 1, 2, 3].map((i) => recolor(makeTree(i), grade)),
       survivors,
       rubble,

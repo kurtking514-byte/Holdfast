@@ -63,6 +63,7 @@ import { TREE_WOOD, burningWoods, woodsText } from './woods';
 import { nestText, nestsText } from './nests';
 import { stashAt } from './talk';
 import { leadAt, leadsText, rescueAt, rescueLine } from './leads';
+import { askChoices, askText, askTitle, fallenList, lettersHtml, seekLine, signalHtml, tiesHtml } from './kin';
 import { cutOff } from './territory';
 import { nameText } from './reputation';
 import { SPY, caughtChance, mySpyAt, radioBuilt, spyCaseChoices, spyCaseText, spyCaseTitle, spyTargets } from './spies';
@@ -280,6 +281,8 @@ export function buildingHtml(s: GameState, b: Building): string {
     html += fenceHtml(s);
     html += `<p><b>Survivors</b> <small class="hint">(tap someone to see who they are)</small></p><ul class="slots">${list}</ul>`;
   } else {
+    html += signalHtml(s, b); // fire signals from the Watchtower (kin.ts)
+    if (b.type === 'memorial') html += `<p class="hint">${s.graves?.length ? 'People stop here on the way past. Everyone\'s morale is a little higher for it.' : 'No names on it yet.'}</p>${fallenList(s)}`;
     html += `<div class="row"><button class="btn danger" data-action="demolish">Tear down (get back 50%)</button></div>`;
   }
   return html;
@@ -446,6 +449,7 @@ export function survivorHtml(s: GameState, v: Survivor): string {
       <div><p>${dot(sk.color)}<b>${sk.name}</b><br><small class="hint">${sk.desc}</small></p>
       <p>${tr.icon} <b>${tr.name}</b>${tr.flaw ? ' <small class="bad">(a flaw)</small>' : ''}<br><small class="hint">${tr.desc}</small></p></div></div>
     ${isLeader(s, v) ? `<p class="good">★ <b>Leads ${groupName(s)}.</b> <small class="hint">The group ${lean(s).text}. Everyone here takes it hard if they die, and you'd pick who leads next.</small></p>` : ''}
+    ${tiesHtml(s, v)}
     ${rankLine}${bar}
     ${healthHtml(s, v, st.maxHp)}
     ${gearHtml(s, v)}
@@ -532,7 +536,7 @@ function tripLine(t: Trip): string {
 
 /** The bottom bar at the base and on the map. */
 export function bottomBarHtml(s: GameState, onMap: boolean): string {
-  const trip = [tripText(s), rescueLine(s)].filter(Boolean).join(' · ') || (s.quiet ? '🤫 Keeping quiet: fires out, no trips' : '');
+  const trip = [tripText(s), rescueLine(s), seekLine(s)].filter(Boolean).join(' · ') || (s.quiet ? '🤫 Keeping quiet: fires out, no trips' : '');
   const status = trip ? `<div class="trip">${trip}</div>` : '';
   const met = FACTION_IDS.some((id) => s.factions[id].met);
   const quiet = s.quiet || anyHordeKnown(s) ? `<button class="btn big" data-action="quiet">${s.quiet ? '🔥 Light the fires' : '🤫 Go quiet'}</button>` : '';
@@ -627,7 +631,7 @@ function lureButton(s: GameState, zone: string): string {
 /** Choosing who goes on a trip to a zone. */
 export function squadHtml(s: GameState, z: CityZone, picked: number[], hire = 0, ride: Ride = 'foot'): string {
   const rows = s.survivors
-    .filter((v) => !v.away)
+    .filter((v) => !v.away && !v.age) // kids and elders stay home (kin.ts)
     .map((v) => {
       const on = picked.includes(v.id);
       const job = v.job !== null ? s.buildings.find((b) => b.id === v.job) : undefined;
@@ -706,7 +710,7 @@ export function journalHtml(s: GameState): string {
   const empty = !notes && !radio && !signs && !hollows && !said && !told
     ? '<p class="hint">Nothing yet. Search crates and shelves in zones for notes, and staff a Radio Tower to listen.</p>'
     : '';
-  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${riverText(s) ? `<p class="hint">🌊 ${riverText(s)}</p>` : ''}${stashText}${empty}${told}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}${said ? `<p class="journal-head">Overheard at the base</p>${said}` : ''}
+  return `${head('Journal')}<p class="hint">🧟 ${streetsText(s)} ${nearText(s)}</p>${hordesText(s).map((t) => `<p class="hint warn">🧟 ${t}</p>`).join('')}${nestsText(s).map((t) => `<p class="hint warn">☣ ${t}</p>`).join('')}${s.wildfire ? '<p class="hint warn">🔥 The woods north of the river are burning.</p>' : ''}${riverText(s) ? `<p class="hint">🌊 ${riverText(s)}</p>` : ''}${stashText}${empty}${told}${hollows ? `<p class="journal-head">What the Hollows have learned</p>${hollows}` : ''}${signs ? `<p class="journal-head">Signs of others</p>${signs}` : ''}${radio || notes ? '<p class="journal-head">Notes and radio</p>' : ''}${radio}${notes}${said ? `<p class="journal-head">Overheard at the base</p>${said}` : ''}${lettersHtml(s) ? `<p class="journal-head">Left behind</p>${lettersHtml(s)}` : ''}${fallenList(s) ? `<p class="journal-head">The fallen</p>${fallenList(s)}` : ''}
     <div class="row"><button class="btn" data-action="close">Close</button></div>`;
 }
 
@@ -992,6 +996,13 @@ export function attackReportHtml(r: AttackReport): string {
 /** A meeting or a demand: you have to answer before time goes on. */
 export function eventHtml(s: GameState): string {
   if (s.pickLeader) return pickLeaderHtml(s);
+  if (s.kin?.ask) {
+    const choices = askChoices(s);
+    return `<div class="sheet-head"><b>${askTitle(s)}</b></div>
+    <p>${askText(s)}</p>
+    ${choices.map((c) => `<p class="hint"><b>${c.label}:</b> ${c.hint}</p>`).join('')}
+    <div class="row wrap">${choices.map((c, i) => `<button class="btn${i === 0 ? ' primary' : ''}" data-action="answer" data-choice="${i}" ${c.ok ? '' : 'disabled'}>${c.label}</button>`).join('')}</div>`;
+  }
   if (s.spyCase) {
     const choices = spyCaseChoices(s);
     return `<div class="sheet-head"><b>${spyCaseTitle(s)}</b></div>

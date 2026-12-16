@@ -103,7 +103,7 @@ export function prisonersDay(s: GameState, log: Log): void {
       log(`⛓ ${nameIn(h.by, true)} let ${h.v.name} go${f.gone ? ': there was nobody left to keep them' : ', as a sign of goodwill'}. They're home.`);
     } else if (m === 'Hostile' && day - h.since > 6 && Math.random() < PRISON.HARM) {
       s.heldBy = (s.heldBy ?? []).filter((x) => x !== h);
-      bury(s, h.v.name);
+      bury(s, h.v.name, 'died in a faction\'s cell');
       moraleAll(s, W.FRIEND_FELL);
       newsOf(s, `${h.v.name}, held by ${nameIn(h.by)}, is dead. Nobody will say how.`, log, h.by);
     }

@@ -294,7 +294,7 @@ export function gangTrip(s: GameState, t: Trip, people: Survivor[], log: Log): v
 export function hitHideout(s: GameState, id: GangId, log: Log): void {
   const g = gangs(s)[id];
   if (g.gone || !g.known || s.trip) return;
-  const team = s.survivors.filter((v) => !v.away && !v.hired && v.injury < 3 && !(v.infected > 0)).slice(0, 5);
+  const team = s.survivors.filter((v) => !v.away && !v.hired && !v.age && v.injury < 3 && !(v.infected > 0)).slice(0, 5);
   if (team.length < 2) return;
   const ammo = Math.min(s.res.ammo, team.length * 4);
   s.res.ammo -= ammo;
@@ -315,7 +315,7 @@ export function hitHideout(s: GameState, id: GangId, log: Log): void {
     if (lost) {
       s.survivors = s.survivors.filter((x) => x !== lost);
       for (const b of s.buildings) b.workers = b.workers.filter((w) => w !== lost!.id);
-      bury(s, lost.name);
+      bury(s, lost.name, 'killed fighting a gang');
       moraleAll(s, W.FRIEND_FELL);
     }
     for (const f of GANGS[id].foes) if (!s.factions[f].gone) moodChange(s, f, 8, null, false);
@@ -334,7 +334,7 @@ export function hitHideout(s: GameState, id: GangId, log: Log): void {
     if (lost) {
       s.survivors = s.survivors.filter((x) => x !== lost);
       for (const b of s.buildings) b.workers = b.workers.filter((w) => w !== lost.id);
-      bury(s, lost.name);
+      bury(s, lost.name, 'killed fighting a gang');
       moraleAll(s, W.FRIEND_FELL);
     }
     log(`⚔ Your people hit ${GANGS[id].name} at ${zone} and were driven off.${lost ? ` ${lost.name} died there.` : ''} The rest came home hurt.`);

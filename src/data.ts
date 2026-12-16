@@ -3,7 +3,7 @@
 
 export type ResourceId = 'food' | 'materials' | 'wood' | 'ammo' | 'water';
 export type SkillId = 'farmer' | 'mechanic' | 'scout' | 'builder' | 'medic' | 'shooter';
-export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed' | 'firebarrel' | 'pit' | 'bells' | 'firetrap' | 'generator' | 'freezer';
+export type BuildingId = 'hq' | 'shelter' | 'farm' | 'kitchen' | 'workshop' | 'armory' | 'radio' | 'clinic' | 'commons' | 'training' | 'tower' | 'gunsmith' | 'barrel' | 'well' | 'woodshed' | 'firebarrel' | 'pit' | 'bells' | 'firetrap' | 'generator' | 'freezer' | 'memorial' | 'flowers' | 'bench' | 'mural' | 'crates' | 'cellar';
 export type Cost = Partial<Record<ResourceId, number>>;
 
 export const RESOURCES: { id: ResourceId; name: string; icon: string }[] = [
@@ -177,6 +177,42 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     desc: 'A walk-in cooler pulled out of a diner and wired to the Generator. While the Generator is on with fuel, it keeps 120 more food from going off. Without power it is just a box.',
     w: 1, h: 1, cost: { materials: 45 }, buildHours: 4, workers: 0,
     color: '#7a8a96', buildable: true,
+  },
+  crates: {
+    id: 'crates', name: 'Sealed Crates', label: 'CRATE',
+    desc: 'Ammo crates and drums with the lids nailed down and the seams tarred. Rats get at half as much of the food. A cat and a root cellar help too.',
+    w: 1, h: 1, cost: { materials: 15, wood: 5 }, buildHours: 2, workers: 0,
+    color: '#5a6844', buildable: true,
+  },
+  cellar: {
+    id: 'cellar', name: 'Root Cellar', label: 'CELLAR',
+    desc: 'A room dug into a bank of earth, turf on top: cool in summer, never freezes. 80 more food keeps from going off, and fewer rats get at it. Hard digging.',
+    w: 1, h: 1, cost: { materials: 20, wood: 20 }, buildHours: 24, workers: 0,
+    color: '#4e3c28', buildable: true,
+  },
+  memorial: {
+    id: 'memorial', name: 'Memorial', label: 'NAMES',
+    desc: 'A board by the gate with the names of everyone you\'ve lost, and how. People stop at it on the way past: once anyone has died, everyone\'s morale is a little higher with it there. Tap it to read the names.',
+    w: 1, h: 1, cost: { wood: 10 }, buildHours: 2, workers: 0,
+    color: '#7a7264', buildable: true,
+  },
+  flowers: {
+    id: 'flowers', name: 'Flower Bed', label: 'FLOWER',
+    desc: 'Flowers in an old tyre. Small things make a place feel lived in: a little more morale for everyone (flowers, a bench and a mural together, up to +8).',
+    w: 1, h: 1, cost: { materials: 4 }, buildHours: 1, workers: 0,
+    color: '#a83a3a', buildable: true,
+  },
+  bench: {
+    id: 'bench', name: 'Bench', label: 'BENCH',
+    desc: 'A pallet on two cinder blocks, somewhere to sit at the end of the day. A little more morale for everyone.',
+    w: 1, h: 1, cost: { wood: 6 }, buildHours: 1, workers: 0,
+    color: '#6b5440', buildable: true,
+  },
+  mural: {
+    id: 'mural', name: 'Mural', label: 'MURAL',
+    desc: 'A sheet of plywood painted with a sun over the hills, everyone\'s hand prints round the edge. More morale for everyone than flowers or a bench.',
+    w: 1, h: 1, cost: { materials: 10, wood: 6 }, buildHours: 4, workers: 0,
+    color: '#4a6a7a', buildable: true,
   },
   gunsmith: {
     id: 'gunsmith', name: 'Gunsmith', label: 'GUNS',

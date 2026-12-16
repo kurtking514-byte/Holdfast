@@ -251,7 +251,7 @@ export function resolveGames(s: GameState, log: Log): void {
     if (r.died === 'you') {
       const v = s.survivors.find((x) => x.id === g.you);
       if (v) {
-        bury(s, v.name);
+        bury(s, v.name, 'died in the ring on fight night at the quarry');
         s.survivors = s.survivors.filter((x) => x.id !== v.id);
         for (const b of s.buildings) b.workers = b.workers.filter((w) => w !== v.id);
         moraleAll(s, -8);

@@ -75,6 +75,7 @@ import { type PitBout, type PitStakes, fightPit, pitHtml } from './pit';
 import { heldLow, openSluices, setLow } from './dam';
 import { CityFit, MapArea, cityFit, cityToWorld, cityZoneAt, clampCity, drawCity, homeCity } from './render-city';
 import { bury } from './history';
+import { answerAsk, canFight, rise, risenAfter, risenFight, signal } from './kin';
 
 type Mode =
   | { kind: 'none' }
@@ -295,6 +296,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const id = mode.id;
     const v = s.survivors.find((x) => x.id === id);
     if (!v) return;
+    if (v.age === 'kid' && !v.watch) {
+      toast(`${v.name} is a kid. Kids sleep at night.`);
+      return;
+    }
     v.watch = !v.watch;
     toast(v.watch ? `${v.name} will keep watch at night.` : `${v.name} will sleep at night.`);
     saveNow();
@@ -352,6 +357,12 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (FACTIONS[id] && s.factions[id].met) mode = { kind: 'faction', id };
   },
   answer: (el) => {
+    if (s.kin?.ask) {
+      answerAsk(s, Number(el.dataset.choice), toast);
+      mode = { kind: 'none' };
+      saveNow();
+      return;
+    }
     if (s.spyCase) {
       answerSpyCase(s, Number(el.dataset.choice), toast);
       mode = { kind: 'none' };
@@ -625,7 +636,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const slot = errandSlot(s); // the second team goes, once you have the people (step 24d)
     if (!z || !slot || s.quiet || !s.factions.grid.met || s.factions.grid.gone) return;
     // One person, quiet and quick: a scout if there is one
-    const here = s.survivors.filter((v) => !v.away);
+    const here = s.survivors.filter((v) => !v.away && canFight(v)); // never a kid or an elder (kin.ts)
     const score = (v: (typeof here)[number]) => (v.skill === 'scout' ? 2 : 0) + (v.job === null ? 1 : 0);
     const v = here.sort((a, b) => score(b) - score(a))[0];
     if (!v) return;
@@ -642,7 +653,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const slot = errandSlot(s);
     if (!z || !slot || s.quiet || burningWoods(s, z.id)) return;
     // One person, fast on their feet: a scout if there is one
-    const here = s.survivors.filter((v) => !v.away);
+    const here = s.survivors.filter((v) => !v.away && canFight(v)); // never a kid or an elder (kin.ts)
     const score = (v: (typeof here)[number]) => (v.skill === 'scout' ? 2 : 0) + (v.job === null ? 1 : 0);
     const v = here.sort((a, b) => score(b) - score(a))[0];
     if (!v) return;
@@ -659,7 +670,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const slot = errandSlot(s);
     if (!z || !slot || s.quiet || burningWoods(s, z.id)) return;
     // An idle scout first, then anyone idle, then a scout at work
-    const here = s.survivors.filter((v) => !v.away);
+    const here = s.survivors.filter((v) => !v.away && canFight(v)); // never a kid or an elder (kin.ts)
     const score = (v: (typeof here)[number]) => (v.job === null ? 2 : 0) + (v.skill === 'scout' ? 1 : 0);
     const v = here.sort((a, b) => score(b) - score(a))[0];
     if (!v) return;
@@ -675,7 +686,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const id = el.dataset.zone ?? '';
     if (!cityZone(id) || s.trip || s.quiet || burningWoods(s, id)) return;
     // Idle people first: they're the easiest to spare
-    const idle = s.survivors.filter((v) => v.job === null && !v.away).slice(0, Z.MAX_SQUAD).map((v) => v.id);
+    const idle = s.survivors.filter((v) => v.job === null && !v.away && canFight(v)).slice(0, Z.MAX_SQUAD).map((v) => v.id);
     mode = { kind: 'squad', zone: id, picked: idle };
   },
   'dam-low': () => {
@@ -734,7 +745,7 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     if (rideBlocked(s, z, ride)) return;
     const hired = hireGuards(s, mode.hire ?? 0, toast); // the Ledger's guards, paid up front (charter.ts)
     const ids = [...mode.picked, ...hired];
-    const team = s.survivors.filter((v) => ids.includes(v.id) && (!v.away || hired.includes(v.id)));
+    const team = s.survivors.filter((v) => ids.includes(v.id) && (!v.away || hired.includes(v.id)) && canFight(v));
     if (!team.length) return;
     const ammoEach = Math.min(Z.AMMO_PACK, Math.floor(s.res.ammo / team.length));
     const materials = Math.min(Z.MATERIALS_PACK, Math.floor(s.res.materials));
@@ -803,6 +814,10 @@ const actions: Record<string, (el: HTMLElement) => void> = {
     const z = startAttack(s, toast);
     autoFight(z);
     mode = { kind: 'attack-report', report: endAttack(s, z, toast) };
+    saveNow();
+  },
+  signal: (el) => {
+    signal(s, el.dataset.what === 'north' ? 'north' : 'help', toast); // a fire on the Watchtower (kin.ts)
     saveNow();
   },
   'attack-done': () => {
@@ -1049,6 +1064,7 @@ function startFight(): void {
     nest: !!r.nest, candles: !!r.nest?.candles, wood: t.wood ?? 0,
   });
   z.bell = !!s.bell; // the Choir's hand bell goes with the squad
+  risenFight(s, z, cz.id, toast); // one of yours who fell here, still in their gear (kin.ts)
   z.charges = s.charges ?? 0; // quarry charges go with the squad (step 18a)
   if (s.firebombs) z.fireCost = 2;
   s.charges = 0;
@@ -1131,7 +1147,13 @@ function endFight(): void {
     const v = s.survivors.find((x) => x.id === f.sid);
     if (v?.hired) guardLost(s, v, toast); // the Ledger bury their own, and send you the bill
     else if (v && z.faction && maybeCaught(s, v, z.faction as FactionId, toast)) continue; // alive, in their cell
-    else bury(s, f.name);
+    else {
+      const where = cityZone(fight.zone);
+      bury(s, f.name, `fell fighting at ${where ? the(where.name) : 'a place in town'}${z.result === 'wiped' ? ', and nobody came home to tell it' : ''}`);
+      // Nobody could carry them home: they may get up again
+      const lostOne = s.survivors.find((x) => x.id === f.sid);
+      if (lostOne && (z.result === 'wiped' || Math.random() < 0.5)) rise(s, lostOne, fight.zone);
+    }
   }
   // Losing people hurts everyone, and those who saw it most
   if (lost.size) {
@@ -1144,6 +1166,7 @@ function endFight(): void {
   s.survivors = s.survivors.filter((v) => !lost.has(v.id));
   for (const b of s.buildings) b.workers = b.workers.filter((w) => !lost.has(w));
   afterFightDirector(s, z, toast);
+  risenAfter(s, z, toast);
   if (z.result === 'left' && t) {
     t.ids = t.ids.filter((id) => !lost.has(id));
     t.phase = 'back';
@@ -1212,8 +1235,8 @@ function renderUI(): void {
     mode = { kind: 'attack' };
   }
   // A meeting or a demand waits for an answer
-  else if (!fight && (s.event || s.stranger || s.spyCase || s.pickLeader) && !starting() && mode.kind !== 'fallen') mode = { kind: 'event' };
-  else if (mode.kind === 'event' && !s.event && !s.stranger && !s.spyCase && !s.pickLeader) mode = { kind: 'none' };
+  else if (!fight && (s.event || s.stranger || s.spyCase || s.pickLeader || s.kin?.ask) && !starting() && mode.kind !== 'fallen') mode = { kind: 'event' };
+  else if (mode.kind === 'event' && !s.event && !s.stranger && !s.spyCase && !s.pickLeader && !s.kin?.ask) mode = { kind: 'none' };
   const status = fight ? fightTopHtml(fight.z) : topBarHtml(s);
   if (status !== lastStatus) statusEl.innerHTML = lastStatus = status;
 

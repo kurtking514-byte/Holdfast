@@ -67,7 +67,7 @@ export function lawOnHearer(s: GameState, v: Survivor, log: Log): void {
     log(`🎧 By your law, ${v.name} was given a pack and sent out of the gate. They didn't argue.`);
   } else {
     gone(s, v);
-    bury(s, v.name);
+    bury(s, v.name, 'burned at dusk, by your law');
     log(`🔥 By your law, ${v.name} was burned at dusk. The fire carried the smell over the whole yard.`);
     darkAct(s, 'burn', log, `They burned ${v.name}, who heard the Hum`);
     return;
@@ -96,7 +96,7 @@ export function lawsDay(s: GameState, log: Log): void {
         log(`🥫 ${v.name} was caught stealing food, and ${rule}. The gate closed behind them.`);
       } else {
         gone(s, v);
-        bury(s, v.name);
+        bury(s, v.name, 'killed for stealing food, by your law');
         deed(s, `They killed one of their own for stealing food.`, -4, 5);
         log(`🥫 ${v.name} was caught stealing food, and killed for it, by your law. Everyone was made to watch.`);
       }

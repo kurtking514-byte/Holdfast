@@ -184,7 +184,7 @@ function headHunter(s: GameState, b: Bounty, log: Log): void {
   if (Math.random() < 0.15) {
     s.survivors = s.survivors.filter((x) => x !== me);
     for (const bl of s.buildings) bl.workers = bl.workers.filter((w) => w !== me.id);
-    bury(s, me.name);
+    bury(s, me.name, 'killed for the price on their head');
     moraleAll(s, W.FRIEND_FELL * 2);
     drop(s, b);
     newsOf(s, `${me.name} was shot from the dark by a bounty hunter. ${FACTIONS[b.by as FactionId].name} paid the price on their head.`, log, b.by as FactionId);
@@ -198,7 +198,7 @@ function headHunter(s: GameState, b: Bounty, log: Log): void {
 
 /** Who you'd send: your best two fit people at home. */
 function party(s: GameState): Survivor[] {
-  const home = s.survivors.filter((v) => !v.away && !v.hired && v.injury < 3 && !(v.infected > 0) && v.id !== s.leader);
+  const home = s.survivors.filter((v) => !v.away && !v.hired && !v.age && v.injury < 3 && !(v.infected > 0) && v.id !== s.leader);
   const best = [...home].sort((a, b) => score(b) - score(a));
   return best.slice(0, 2);
 }
@@ -238,7 +238,7 @@ export function hunt(s: GameState, id: number, alive: boolean, log: Log): void {
   if (Math.random() < 0.2 + b.hard * 0.2) {
     s.survivors = s.survivors.filter((x) => x !== v);
     for (const bl of s.buildings) bl.workers = bl.workers.filter((w) => w !== v.id);
-    bury(s, v.name);
+    bury(s, v.name, 'killed going after a bounty');
     moraleAll(s, W.FRIEND_FELL);
     log(`🎯 ${team.map((x) => x.name).join(' and ')} went after ${b.who}. ${v.name} didn't come back. ${b.who} knows someone is hunting them now.`);
   } else {

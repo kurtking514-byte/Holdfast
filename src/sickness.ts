@@ -90,7 +90,7 @@ export function sicknessDay(s: GameState, log: Log): void {
     if (Math.random() >= SICK.DIE * care(s) * (v.trait === 'tough' ? 0.5 : 1)) continue;
     s.survivors = s.survivors.filter((x) => x !== v);
     for (const b of s.buildings) b.workers = b.workers.filter((w) => w !== v.id);
-    bury(s, v.name);
+    bury(s, v.name, 'died of the fever');
     moraleAll(s, W.FRIEND_FELL);
     log(`🤒 ${v.name} died of the fever in the night.`);
   }

@@ -1292,8 +1292,9 @@ We build in small slices so there's always something you can play and test.
 
 - Setting and tone: realistic and grim, or a bit lighter?
 - ~~Portrait or landscape?~~ Landscape (14.16d).
-- Does one fight happen while time keeps running at the base, or does the base pause during
-  fights?
+- ~~Does one fight happen while time keeps running at the base, or does the base pause during
+  fights?~~ The base pauses: its clock stops while you fight, at the fence or out in town
+  (14.17).
 - How long is one full game: a few hours, or many days of short sessions?
 - What is North Light really? (A real safe zone, a trap, or tied to the Hum.)
 - After an ending, does the game stop, or can you keep playing in the same town?
@@ -4750,6 +4751,57 @@ Asked for: the game is played on a phone, on its side.
   in.
 - **Fire signals:** a fire on the Watchtower calls a friendly faction for help, or signals
   North Light.
+
+**Built (step 25), in kin.ts.**
+- **Kids and elders:** a newcomer from the radio sometimes brings a kid or an elder (about 1 in
+  7, if there's a bed). Neither can fight: they stay off squads, scouting, lures and outposts,
+  and hide indoors when the Hollows come. If the Hollows wreck the building they hid in, they may
+  not make it.
+  - A kid works at half speed, is drawn smaller, and lifts everyone (+3 morale each, up to +8);
+    losing one hits everyone hard. Kids grow up: at 15 they can fight.
+  - An elder has grey hair, works a little slower, and anyone working beside them learns half
+    again as fast (twice as fast at the Training Hall). Elders can keep night watch; kids can't.
+- **Friends and rivals:** people who work the same job get closer each day and become friends;
+  a bad day (hunger, misery, a clumsy or greedy workmate) pushes them apart, and a fistfight
+  makes rivals at once. Friends at a job make it go faster and cheer each other; rivals slow it
+  and sour each other's mood. Kin (a kid, an elder, a relative found) count as friends. Losing a
+  friend or kin hits the one left behind much harder than the rest. Shown on each person's card.
+- **Asking to go and look:** from day 5, now and then someone asks to go and look for a sister,
+  a son, a wife, at a place within 10 hours. Let them go alone, send a friend with them, or say
+  no (they take it badly, and some slip out at night alone).
+  - The trip shows in the bottom bar. They may find them alive (they join, sometimes as a kid or
+    an elder), find what happened to them (a note for the Journal), come back hurt, come back
+    empty-handed, or not come back.
+- **The fallen:** every grave now says how they died. A **Memorial** (10 wood) lists them, and
+  lifts morale a little once anyone has died. About 1 death in 3 leaves something behind (a
+  note in a boot, a letter never sent), kept in the Journal under **Left behind**, with **The
+  fallen** below it.
+  - Someone who dies out there with nobody to bring them home (a wiped squad, a lure caught by
+    the horde, someone who went looking alone) may get up again. A later fight at that place,
+    or now and then at your fence, can have them among the Hollows: in their own clothes and
+    gear, greyed, their name over them. Put them down and they're at rest.
+- **Pets:** a stray **cat** moves in from day 3 if there's food, and keeps most rats out of the
+  food; it disappears in a long famine. From day 6 a **dog** may turn up at the gate. Take it in
+  (1 food a day) and at dusk it growls at the dark when the Hollows are coming (a warning, like a
+  lookout), and in a fight at the base it barks at crawlers before anyone sees them. It follows
+  people by day and sleeps by the gate.
+- **Upkeep:** rats eat a share of a big food store each day (worse with litter about); a cat,
+  **Sealed Crates** and a **Root Cellar** cut that, and the cellar keeps 80 more food from going
+  off. Buildings wear (a leak, a rotten beam), more in storms and snow, and idle hands mend them
+  with materials as for fight damage. A storm can blow a stretch or two of fence down.
+- **Decorations:** a **Flower Bed**, a **Bench** and a **Mural**: small morale (+2, +2, +3, up to
+  +8 together), each drawn as itself.
+- **Fire signals**, on the Watchtower's panel (10 wood a fire):
+  - **Call for help:** the friendliest Friendly or Allied faction sees it and sends 2 to 4 people
+    for two nights. If the Hollows come, they're at the fence with you, then go home (pleased if
+    you held). If nothing comes they grumble; once every 5 days.
+  - **Signal North Light:** a big fire pointed north, one a night. After three nights a new voice
+    answers on the radio: "We see your fire in the south, Kestrel Falls. Come north." Nobody told
+    them where you are. This opens the road north for the endings (step 26).
+- **The base pauses during fights** (already true): the base clock stops while you fight.
+- **Checked:** the bot run: 0 of 16 games wiped; across them, kids and elders arrived, friends
+  and a few rivals formed, cats and dogs came, people went looking for their own, and every
+  grave had its "how".
 
 ### 14.18 Endings (step 26)
 

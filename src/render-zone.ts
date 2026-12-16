@@ -659,6 +659,25 @@ function drawShambler(zb: Shambler, dt: number): void {
   }
   // A screamer drawing breath shakes on the spot
   const shake = zb.windup >= 0 ? Math.round(Math.sin(clockT * 60)) : 0;
+  // One of yours who died out here and got up again: still in their own clothes and gear, grey, their name over them (kin.ts)
+  if (zb.known) {
+    const sp = personSprites(zb.known.look, zb.known.skill);
+    const pim = a.moving > 0 ? personFrame(sp, a.dir, 'walk', a.step) : personFrame(sp, a.dir, 'idle', 0);
+    ctx.save();
+    ctx.filter = zb.hit > 0 ? 'brightness(2)' : 'grayscale(0.75) sepia(0.35) hue-rotate(35deg) brightness(0.7)';
+    sprite(pim, x - pim.width / 2 + shake, y - pim.height + lurch, a.dir === 'side' && a.flip);
+    ctx.restore();
+    if (zb.state === 'chase' && a.dir !== 'up') rect(Math.round(x - pim.width / 2 + (a.dir === 'side' ? (a.flip ? pim.width - 4 : 2) : 3)), y - pim.height + 4 + lurch, 1, 1, '#ff3a2a');
+    ctx.save();
+    ctx.font = `${Math.max(9, Math.round(3.2 * S))}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillText(zb.known.name, sx(x) + 1, sy(y - pim.height - 3) + 1);
+    ctx.fillStyle = '#c8c0a8';
+    ctx.fillText(zb.known.name, sx(x), sy(y - pim.height - 3));
+    ctx.restore();
+    return;
+  }
   const sc = SIZE[zb.kind] ?? 1;
   const w = Math.round(im.width * sc);
   const h = Math.round(im.height * sc);

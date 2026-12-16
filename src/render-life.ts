@@ -52,6 +52,7 @@ let hens: Beast[] = [];
 let goat: Beast | null = null;
 let rats: Beast[] = [];
 let cat: (Beast & { mode: 'walk' | 'sit' | 'sleep' }) | null = null;
+let dog: (Beast & { mode: 'walk' | 'sit' | 'sleep' }) | null = null; // once one is taken in (kin.ts)
 
 function resetBeasts(s: GameState): void {
   const r = rectOf(s.buildings.find((b) => b.type === 'hq')!);
@@ -62,6 +63,7 @@ function resetBeasts(s: GameState): void {
   rats = Array.from({ length: 4 }, (_, i) => ({ x: r.x * TILE + i * 20, y: (r.y + r.h) * TILE + 1, tx: 0, ty: 0, wait: i, flip: false, kind: i, hide: 2 + i * 3 }));
   const k = seeded(s.seed)();
   cat = { x: ax + 30, y: ay + 20, tx: ax, ty: ay, wait: 3, flip: false, kind: Math.floor(k * 3), mode: 'sit' };
+  dog = { x: ax - 24, y: ay + 10, tx: ax, ty: ay, wait: 2, flip: true, kind: Math.floor(k * 7) % 3, mode: 'sit' };
 }
 
 /** Walks a creature toward its target; true when it's there. */
@@ -142,6 +144,22 @@ function updateBeasts(s: GameState, dt: number, t: number): void {
       cat.wait = between(6, 18);
       cat.mode = 'walk';
     } else cat.mode = cat.wait > 6 && (h < 7 || h > 12) ? 'sleep' : 'sit';
+  }
+  // The dog: at someone's heels by day, asleep by the gate at night; at the fence, hackles up, when Hollows are near
+  if (dog && s.kin?.dog && amble(dog, 22, dt)) {
+    if ((dog.wait -= dt) <= 0) {
+      const g = s.buildings.find((b) => b.type === 'hq');
+      const gr = g ? rectOf(g) : null;
+      const heel = s.survivors.filter((v) => !v.away && !v.sleeping);
+      const v = heel.length && (h >= 6 && h < 21) ? heel[Math.floor(Math.random() * heel.length)] : null;
+      const p = hollowsNear(s) && gr ? { x: (gr.x + gr.w / 2) * TILE + between(-20, 20), y: (N - 1.2) * TILE }
+        : v ? { x: v.x * TILE + between(-10, 10), y: v.y * TILE + between(2, 8) }
+          : gr ? { x: (gr.x + gr.w / 2) * TILE + between(-12, 12), y: (gr.y + gr.h + 1) * TILE } : { x: home.x, y: home.y };
+      dog.tx = p.x;
+      dog.ty = p.y;
+      dog.wait = between(4, 12);
+      dog.mode = 'walk';
+    } else dog.mode = (h < 6 || h > 22) && !hollowsNear(s) ? 'sleep' : 'sit';
   }
   void t;
 }
@@ -227,6 +245,47 @@ function drawCat(p: Pen, c: NonNullable<typeof cat>, t: number): void {
   p.rect(x + f(3), y - 7, 1, 3, fur); // tail up
   p.rect(x + f(-3 + step), y - 2, 1, 2, dark);
   p.rect(x + f(1 - step), y - 2, 1, 2, dark);
+}
+
+const DOG = [['#7a5a3a', '#4e3824', '#c8b090'], ['#3a3632', '#22201c', '#8a8478'], ['#a8946a', '#6e5e40', '#d8ccb0']];
+
+/** A rangy mutt: sat with one ear up, asleep curled tight, trotting, or rigid at the fence with its hackles up. */
+function drawDog(p: Pen, d: NonNullable<typeof dog>, t: number, alert: boolean): void {
+  const [fur, dark, pale] = DOG[d.kind];
+  const f = (dx: number, w = 1) => (d.flip ? -dx - w + 1 : dx);
+  const x = Math.round(d.x);
+  const y = Math.round(d.y);
+  p.rect(x - 5, y, 11, 1, 'rgba(0,0,0,0.3)');
+  if (d.mode === 'sleep') {
+    p.rect(x - 5, y - 4, 10, 4, '#141210');
+    p.rect(x - 4, y - 4, 8, 3, fur);
+    p.rect(x - 4, y - 2, 8, 1, dark);
+    p.rect(x + f(2, 2), y - 4, 2, 2, pale); // muzzle tucked in
+    return;
+  }
+  if (d.mode === 'sit' && !alert) {
+    p.rect(x - 3, y - 8, 6, 8, '#141210');
+    p.rect(x - 2, y - 7, 4, 7, fur);
+    p.rect(x - 1, y - 4, 2, 3, pale); // chest
+    p.rect(x + f(-3, 5), y - 11, 5, 4, fur); // head
+    p.rect(x + f(-4, 2), y - 9, 2, 2, pale); // muzzle
+    p.rect(x + f(-1), y - 12, 1, 1, dark); // one ear up
+    p.rect(x + f(1), y - 11, 1, 2, dark); // one flopped
+    const wag = Math.sin(t * 9 + d.kind) > 0.3 ? 1 : 0;
+    p.rect(x + f(2 + wag, 2), y - 1, 2, 1, fur); // tail on the ground
+    return;
+  }
+  // Walking, or rigid with its hackles up at something out in the dark
+  const step = alert ? 0 : Math.floor(t * 8) % 2;
+  p.rect(x + f(-5, 10), y - 7, 10, 5, '#141210');
+  p.rect(x + f(-4, 8), y - 6, 8, 3, fur);
+  p.rect(x + f(-4, 8), y - 4, 8, 1, dark);
+  if (alert) p.rect(x + f(-3, 6), y - 7, 6, 1, dark); // hackles
+  p.rect(x + f(-7, 4), y - 9, 4, 4, fur); // head, low when alert
+  p.rect(x + f(-8, 2), y - 7 + (alert ? 1 : 0), 2, 2, pale);
+  p.rect(x + f(-5), y - 10, 1, 1, dark);
+  p.rect(x + f(4, 2), y - 8 - (alert ? 0 : step), 2, 1, fur); // tail
+  for (const [lx, ph] of [[-4, step], [-2, 1 - step], [2, step], [3, 1 - step]]) p.rect(x + f(lx), y - 3 + (alert ? 0 : ph), 1, 3 - (alert ? 0 : ph), dark);
 }
 
 // ---------- Crows on the fence ----------
@@ -446,9 +505,10 @@ export function lifeItems(s: GameState, art: Art, p: Pen, dt: number, t: number,
   if (dayTime) for (const b of hens) push(b.y, () => drawHen(p, b, t));
   if (goat && dayTime) push(goat.y, () => drawGoat(p, goat!, t));
   const lots = s.res.food >= 120 ? 1 + Math.min(3, Math.floor(s.res.food / 200) + ((s.junk?.length ?? 0) >= 15 ? 1 : 0)) : 0;
-  const shown = dayTime ? Math.floor(lots / 2) : lots; // bolder in the dark
+  const shown = Math.min(s.kin?.cat ? 1 : 9, dayTime ? Math.floor(lots / 2) : lots); // bolder in the dark; fewer with a cat about
   rats.slice(0, shown).forEach((b) => { if (!b.hide || b.hide <= 0) push(b.y, () => drawRat(p, b)); });
-  if (cat && !near && Math.floor(s.time / 24) >= 2) push(cat.y, () => drawCat(p, cat!, t));
+  if (cat && !near && s.kin?.cat) push(cat.y, () => drawCat(p, cat!, t)); // once a stray has moved in (kin.ts)
+  if (dog && s.kin?.dog) push(dog.y, () => drawDog(p, dog!, t, near));
   for (const c of crows) if (c.mode === 'sit') push(c.y, () => drawCrow(p, art, c, t));
   // The road: the city's wanderers going about their business
   const fog = s.weather?.kind === 'fog' ? 0.45 : 1;

@@ -49,7 +49,7 @@ const posted = (s: GameState, o: Outpost) => o.ids.map((id) => s.survivors.find(
 /** Who could be posted: fit, at home, not your leader, not hired, not working a debt. */
 function spare(s: GameState): Survivor[] {
   return s.survivors
-    .filter((v) => !v.away && !v.hired && v.id !== s.leader && v.injury < 3 && !(v.infected > 0))
+    .filter((v) => !v.away && !v.hired && !v.age && v.id !== s.leader && v.injury < 3 && !(v.infected > 0))
     .sort((a, b) => (a.skill === 'farmer' || a.skill === 'shooter' ? 1 : 0) - (b.skill === 'farmer' || b.skill === 'shooter' ? 1 : 0));
 }
 
@@ -181,7 +181,7 @@ function attacked(s: GameState, zone: string, o: Outpost, team: Survivor[], foe:
   const dead = Math.random() < 0.4 ? team[Math.floor(Math.random() * team.length)] : null;
   if (dead) {
     s.survivors = s.survivors.filter((x) => x !== dead);
-    bury(s, dead.name);
+    bury(s, dead.name, 'died when an outpost was overrun');
     moraleAll(s, W.FRIEND_FELL);
   }
   bringHome(s, zone, null);

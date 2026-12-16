@@ -8,6 +8,7 @@ import { seasonOf } from './weather';
 import { HUM } from './hum';
 import { bury } from './history';
 import { lean, mourning } from './group';
+import { kinMood } from './kin';
 
 type Log = (msg: string) => void;
 
@@ -120,6 +121,10 @@ export function moraleTarget(s: GameState, v: Survivor): { target: number; why: 
     t += W.BITTEN;
     why.push(`${W.BITTEN} bitten, and scared`);
   }
+  for (const m of kinMood(s, v)) { // kids about, friends and rivals, a place that looks lived in, the memorial (kin.ts)
+    t += m.n;
+    why.push(`${m.n > 0 ? '+' : ''}${m.n} ${m.why[0]}`);
+  }
   return { target: Math.max(0, Math.min(100, t)), why };
 }
 
@@ -194,7 +199,7 @@ export function wellbeingTick(s: GameState, dt: number, log: Log, remove: (v: Su
 /** A bite has run its course. */
 function turn(s: GameState, v: Survivor, log: Log, remove: (v: Survivor) => void): void {
   remove(v);
-  bury(s, v.name);
+  bury(s, v.name, v.away ? 'was bitten, and turned on the road' : 'was bitten, and turned');
   moraleAll(s, W.TURNED);
   if (v.away) {
     log(`🦠 ${v.name} turned on the road. The others had to put them down.`);
