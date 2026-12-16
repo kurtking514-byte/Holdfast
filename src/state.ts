@@ -182,6 +182,7 @@ export interface GameState {
   truces: { a: FactionId; b: FactionId; until: number }[]; // peace talks you hosted: no fighting between them till then
   tutorial: number; // which first-days goal is showing; -1 once they're all done or skipped
   tutorialFought: boolean; // has the guide seen a fight yet
+  goalsOff?: boolean; // the goals card after the guide is hidden (goals.ts)
   event: FactionEvent | null; // a meeting or a demand waiting for your answer
   stranger?: Stranger | null; // someone at the gate with no bed for them, waiting for your answer (strangers.ts)
   rumours: Rumour[]; // signs of others and city news, for the Journal

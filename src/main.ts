@@ -22,6 +22,7 @@ import { drawSimple } from './render';
 import { drawPixel } from './render-pixel';
 import { Art, loadArt } from './art';
 import { advanceTutorial, tutorialGoal, tutorialHtml, TUTORIAL_DONE } from './tutorial';
+import { goalCardHtml, goals, goalsHtml, goalsShown } from './goals';
 import { Sfx, play, setAmbience, setSound, soundOn, unlockSound } from './sound';
 import { Camera, TILE, View, WORLD, screenToWorld } from './view';
 import { Pan, setupInput, snappedPan } from './input';
@@ -92,6 +93,7 @@ type Mode =
   | { kind: 'zone'; id: string } // a zone's panel on the city map
   | { kind: 'squad'; zone: string; picked: number[]; hire?: number; ride?: Ride } // choosing who goes out, and Ledger guards to hire
   | { kind: 'journal' }
+  | { kind: 'goals' } // what matters most right now (goals.ts)
   | { kind: 'messages' } // every message lately, newest first (ui.ts)
   | { kind: 'survivor'; id: number; back: Mode } // one person's card; closing goes back to where you were
   | { kind: 'gear'; id: number; slot: GearSlot; back: Mode } // choosing gear for one slot
@@ -288,6 +290,9 @@ const actions: Record<string, (el: HTMLElement) => void> = {
   'zoom-out': () => zoomStep(false),
   journal: () => { mode = { kind: 'journal' }; },
   messages: () => { mode = { kind: 'messages' }; },
+  goals: () => { mode = { kind: 'goals' }; },
+  'goals-off': () => { s.goalsOff = true; toast('Goals hidden. The Menu brings them back.'); },
+  'goals-on': () => { s.goalsOff = false; },
   // Tapping a message clears it and opens the history (in a fight it only clears it)
   toast: (el) => {
     el.remove();
@@ -1327,7 +1332,7 @@ function renderUI(): void {
   let sheet = '';
   if (fight) {
     if (fight.z.result) sheet = fight.base ? attackResultHtml(fight.z) : resultHtml(fight.z);
-    else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE, '', comfortHtml());
+    else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE, '', comfortHtml(), !!s.goalsOff);
   } else if (mode.kind === 'build') sheet = buildMenuHtml(s);
   else if (mode.kind === 'place') {
     const chosen = mode.x !== null && mode.y !== null;
@@ -1337,7 +1342,7 @@ function renderUI(): void {
     sheet = placeHtml(mode.type, chosen, chosen && canPlace(s, mode.type, mode.x!, mode.y!), concrete, sparks);
   } else if (mode.kind === 'building') sheet = buildingHtml(s, selectedBuilding()!);
   else if (mode.kind === 'debris') sheet = debrisHtml(s, debrisAt(s, mode.x, mode.y)!);
-  else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE, switchHtml(!!s.endless), comfortHtml());
+  else if (mode.kind === 'menu') sheet = menuHtml(soundOn(), s.tutorial === TUTORIAL_DONE, switchHtml(!!s.endless), comfortHtml(), !!s.goalsOff);
   else if (mode.kind === 'site') sheet = siteHtml(siteThumbs, !mode.first);
   else if (mode.kind === 'make') sheet = makeSheet(mode.first);
   else if (mode.kind === 'zone') {
@@ -1354,6 +1359,7 @@ function renderUI(): void {
   else if (mode.kind === 'squad') sheet = squadHtml(s, cityZone(mode.zone)!, mode.picked, mode.hire ?? 0, mode.ride ?? 'foot');
   else if (mode.kind === 'journal') sheet = journalHtml(s);
   else if (mode.kind === 'messages') sheet = messagesHtml(s);
+  else if (mode.kind === 'goals') sheet = goalsHtml(s);
   else if (mode.kind === 'town') sheet = townHtml(s, mode.ask);
   else if (mode.kind === 'ending') sheet = endingHtml(s, mode.id);
   else if (mode.kind === 'endless') sheet = endlessHtml(s);
@@ -1386,10 +1392,14 @@ function renderUI(): void {
   const tv = { onMap, fighting: !!fight };
   if (!starting() && mode.kind !== 'fallen') advanceTutorial(s, tv, toast);
   const goal = starting() || mode.kind === 'fallen' || mode.kind === 'event' || fight?.z.result ? null : tutorialGoal(s, tv);
-  const guide = goal ? tutorialHtml(goal, s.tutorial) : '';
+  // After the guide: the goals card, with what matters most right now (goals.ts)
+  const quiet = starting() || mode.kind === 'fallen' || mode.kind === 'event' || mode.kind === 'goals' || !!fight;
+  const next = !goal && !quiet && goalsShown(s) ? goals(s) : [];
+  const guide = goal ? tutorialHtml(goal, s.tutorial) : next.length ? goalCardHtml(next[0], next.length - 1) : '';
   if (guide !== lastGuide) {
     guideEl.innerHTML = lastGuide = guide;
     guideEl.hidden = !guide;
+    guideEl.classList.toggle('goal', !goal && !!guide);
   }
   const want = new Set<Element>(goal?.nudge?.flatMap((sel) => [...document.querySelectorAll(sel)]) ?? []);
   document.querySelectorAll('.nudge').forEach((el) => { if (!want.has(el)) el.classList.remove('nudge'); });
