@@ -318,14 +318,7 @@ body.fighting #guide { top: calc(env(safe-area-inset-top) + 118px); }
 .btn.loud { background: #6a3020; border-color: #a0503a; }
 body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 140px); }
 
-/* Wide screens (phones on their side): squad and orders in one row */
-@media (min-width: 700px) and (orientation: landscape) {
-  .fight { flex-direction: row; align-items: stretch; }
-  .units { flex: 1.15; }
-  .orders { flex: 1; }
-  .orders .btn { min-height: 0; }
-  body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 84px); }
-}
+/* Phones on their side: squad and orders in one row (in the landscape rules at the end) */
 
 /* The city map and trips */
 #bottombar { flex-wrap: wrap; }
@@ -401,3 +394,62 @@ body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 140px); }
 .mine { display: flex; gap: 10px; align-items: center; padding: 8px; margin: 4px 0 10px; background: #24231d; border-radius: 6px; }
 .mine .flag { width: 46px; }
 .maker .parts { max-width: 380px; }
+
+/* ---------- Landscape (14.18): the game is played with the phone on its side ----------
+   Panels open down the right side instead of over the bottom half, so the map and the base stay
+   in view beside them; the bars keep clear of the notch, which is on a side now. */
+@media (orientation: landscape) {
+  #topbar { padding-left: calc(env(safe-area-inset-left) + 8px); padding-right: calc(env(safe-area-inset-right) + 8px); }
+  #bottombar { padding-left: calc(env(safe-area-inset-left) + 12px); padding-right: calc(env(safe-area-inset-right) + 12px); }
+  #sheet {
+    left: auto; top: var(--topbar, 56px); right: 0; bottom: 0; /* under the top bar, so pause and the menu stay in reach */
+    width: min(46%, 460px);
+    max-height: none;
+    padding: 10px calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 12px) 14px;
+    border-top: none;
+    border-left: 1px solid #4a4a40;
+    border-radius: 16px 0 0 16px;
+  }
+  /* The big ones (starting out, the menu) take the middle of the screen */
+  #sheet.tall { left: 0; width: auto; max-height: none; border-left: none; border-radius: 0; padding-left: calc(env(safe-area-inset-left) + 16px); padding-right: calc(env(safe-area-inset-right) + 16px); }
+  /* The bars and messages move over to make room for a side panel */
+  #sheet:not([hidden]):not(.tall) ~ #bottombar { right: min(46%, 460px); }
+  body:has(#sheet:not([hidden]):not(.tall)) #toasts,
+  body:has(#sheet:not([hidden]):not(.tall)) #guide,
+  body:has(#sheet:not([hidden]):not(.tall)) #paused { right: min(46%, 460px); }
+  body:has(#sheet:not([hidden]):not(.tall)) #guide,
+  body:has(#sheet:not([hidden]):not(.tall)) #paused { left: calc((100% - min(46%, 460px)) / 2); }
+  /* The fight: squad and orders side by side */
+  .fight { flex-direction: row; align-items: stretch; }
+  .units { flex: 1.15; }
+  .orders { flex: 1; }
+  .orders .btn { min-height: 0; }
+  body.fighting #toasts { bottom: calc(env(safe-area-inset-bottom) + 84px); }
+}
+
+/* A phone on its side is short: smaller bars, so there's more game between them */
+@media (orientation: landscape) and (max-height: 520px) {
+  #topbar { padding-top: calc(env(safe-area-inset-top) + 4px); padding-bottom: 4px; }
+  .clock { font-size: 12px; margin-bottom: 1px; }
+  .res { font-size: 14px; }
+  #controls button { width: 40px; height: 40px; }
+  #bottombar { padding-top: 4px; padding-bottom: calc(env(safe-area-inset-bottom) + 6px); }
+  .btn.big { min-height: 44px; font-size: 16px; }
+  .btn { min-height: 40px; }
+  #paused { top: calc(env(safe-area-inset-top) + 54px); }
+  #guide { top: calc(env(safe-area-inset-top) + 60px); }
+  #toasts { bottom: calc(env(safe-area-inset-bottom) + 62px); }
+  .fight-tip { top: calc(env(safe-area-inset-top) + 52px); }
+  .units.many { max-height: 64px; }
+}
+
+/* Held upright: ask for it on its side (the app itself only turns sideways) */
+#turn { display: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  #turn {
+    display: flex; position: fixed; inset: 0; z-index: 100;
+    flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: #1a1c18; color: #ece7da; font-size: 17px; font-weight: 600; text-align: center; padding: 24px;
+  }
+  #turn b { font-size: 44px; display: block; transform: rotate(90deg); }
+}

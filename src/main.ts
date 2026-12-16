@@ -131,7 +131,8 @@ let fit: CityFit = { x: 0, y: 0, k: 1 };
 let mapBottom = 90; // screen pixels kept free under the map
 let mapTop = 60; // and over it
 const cityCam: Camera = { x: 0, y: 0, zoom: 0 }; // where you're looking on the city map (zoom 0: not yet)
-const mapArea = (): MapArea => ({ W, H, top: mapTop, bottom: mapBottom });
+let mapRight = 0; // and to the right of it, while a panel is open down the side (landscape)
+const mapArea = (): MapArea => ({ W, H, top: mapTop, bottom: mapBottom, right: mapRight });
 let clock = 0; // real seconds, for blinking things
 
 /** A squad fighting in a zone. The base waits (its clock stops) until the fight ends. */
@@ -1197,6 +1198,7 @@ let lastBottom: string | null = null;
 let lastGuide: string | null = null;
 
 function renderUI(): void {
+  document.documentElement.style.setProperty('--topbar', `${$('topbar').offsetHeight}px`); // side panels open under the top bar (landscape)
   // Drop a selection whose thing no longer exists (built over, cleared, torn down).
   if (mode.kind === 'building' && !selectedBuilding()) mode = { kind: 'none' };
   if (mode.kind === 'debris' && !debrisAt(s, mode.x, mode.y)) mode = { kind: 'none' };
@@ -1342,6 +1344,7 @@ function frame(now: number): void {
       // Room for the bars; a panel that opens covers the bottom of the map instead of shrinking it
       if (!bottomEl.hidden) mapBottom = H - bottomEl.getBoundingClientRect().top + 6;
       mapTop = statusEl.getBoundingClientRect().bottom + 6;
+      mapRight = !sheetEl.hidden && !sheetEl.classList.contains('tall') && W > H ? sheetEl.getBoundingClientRect().width : 0; // the map slides left of the panel
       if (!cityCam.zoom) homeCity(cityCam, mapArea());
       clampCity(cityCam, mapArea());
       fit = cityFit(cityCam, mapArea());

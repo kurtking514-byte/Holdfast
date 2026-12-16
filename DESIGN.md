@@ -1072,8 +1072,7 @@ danger level on days 2 to 14, charging the nearest undead with knives (a careles
 - **Pinch** to zoom, **two fingers** to pan.
 - Buttons must be big enough for thumbs. Nothing important goes in the corners where hands
   cover the screen.
-- Plays in **portrait** (one hand) or **landscape**. We pick one first. Landscape probably works
-  better for fights.
+- Plays in **landscape**, the phone on its side (decided in 14.16d).
 
 ---
 
@@ -1292,7 +1291,7 @@ We build in small slices so there's always something you can play and test.
 ## 13. Open questions (to decide later)
 
 - Setting and tone: realistic and grim, or a bit lighter?
-- Portrait or landscape?
+- ~~Portrait or landscape?~~ Landscape (14.16d).
 - Does one fight happen while time keeps running at the base, or does the base pause during
   fights?
 - How long is one full game: a few hours, or many days of short sessions?
@@ -4711,6 +4710,23 @@ back. Uses don't need people (outposts do): your people go out to it by day, lik
 - Done as above.
 - "the" is now left off names like streets, farms and Harlan in sentences ("Fenton Farm", not "the
   Fenton Farm"), and "The Grange" reads "the Grange".
+
+### 14.16d Landscape (between steps 24 and 25)
+
+Asked for: the game is played on a phone, on its side.
+
+- The Android app only turns sideways (either way up); the installed web app asks for landscape too.
+  In a phone's browser held upright, the screen says to turn the phone on its side.
+- Panels (a place, the build list, a survivor) open down the right side, under the top bar, instead
+  of over the bottom half. The pause, speed and menu buttons stay in reach. The map slides left so
+  what you picked stays in view beside the panel. Messages, the guide and the bottom buttons move
+  over to the left part.
+- The big screens (starting out, the menu) take the whole screen under the top bar.
+- On a short screen the bars are slimmer, so there's more game between them.
+- The bars keep clear of the notch, which is on a side now.
+- The fight's squad cards and orders sit side by side.
+- Checked on a phone-sized screen on its side (844 by 390): the start screens, the base, the build
+  panel and the map with a place's panel.
 
 ### 14.17 People and life at the base (step 25)
 

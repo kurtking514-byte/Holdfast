@@ -32,19 +32,20 @@ const AY = (cy: number) => (cy - MAP_Y0) * CELL;
 export interface CityFit { x: number; y: number; k: number }
 
 /** The part of the screen the map shows in: between the bars at the top and the bottom. */
-export interface MapArea { W: number; H: number; top: number; bottom: number }
+export interface MapArea { W: number; H: number; top: number; bottom: number; right?: number } // right: a panel open down the side (landscape)
 
 const areaH = (a: MapArea) => Math.max(50, a.H - a.top - a.bottom);
+const areaW = (a: MapArea) => Math.max(50, a.W - (a.right ?? 0));
 
 /** The camera looks at art pixel (cam.x, cam.y), in the middle of the area, at cam.zoom screen pixels per art pixel. */
 export function cityFit(cam: Camera, a: MapArea): CityFit {
   const k = cam.zoom;
-  return { k, x: a.W / 2 - cam.x * k, y: a.top + areaH(a) / 2 - cam.y * k };
+  return { k, x: areaW(a) / 2 - cam.x * k, y: a.top + areaH(a) / 2 - cam.y * k };
 }
 
 /** Zoomed right out, the whole map fits; zoomed in, a few blocks fill the screen. */
 export function cityZoomRange(a: MapArea): { min: number; max: number } {
-  const min = Math.max(0.5, Math.min(a.W / MW, areaH(a) / MH));
+  const min = Math.max(0.5, Math.min(a.W / MW, areaH(a) / MH)); // the whole width: a panel opening doesn't zoom you in
   return { min, max: Math.max(min * 6, 12) }; // close enough to see the cars in a car park
 }
 
@@ -52,7 +53,7 @@ export function cityZoomRange(a: MapArea): { min: number; max: number } {
 export function clampCity(cam: Camera, a: MapArea): void {
   const z = cityZoomRange(a);
   cam.zoom = Math.max(z.min, Math.min(z.max, cam.zoom));
-  const hw = a.W / 2 / cam.zoom;
+  const hw = areaW(a) / 2 / cam.zoom;
   const hh = areaH(a) / 2 / cam.zoom;
   cam.x = MW <= 2 * hw ? MW / 2 : Math.max(hw, Math.min(MW - hw, cam.x));
   cam.y = MH <= 2 * hh ? MH / 2 : Math.max(hh, Math.min(MH - hh, cam.y));
@@ -60,7 +61,7 @@ export function clampCity(cam: Camera, a: MapArea): void {
 
 /** The first view: the town, as big as the old map was, with the north just off the top. */
 export function homeCity(cam: Camera, a: MapArea): void {
-  cam.zoom = Math.max(1, Math.min(a.W / (12 * CELL), areaH(a) / (12 * CELL)));
+  cam.zoom = Math.max(1, Math.min(areaW(a) / (12 * CELL), areaH(a) / (12 * CELL)));
   cam.x = AX(6);
   cam.y = AY(6.2);
   clampCity(cam, a);
