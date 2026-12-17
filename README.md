@@ -12,3 +12,13 @@ npm run dev
 ```
 
 Then open the address Vite prints. `npm run build` makes a finished copy in `dist/`.
+
+## How a game goes
+
+1. **Build:** grow the base to make food, water, materials, ammo and medicine.
+2. **Scout and send:** look at the city map and send groups into zones.
+3. **Fight:** groups fight the undead in real time; you give orders, they carry them out.
+4. **Claim:** cleared zones give resources, survivors or new blueprints.
+5. **Survive:** the horde grows and comes for your walls. Back to step 1, stronger.
+
+Time always flows, but you can pause at any moment to think and give orders.
