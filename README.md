@@ -22,3 +22,12 @@ Then open the address Vite prints. `npm run build` makes a finished copy in `dis
 5. **Survive:** the horde grows and comes for your walls. Back to step 1, stronger.
 
 Time always flows, but you can pause at any moment to think and give orders.
+
+## Where things are
+
+- `src/` holds the game: `sim.ts` runs the world, `state.ts` holds it, `ui.ts` and the
+  `render-*.ts` files draw it.
+- `src/preview/bot.ts` plays the base on its own for testing (`runBase`).
+- `public/` holds the icons, the app manifest and the offline worker.
+- `tools/` holds small helper scripts (Android icons, copying art).
+- `DESIGN.md`, `ART_PLAN.md` and `IMPROVEMENTS.md` are the plans.
