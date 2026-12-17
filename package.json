@@ -2,7 +2,11 @@
   "name": "holdfast",
   "private": true,
   "version": "0.1.0",
+  "description": "A real-time survival strategy game for phones: hold a settlement against the undead.",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
