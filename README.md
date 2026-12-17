@@ -31,3 +31,13 @@ Time always flows, but you can pause at any moment to think and give orders.
 - `public/` holds the icons, the app manifest and the offline worker.
 - `tools/` holds small helper scripts (Android icons, copying art).
 - `DESIGN.md`, `ART_PLAN.md` and `IMPROVEMENTS.md` are the plans.
+
+## Checking changes
+
+- `npm run typecheck` checks the code for type errors.
+- `runBase(site, days)` in `src/preview/bot.ts` plays a base for a number of days and reports
+  how it went.
+
+## Android
+
+`npm run android` builds the game and copies it into the Android project in `android/`.
