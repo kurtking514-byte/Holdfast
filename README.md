@@ -37,8 +37,8 @@ street.
 
 ## Getting the game
 
-**[Download the test version for Android](https://github.com/kurtking514-byte/Holdfast/releases/tag/build-5)** (Android 8 or
-newer, about 6 MB, free to play). On your phone, tap the `.apk` file on that page, open it, and allow
+**[Download the test version for Android](https://github.com/kurtking514-byte/Holdfast/releases/tag/build-6)** (Android 8 or
+newer, about 7 MB, free to play). On your phone, tap the `.apk` file on that page, open it, and allow
 installing from this source if asked.
 
 It is an early test version, so expect rough edges. Google Play is next.
