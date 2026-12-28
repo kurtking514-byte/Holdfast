@@ -24,7 +24,7 @@ to cross. The town remembers either way.
 
 | | |
 |---|---|
-| <img src="pictures/1-base.png" alt="The base in summer"><br>**Your base.** People walk, work and talk on their own. | <img src="pictures/2-horde.png" alt="A horde coming through the fence at night"><br>**A night attack.** The searchlight finds them at the fence. |
+| <img src="pictures/1-base.png" alt="The base in summer"><br>**Your base.** People walk, work and talk on their own. | <img src="pictures/2-horde.png" alt="A horde at the gate at night"><br>**A night attack.** Behind concrete, with one gate to hold. |
 | <img src="pictures/3-map.png" alt="The town map"><br>**The town.** Every group holds its own streets. | <img src="pictures/4-truck.png" alt="An armoured truck driving at the undead"><br>**The war truck.** Get in, tap, and it goes straight there. |
 | <img src="pictures/5-arena.png" alt="Two fighters in the arena"><br>**The arena.** Your fighter against another group's champion. | <img src="pictures/6-den.png" alt="Cards, dice and dogs in the gambling den"><br>**The gambling den.** Cards, dice and dogs, after dark. |
 | <img src="pictures/7-storm.png" alt="The base in a snowstorm"><br>**The big storm.** For days, nobody goes anywhere. | <img src="pictures/8-choice.png" alt="A choice: enemies at the gate in a snowstorm"><br>**Hard choices.** They came to burn you out. Now they are cold. |
