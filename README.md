@@ -13,7 +13,9 @@ to cross. The town remembers either way.
 
 **[Download the test version for Android](https://github.com/kurtking514-byte/Holdfast/releases/tag/build-6)**
 
-<img src="pictures/gameplay.webp" width="100%" alt="The game being played: the base, the map, the war truck, the arena, the gambling den, a snowstorm and a night attack">
+**[▶ Watch the trailer](https://kurtking514-byte.github.io/Holdfast/trailer.html)** (1 minute, with sound)
+
+<a href="https://kurtking514-byte.github.io/Holdfast/trailer.html"><img src="pictures/gameplay.webp" width="100%" alt="The game being played: the base, the map, the war truck, the arena, the gambling den, a snowstorm and a night attack"></a>
 
 > **For adults.** Strong violence and gore, dark themes, and gambling with in-game supplies (never
 > real money). The Menu has a "Less gore" setting.
