@@ -11,7 +11,7 @@ barn, a few people and a broken fence. Turn it into a home, then take the town b
 street. How you do it is up to you: be the neighbour everyone trusts, or the one nobody dares
 to cross. The town remembers either way.
 
-**[Download the test version for Android](https://github.com/kurtking514-byte/Holdfast/releases/tag/build-8)**
+**[Download the test version for Android](https://github.com/kurtking514-byte/Holdfast/releases/tag/build-9)**
 
 **[▶ Watch the trailer](https://kurtking514-byte.github.io/Holdfast/trailer.html)** (1 minute, with sound)
 
@@ -50,7 +50,7 @@ to cross. The town remembers either way.
 ## Getting the game
 
 1. On your phone (Android 8 or newer), open the
-   **[download page](https://github.com/kurtking514-byte/Holdfast/releases/tag/build-8)**.
+   **[download page](https://github.com/kurtking514-byte/Holdfast/releases/tag/build-9)**.
 2. Tap the `.apk` file under **Assets** (about 7 MB, free).
 3. Open it, and allow installing from this source if asked.
 
