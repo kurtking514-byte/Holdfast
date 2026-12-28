@@ -8,20 +8,24 @@ First came the Hum. Nobody could sleep. Then the dead got up and started walking
 
 Kestrel Falls is a survival strategy game for Android phones, in gritty pixel art. You have a
 barn, a few people and a broken fence. Turn it into a home, then take the town back, street by
-street.
+street. How you do it is up to you: be the neighbour everyone trusts, or the one nobody dares
+to cross. The town remembers either way.
 
-<p>
-  <img src="store/screenshots/1-base.png" width="24%" alt="The base">
-  <img src="store/screenshots/2-horde.png" width="24%" alt="A horde at the fence">
-  <img src="store/screenshots/3-map.png" width="24%" alt="The town map">
-  <img src="store/screenshots/4-fight.png" width="24%" alt="A fight in town">
-</p>
-<p>
-  <img src="store/screenshots/5-people.png" width="24%" alt="The people">
-  <img src="store/screenshots/6-groups.png" width="24%" alt="The other groups">
-  <img src="store/screenshots/7-winter.png" width="24%" alt="Winter">
-  <img src="store/screenshots/8-hum.png" width="24%" alt="The Hum">
-</p>
+**[Download the test version for Android](https://github.com/kurtking514-byte/Holdfast/releases/tag/build-6)**
+
+<img src="pictures/gameplay.webp" width="100%" alt="The game being played: the base, the map, the war truck, the arena, the gambling den, a snowstorm and a night attack">
+
+> **For adults.** Strong violence and gore, dark themes, and gambling with in-game supplies (never
+> real money). The Menu has a "Less gore" setting.
+
+## Pictures
+
+| | |
+|---|---|
+| <img src="pictures/1-base.png" alt="The base in summer"><br>**Your base.** People walk, work and talk on their own. | <img src="pictures/2-horde.png" alt="A horde coming through the fence at night"><br>**A night attack.** The searchlight finds them at the fence. |
+| <img src="pictures/3-map.png" alt="The town map"><br>**The town.** Every group holds its own streets. | <img src="pictures/4-truck.png" alt="An armoured truck driving at the undead"><br>**The war truck.** Get in, tap, and it goes straight there. |
+| <img src="pictures/5-arena.png" alt="Two fighters in the arena"><br>**The arena.** Your fighter against another group's champion. | <img src="pictures/6-den.png" alt="Cards, dice and dogs in the gambling den"><br>**The gambling den.** Cards, dice and dogs, after dark. |
+| <img src="pictures/7-storm.png" alt="The base in a snowstorm"><br>**The big storm.** For days, nobody goes anywhere. | <img src="pictures/8-choice.png" alt="A choice: enemies at the gate in a snowstorm"><br>**Hard choices.** They came to burn you out. Now they are cold. |
 
 ## What's in it
 
@@ -29,7 +33,13 @@ street.
   they stay lost.
 - **A town that isn't waiting for you.** Ten other groups trade, steal, starve and fight each
   other whether you are watching or not.
+- **Fights you can feel.** Bats, blades, spears, fists and guns. People get better with what they
+  use, and smiths make weapons and armour of their own.
 - **Noise matters.** Guns are quick, but every shot is heard. Hordes follow noise, light and fire.
+- **Be kind, or be feared.** Take prisoners, make laws, send warnings, wear another group's
+  colours, or leave them to the undead and run. Others can do the same to you.
+- **Trouble at home.** A killer among your own people, a hungry winter's worst idea, debts that
+  can't be paid.
 - **Four seasons**, with storms, fog, heat waves and snow.
 - **Four endings**, three places to start, six groups to start as, 27 achievements and an endless
   mode.
@@ -37,11 +47,12 @@ street.
 
 ## Getting the game
 
-**[Download the test version for Android](https://github.com/kurtking514-byte/Holdfast/releases/tag/build-6)** (Android 8 or
-newer, about 7 MB, free to play). On your phone, tap the `.apk` file on that page, open it, and allow
-installing from this source if asked.
+1. On your phone (Android 8 or newer), open the
+   **[download page](https://github.com/kurtking514-byte/Holdfast/releases/tag/build-6)**.
+2. Tap the `.apk` file under **Assets** (about 7 MB, free).
+3. Open it, and allow installing from this source if asked.
 
-It is an early test version, so expect rough edges. Google Play is next.
+It is an early test version, so expect rough edges.
 
 ## How a game goes
 
