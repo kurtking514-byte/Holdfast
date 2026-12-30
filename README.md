@@ -15,7 +15,7 @@ to cross. The town remembers either way.
 
 **[▶ Watch the trailer](https://kurtking514-byte.github.io/Holdfast/trailer.html)** (1 minute, with sound)
 
-<a href="https://kurtking514-byte.github.io/Holdfast/trailer.html"><img src="pictures/gameplay.webp" width="100%" alt="The game being played: the base, the map, the war truck, the arena, the gambling den, a snowstorm and a night attack"></a>
+<a href="https://kurtking514-byte.github.io/Holdfast/trailer.html"><img src="pictures/gameplay.webp" width="100%" alt="The game being played: the base, the map, a few Hollows at the fence, the war truck, the arena, the gambling den, a snowstorm and a night attack"></a>
 
 > **For adults.** Strong violence and gore, dark themes, and gambling with in-game supplies (never
 > real money). The Menu has a "Less gore" setting.
@@ -28,6 +28,7 @@ to cross. The town remembers either way.
 | <img src="pictures/3-map.png" alt="The town map"><br>**The town.** Every group holds its own streets. | <img src="pictures/4-truck.png" alt="An armoured truck driving at the undead"><br>**The war truck.** Get in, tap, and it goes straight there. |
 | <img src="pictures/5-arena.png" alt="Two fighters in the arena"><br>**The arena.** Your fighter against another group's champion. | <img src="pictures/6-den.png" alt="Cards, dice and dogs in the gambling den"><br>**The gambling den.** Cards, dice and dogs, after dark. |
 | <img src="pictures/7-storm.png" alt="The base in a snowstorm"><br>**The big storm.** For days, nobody goes anywhere. | <img src="pictures/8-choice.png" alt="A choice: enemies at the gate in a snowstorm"><br>**Hard choices.** They came to burn you out. Now they are cold. |
+| <img src="pictures/9-fence.png" alt="People shooting at a few Hollows from behind the fence at night"><br>**A few at the fence.** Your people deal with them on their own. | <img src="pictures/10-river.png" alt="The base from above, with a river behind it and woods to one side"><br>**Pick your ground.** A river, a cliff, woods or a wrecked train at your back. |
 
 ## What's in it
 
